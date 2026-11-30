@@ -27,6 +27,7 @@ import { conferirSituacao, filtrarSituacoes, SITUACOES_TITULO_EXEMPLO } from '..
 import { conferirCondicao, CONDICOES_EXEMPLO, FILTRO_CONDICOES, filtrarCondicoes } from '../src/features/erp/financeiro/condicoesPagamentoExemplo';
 import { conferirMeio, filtrarMeios, MEIOS_EXEMPLO } from '../src/features/erp/financeiro/meiosPagamentoExemplo';
 import { BANDEIRAS_EXEMPLO, conferirBandeira, filtrarBandeiras } from '../src/features/erp/financeiro/bandeirasCartaoExemplo';
+import { CENTROS_EXEMPLO, conferirCentro, filtrarCentros } from '../src/features/erp/financeiro/centrosCustoExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -445,4 +446,19 @@ test('Bandeiras de Cartão: situation filter opens on Ativo, name order; Gravar 
   assert.equal(conferirBandeira({ ...ok, taxaDebito: '101' }), '% Taxa Adm.: uma porcentagem de 0 a 100.');
   assert.equal(conferirBandeira({ ...ok, diasCredito: 'x' }), 'Dias para Recebimento (Intervalo Parcelas): um número de 0 a 365.');
   assert.equal(conferirBandeira({ ...ok, taxaCredito: '-1' }), '% Taxa Adm. Crédito: uma porcentagem de 0 a 100.');
+});
+
+test('Centros de Custo: every centre used by títulos and bank is registered; Situação filter (only "Ativo" is active); Gravar like the ERP', () => {
+  const nomes = CENTROS_EXEMPLO.map((c) => c.descricao);
+  for (const c of [...TITULOS_EXEMPLO.flatMap((t) => t.rateio.map((r) => r.centro)), ...MOVIMENTOS_BANCO.filter((m) => m.centro).map((m) => m.centro)]) {
+    assert.ok(nomes.includes(c), c);
+  }
+  assert.equal(CENTROS_EXEMPLO.find((c) => c.id === 4)?.descricao, 'OBRAS', 'the help text says centre 4 - OBRAS');
+  assert.deepEqual(filtrarCentros('', 'sim').map((c) => c.id), [1, 2, 3, 4]);
+  assert.deepEqual(filtrarCentros('', 'nao').map((c) => c.descricao), ['FROTA']);
+  assert.equal(filtrarCentros('', '').length, CENTROS_EXEMPLO.length);
+  assert.deepEqual(filtrarCentros('fabrica', '').map((c) => c.id), [1], 'without accents');
+  assert.equal(conferirCentro({ descricao: '', situacao: 'Ativo' }), 'Informe a Descrição.');
+  assert.equal(conferirCentro({ descricao: 'PROJETOS', situacao: '' }), 'Escolha a Situação.');
+  assert.equal(conferirCentro({ descricao: 'PROJETOS', situacao: 'Ativo' }), '');
 });
