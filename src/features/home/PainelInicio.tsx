@@ -165,7 +165,7 @@ export default function PainelInicio() {
         sx={{ height: { xs: 44, sm: 46 }, bgcolor: COR.fundo, borderTop: `3px solid ${COR.destaque}`, '&:hover': { bgcolor: `${COR.destaque}14` } }}>
         <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ height: '100%', color: '#12293B' }}>
           <Box sx={{ display: 'flex', color: COR.destaque }}><DashboardOutlinedIcon fontSize="small" /></Box>
-          <Typography sx={{ fontWeight: 700, fontSize: { xs: 15, sm: 16 } }}>Avisos, prazos e novidades</Typography>
+          <Typography sx={{ fontWeight: 700, fontSize: { xs: 13, sm: 14 } }}>Avisos, prazos e novidades</Typography>
           {aberto ? <KeyboardArrowUpRoundedIcon fontSize="small" /> : <ChevronRightRoundedIcon fontSize="small" />}
         </Stack>
       </CardActionArea>
