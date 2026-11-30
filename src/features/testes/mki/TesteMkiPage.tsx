@@ -122,7 +122,7 @@ const LOTES_INICIAIS: LoteComPreFabricados[] = [
         pdfs: [
           pdf('p1', 'LF_LOTE1_P01_rev0.pdf', 412, '2026-10-21T14:12:00-03:00', 'Mariana Kern'),
           pdf('p2', 'LF_LOTE1_P01_rev1.pdf', 436, '2026-10-28T09:47:00-03:00', 'Mariana Kern'),
-          { ...pdf('p1c', 'LF_LOTE1_P01Console.pdf', 288, '2026-10-28T10:02:00-03:00', 'Mariana Kern'), parte: 'console' },
+          { ...pdf('p1c', 'LF_LOTE1_P01Console.pdf', 288, '2026-10-28T10:02:00-03:00', 'Mariana Kern'), parte: 2 },
         ],
       }),
       item('f2', 'PILAR', 'P02', pecas(1376240, 2, ['EXPEDIDA']), { pdfs: [pdf('p3', 'LF_LOTE1_P02.pdf', 398, '2026-10-29T11:05:00-03:00', 'Mariana Kern')] }),
@@ -230,7 +230,7 @@ export default function TesteMkiPage() {
     anexar({ lote, item, parte }, modo, arquivo) {
       const url = URL.createObjectURL(arquivo);
       urls.current.push(url);
-      const novo: PdfPreFabricado = { id: `${Date.now()}`, nome: arquivo.name, tamanho: arquivo.size, anexadoEm: new Date(), anexadoPor: usuario, url, ...(parte === 'console' ? { parte } : {}) };
+      const novo: PdfPreFabricado = { id: `${Date.now()}`, nome: arquivo.name, tamanho: arquivo.size, anexadoEm: new Date(), anexadoPor: usuario, url, ...(parte >= 2 ? { parte } : {}) };
       const comNovo = (pdfs: PdfPreFabricado[]) => {
         const recente = maisRecente(pdfs.filter((pdf) => parteDoPdf(pdf) === parte));
         return modo === 'substituir' && recente ? pdfs.map((existente) => (existente.id === recente.id ? novo : existente)) : [...pdfs, novo];

@@ -38,11 +38,12 @@ import {
   agruparPorTipo,
   comPdf,
   daParte,
+  rotuloDaParte,
   ehPdfDeGrupo,
   etapaPlannix,
   maisRecente,
   opcoesAoSoltar,
-  PARTES_DO_PDF,
+  partesDoItem,
   resumoEtapas,
   revisoes,
   semProjeto,
@@ -61,13 +62,15 @@ import './listaLotes.css';
  * - item: a peça do projeto (ex.: P01 com 10 peças), com o resumo das etapas (ex.: 3 Corte e dobra · 4 Acabada);
  *   abre para mostrar os códigos de controle, cada um com a etapa e a data;
  * - sem projeto no Plannix, o item é a linha do Lançamento Final ("aguardando projeto").
- * PDF: os nomes dos desenhos no Plannix e o PDF atual de cada parte (só o ícone e a revisão; o nome fica nas Revisões,
+ * PDF: os nomes dos desenhos no Plannix e o atual de cada PDF do item (só o ícone e a revisão; o nome fica nas Revisões,
  * com quem anexou e quando). Com `acoesPdf.anexar` (quem edita), o ícone "Anexar o PDF" (ou soltar o arquivo na
- * célula): sem PDF, anexa; com PDF, pergunta se é Revisão (anexa uma nova), Substituição (troca a atual sem nova
- * revisão) ou Console (2026-11-25); com `acoesPdf.excluir`, excluir nas Revisões. Item sem projeto no Plannix não recebe PDF (o item muda de nome
+ * célula): sem PDF, anexa; com PDF, pergunta se é Novo (mais um PDF, o próximo número, com revisões próprias;
+ * 2026-11-30), Revisão (anexa uma nova) ou Substituição (troca a atual sem nova revisão), estas duas de cada PDF; com
+ * `acoesPdf.excluir`, excluir nas Revisões. Item sem projeto no Plannix não recebe PDF (o item muda de nome
  * quando o projeto é cadastrado). Grupo com PDF único (Vigotes e Guarda Roda): o PDF e as Revisões ficam na linha do
  * grupo, um para todos os itens, e os itens não têm PDF.
- * Console: o segundo PDF do item, com revisões próprias; Revisão e Substituição de um mantêm o outro. Arrastar: ao
+ * PDFs do item: quantos precisar (PDF 1, PDF 2…), cada um com as suas revisões; Revisão e Substituição de um mantêm os
+ * outros. Arrastar: ao
  * arrastar um arquivo sobre a página, cada célula de PDF que aceita PDF vira uma área de soltar.
  * Sincronizar com o Plannix (2026-11-25, com `sincronizar`): no LOTE ligado ao Plannix, o status da fila do robô, "Sincronizar"
  * (pede; quem edita), "Ver prévia" (o que o robô vai gravar, com Aprovar e gravar) e Cancelar (antes de gravar). Com o
@@ -248,11 +251,11 @@ export default function ListaLotes({ lotes, acoesPdf, sincronizar }: { lotes: Lo
     entrada.current?.click();
   }
 
-  /** PDF escolhido ou solto: sem PDF, anexa; com PDF, abre a pergunta (Revisão, Substituição ou Console). */
+  /** PDF escolhido ou solto: sem PDF, anexa; com PDF, abre a pergunta (Novo, Revisão ou Substituição). */
   function decidir(alvo: Omit<AlvoPdf, 'parte'>, pdfs: PdfPreFabricado[], rotulo: string, arquivo: File) {
     if (!acoesPdf?.anexar) return;
     if (!ehPdf(arquivo)) { setAviso('Só arquivos PDF.'); return; }
-    if (!pdfs.length) { acoesPdf.anexar({ ...alvo, parte: 'principal' }, 'anexar', arquivo); return; }
+    if (!pdfs.length) { acoesPdf.anexar({ ...alvo, parte: 1 }, 'anexar', arquivo); return; }
     setSolto({ alvo, arquivo, rotulo, pdfs });
   }
 
@@ -284,14 +287,15 @@ export default function ListaLotes({ lotes, acoesPdf, sincronizar }: { lotes: Lo
   });
 
   /**
-   * PDF de um item ou do grupo com PDF único: os desenhos do Plannix, o atual de cada parte com PDF (principal e
-   * Console; ícone e revisão, o nome no tooltip e nas Revisões) e o ícone "Anexar o PDF". Com um arquivo sendo
+   * PDF de um item ou do grupo com PDF único: os desenhos do Plannix, o atual de cada PDF (com o número quando há mais
+   * de um; ícone e revisão, o nome no tooltip e nas Revisões) e o ícone "Anexar o PDF". Com um arquivo sendo
    * arrastado, a célula vira área de soltar.
    */
   function celulaPdf(alvo: Omit<AlvoPdf, 'parte'>, pdfs: PdfPreFabricado[], rotulo: string, aceita: boolean, desenhos: string[] = []) {
     const editar = Boolean(acoesPdf?.anexar) && aceita;
     const chave = `${alvo.lote}:${alvo.item}`;
-    const comPdf = PARTES_DO_PDF.map((parte) => ({ ...parte, pdfs: daParte(pdfs, parte.parte) })).filter((parte) => parte.pdfs.length > 0);
+    const comPdf = partesDoItem(pdfs).map((parte) => ({ parte, pdfs: daParte(pdfs, parte) }));
+    const numerar = comPdf.length > 1 || comPdf.some(({ parte }) => parte > 1);
     return (
       <TableCell
         onDragOver={editar ? (event) => {
@@ -313,12 +317,12 @@ export default function ListaLotes({ lotes, acoesPdf, sincronizar }: { lotes: Lo
             </Stack>
           )}
           <Stack spacing={0.5} alignItems="center">
-            {comPdf.map(({ parte, rotulo: nomeParte, pdfs: daParteAtual }) => {
+            {comPdf.map(({ parte, pdfs: daParteAtual }) => {
               const atual = maisRecente(daParteAtual)!;
               return (
                 <Stack key={parte} direction="row" spacing={0.5} alignItems="center" sx={{ whiteSpace: 'nowrap' }}>
-                  {parte === 'console' && <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>{nomeParte}</Typography>}
-                  <Tooltip title={`${parte === 'console' ? 'Console · ' : ''}${atual.nome} · ${dataHora(atual.anexadoEm)} · ${atual.anexadoPor}`}>
+                  {numerar && <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>{rotuloDaParte(parte)}</Typography>}
+                  <Tooltip title={`${numerar ? `${rotuloDaParte(parte)} · ` : ''}${atual.nome} · ${dataHora(atual.anexadoEm)} · ${atual.anexadoPor}`}>
                     <Chip
                       size="small"
                       icon={<PictureAsPdfOutlinedIcon />}
@@ -586,10 +590,10 @@ export default function ListaLotes({ lotes, acoesPdf, sincronizar }: { lotes: Lo
                   </List>
                 </>
               )}
-              {/* Com Console, as revisões de cada parte à parte (cada uma com a sua Rev. 0 e a sua "Atual"). */}
-              {item.pdfs.length ? PARTES_DO_PDF.filter(({ parte }) => daParte(item.pdfs, parte).length > 0).map(({ parte, rotulo }, _, partes) => (
+              {/* Com mais de um PDF, as revisões de cada um à parte (cada um com a sua Rev. 0 e a sua "Atual"). */}
+              {item.pdfs.length ? partesDoItem(item.pdfs).map((parte, _, partes) => (
                 <Fragment key={parte}>
-                {(partes.length > 1 || parte === 'console' || item.desenhos.length > 0) && <Typography variant="body2" sx={{ fontWeight: 700, mt: 1 }}>{rotulo}</Typography>}
+                {(partes.length > 1 || parte > 1 || item.desenhos.length > 0) && <Typography variant="body2" sx={{ fontWeight: 700, mt: 1 }}>{rotuloDaParte(parte)}</Typography>}
                 <List dense disablePadding>
                   {revisoes(daParte(item.pdfs, parte)).map(({ item: pdf, revisao }, index) => (
                     <ListItem

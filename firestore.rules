@@ -821,14 +821,15 @@ service cloud.firestore {
     // Plannix no LOTE de código `plannix`. Área engenharia: 'ver' lê; 'editar' anexa, substitui (troca o arquivo do
     // mesmo documento, sem nova revisão) e exclui. Quem grava assina anexadoPor, com a hora do servidor.
     function validPdfPreFabricado(d) {
-      // parte: só 'console' (o segundo PDF do item, com revisões próprias); sem o campo, é o PDF principal.
+      // parte: o número do PDF do item, de 2 a 99, cada um com revisões próprias (2026-11-30); sem o campo, é o PDF 1;
+      // 'console' é o PDF 2 gravado entre 25 e 30/11/2026 (quando o segundo PDF se chamava Console).
       return d.keys().hasOnly(['schemaVersion', 'obraId', 'lote', 'plannix', 'item', 'parte', 'nome', 'tamanho', 'caminho', 'anexadoPor', 'anexadoEm'])
         && d.schemaVersion == 1
         && d.obraId is string && d.obraId.size() > 0 && d.obraId.size() <= 100
         && d.lote is string && d.lote.size() > 0 && d.lote.size() <= 100
         && d.plannix is int && d.plannix > 0
         && d.item is string && d.item.size() > 0 && d.item.size() <= 300
-        && (!d.keys().hasAny(['parte']) || d.parte == 'console')
+        && (!d.keys().hasAny(['parte']) || d.parte == 'console' || (d.parte is int && d.parte >= 2 && d.parte <= 99))
         && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 200
         && d.tamanho is int && d.tamanho > 0 && d.tamanho <= 25 * 1024 * 1024
         && d.caminho is string && d.caminho.size() <= 400

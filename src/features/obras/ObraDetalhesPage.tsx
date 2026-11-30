@@ -247,14 +247,14 @@ export default function ObraDetalhesPage() {
         // `item`: o id do item ou, no grupo com PDF único (Vigotes e Guarda Roda), a chave do grupo.
         const chave = ehPdfDeGrupo(item) ? item : doLote?.itens.find((i) => i.id === item)?.chave;
         if (!doLote || !chave) return;
-        // Substituir troca o PDF mais novo da mesma parte (principal ou Console) e mantém a outra.
+        // Substituir troca o PDF mais novo do mesmo número (PDF 1, PDF 2…) e mantém os outros.
         const atual = maisRecente(pdfs.filter((pdf) => pdf.lote === lote && pdf.item === chave && parteDoPdf(pdf) === parte));
         const gravadoAtual = atual ? gravados(atual.id) : undefined;
         if (modo === 'substituir' && gravadoAtual) {
           void comPdf(() => substituirPdfPreFabricado(obra.id, gravadoAtual, arquivo, autor), `PDF substituído por ${arquivo.name}.`);
           return;
         }
-        void comPdf(() => anexarPdfPreFabricado({ obraId: obra.id, lote, plannix: doLote.plannix, item: chave, ...(parte === 'console' ? { parte } : {}) }, arquivo, autor),
+        void comPdf(() => anexarPdfPreFabricado({ obraId: obra.id, lote, plannix: doLote.plannix, item: chave, ...(parte >= 2 ? { parte } : {}) }, arquivo, autor),
           modo === 'revisao' ? `${arquivo.name} anexado como nova revisão.` : `${arquivo.name} anexado.`);
       },
       excluir: (pdf) => {

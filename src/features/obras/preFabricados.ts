@@ -5,9 +5,10 @@
 
 /**
  * `caminho`: o arquivo no Storage (PDFs gravados); `url`: o endereço já pronto (PDFs do /testes/mki, em memória);
- * `parte`: 'console' no segundo PDF do item (o do console), sem o campo no PDF principal.
+ * `parte`: o número do PDF do item a partir do 2 (sem o campo, o PDF 1); 'console' é o PDF 2 gravado entre 25 e
+ * 30/11/2026, quando o segundo PDF se chamava Console.
  */
-export type PdfPreFabricado = { id: string; nome: string; tamanho: number; anexadoEm: Date; anexadoPor: string; url: string | null; caminho?: string; parte?: 'console' };
+export type PdfPreFabricado = { id: string; nome: string; tamanho: number; anexadoEm: Date; anexadoPor: string; url: string | null; caminho?: string; parte?: 'console' | number };
 /** Uma peça (código de controle do Plannix) e a etapa de produção em que está. */
 export type PecaPreFabricado = { codigo: string; etapa: string; data: string | null };
 export type PreFabricado = {
@@ -78,30 +79,39 @@ export const maisRecente = (pdfs: PdfPreFabricado[]) =>
   pdfs.reduce<PdfPreFabricado | null>((atual, item) => (!atual || item.anexadoEm > atual.anexadoEm ? item : atual), null);
 
 /**
- * Partes do PDF de um item (pedido do responsável, 2026-11-25): o PDF principal e o do console, cada um com as suas
- * revisões; Substituir e Revisão valem para uma parte e mantêm a outra.
+ * PDFs de um item (pedido do responsável, 2026-11-30: quantos precisar; antes, o principal e o Console): cada um com o
+ * seu número (PDF 1, PDF 2…) e as suas revisões; Revisão e Substituição valem para um e mantêm os outros.
  */
-export type ParteDoPdf = 'principal' | 'console';
-export const PARTES_DO_PDF: { parte: ParteDoPdf; rotulo: string }[] = [{ parte: 'principal', rotulo: 'PDF' }, { parte: 'console', rotulo: 'Console' }];
-export const parteDoPdf = (pdf: { parte?: string }): ParteDoPdf => (pdf.parte === 'console' ? 'console' : 'principal');
-export const daParte = <T extends { parte?: string }>(pdfs: T[], parte: ParteDoPdf) => pdfs.filter((pdf) => parteDoPdf(pdf) === parte);
+export type ParteDoPdf = number;
+/** Até quantos PDFs por item (as Rules aceitam `parte` de 2 a 99). */
+export const LIMITE_PARTES = 99;
+export const parteDoPdf = (pdf: { parte?: unknown }): ParteDoPdf => {
+  if (pdf.parte === 'console') return 2;
+  return typeof pdf.parte === 'number' && Number.isInteger(pdf.parte) && pdf.parte >= 2 && pdf.parte <= LIMITE_PARTES ? pdf.parte : 1;
+};
+export const daParte = <T extends { parte?: unknown }>(pdfs: T[], parte: ParteDoPdf) => pdfs.filter((pdf) => parteDoPdf(pdf) === parte);
+/** Os números dos PDFs que o item tem, em ordem. */
+export const partesDoItem = (pdfs: { parte?: unknown }[]) => [...new Set(pdfs.map(parteDoPdf))].sort((a, b) => a - b);
+/** O número do próximo PDF Novo: um a mais que o maior (um PDF excluído não tem o número reaproveitado). */
+export const proximaParte = (pdfs: { parte?: unknown }[]) => (pdfs.length ? Math.max(...pdfs.map(parteDoPdf)) + 1 : 1);
+export const rotuloDaParte = (parte: ParteDoPdf) => `PDF ${parte}`;
 
 export type ModoPdf = 'anexar' | 'substituir' | 'revisao';
 /**
- * O que fazer com um PDF solto (arrastado) sobre um item: sem PDF, anexa direto; com PDF, Revisão e Substituição de
- * cada parte que já tem PDF (com o nome da parte quando há as duas) e "Console" enquanto o console não tem.
+ * O que fazer com um PDF escolhido ou solto sobre um item: sem PDF, anexa direto (PDF 1); com PDF, Novo (o próximo
+ * número) e a Revisão e a Substituição de cada PDF que o item tem (com o número quando há mais de um).
  */
-export function opcoesAoSoltar(pdfs: { parte?: string }[]): { modo: ModoPdf; parte: ParteDoPdf; rotulo: string }[] {
-  if (!pdfs.length) return [{ modo: 'anexar', parte: 'principal', rotulo: 'Anexar' }];
-  const comPdf = PARTES_DO_PDF.filter(({ parte }) => daParte(pdfs, parte).length > 0);
-  const sufixo = (rotulo: string) => (comPdf.length > 1 ? ` do ${rotulo}` : '');
+export function opcoesAoSoltar(pdfs: { parte?: unknown }[]): { modo: ModoPdf; parte: ParteDoPdf; rotulo: string }[] {
+  if (!pdfs.length) return [{ modo: 'anexar', parte: 1, rotulo: 'Anexar' }];
+  const partes = partesDoItem(pdfs);
+  const sufixo = (parte: ParteDoPdf) => (partes.length > 1 ? ` do ${rotuloDaParte(parte)}` : '');
+  const proxima = proximaParte(pdfs);
   return [
-    ...comPdf.flatMap(({ parte, rotulo }) => [
-      { modo: 'revisao' as const, parte, rotulo: `Revisão${sufixo(rotulo)}` },
-      { modo: 'substituir' as const, parte, rotulo: `Substituição${sufixo(rotulo)}` },
+    ...(proxima <= LIMITE_PARTES ? [{ modo: 'anexar' as const, parte: proxima, rotulo: 'Novo' }] : []),
+    ...partes.flatMap((parte) => [
+      { modo: 'revisao' as const, parte, rotulo: `Revisão${sufixo(parte)}` },
+      { modo: 'substituir' as const, parte, rotulo: `Substituição${sufixo(parte)}` },
     ]),
-    ...PARTES_DO_PDF.filter(({ parte }) => !daParte(pdfs, parte).length)
-      .map(({ parte }) => ({ modo: 'anexar' as const, parte, rotulo: parte === 'console' ? 'Console' : 'PDF principal' })),
   ];
 }
 

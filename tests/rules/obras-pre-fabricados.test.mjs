@@ -92,11 +92,15 @@ test('[firestore] pré-fabricados: editar anexa assinado por si, na hora do serv
   await assertFails(setDoc(doc(col('editar'), 'p4'), pdfDoc('editar', { extra: true })));
 });
 
-test('[firestore] pré-fabricados: o PDF do Console é o mesmo esquema com parte "console"; outra parte não', async () => {
+test('[firestore] pré-fabricados: PDF 2, 3… do item é o mesmo esquema com parte de 2 a 99 ("console" antigo é o 2); outra parte não', async () => {
   const col = collection(dbAs('editar'), 'obras-pre-fabricados-pdfs');
   await assertSucceeds(setDoc(doc(col, 'c1'), pdfDoc('editar', { parte: 'console', nome: 'P01Console.pdf' })));
-  await assertFails(setDoc(doc(col, 'c2'), pdfDoc('editar', { parte: 'principal' })));
-  await assertFails(setDoc(doc(col, 'c2'), pdfDoc('editar', { parte: '' })));
+  await assertSucceeds(setDoc(doc(col, 'n2'), pdfDoc('editar', { parte: 2 })));
+  await assertSucceeds(setDoc(doc(col, 'n99'), pdfDoc('editar', { parte: 99 })));
+  for (const parte of ['principal', '', '3', 1, 0, 100, 2.5]) {
+    await assertFails(setDoc(doc(col, 'c2'), pdfDoc('editar', { parte })));
+  }
+  await assertFails(updateDoc(doc(col, 'n2'), { parte: 3 }));
   const novo = { nome: 'P01Console-rev1.pdf', tamanho: 4096, caminho: 'obras/pre-fabricados/o1/3-console.pdf', anexadoPor: pessoa('editar'), anexadoEm: serverTimestamp() };
   await assertSucceeds(updateDoc(doc(col, 'c1'), novo));
   await assertFails(updateDoc(doc(col, 'c1'), { ...novo, parte: deleteField() }));

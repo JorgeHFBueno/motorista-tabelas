@@ -17,7 +17,7 @@ import {
 } from '../src/features/obras/obrasDomain';
 import { createObraRelatorioPdf, nomeArquivoRelatorioObra } from '../src/features/obras/obraRelatorioPdf';
 import { LOCAIS_SUGERIDOS } from '../src/features/obras/locaisSugeridos';
-import { agruparPorTipo, comPdf, comPdfsGravados, daParte, ehPdfDeGrupo, etapaPlannix, opcoesAoSoltar, parteDoPdf, pdfsDosGrupos, preFabricadosDoPlannix, resumoEtapas, revisoes, semProjeto, totalPdfs, type PdfGravado, type PreFabricado } from '../src/features/obras/preFabricados';
+import { agruparPorTipo, comPdf, comPdfsGravados, daParte, ehPdfDeGrupo, etapaPlannix, opcoesAoSoltar, parteDoPdf, partesDoItem, proximaParte, pdfsDosGrupos, preFabricadosDoPlannix, resumoEtapas, revisoes, semProjeto, totalPdfs, type PdfGravado, type PreFabricado } from '../src/features/obras/preFabricados';
 import { coordenadaDoLote, lotesDaObra, obraFromV2 } from '../src/utils/cadastrosV2';
 import { idDaSincronizacao, minutosSemNoticia, podeCancelar, podeDestravar, podePedir, sincronizacaoDoDocumento } from '../src/features/obras/sincronizacaoPlannix';
 import { avisoDasPecas as avisoDasPecasDaObra, gruposDaCategoria as gruposDaBiblioteca, itensCalculados, listaDeMateriais, obrasDoModelo, tirarItemDosModelos, tirarModelo, type Pacote as PacoteMkii, type ServicoDaObra, type ServicoModelo } from '../src/features/testes/mkii/composicoes';
@@ -217,18 +217,24 @@ test('pré-fabricados: VIGOTA e GUARDA RODA viram um grupo só, "Vigotes e Guard
   assert.deepEqual(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.map((p) => p.id)])), { 'GRUPO|VIGOTES E GUARDA RODA': ['a'] });
 });
 
-test('pré-fabricados: PDF principal e Console; ao soltar um PDF, as opções conforme o que o item já tem', () => {
+test('pré-fabricados: quantos PDFs o item precisar; ao soltar um PDF, Novo e a Revisão e a Substituição de cada um', () => {
   const principal = pdfItem('a', '2026-11-25T08:00:00-03:00');
   const console1 = { ...pdfItem('c', '2026-11-25T09:00:00-03:00'), parte: 'console' as const };
-  assert.deepEqual([parteDoPdf(principal), parteDoPdf(console1)], ['principal', 'console']);
-  assert.deepEqual(daParte([principal, console1], 'console').map((p) => p.id), ['c']);
-  const rotulos = (pdfs: { parte?: string }[]) => opcoesAoSoltar(pdfs).map((o) => `${o.modo}:${o.parte}:${o.rotulo}`);
-  assert.deepEqual(rotulos([]), ['anexar:principal:Anexar']);
-  assert.deepEqual(rotulos([principal]), ['revisao:principal:Revisão', 'substituir:principal:Substituição', 'anexar:console:Console']);
+  const quarto = { ...pdfItem('q', '2026-11-30T09:00:00-03:00'), parte: 4 };
+  assert.deepEqual([parteDoPdf(principal), parteDoPdf(console1), parteDoPdf(quarto), parteDoPdf({ parte: 100 }), parteDoPdf({ parte: '3' })], [1, 2, 4, 1, 1]);
+  assert.deepEqual(daParte([principal, console1, quarto], 2).map((p) => p.id), ['c']);
+  assert.deepEqual(partesDoItem([quarto, principal, console1]), [1, 2, 4]);
+  assert.equal(proximaParte([]), 1);
+  assert.equal(proximaParte([principal, quarto]), 5);
+  const rotulos = (pdfs: { parte?: unknown }[]) => opcoesAoSoltar(pdfs).map((o) => `${o.modo}:${o.parte}:${o.rotulo}`);
+  assert.deepEqual(rotulos([]), ['anexar:1:Anexar']);
+  assert.deepEqual(rotulos([principal]), ['anexar:2:Novo', 'revisao:1:Revisão', 'substituir:1:Substituição']);
   assert.deepEqual(rotulos([principal, console1]), [
-    'revisao:principal:Revisão do PDF', 'substituir:principal:Substituição do PDF',
-    'revisao:console:Revisão do Console', 'substituir:console:Substituição do Console',
+    'anexar:3:Novo',
+    'revisao:1:Revisão do PDF 1', 'substituir:1:Substituição do PDF 1',
+    'revisao:2:Revisão do PDF 2', 'substituir:2:Substituição do PDF 2',
   ]);
+  assert.ok(!rotulos([{ parte: 99 }]).some((r) => r.startsWith('anexar')));
 });
 
 test('pré-fabricados: resumo das etapas na ordem da produção, sem acento e etapa desconhecida no fim', () => {
