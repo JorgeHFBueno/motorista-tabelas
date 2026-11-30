@@ -51,8 +51,12 @@ export type MenuPrincipalItem = {
   crt?: true;
   // Só aparece no celular ou tablet (tela de toque); a rota continua aberta pelo endereço.
   soCelular?: true;
+  // Fica fora dos cards da Home (tem botão próprio no cabeçalho), mas continua no menu lateral.
+  foraDaHome?: true;
 };
 
+// Ordem padrão (2026-11-30), em duas colunas na Home: Friday | ERP, Comercial | Portal do cliente, Engenharia | Cadastros,
+// Logística | Mecânica, DEV. Cada pessoa pode arrastar e reordenar; a ordem fica no navegador (ordemMenu.ts).
 export const menuPrincipal: MenuPrincipalItem[] = [
   {
     // Saída e Chegada (2026-11-18, credencial motorista) e Checklist (2026-11-19, credencial mecanico) no WEB; o adm2 entra.
@@ -74,6 +78,8 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     accent: '#174F76',
     to: '/the-manuscript/mapa',
     acesso: ['manuscript'],
+    // 2026-11-30: na Home virou o botão do cabeçalho; no menu lateral continua.
+    foraDaHome: true,
   },
   {
     label: 'Friday',
@@ -84,44 +90,13 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     acesso: ['friday'],
   },
   {
-    label: 'Cadastros',
-    icon: <AssignmentIndIcon fontSize="large" />,
-    color: '#EAF2F8',
-    accent: '#2F6B98',
-    acesso: ['cadastros'],
-    children: [
-      { label: 'Usuários', to: '/cadastros/editar/usuarios', icon: <PeopleAltOutlinedIcon />, descricao: 'Contas do sistema, credenciais e o QR/PIN do Kiosk' },
-      { label: 'Novo usuário', to: '/cadastros/usuarios/novo', icon: <PersonAddAltOutlinedIcon />, descricao: 'Cadastrar um funcionário com login', acesso: { editar: ['cadastros'] } },
-      { label: 'APIs', to: '/cadastros/apis', icon: <KeyOutlinedIcon />, descricao: 'Chaves das APIs de cada área para robôs, planilhas e o Claude', acesso: { credencial: ['adm2'] } },
-      { label: 'Uso do sistema', to: '/cadastros/uso', icon: <QueryStatsOutlinedIcon />, descricao: 'Quais telas da WEB são abertas, por quem e quando', acesso: { credencial: ['adm2'] } },
-      // Meu perfil é de qualquer credencial ou área: quem não vê Cadastros vê o grupo só com ele.
-      { label: 'Meu perfil', to: '/perfil', icon: <PersonOutlineRoundedIcon />, descricao: 'Seus dados, login e senha', acesso: 'qualquer' },
-    ],
-  },
-  {
-    label: 'Mecânica',
-    icon: <DirectionsCarFilledIcon fontSize="large" />,
-    color: '#EEF5F1',
-    accent: '#2E9D6F',
-    acesso: ['mecanica'],
-    // Ordem em grade de duas colunas: Veículos | Registros, Checklists | Revisões (2026-11-22).
-    children: [
-      { label: 'Veículos', to: '/mecanica/veiculos', icon: <LocalShippingOutlinedIcon />, descricao: 'Frota, manutenções e custos de cada veículo' },
-      { label: 'Registros', to: '/mecanica/registros', icon: <ListAltIcon />, descricao: 'Saídas e chegadas registradas no app' },
-      { label: 'Checklists', to: '/mecanica/checklists', icon: <FactCheckOutlinedIcon />, descricao: 'Checklists de veículos e máquinas' },
-      { label: 'Revisões', to: '/mecanica/revisoes', icon: <BuildOutlinedIcon />, descricao: 'Idas ao mecânico: o que foi trocado, consertado ou revisado' },
-    ],
-  },
-  {
-    label: 'Engenharia',
-    icon: <EngineeringIcon fontSize="large" />,
-    color: '#F2F0FA',
-    accent: '#6B5CA5',
-    acesso: ['engenharia'],
-    children: [
-      { label: 'Cronograma', to: '/engenharia/cronograma', icon: <CalendarMonthIcon />, descricao: 'Andamento das obras, mestres e prazos contratuais' },
-      { label: 'Obras', to: '/engenharia/obras', icon: <ConstructionIcon />, descricao: 'Lista das obras e o detalhe de cada uma' },
-    ],
+    // ERP próprio (2026-11-24): área ERP (o adm2 sempre); ícone: o círculo e o L da marca ERP Ledur (2026-11-27). The Manuscript, 01_ROTAS_E_NAVEGACAO.md#erp.
+    label: 'ERP',
+    icon: <IconeErp fontSize="large" />,
+    color: '#EEF2F6',
+    accent: '#12293B',
+    to: '/erp',
+    acesso: ['erp'],
   },
   {
     // CRM da WEB (2026-11-23; The Manuscript, 17_COMERCIAL.md): veio da pasta CRM LEDUR do Friday.
@@ -134,20 +109,6 @@ export const menuPrincipal: MenuPrincipalItem[] = [
       { label: 'Painel', to: '/comercial', icon: <InsightsOutlinedIcon />, descricao: 'Funil, conversão, ganhos e perdas por origem e responsável' },
       { label: 'Negócios', to: '/comercial/negocios', icon: <ViewKanbanOutlinedIcon />, descricao: 'Funil de vendas privado e público, com proposta, arquivos e histórico' },
       { label: 'Contatos', to: '/comercial/contatos', icon: <ContactsOutlinedIcon />, descricao: 'Clientes, leads, parceiros e fornecedores' },
-    ],
-  },
-  {
-    label: 'Logística',
-    icon: <LocalShippingOutlinedIcon fontSize="large" />,
-    color: '#EEF3FA',
-    accent: '#3A6EA5',
-    acesso: ['logistica'],
-    // Ordem em grade de duas colunas: KPI | Comb. Registros, Comb. Bombas | Cronograma.
-    children: [
-      { label: 'KPI', to: '/logistica/kpi', icon: <InsightsOutlinedIcon />, descricao: 'Indicadores da frota desde 01/01/2025' },
-      { label: 'Comb. Registros', to: '/logistica/combustivel/registros', icon: <ReceiptLongOutlinedIcon />, descricao: 'Histórico e lançamento de abastecimentos' },
-      { label: 'Comb. Bombas', to: '/logistica/combustivel/bombas', icon: <OilBarrelOutlinedIcon />, descricao: 'Estoque, montante e entradas de diesel' },
-      { label: 'Cronograma', to: '/logistica/cronograma', icon: <CalendarMonthIcon />, descricao: 'Quem sai, para qual obra, com qual veículo e por quê' },
     ],
   },
   {
@@ -165,13 +126,58 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     ],
   },
   {
-    // ERP próprio (2026-11-24): área ERP (o adm2 sempre); ícone: o círculo e o L da marca ERP Ledur (2026-11-27). The Manuscript, 01_ROTAS_E_NAVEGACAO.md#erp.
-    label: 'ERP',
-    icon: <IconeErp fontSize="large" />,
-    color: '#EEF2F6',
-    accent: '#12293B',
-    to: '/erp',
-    acesso: ['erp'],
+    label: 'Engenharia',
+    icon: <EngineeringIcon fontSize="large" />,
+    color: '#F2F0FA',
+    accent: '#6B5CA5',
+    acesso: ['engenharia'],
+    children: [
+      { label: 'Cronograma', to: '/engenharia/cronograma', icon: <CalendarMonthIcon />, descricao: 'Andamento das obras, mestres e prazos contratuais' },
+      { label: 'Obras', to: '/engenharia/obras', icon: <ConstructionIcon />, descricao: 'Lista das obras e o detalhe de cada uma' },
+    ],
+  },
+  {
+    label: 'Cadastros',
+    icon: <AssignmentIndIcon fontSize="large" />,
+    color: '#EAF2F8',
+    accent: '#2F6B98',
+    acesso: ['cadastros'],
+    children: [
+      { label: 'Usuários', to: '/cadastros/editar/usuarios', icon: <PeopleAltOutlinedIcon />, descricao: 'Contas do sistema, credenciais e o QR/PIN do Kiosk' },
+      { label: 'Novo usuário', to: '/cadastros/usuarios/novo', icon: <PersonAddAltOutlinedIcon />, descricao: 'Cadastrar um funcionário com login', acesso: { editar: ['cadastros'] } },
+      { label: 'APIs', to: '/cadastros/apis', icon: <KeyOutlinedIcon />, descricao: 'Chaves das APIs de cada área para robôs, planilhas e o Claude', acesso: { credencial: ['adm2'] } },
+      { label: 'Uso do sistema', to: '/cadastros/uso', icon: <QueryStatsOutlinedIcon />, descricao: 'Quais telas da WEB são abertas, por quem e quando', acesso: { credencial: ['adm2'] } },
+      // Meu perfil é de qualquer credencial ou área: quem não vê Cadastros vê o grupo só com ele.
+      { label: 'Meu perfil', to: '/perfil', icon: <PersonOutlineRoundedIcon />, descricao: 'Seus dados, login e senha', acesso: 'qualquer' },
+    ],
+  },
+  {
+    label: 'Logística',
+    icon: <LocalShippingOutlinedIcon fontSize="large" />,
+    color: '#EEF3FA',
+    accent: '#3A6EA5',
+    acesso: ['logistica'],
+    // Ordem em grade de duas colunas: KPI | Comb. Registros, Comb. Bombas | Cronograma.
+    children: [
+      { label: 'KPI', to: '/logistica/kpi', icon: <InsightsOutlinedIcon />, descricao: 'Indicadores da frota desde 01/01/2025' },
+      { label: 'Comb. Registros', to: '/logistica/combustivel/registros', icon: <ReceiptLongOutlinedIcon />, descricao: 'Histórico e lançamento de abastecimentos' },
+      { label: 'Comb. Bombas', to: '/logistica/combustivel/bombas', icon: <OilBarrelOutlinedIcon />, descricao: 'Estoque, montante e entradas de diesel' },
+      { label: 'Cronograma', to: '/logistica/cronograma', icon: <CalendarMonthIcon />, descricao: 'Quem sai, para qual obra, com qual veículo e por quê' },
+    ],
+  },
+  {
+    label: 'Mecânica',
+    icon: <DirectionsCarFilledIcon fontSize="large" />,
+    color: '#EEF5F1',
+    accent: '#2E9D6F',
+    acesso: ['mecanica'],
+    // Ordem em grade de duas colunas: Veículos | Registros, Checklists | Revisões (2026-11-22).
+    children: [
+      { label: 'Veículos', to: '/mecanica/veiculos', icon: <LocalShippingOutlinedIcon />, descricao: 'Frota, manutenções e custos de cada veículo' },
+      { label: 'Registros', to: '/mecanica/registros', icon: <ListAltIcon />, descricao: 'Saídas e chegadas registradas no app' },
+      { label: 'Checklists', to: '/mecanica/checklists', icon: <FactCheckOutlinedIcon />, descricao: 'Checklists de veículos e máquinas' },
+      { label: 'Revisões', to: '/mecanica/revisoes', icon: <BuildOutlinedIcon />, descricao: 'Idas ao mecânico: o que foi trocado, consertado ou revisado' },
+    ],
   },
   {
     label: 'DEV',

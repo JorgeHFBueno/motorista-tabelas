@@ -5,13 +5,19 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
 import { filtrarMenuPrincipal } from './menuPrincipal';
+import { useOrdemMenu } from './ordemMenu';
 
 // Menu lateral das páginas internas, aberto pelo botão de menu do cabeçalho.
 export default function MenuLateral({ open, onClose }: { open: boolean; onClose: () => void }) {
   const location = useLocation();
   const { profile } = useAuthorizationProfile();
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
-  const actions = filtrarMenuPrincipal(profile);
+  // Same order as the Home cards; dragging an area here reorders both (saved in this browser).
+  const { ordenar, mover } = useOrdemMenu();
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [alvo, setAlvo] = useState<string | null>(null);
+  const actions = ordenar(filtrarMenuPrincipal(profile));
+  const soltar = () => { if (arrastando && alvo) mover(arrastando, alvo); setArrastando(null); setAlvo(null); };
 
   const isActiveRoute = (to: string) => location.pathname === to || location.pathname.startsWith(`${to}/`);
 
@@ -46,9 +52,15 @@ export default function MenuLateral({ open, onClose }: { open: boolean; onClose:
               };
 
               return (
-                <Box key={action.label}>
+                <Box
+                  key={action.label}
+                  onDragOver={(e) => { if (arrastando && arrastando !== action.label) { e.preventDefault(); setAlvo(action.label); } }}
+                  onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAlvo((a) => (a === action.label ? null : a)); }}
+                  onDrop={(e) => { e.preventDefault(); soltar(); }}
+                  sx={{ borderRadius: '8px', opacity: arrastando === action.label ? 0.4 : 1, outline: alvo === action.label ? '2px dashed rgb(255 255 255 / 0.6)' : 'none' }}
+                >
                   {/* A group with the active page stays white; only the page itself gets the technical blue. */}
-                  <ListItemButton selected={!hasChildren && isActiveRoute(destino)} aria-current={!hasChildren && isActiveRoute(destino) ? 'page' : undefined} aria-expanded={hasChildren ? expanded : undefined} onClick={selecionar} {...(hasChildren ? {} : { href: destino })} aria-label={action.crt ? action.label : undefined} sx={{ minHeight: 44, px: 2, gap: 1.5, ...(childIsActive && { color: '#fff !important' }) }}>
+                  <ListItemButton draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', action.label); setArrastando(action.label); }} onDragEnd={() => { setArrastando(null); setAlvo(null); }} selected={!hasChildren && isActiveRoute(destino)} aria-current={!hasChildren && isActiveRoute(destino) ? 'page' : undefined} aria-expanded={hasChildren ? expanded : undefined} onClick={selecionar} {...(hasChildren ? {} : { href: destino })} aria-label={action.crt ? action.label : undefined} sx={{ minHeight: 44, px: 2, gap: 1.5, ...(childIsActive && { color: '#fff !important' }) }}>
                     <ListItemIcon sx={{ minWidth: 0, color: 'inherit', '& svg': { fontSize: 20 } }}>{action.icon}</ListItemIcon>
                     {!action.crt && <ListItemText primary={action.label} />}
                     {hasChildren && <ExpandMoreIcon fontSize="small" sx={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s ease' }} />}

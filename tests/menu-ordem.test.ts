@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { menuPrincipal } from '../src/components/menuPrincipal';
+import { mesclarOrdem, moverNaOrdem } from '../src/components/ordemMenu';
+
+const source = (path: string) => readFileSync(path, 'utf8');
+
+test('ordem padrão das áreas (2026-11-30): Friday | ERP, Comercial | Portal, Engenharia | Cadastros, Logística | Mecânica, DEV', () => {
+  // Motorista (só no celular) e The Manuscript (fora da Home) vêm antes e não entram nas colunas da Home.
+  assert.deepEqual(menuPrincipal.map((i) => i.label), ['Motorista', 'The Manuscript', 'Friday', 'ERP', 'Comercial', 'Portal do cliente', 'Engenharia', 'Cadastros', 'Logística', 'Mecânica', 'DEV']);
+  assert.deepEqual(menuPrincipal.filter((i) => i.foraDaHome).map((i) => i.label), ['The Manuscript']);
+});
+
+test('The Manuscript: botão no cabeçalho para quem vê a área; fora dos cards da Home; continua no menu lateral', () => {
+  const header = source('src/components/Header.tsx');
+  assert.match(header, /veArea\(authorizationProfile, 'manuscript'\) && \(\s*<Tooltip title="The Manuscript">\s*<IconButton aria-label="The Manuscript" component=\{Link\} to="\/the-manuscript\/mapa"/);
+  assert.match(source('src/pages/HomeDashboard.tsx'), /filtrarMenuPrincipal\(profile\)\.filter\(\(item\) => !item\.foraDaHome\)/);
+  assert.doesNotMatch(source('src/components/MenuLateral.tsx'), /foraDaHome/);
+});
+
+test('arrastar uma área para o lugar de outra move só ela; as do meio andam uma casa', () => {
+  const ordem = ['A', 'B', 'C', 'D'];
+  assert.deepEqual(moverNaOrdem(ordem, 'A', 'C'), ['B', 'C', 'A', 'D']);
+  assert.deepEqual(moverNaOrdem(ordem, 'D', 'B'), ['A', 'D', 'B', 'C']);
+  assert.equal(moverNaOrdem(ordem, 'A', 'A'), ordem);
+  assert.equal(moverNaOrdem(ordem, 'X', 'A'), ordem);
+});
+
+test('a ordem salva no navegador ignora nomes desconhecidos e repetidos; área nova entra na posição padrão', () => {
+  const padrao = ['A', 'B', 'C', 'D'];
+  assert.deepEqual(mesclarOrdem(padrao, null), padrao);
+  assert.deepEqual(mesclarOrdem(padrao, 'lixo'), padrao);
+  assert.deepEqual(mesclarOrdem(padrao, ['D', 'C', 'B', 'A']), ['D', 'C', 'B', 'A']);
+  assert.deepEqual(mesclarOrdem(padrao, ['D', 'Velha', 'D', 3, 'A', 'B']), ['D', 'A', 'C', 'B']);
+});
+
+test('Home e menu lateral usam a mesma ordem e o mesmo arrastar', () => {
+  for (const arquivo of ['src/pages/HomeDashboard.tsx', 'src/components/MenuLateral.tsx']) {
+    const codigo = source(arquivo);
+    assert.match(codigo, /useOrdemMenu\(\)/, arquivo);
+    assert.match(codigo, /ordenar\(filtrarMenuPrincipal\(profile\)/, arquivo);
+    assert.match(codigo, /draggable/, arquivo);
+    assert.match(codigo, /onDrop=/, arquivo);
+  }
+  assert.match(source('src/components/ordemMenu.ts'), /localStorage\.setItem\(CHAVE/);
+});

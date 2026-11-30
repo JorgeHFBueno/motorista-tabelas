@@ -4,6 +4,7 @@ import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
+import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
 import { Link, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useState } from 'react';
 import MenuLateral from './MenuLateral';
@@ -99,6 +100,14 @@ export default function Header() {
               {veArea(authorizationProfile, 'tools') && <BotaoFerramentas botaoSx={botaoClaroSx} />}
               {/* The system's notices, from every area (avisos/{uid}/itens). */}
               <BotaoAvisos botaoSx={botaoClaroSx} />
+              {/* The Manuscript (2026-11-30): a header button instead of a Home card; the side menu keeps it. */}
+              {!appMotorista && veArea(authorizationProfile, 'manuscript') && (
+                <Tooltip title="The Manuscript">
+                  <IconButton aria-label="The Manuscript" component={Link} to="/the-manuscript/mapa" sx={{ ...botaoClaroSx, width: 40, height: 40 }}>
+                    <MenuBookRoundedIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
               <Button
                 aria-label="Menu do usuário"
                 onClick={(e) => setMenuUsuario(e.currentTarget)}

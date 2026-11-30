@@ -4,17 +4,24 @@ import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import { useState } from 'react';
 import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
 import { filtrarMenuPrincipal } from '../components/menuPrincipal';
+import { useOrdemMenu } from '../components/ordemMenu';
 
 export default function HomeDashboard() {
   const { loading: authorizationLoading, profile } = useAuthorizationProfile();
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const duasColunas = useMediaQuery(useTheme().breakpoints.up('sm'));
+  // Drag a card onto another to reorder (saved in this browser; the side menu follows the same order).
+  const { ordenar, mover } = useOrdemMenu();
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [alvo, setAlvo] = useState<string | null>(null);
 
   if (authorizationLoading || !profile) {
     return null;
   }
 
-  const resolvedActions = filtrarMenuPrincipal(profile);
+  // The Manuscript is the header button here (foraDaHome).
+  const resolvedActions = ordenar(filtrarMenuPrincipal(profile).filter((item) => !item.foraDaHome));
+  const soltar = () => { if (arrastando && alvo) mover(arrastando, alvo); setArrastando(null); setAlvo(null); };
   // Duas colunas de verdade (alternando, na ordem do menu): abrir um grupo de um lado não empurra o outro.
   const colunas = duasColunas
     ? [resolvedActions.filter((_item, index) => index % 2 === 0), resolvedActions.filter((_item, index) => index % 2 === 1)]
@@ -45,8 +52,25 @@ export default function HomeDashboard() {
           {colunas.map((coluna, colunaIndex) => (
             <Stack key={colunaIndex} spacing={3}>
               {coluna.map((action) => (
-                <Card key={action.label} elevation={1}>
+                <Card
+                  key={action.label}
+                  elevation={1}
+                  onDragOver={(e) => { if (arrastando && arrastando !== action.label) { e.preventDefault(); setAlvo(action.label); } }}
+                  onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAlvo((a) => (a === action.label ? null : a)); }}
+                  onDrop={(e) => { e.preventDefault(); soltar(); }}
+                  sx={{ opacity: arrastando === action.label ? 0.4 : 1, outline: alvo === action.label ? `2px dashed ${action.accent}` : 'none', outlineOffset: 3, transition: 'opacity 0.15s ease' }}
+                >
                   <CardActionArea
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', action.label);
+                      // The whole card as the drag image, not the link's address.
+                      const card = e.currentTarget.parentElement;
+                      if (card) { const r = card.getBoundingClientRect(); e.dataTransfer.setDragImage(card, e.clientX - r.left, e.clientY - r.top); }
+                      setArrastando(action.label);
+                    }}
+                    onDragEnd={() => { setArrastando(null); setAlvo(null); }}
                     onClick={action.children
                       ? () => setExpandedGroup((current) => current === action.label ? null : action.label)
                       : undefined}
