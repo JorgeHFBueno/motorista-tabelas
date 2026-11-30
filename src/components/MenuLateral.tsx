@@ -1,6 +1,7 @@
 import { Box, Collapse, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Stack, Tooltip } from '@mui/material';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
@@ -13,7 +14,7 @@ export default function MenuLateral({ open, onClose }: { open: boolean; onClose:
   const { profile } = useAuthorizationProfile();
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   // Same order as the Home cards; dragging an area here reorders both (saved in this browser).
-  const { ordenar, mover } = useOrdemMenu();
+  const { ordenar, mover, restaurar, personalizada } = useOrdemMenu();
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [alvo, setAlvo] = useState<string | null>(null);
   const actions = ordenar(filtrarMenuPrincipal(profile));
@@ -81,6 +82,13 @@ export default function MenuLateral({ open, onClose }: { open: boolean; onClose:
               );
             })}
           </List>
+          {/* Only after someone reorders: back to the default order, here and on the Home. */}
+          {personalizada && (
+            <ListItemButton onClick={restaurar} sx={{ mt: 'auto', mx: 2, mb: 2, minHeight: 40, px: 2, gap: 1.5, borderRadius: '8px', color: 'rgb(255 255 255 / 0.70)', '& .MuiListItemText-primary': { fontSize: 13 }, '&:hover, &:focus-visible': { color: '#fff', bgcolor: 'rgb(255 255 255 / 0.10)' } }}>
+              <ListItemIcon sx={{ minWidth: 0, color: 'inherit', '& svg': { fontSize: 18 } }}><RestartAltRoundedIcon /></ListItemIcon>
+              <ListItemText primary="Restaurar ordem padrão" />
+            </ListItemButton>
+          )}
         </Box>
       </Drawer>
     </>

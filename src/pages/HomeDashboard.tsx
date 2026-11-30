@@ -1,6 +1,7 @@
-import { Box, Card, CardActionArea, CardContent, Collapse, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Button, Card, CardActionArea, CardContent, Collapse, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 import { useState } from 'react';
 import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
 import { filtrarMenuPrincipal } from '../components/menuPrincipal';
@@ -11,7 +12,7 @@ export default function HomeDashboard() {
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const duasColunas = useMediaQuery(useTheme().breakpoints.up('sm'));
   // Drag a card onto another to reorder (saved in this browser; the side menu follows the same order).
-  const { ordenar, mover } = useOrdemMenu();
+  const { ordenar, mover, restaurar, personalizada } = useOrdemMenu();
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [alvo, setAlvo] = useState<string | null>(null);
 
@@ -136,6 +137,14 @@ export default function HomeDashboard() {
             </Stack>
           ))}
         </Box>
+        {/* Only after someone reorders: back to the default order, here and in the side menu. */}
+        {personalizada && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+            <Button size="small" startIcon={<RestartAltRoundedIcon />} onClick={restaurar} sx={{ color: 'text.secondary' }}>
+              Restaurar ordem padrão
+            </Button>
+          </Box>
+        )}
       </Box>
     </Box>
   );

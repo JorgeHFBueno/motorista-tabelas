@@ -40,5 +40,11 @@ export function useOrdemMenu() {
       return nova;
     });
   }, []);
-  return { ordenar, mover };
+  // Back to the default order: the saved one is erased, so a new default (or a new area) applies right away.
+  const restaurar = useCallback(() => {
+    try { localStorage.removeItem(CHAVE); } catch { /* nothing saved to erase */ }
+    setOrdem(PADRAO);
+  }, []);
+  const personalizada = ordem.some((label, i) => label !== PADRAO[i]);
+  return { ordenar, mover, restaurar, personalizada };
 }

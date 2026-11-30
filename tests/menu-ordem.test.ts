@@ -45,3 +45,12 @@ test('Home e menu lateral usam a mesma ordem e o mesmo arrastar', () => {
   }
   assert.match(source('src/components/ordemMenu.ts'), /localStorage\.setItem\(CHAVE/);
 });
+
+test('Restaurar ordem padrão: aparece na Home e no menu lateral só com a ordem mudada e apaga a ordem salva', () => {
+  for (const arquivo of ['src/pages/HomeDashboard.tsx', 'src/components/MenuLateral.tsx']) {
+    assert.match(source(arquivo), /\{personalizada && \([\s\S]*?onClick=\{restaurar\}[\s\S]*?Restaurar ordem padrão/, arquivo);
+  }
+  const ordem = source('src/components/ordemMenu.ts');
+  assert.match(ordem, /localStorage\.removeItem\(CHAVE\)/);
+  assert.match(ordem, /setOrdem\(PADRAO\)/);
+});
