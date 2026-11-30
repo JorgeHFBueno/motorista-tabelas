@@ -50,6 +50,10 @@ test('Home: painel acima das áreas (no celular, embaixo); novidades do build pe
   assert.match(painel, /\{friday && <Prazos uid=\{uid\} \/>\}/);
   assert.match(painel, /import\('\.\.\/friday-gestao-interna\/api'\)/);
   assert.match(painel, /VALIDADE_PRAZOS = 15 \* 60 \* 1000/);
+  // > recolhido, ^ aberto; a escolha fica no navegador e, recolhido, nada é montado (nem lido).
+  assert.match(painel, /\{aberto \? <KeyboardArrowUpRoundedIcon[^}]*\/> : <ChevronRightRoundedIcon/);
+  assert.match(painel, /<Collapse in=\{aberto\} timeout="auto" unmountOnExit>/);
+  assert.match(painel, /localStorage\.setItem\(CHAVE_ABERTO, a \? '0' : '1'\)/);
   assert.match(source('vite.config.ts'), /execFileSync\('git', \['log', '-300', '--no-merges', '--pretty=%cs%x09%s'\]/);
   for (const f of ['firebase-hosting-merge.yml', 'firebase-hosting-pull-request.yml']) {
     assert.match(source(`.github/workflows/${f}`), /actions\/checkout@v4\n[^\n]*\n\s+with:\n\s+fetch-depth: 300/, f);

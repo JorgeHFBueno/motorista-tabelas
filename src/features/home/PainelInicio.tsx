@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, ButtonBase, Card, Chip, Link, Skeleton, Stack, Typography } from '@mui/material';
+import { Box, ButtonBase, Card, Chip, Collapse, Link, Skeleton, Stack, Typography } from '@mui/material';
 import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
+import KeyboardArrowUpRoundedIcon from '@mui/icons-material/KeyboardArrowUpRounded';
 import novidades from 'virtual:novidades';
 import { useAuth } from '../../contexts/AuthContext';
 import { veArea } from '../../services/credenciais';
@@ -17,6 +19,9 @@ import { prazosProximos, type Prazo } from './prazosCore';
 // à direita, "Novidades" (patch notes tirados dos commits no build). The Manuscript, 01_ROTAS_E_NAVEGACAO.md (Home).
 
 const QUANTOS = 4;
+// Aberto (^) ou recolhido (>): a escolha fica neste navegador. Recolhido, nada é lido (nem os prazos do Friday).
+const CHAVE_ABERTO = 'ledur:painel-inicio-aberto';
+const lerAberto = () => { try { return localStorage.getItem(CHAVE_ABERTO) !== '0'; } catch { return true; } };
 // Prazos: lidos de novo no máximo a cada 15 minutos por aba (são várias leituras do Friday).
 const VALIDADE_PRAZOS = 15 * 60 * 1000;
 
@@ -137,18 +142,32 @@ export default function PainelInicio() {
   const uid = currentUser?.uid;
   const friday = entraNoFriday(authorizationProfile);
   const minhas = useMemo(() => novidadesPara(novidades, (area) => veArea(authorizationProfile, area)), [authorizationProfile]);
+  const [aberto, setAberto] = useState(lerAberto);
+  const alternar = () => setAberto((a) => {
+    try { localStorage.setItem(CHAVE_ABERTO, a ? '0' : '1'); } catch { /* só nesta visita */ }
+    return !a;
+  });
   if (!uid) return null;
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 3 }}>
-      <Card elevation={1} sx={{ p: 1.5 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <Avisos uid={uid} />
-          {friday && <Prazos uid={uid} />}
-        </Stack>
-      </Card>
-      <Card elevation={1} sx={{ p: 1.5 }}>
-        <Novidades lista={minhas} />
-      </Card>
+    <Box>
+      <ButtonBase onClick={alternar} aria-expanded={aberto} aria-controls="painel-inicio"
+        sx={{ gap: 0.5, px: 1, py: 0.5, mb: aberto ? 1 : 0, borderRadius: 1, color: 'text.secondary', '&:hover, &:focus-visible': { bgcolor: 'action.hover', color: '#12293B' } }}>
+        {aberto ? <KeyboardArrowUpRoundedIcon fontSize="small" /> : <ChevronRightRoundedIcon fontSize="small" />}
+        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>Avisos, prazos e novidades</Typography>
+      </ButtonBase>
+      <Collapse in={aberto} timeout="auto" unmountOnExit>
+        <Box id="painel-inicio" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 3 }}>
+          <Card elevation={1} sx={{ p: 1.5 }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <Avisos uid={uid} />
+              {friday && <Prazos uid={uid} />}
+            </Stack>
+          </Card>
+          <Card elevation={1} sx={{ p: 1.5 }}>
+            <Novidades lista={minhas} />
+          </Card>
+        </Box>
+      </Collapse>
     </Box>
   );
 }
