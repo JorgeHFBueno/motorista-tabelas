@@ -86,6 +86,8 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/erp/centros-custo/:id', titulo: 'Cadastro de Centro de Custo' },
   { padrao: '/erp/subcentros-custo', titulo: 'Consulta de Sub Centros de Custo' },
   { padrao: '/erp/subcentros-custo/:id', titulo: 'Cadastro de Sub Centro de Custo' },
+  { padrao: '/erp/historicos', titulo: 'Consulta de Históricos' },
+  { padrao: '/erp/historicos/:id', titulo: 'Cadastro de Históricos' },
   { padrao: '/erp/financeiro/relatorios/:relatorio', titulo: 'Relatórios do Financeiro' },
   { padrao: '/erp/financeiro/projecoes', titulo: 'Projeções Fluxo de Caixa' },
   { padrao: '/erp/financeiro/orcamento', titulo: 'Orçamento Financeiro' },

@@ -28,6 +28,7 @@ import { conferirCondicao, CONDICOES_EXEMPLO, FILTRO_CONDICOES, filtrarCondicoes
 import { conferirMeio, filtrarMeios, MEIOS_EXEMPLO } from '../src/features/erp/financeiro/meiosPagamentoExemplo';
 import { BANDEIRAS_EXEMPLO, conferirBandeira, filtrarBandeiras } from '../src/features/erp/financeiro/bandeirasCartaoExemplo';
 import { CENTROS_EXEMPLO, conferirCentro, filtrarCentros, filtrarSubcentros, SUBCENTROS_EXEMPLO } from '../src/features/erp/financeiro/centrosCustoExemplo';
+import { conferirHistorico, filtrarHistoricos, HISTORICOS_EXEMPLO } from '../src/features/erp/financeiro/historicosExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -471,4 +472,16 @@ test('Sub Centros de Custo: every subcentre used by títulos is registered; Situ
   assert.equal(filtrarSubcentros('', '').length, SUBCENTROS_EXEMPLO.length);
   assert.deepEqual(filtrarSubcentros('ponte', 'sim').map((s) => s.id), [1, 4]);
   assert.deepEqual(filtrarSubcentros('caminhao', '').map((s) => s.id), [5], 'without accents');
+});
+
+test('Históricos: every bank entry history is registered; code is exact, description by part; Gravar like the ERP', () => {
+  const nomes = HISTORICOS_EXEMPLO.map((h) => h.descricao);
+  for (const m of MOVIMENTOS_BANCO.filter((x) => x.origem === 'lancamento' || x.origem === 'transferencia')) assert.ok(nomes.includes(m.historico), m.historico);
+  assert.equal(filtrarHistoricos('', '').length, HISTORICOS_EXEMPLO.length);
+  assert.deepEqual(filtrarHistoricos('3', '').map((h) => h.descricao), ['IOF']);
+  assert.deepEqual(filtrarHistoricos('', 'transferencia').map((h) => h.id), [4], 'without accents');
+  assert.deepEqual(filtrarHistoricos('1', 'iof'), []);
+  assert.equal(conferirHistorico(' '), 'Informe a Descrição.');
+  assert.equal(conferirHistorico('X'.repeat(201)), 'A Descrição tem até 200 letras.');
+  assert.equal(conferirHistorico('PAGAMENTO DE FORNECEDOR'), '');
 });
