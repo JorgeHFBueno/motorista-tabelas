@@ -1,9 +1,13 @@
 import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
 import { connectAuthEmulator, getAuth } from 'firebase/auth';
-import { connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
+import {
+  connectFirestoreEmulator, disableNetwork, enableNetwork, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  waitForPendingWrites,
+} from 'firebase/firestore';
 import { connectStorageEmulator, getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
+import { pausarRedeNaAbaEscondida } from './services/redeAbaEscondida';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -21,6 +25,18 @@ export const app = initializeApp(firebaseConfig);
 // 30 minutos cobra só os documentos que mudaram. O enableIndexedDbPersistence de antes só ligava o cache na primeira
 // aba; as outras (e o PWA aberto junto do navegador) liam tudo de novo a cada abertura.
 export const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+// Aba escondida há 5 min sai da rede e volta ao ficar visível: sem isso, as abas escondidas revezam a conexão e
+// reabrem as escutas a noite toda (src/services/redeAbaEscondida.ts).
+if (typeof document !== 'undefined') {
+  pausarRedeNaAbaEscondida({
+    documento: document,
+    esperar: (fn, ms) => window.setTimeout(fn, ms),
+    cancelar: (id) => window.clearTimeout(id),
+    desligar: () => disableNetwork(db),
+    ligar: () => enableNetwork(db),
+    escritasPendentes: () => waitForPendingWrites(db),
+  });
+}
 export const storage = getStorage(app);
 export const functions = getFunctions(app, 'southamerica-east1');
 const useFirebaseEmulators = import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
