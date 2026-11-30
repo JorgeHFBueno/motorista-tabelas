@@ -4,7 +4,8 @@ import { SUBCENTROS_EXEMPLO } from '../financeiro/centrosCustoExemplo';
 // erp/cadastros/pessoas.ts, e "fases_obra", gerais.ts). São telas só do ERP (no Elevor a obra é um subcentro do centro 4 - OBRAS):
 // a ficha da obra liga o subcentro de custo, a sigla e o código no Plannix e o item do quadro GESTÃO DE OBRAS — no ERP do Samuel,
 // do monday; aqui, do Friday, porque o monday foi aposentado e a obra nasce no Friday. As de exemplo são as obras dos títulos de
-// exemplo (os subcentros Obra Centro e Residencial Exemplo) e uma inativa. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// exemplo (os subcentros Obra Centro e Residencial Exemplo) e uma inativa. Decisão do responsável (2026-11-30): com gravação, a obra do
+// ERP é a própria obras-v2 (sem coleção erp-obras). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp e 01_FIRESTORE/COLECOES/obras-v2.md.
 
 export const AVISO_OBRAS = 'Demonstração: as obras são as dos títulos de exemplo, e nada é gravado. No painel, a obra nasce no Friday (GESTÃO DE OBRAS).';
 export const AJUDA_OBRAS = 'Ficha única da obra: liga o subcentro de custo do ERP, a sigla do Plannix e o item do quadro GESTÃO DE OBRAS do Friday.';
