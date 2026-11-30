@@ -105,7 +105,7 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Baixa de Títulos', para: '/erp/baixa' },
         { rotulo: 'Relatórios de Contas a Pagar/Receber', para: '/erp/financeiro/relatorios/contas-pagar-receber' },
         { rotulo: 'Pagamentos e Recebimentos', para: '/erp/financeiro/relatorios/pagamentos-recebimentos' },
-        ...em('Exclusão de Baixas'),
+        { rotulo: 'Exclusão de Baixas', para: '/erp/exclusao-baixas' },
       ] },
       { rotulo: 'Bancos/Caixa', icone: MonetizationOnOutlined, filhos: [
         { rotulo: 'Bancos/Caixa', para: '/erp/bancos' },

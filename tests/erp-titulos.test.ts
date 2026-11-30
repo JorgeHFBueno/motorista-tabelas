@@ -13,7 +13,9 @@ import {
   CONCILIACOES_INICIAIS, CONTAS_CONCILIACAO, EXTRATO_BANCO, lerOfx, montarGrade, situacaoDoDia,
 } from '../src/features/erp/financeiro/conciliacaoExemplo';
 import { NOTAS_EXEMPLO } from '../src/features/erp/notas/notasExemplo';
-import { filtrarRecibos, filtroRecibosPadrao, RECIBOS_EXEMPLO } from '../src/features/erp/financeiro/recibosExemplo';
+import {
+  BAIXAS_EXCLUSAO, FILTRO_BAIXAS, filtrarBaixas, filtrarRecibos, filtroRecibosPadrao, RECIBOS_EXEMPLO,
+} from '../src/features/erp/financeiro/recibosExemplo';
 import {
   filtroOrcamentoPadrao, gravarOrcamento, matrizOrcamento, ORCAMENTO_EXEMPLO, valorOrcado, variacaoOrcamento,
 } from '../src/features/erp/financeiro/orcamentoExemplo';
@@ -317,4 +319,28 @@ test('Orçado × Realizado: analytic accounts with budget or actual, difference 
   assert.equal(linha(artebase, '2.1.02').realizado, 19381.81);
   assert.equal(linha(artebase, '4.4.02').orcado, 20, 'group-wide budget counts for any company');
   assert.deepEqual(orcadoRealizado({ empresa: '', ano: '2025', mes: '' }), []);
+});
+
+test('Exclusão de Baixas: one line per título baixa, with its recibo; FN_LancamentosBaixas filters; Total/Parcial form', () => {
+  const todas = TITULOS_EXEMPLO.reduce((n, t) => n + t.baixas.length, 0);
+  assert.equal(BAIXAS_EXCLUSAO.length, todas);
+  for (const b of BAIXAS_EXCLUSAO) {
+    const r = RECIBOS_EXEMPLO.find((x) => x.numero === b.recibo)!;
+    assert.ok(r.titulos.some((t) => t.id === b.tituloId), `recibo ${b.recibo}`);
+    assert.equal(b.conciliado, r.conciliado);
+    assert.equal(b.outras, r.titulos.length - 1);
+    const t = TITULOS_EXEMPLO.find((x) => x.id === b.tituloId)!;
+    assert.equal(b.forma, t.saldo === 0 && !t.cancelado ? 'T' : 'P', `${b.numero}/${b.sequencia}`);
+  }
+  const pagar = filtrarBaixas(FILTRO_BAIXAS);
+  const receber = filtrarBaixas({ ...FILTRO_BAIXAS, tipo: 'R' });
+  assert.equal(pagar.length + receber.length, todas);
+  assert.ok(pagar.every((b) => b.tipo === 'P') && receber.every((b) => b.tipo === 'R'));
+  assert.ok(pagar.every((b, i) => i === 0 || pagar[i - 1].data >= b.data), 'newest first');
+  const um = pagar[0];
+  assert.deepEqual(filtrarBaixas({ ...FILTRO_BAIXAS, pagamento: String(um.recibo), numero: um.numero.slice(0, 3).toLowerCase(), sequencia: String(um.sequencia) })
+    .map((b) => b.id), [um.id]);
+  assert.ok(filtrarBaixas({ ...FILTRO_BAIXAS, data: um.data, conta: um.conta }).every((b) => b.data === um.data && b.conta === um.conta));
+  assert.equal(filtrarBaixas({ ...FILTRO_BAIXAS, empresa: '2' }).every((b) => b.empresa === 2), true);
+  assert.equal(filtrarBaixas({ ...FILTRO_BAIXAS, pessoa: 'Ninguém' }).length, 0);
 });

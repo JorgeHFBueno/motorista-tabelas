@@ -512,6 +512,41 @@
   .erp-elevor .orc-rolagem { overflow: visible; }
   .erp-elevor .orc-grade td.orc-cod::before, .erp-elevor .orc-grade td.orc-cod::after { border-color: #999; }
 }
+/* Exclusão de Baixas (FN_LancamentosBaixas): medidas do ERP do Samuel (.exclusao-baixas .eb-*). */
+.erp-elevor.exclusao-baixas .eb-titulo { text-align: center; font-weight: 700; color: var(--texto-forte); margin: 6px 0 22px; }
+.erp-elevor.exclusao-baixas .eb-filtros, .erp-elevor.exclusao-baixas .eb-dados { width: 600px; max-width: 100%; margin: 0 auto; }
+.erp-elevor.exclusao-baixas .eb-dados { margin-bottom: 18px; }
+.erp-elevor.exclusao-baixas .eb-linha { display: flex; align-items: center; gap: 4px; margin-bottom: 10px; min-height: 34px; }
+.erp-elevor.exclusao-baixas .eb-rotulo { width: 130px; flex-shrink: 0; color: var(--texto); white-space: nowrap; }
+.erp-elevor.exclusao-baixas .opcoes { gap: 22px; }
+.erp-elevor.exclusao-baixas .campo.eb-empresa { width: 315px; }
+.erp-elevor.exclusao-baixas .campo.eb-codigo { width: 75px; flex: none; }
+.erp-elevor.exclusao-baixas .campo.eb-pessoa { flex: 1; min-width: 0; }
+.erp-elevor.exclusao-baixas .campo.eb-numero { width: 112px; }
+.erp-elevor.exclusao-baixas .campo.eb-seq { width: 56px; }
+.erp-elevor.exclusao-baixas .campo.eb-data { width: 150px; }
+.erp-elevor.exclusao-baixas .campo.eb-pgto { width: 60px; padding: 0 6px; }
+.erp-elevor.exclusao-baixas .campo.eb-banco { width: 300px; }
+.erp-elevor.exclusao-baixas .eb-botoes { margin-top: 4px; }
+.erp-elevor.exclusao-baixas .eb-divisa { width: 600px; max-width: 100%; margin: 40px auto 16px; border: 0; border-top: 1px solid var(--divisoria); opacity: 1; }
+.erp-elevor.exclusao-baixas .eb-linha.eb-par { display: grid; grid-template-columns: 130px 160px 150px max-content; gap: 4px; }
+.erp-elevor.exclusao-baixas .eb-par .eb-rotulo { width: auto; }
+.erp-elevor.exclusao-baixas .eb-par .eb-rotulo + .campo + .eb-rotulo { padding-left: 30px; }
+.erp-elevor.exclusao-baixas .campo.eb-valor { width: 100px; }
+.erp-elevor.exclusao-baixas .campo.eb-dt { width: 110px; }
+.erp-elevor.exclusao-baixas .campo.eb-historico { width: 350px; max-width: 100%; }
+.erp-elevor.exclusao-baixas .eb-recibo { font-weight: 700; margin-top: 4px; }
+.erp-elevor.exclusao-baixas .eb-resultado { overflow-x: auto; }
+.erp-elevor.exclusao-baixas .eb-resultado td .link-botao { font-size: 13px; }
+.erp-elevor.exclusao-baixas tr.eb-escolher { cursor: pointer; }
+.erp-elevor.exclusao-baixas tr.eb-escolher.escolhida td { background: var(--grade-hover); }
+@media (max-width: 760px) {
+  .erp-elevor.exclusao-baixas .eb-linha { flex-wrap: wrap; }
+  .erp-elevor.exclusao-baixas .eb-rotulo { width: 100%; }
+  .erp-elevor.exclusao-baixas .campo.eb-empresa, .erp-elevor.exclusao-baixas .campo.eb-banco { width: 100%; }
+  .erp-elevor.exclusao-baixas .eb-linha.eb-par { grid-template-columns: minmax(0, 1fr); }
+  .erp-elevor.exclusao-baixas .eb-par .eb-rotulo + .campo + .eb-rotulo { padding-left: 0; }
+}
 @media (max-width: 900px) {
   .erp-elevor .grade.status-cheques { min-width: 0; width: 100%; }
   .erp-elevor .conc-titulos, .erp-elevor .conc-selecionados { grid-template-columns: 1fr; }

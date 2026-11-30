@@ -77,3 +77,42 @@ export function filtrarRecibos(f: FiltroRecibos) {
     && (!titulo || r.titulos.some((t) => t.numero.toLowerCase().includes(titulo))))
     .sort((a, b) => b.data.localeCompare(a.data) || b.numero - a.numero);
 }
+
+// ---------------- Exclusão de Baixas (FN_LancamentosBaixas) ----------------
+
+/** Uma baixa de título como a Exclusão de Baixas do ERP do Samuel lista (GET /api/erp/baixas): o pagamento (nº do recibo),
+ * o título, os valores e, para os dados da baixa escolhida, o valor e a emissão do documento, o histórico e a forma
+ * (Total quando esta baixa, somada às anteriores do título, quitou o documento). `outras` = baixas de outros títulos no
+ * mesmo pagamento, que saem junto. */
+export type BaixaDaExclusao = {
+  id: string; recibo: number; data: string; tipo: 'P' | 'R'; tituloId: number; numero: string; sequencia: number; parcelas: number; vencimento: string;
+  pessoaCodigo: number | null; pessoa: string; empresa: number; conta: string; valor: number; juros: number; multa: number; desconto: number; liquido: number;
+  conciliado: boolean; outras: number; valorDocumento: number; emissao: string; historico: string; forma: 'P' | 'T';
+};
+export const BAIXAS_EXCLUSAO: BaixaDaExclusao[] = TITULOS_EXEMPLO.flatMap((t) => {
+  let pago = 0;
+  return [...t.baixas].sort((a, b) => a.data.localeCompare(b.data)).map((b, k): BaixaDaExclusao => {
+    pago = r2(pago + b.valor);
+    const recibo = reciboExemplo(b.recibo);
+    return {
+      id: `${t.id}-${k}`, recibo: b.recibo, data: b.data, tipo: t.tipo, tituloId: t.id, numero: t.numero, sequencia: t.sequencia, parcelas: t.parcelas,
+      vencimento: t.vencimento, pessoaCodigo: t.pessoaCodigo, pessoa: t.pessoa, empresa: t.empresa, conta: b.conta, valor: b.valor, juros: b.juros,
+      multa: b.multa, desconto: b.desconto, liquido: r2(b.valor + b.juros + b.multa - b.desconto), conciliado: recibo?.conciliado ?? false,
+      outras: (recibo?.titulos.length ?? 1) - 1, valorDocumento: t.valor, emissao: t.emissao, historico: recibo?.historico ?? '', forma: pago >= t.valor ? 'T' : 'P',
+    };
+  });
+});
+export const CONTAS_BAIXA = [...new Set(BAIXAS_EXCLUSAO.map((b) => b.conta))].sort();
+
+export type FiltroBaixas = { tipo: 'P' | 'R'; empresa: string; pessoa: string; numero: string; sequencia: string; data: string; pagamento: string; conta: string };
+export const FILTRO_BAIXAS: FiltroBaixas = { tipo: 'P', empresa: '', pessoa: '', numero: '', sequencia: '', data: '', pagamento: '', conta: '' };
+
+/** A busca da FN_LancamentosBaixas: tipo sempre; número por parte (sem maiúsculas); data e pagamento exatos; a mais nova primeiro. */
+export function filtrarBaixas(f: FiltroBaixas) {
+  const numero = f.numero.trim().toLowerCase();
+  return BAIXAS_EXCLUSAO.filter((b) => b.tipo === f.tipo && (!f.empresa || b.empresa === Number(f.empresa))
+    && (!f.pessoa || b.pessoa === f.pessoa) && (!numero || b.numero.toLowerCase().includes(numero))
+    && (!f.sequencia.trim() || b.sequencia === Number(f.sequencia)) && (!f.data || b.data === f.data)
+    && (!f.pagamento.trim() || b.recibo === Number(f.pagamento)) && (!f.conta || b.conta === f.conta))
+    .sort((a, b) => b.data.localeCompare(a.data) || b.recibo - a.recibo || a.numero.localeCompare(b.numero) || a.sequencia - b.sequencia);
+}
