@@ -1,14 +1,18 @@
 import SvgIcon, { type SvgIconProps } from '@mui/material/SvgIcon';
 import './iconeDev.css';
 
-// Símbolo da área DEV: o crânio do corvo (o mascote) de frente, um polígono só e simétrico em x=500. Os olhos e as
-// narinas não têm borda: são cortes que atravessam o contorno, como os olhos da antiga raposa. Usado no card da Home e
-// no menu lateral, numa "telinha" CRT: fundo escuro com scanlines e vinheta, e só o crânio brilha e oscila.
+// Símbolo da área DEV: a cabeça de ave de frente, simétrica em x=500 — topo arredondado, uma pena no canto e outra na
+// lateral de cada lado, olhos bravos e os dois cortes do bico. Um caminho só: o contorno e os olhos como furos
+// (evenodd). Usado no card da Home e no menu lateral, numa "telinha" CRT: fundo escuro com scanlines e vinheta, e só
+// a ave brilha e oscila.
 export default function IconeDev(props: SvgIconProps) {
   return (
     <span className="dev-crt-icone" aria-hidden="true">
-      <SvgIcon viewBox="25 35 950 950" {...props}>
-        <path d="M500 80L650 100L790 180L813 313L765 290L700 215L545 230L545 410L630 510L740 460L760 405L804 383L800 410L740 540L620 590L627 596L600 598L565 545L515 575L533 790L592 660L648 620L500 990L352 620L408 660L467 790L485 575L435 545L400 598L373 596L380 590L260 540L200 410L196 383L240 405L260 460L370 510L455 410L455 230L300 215L235 290L187 313L210 180L350 100Z" />
+      <SvgIcon viewBox="40 45 920 920" {...props}>
+        <path
+          fillRule="evenodd"
+          d="M500 74L408 80L279 169L204 236L162 288L100 378L170 352L134 420L65 500L210 440L360 590L304 496L307 486L316 486L381 526L424 643L500 937L576 643L619 526L684 486L693 486L696 496L640 590L790 440L935 500L866 420L830 352L900 378L838 288L796 236L721 169L592 80ZM272 265L459 374L463 386L378 445L309 430L273 382L252 334L260 275ZM740 275L748 334L727 382L691 430L622 445L537 386L541 374L728 265Z"
+        />
       </SvgIcon>
     </span>
   );
