@@ -221,3 +221,58 @@ test('dias: soma e subtrai sem fuso', () => {
   assert.equal(d.somaDias('2026-11-24', -14), '2026-11-10');
   assert.equal(d.somaDias('2026-12-31', 1), '2027-01-01');
 });
+
+// ---- Fase B: Completar (2026-11-30) ----
+const viagemPendente = {
+  item_frota_id: 'v1', item_frota_snapshot: { categoria: 'PLACA', identificador: 'AAA-1B11', nome: 'CAMINHAO' },
+  saida: { data: new Date(T0) }, chegada: { data: new Date(T0 + 5 * H) },
+  registros: { saida: { estado: 'pendente', faltam: ['obra'] }, chegada: { estado: 'pendente', faltam: ['saida'] } },
+};
+const entradaOk = { viagemId: 'v1_1', saida: { motoristaUid: 'u1', obraId: 'o1', destino: ' Cruz Alta - RS ', motivo: 'Entrega', km: 403000 }, chegada: { motoristaUid: 'u1', km: 403100 } };
+const pessoas = new Map([['u1', 'Fulano']]);
+const eu = { uid: 'mec', nome: 'Mecânico' };
+
+test('completar: valida a entrada da tela', () => {
+  const e = d.entradaCompletar(entradaOk);
+  assert.equal(e.saida.destino, 'Cruz Alta - RS');
+  assert.equal(d.entradaCompletar({ ...entradaOk, viagemId: 'a/b' }), 'Viagem inválida.');
+  assert.match(d.entradaCompletar({ ...entradaOk, saida: { ...entradaOk.saida, obraId: d.OBRA_FABRICA_ID } }), /obra/);
+  assert.match(d.entradaCompletar({ ...entradaOk, saida: { ...entradaOk.saida, motivo: 'ok' } }), /motivo/);
+  assert.match(d.entradaCompletar({ ...entradaOk, saida: { ...entradaOk.saida, km: 12.5 } }), /KM da Saída/);
+  assert.match(d.entradaCompletar({ ...entradaOk, chegada: { motoristaUid: 'u1', km: 402999 } }), /menor/);
+  assert.equal(d.entradaCompletar({ viagemId: 'v1_1' }), 'Nada para completar.');
+});
+
+test('completar: grava Saída e Chegada com quem completou e marca os registros', () => {
+  const plano = d.planoCompletar({ viagemId: 'v1_1', viagem: viagemPendente, entrada: d.entradaCompletar(entradaOk), pessoas, obras: obrasA1, eu });
+  assert.deepEqual(plano.gravar.map((g) => g.id), ['saida - 2026-11-10 07-00-00 - AAA-1B11', 'chegada - 2026-11-10 12-00-00 - AAA-1B11']);
+  const [saida, chegada] = plano.gravar.map((g) => g.campos);
+  assert.deepEqual([saida.km, saida.local, saida.motivo, saida.id_obra, saida.origem, saida.rastreadorViagemId], [403000, 'Cruz Alta - RS', 'Entrega', 'o1', 'rastreador', 'v1_1']);
+  assert.deepEqual(saida.criadoPor, eu);
+  assert.deepEqual(saida.motorista, { uid: 'u1', nome: 'Fulano' });
+  assert.deepEqual([chegada.km, chegada.local, chegada.motivo, chegada.id_obra], [403100, 'Palmeira das Missões - RS', 'Volta a Fábrica', d.OBRA_FABRICA_ID]);
+  assert.equal(plano.registros.saida.estado, 'rastreador');
+  assert.deepEqual(plano.registros.chegada.completadoPor, eu);
+});
+
+test('completar: as duas pendentes vão juntas; só a Chegada, com a Saída registrada; nada pendente é erro', () => {
+  const base = { viagemId: 'v1_1', pessoas, obras: obrasA1, eu };
+  assert.match(d.planoCompletar({ ...base, viagem: viagemPendente, entrada: d.entradaCompletar({ ...entradaOk, chegada: null }) }).erro, /juntas/);
+  const soChegada = { ...viagemPendente, registros: { saida: { estado: 'app' }, chegada: { estado: 'pendente' } } };
+  const ok = d.planoCompletar({ ...base, viagem: soChegada, entrada: d.entradaCompletar({ ...entradaOk, saida: null }) });
+  assert.deepEqual(ok.gravar.map((g) => g.campos.tipo), ['chegada']);
+  const saidaEsperando = { ...viagemPendente, registros: { saida: { estado: 'aguardando' }, chegada: { estado: 'pendente' } } };
+  assert.match(d.planoCompletar({ ...base, viagem: saidaEsperando, entrada: d.entradaCompletar({ ...entradaOk, saida: null }) }).erro, /Saída desta viagem/);
+  const feita = { ...viagemPendente, registros: { saida: { estado: 'rastreador' }, chegada: { estado: 'app' } } };
+  assert.match(d.planoCompletar({ ...base, viagem: feita, entrada: d.entradaCompletar(entradaOk) }).erro, /nada a completar/);
+  assert.match(d.planoCompletar({ ...base, pessoas: new Map(), viagem: viagemPendente, entrada: d.entradaCompletar(entradaOk) }).erro, /Motorista/);
+});
+
+test('registros: a completada por uma pessoa conta como gravada, com o motorista dela, e a Chegada não espera mais a Saída', () => {
+  const completada = { id: 'saida - x', tipo: 'saida', t: T0, itemFrotaId: 'v1', motorista: { uid: 'u3', nome: 'Ciclano' }, rastreadorViagemId: 'v1_1' };
+  const r = d.registrosDaViagem({ ...baseRegistros, motorista: null, programacaoDaVisita: null, atividades: [completada] });
+  assert.equal(r.saida.estado, 'rastreador');
+  assert.deepEqual(r.saida.motorista, { uid: 'u3', nome: 'Ciclano' });
+  assert.equal(r.chegada.estado, 'rastreador');
+  assert.deepEqual(r.gravar.map((g) => g.campos.motorista), [{ uid: 'u3', nome: 'Ciclano' }]);
+});

@@ -1,6 +1,7 @@
 // Viagens do rastreador (atividades-rastreador), lidas pelas abas Rastreador e Geral de /mecanica/registros. Puro e
 // testado em tests/rastreador.test.ts. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/atividades-rastreador.md.
 import { rotuloVeiculo, type AtividadeComData, type FiltrosAtividade } from '../../../services/atividade-filtros';
+import type { ObraV2 } from '../../../utils/cadastrosV2';
 
 export type PontoViagem = { data: Date; km: number | null };
 export type PessoaRef = { uid: string | null; nome: string };
@@ -14,6 +15,7 @@ export type RegistroViagem = {
   km: number | null;
   motorista: PessoaRef | null;
   obra: string | null;
+  obraId: string | null;
   destino: string | null;
   motivo: string | null;
 };
@@ -31,6 +33,8 @@ export type ViagemRastreador = {
   programacoes: { id: string; item: string; obra: string; motorista: string | null }[];
   visitaObra: { chegou: Date; saiu: Date; nome: string } | null;
   paradaMaisLonga: { inicio: Date; minutos: number; lat: number; lng: number } | null;
+  /** Paradas de 10 min ou mais fora da Fábrica (para sugerir a obra pelo LOTE ao completar). */
+  paradas: { lat: number; lng: number }[];
   motorista: PessoaRef | null;
   motoristaOrigem: 'programacao' | 'manual' | null;
   atribuidoPor: string | null;
@@ -76,6 +80,7 @@ const registro = (v: unknown): RegistroViagem | null => {
     km: num(r.km),
     motorista: pessoa(r.motorista),
     obra: text(map(r.obra).nome) || null,
+    obraId: text(map(r.obra).id) || null,
     destino: text(r.destino) || null,
     motivo: text(r.motivo) || null,
   };
@@ -120,6 +125,10 @@ export function viagemDoDocumento(id: string, raw: AnyRecord): ViagemRastreador 
     visitaObra: chegou && saiu ? { chegou, saiu, nome: text(visita.nome) } : null,
     paradaMaisLonga: inicioParada && num(parada.lat) != null && num(parada.lng) != null
       ? { inicio: inicioParada, minutos: num(parada.minutos) ?? 0, lat: num(parada.lat)!, lng: num(parada.lng)! } : null,
+    paradas: (Array.isArray(raw.paradas) ? raw.paradas : []).flatMap((p) => {
+      const m = map(p); const lat = num(m.lat), lng = num(m.lng);
+      return lat != null && lng != null ? [{ lat, lng }] : [];
+    }),
     motorista: pessoa(raw.motorista),
     motoristaOrigem: origem,
     atribuidoPor: origem === 'manual' ? text(map(raw.motoristaAtribuidoPor).nome) || null : null,
@@ -180,12 +189,16 @@ export type LinhaGeral = AtividadeComData & {
   possivelDuplicado?: boolean;
 };
 
-/** Saídas/Chegadas das viagens que a Function deixou a completar, no formato das linhas da aba Geral. */
-export function linhasACompletar(viagens: ViagemRastreador[]): LinhaGeral[] {
+/**
+ * Saídas/Chegadas das viagens que a Function deixou a completar, no formato das linhas da aba Geral. A que já está em
+ * `atividades` com a viagem (`rastreadorViagemId`, completada agora) sai da lista antes de a viagem ser regravada.
+ */
+export function linhasACompletar(viagens: ViagemRastreador[], atividades: AtividadeComData[] = []): LinhaGeral[] {
+  const gravadas = new Set(atividades.filter((a) => a.rastreadorViagemId).map((a) => `${a.rastreadorViagemId}:${a.tipo}`));
   return viagens.flatMap((v) => (['saida', 'chegada'] as const).flatMap((tipo) => {
     const r = v.registros[tipo];
     const momento = tipo === 'saida' ? v.saida.data : v.chegada?.data ?? null;
-    if (r?.estado !== 'pendente' || !momento) return [];
+    if (r?.estado !== 'pendente' || !momento || gravadas.has(`${v.id}:${tipo}`)) return [];
     return [{
       id: `${v.id}:${tipo}`, data: momento, dataJS: momento, tipo, origem: 'rastreador' as const,
       motorista: r.motorista?.nome ?? '', motoristaUid: r.motorista?.uid ?? null,
@@ -202,4 +215,30 @@ export function marcarDuplicados(linhas: LinhaGeral[]): LinhaGeral[] {
   return linhas.map((l) => (l.origem === 'rastreador' && !l.aCompletar && l.dataJS && doApp.some((a) =>
     a.veiculoId === l.veiculoId && a.tipo === l.tipo && Math.abs(a.dataJS!.getTime() - l.dataJS!.getTime()) <= 3600e3)
     ? { ...l, possivelDuplicado: true } : l));
+}
+
+// ---- Fase B: Completar (2026-11-30) ----
+
+/** Raio em volta do LOTE em que a parada conta como na obra (o mesmo da Function). */
+export const RAIO_OBRA_M = 600;
+const rad = (x: number) => (x * Math.PI) / 180;
+export function distanciaM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+/** Obra sugerida pelas paradas: a única obra com um LOTE (com coordenada) a até 600 m de alguma parada; mais de uma ou nenhuma, null. */
+export function obraPelasParadas(paradas: { lat: number; lng: number }[], obras: ObraV2[]): ObraV2 | null {
+  const perto = obras.filter((o) => o.lotes.some((l) => l.coordenada && paradas.some((p) => distanciaM(p, l.coordenada!) <= RAIO_OBRA_M)));
+  return perto.length === 1 ? perto[0] : null;
+}
+
+/**
+ * KM sugerido da Chegada: o calibrado; sem ele, o KM da Saída mais o que o rastreador andou na viagem (o hodômetro do
+ * rastreador não é o do painel, mas a diferença entre a saída e a volta serve).
+ */
+export function kmChegadaSugerido(kmCalibrado: number | null, kmSaida: number | null, kmRodado: number | null) {
+  if (kmCalibrado != null) return kmCalibrado;
+  return kmSaida != null && kmRodado != null ? kmSaida + kmRodado : null;
 }

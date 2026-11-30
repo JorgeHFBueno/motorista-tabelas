@@ -28,6 +28,9 @@ import {
   type FiltrosAtividade,
 } from '../services/atividade-filtros';
 import AbaRastreador from '../features/rastreador/AbaRastreador';
+import DialogoCompletar from '../features/rastreador/DialogoCompletar';
+import { useAuth } from '../contexts/AuthContext';
+import { editaArea } from '../services/credenciais';
 import useRastreador from '../features/rastreador/useRastreador';
 import {
   filtrarViagens,
@@ -36,6 +39,7 @@ import {
   valoresDaViagem,
   type Falta,
   type LinhaGeral,
+  type ViagemRastreador,
 } from '../features/rastreador/domain/viagem';
 
 type TabKey = 'geral' | 'rastreador';
@@ -142,6 +146,11 @@ function ACompletar({ sugestao }: { sugestao?: string | null }) {
 
 export default function RegistrosPage() {
   const { isOnline } = useOnlineStatus();
+  const { authorizationProfile } = useAuth();
+  // Completar a Saída/Chegada do rastreador: quem edita a Mecânica ou a Logística (a Function confere de novo).
+  const podeCompletar = editaArea(authorizationProfile, 'mecanica', 'logistica');
+  const [completando, setCompletando] = useState<ViagemRastreador | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState<TabKey>(() => getValidTab(searchParams.get('tab')));
   const [filtros, setFiltros] = useState<FiltrosAtividade>(FILTROS_VAZIOS);
@@ -160,7 +169,7 @@ export default function RegistrosPage() {
   const viagens = useMemo(() => rastreador.viagens ?? [], [rastreador.viagens]);
   // Geral: os registros de atividades (App/WEB e rastreador) e as Saídas/Chegadas do rastreador a completar.
   const rowsGeral = useMemo<LinhaGeral[]>(
-    () => marcarDuplicados([...rowsAtividade, ...linhasACompletar(viagens)]),
+    () => marcarDuplicados([...rowsAtividade, ...linhasACompletar(viagens, rowsAtividade)]),
     [rowsAtividade, viagens],
   );
   const rowsFiltradas = useMemo(() => filtrarAtividades(rowsGeral, filtros), [rowsGeral, filtros]);
@@ -334,9 +343,14 @@ export default function RegistrosPage() {
         filterable: false,
         renderCell: ({ row }) =>
           row.aCompletar ? (
-            <Tooltip title="Disponível na fase B">
+            <Tooltip title={podeCompletar ? '' : 'Só quem edita a Mecânica ou a Logística completa'}>
               <span>
-                <Button size="small" variant="outlined" disabled>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={!podeCompletar}
+                  onClick={() => setCompletando(viagens.find((v) => v.id === row.aCompletar?.viagemId) ?? null)}
+                >
                   Completar
                 </Button>
               </span>
@@ -344,7 +358,7 @@ export default function RegistrosPage() {
           ) : null,
       },
     ],
-    [dateFmt, kmFormatter],
+    [dateFmt, kmFormatter, podeCompletar, viagens],
   );
 
   useEffect(() => {
@@ -369,6 +383,12 @@ export default function RegistrosPage() {
       {!isOnline && (
         <Alert severity="info" sx={{ mb: 2 }}>
           Modo offline: exibindo dados em cache do Firestore. As últimas alterações podem não estar visíveis.
+        </Alert>
+      )}
+
+      {aviso && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setAviso(null)}>
+          {aviso}
         </Alert>
       )}
 
@@ -504,6 +524,18 @@ export default function RegistrosPage() {
       <TabPanel value={tab} tabKey="rastreador">
         <AbaRastreador filtros={filtros} atividades={rowsAtividade} dados={rastreador} />
       </TabPanel>
+
+      {completando && (
+        <DialogoCompletar
+          viagem={completando}
+          atividades={rowsAtividade}
+          onClose={() => setCompletando(null)}
+          onFeito={(mensagem) => {
+            setCompletando(null);
+            setAviso(mensagem);
+          }}
+        />
+      )}
     </Container>
   );
 }

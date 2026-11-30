@@ -353,6 +353,20 @@ export function idAtividadeRastreador(tipo: 'saida' | 'chegada', identificador: 
 
 const snapshotObra = (o: AnyRecord) => ({ codObra: o.codObra ?? null, siglaObra: texto(o.siglaObra), nomeObra: texto(o.nomeObra), local: typeof o.local === 'string' ? o.local : null });
 
+/** Documento de `atividades` de uma Saída/Chegada da viagem, gravada pelo rastreador ou completada por uma pessoa (`criadoPor`). */
+export function documentoAtividade(args: {
+  tipo: 'saida' | 'chegada'; t: number; viagemId: string; itemFrotaId: string; veiculoSnapshot: { categoria: string; identificador: string; nome: string };
+  destino: string | null; motivo: string | null; km: number | null; motorista: Pessoa | null; obraId: string; obra: AnyRecord; criadoPor: Pessoa;
+}) {
+  return {
+    schemaVersion: 2, tipo: args.tipo, data: new Date(args.t), destino: args.destino, local: args.destino, km: args.km, motivo: args.motivo,
+    motorista: args.motorista, criadoPor: args.criadoPor,
+    item_frota_id: args.itemFrotaId, item_frota_snapshot: args.veiculoSnapshot,
+    id_obra: args.obraId, id_obra_snap: snapshotObra(args.obra),
+    origem: 'rastreador', rastreadorViagemId: args.viagemId,
+  };
+}
+
 /**
  * Saída e Chegada da viagem em `atividades`: já registradas (App ou rastreador), aguardando os 30 min, prontas para
  * gravar ou a completar (com o que falta). A Saída fica pronta com motorista (ligado a um funcionário), obra
@@ -368,16 +382,14 @@ export function registrosDaViagem(args: {
   // O nome da obra é o `nomeObra`, como o snapshot mostra na aba Geral (o filtro Obra serve aos dois).
   const gravar: { id: string; campos: AnyRecord }[] = [];
   const kmPainel = (km: number | null) => (km != null && args.ajusteKm != null ? Math.round(km + args.ajusteKm) : null);
-  const documento = (tipo: 'saida' | 'chegada', t: number, r: Registro, obraId: string) => ({
-    schemaVersion: 2, tipo, data: new Date(t), destino: r.destino, local: r.destino, km: r.km, motivo: r.motivo,
-    motorista: r.motorista, criadoPor: CRIADO_POR_RASTREADOR,
-    item_frota_id: args.itemFrotaId, item_frota_snapshot: args.veiculoSnapshot,
-    id_obra: obraId, id_obra_snap: snapshotObra(args.obras.get(obraId)!),
-    origem: 'rastreador', rastreadorViagemId: args.viagemId,
+  const documento = (tipo: 'saida' | 'chegada', t: number, r: Registro, obraId: string) => documentoAtividade({
+    tipo, t, viagemId: args.viagemId, itemFrotaId: args.itemFrotaId, veiculoSnapshot: args.veiculoSnapshot,
+    destino: r.destino, motivo: r.motivo, km: r.km, motorista: r.motorista, obraId, obra: args.obras.get(obraId)!, criadoPor: CRIADO_POR_RASTREADOR,
   });
   const decidir = (tipo: 'saida' | 'chegada', t: number, r: Omit<Registro, 'estado' | 'atividadeId'>, obraId: string | null): Registro => {
+    // Gravada pelo rastreador ou completada por uma pessoa: o motorista é o do registro (o completado pode não estar na programação).
     const doRastreador = args.atividades.find((a) => a.rastreadorViagemId === args.viagemId && a.tipo === tipo);
-    if (doRastreador) return { ...r, faltam: [], estado: 'rastreador', atividadeId: doRastreador.id };
+    if (doRastreador) return { ...r, faltam: [], estado: 'rastreador', atividadeId: doRastreador.id, motorista: doRastreador.motorista ?? r.motorista };
     const app = registroDoApp(args.atividades, args.itemFrotaId, tipo, t);
     if (app) return { ...r, faltam: [], estado: 'app', atividadeId: app.id, motorista: app.motorista };
     if (args.agora - t < ESPERA_GRAVAR_MIN * 60e3) return { ...r, estado: 'aguardando', atividadeId: null };
@@ -449,3 +461,87 @@ export const bordaDaViagem = (v: { saida: Ponto; chegada?: Ponto | null }): Viag
   saida: { t: v.saida.t, km: v.saida.km == null ? null : Math.round(v.saida.km) },
   chegada: v.chegada ? { t: v.chegada.t, km: v.chegada.km == null ? null : Math.round(v.chegada.km) } : null,
 });
+
+// ---- Fase B: o botão Completar (quem edita a Mecânica ou a Logística), 2026-11-30 ----
+
+export type EntradaCompletar = {
+  viagemId: string;
+  saida: { motoristaUid: string; obraId: string; destino: string; motivo: string; km: number } | null;
+  chegada: { motoristaUid: string; km: number } | null;
+};
+
+const ID_DOC = /^[\w-]{1,128}$/;
+const kmValido = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 && v < 10_000_000 ? v : null);
+
+/** O que a tela manda para completar uma viagem; texto do erro quando não serve. */
+export function entradaCompletar(dados: unknown): EntradaCompletar | string {
+  const d = (dados && typeof dados === 'object' ? dados : {}) as AnyRecord;
+  if (typeof d.viagemId !== 'string' || !ID_DOC.test(d.viagemId)) return 'Viagem inválida.';
+  let saida: EntradaCompletar['saida'] = null, chegada: EntradaCompletar['chegada'] = null;
+  if (d.saida != null) {
+    const s = d.saida as AnyRecord;
+    const destino = texto(s.destino), motivo = texto(s.motivo), km = kmValido(s.km);
+    if (typeof s.motoristaUid !== 'string' || !ID_DOC.test(s.motoristaUid)) return 'Escolha o motorista da Saída.';
+    if (typeof s.obraId !== 'string' || !ID_DOC.test(s.obraId) || s.obraId === OBRA_FABRICA_ID) return 'Escolha a obra da Saída.';
+    if (destino.length < 2 || destino.length > 120) return 'Informe o local da Saída.';
+    if (motivo.length < 3 || motivo.length > 300) return 'Informe o motivo da Saída (3 letras ou mais).';
+    if (km == null) return 'Informe o KM da Saída.';
+    saida = { motoristaUid: s.motoristaUid, obraId: s.obraId, destino, motivo, km };
+  }
+  if (d.chegada != null) {
+    const c = d.chegada as AnyRecord;
+    const km = kmValido(c.km);
+    if (typeof c.motoristaUid !== 'string' || !ID_DOC.test(c.motoristaUid)) return 'Escolha o motorista da Chegada.';
+    if (km == null) return 'Informe o KM da Chegada.';
+    chegada = { motoristaUid: c.motoristaUid, km };
+  }
+  if (!saida && !chegada) return 'Nada para completar.';
+  if (saida && chegada && chegada.km < saida.km) return 'O KM da Chegada é menor que o da Saída.';
+  return { viagemId: d.viagemId, saida, chegada };
+}
+
+const ms = (v: unknown) => (v instanceof Date ? v.getTime() : v && typeof (v as AnyRecord).toMillis === 'function' ? (v as AnyRecord).toMillis() as number : null);
+
+/**
+ * O que completar grava: as Saídas/Chegadas a completar da viagem, com o que a pessoa informou, em `atividades` (como as
+ * gravadas pelo rastreador, com `criadoPor` = quem completou), e os registros da viagem. A Chegada a completar só vai
+ * com a Saída já registrada ou completada junto; a pendente que ficar sem dados é erro (a tela manda as duas juntas).
+ */
+export function planoCompletar(args: {
+  viagemId: string; viagem: AnyRecord; entrada: EntradaCompletar;
+  pessoas: Map<string, string>; obras: Map<string, AnyRecord>; eu: { uid: string; nome: string };
+}): { erro: string } | { gravar: { id: string; campos: AnyRecord }[]; registros: AnyRecord } {
+  const { viagem: v, entrada: e } = args;
+  const regs = (v.registros ?? {}) as AnyRecord;
+  const saidaT = ms(v.saida?.data), chegadaT = ms(v.chegada?.data);
+  const snapshot = v.item_frota_snapshot as { categoria: string; identificador: string; nome: string } | undefined;
+  if (saidaT == null || !snapshot?.identificador || typeof v.item_frota_id !== 'string') return { erro: 'Viagem sem saída ou sem veículo.' };
+  const pendente = { saida: regs.saida?.estado === 'pendente', chegada: regs.chegada?.estado === 'pendente' && chegadaT != null };
+  if (!pendente.saida && !pendente.chegada) return { erro: 'Esta viagem já não tem nada a completar.' };
+  if (pendente.saida !== Boolean(e.saida) || pendente.chegada !== Boolean(e.chegada)) {
+    return { erro: pendente.saida && pendente.chegada ? 'Complete a Saída e a Chegada juntas.' : pendente.saida ? 'Só a Saída está a completar.' : 'Só a Chegada está a completar.' };
+  }
+  if (pendente.chegada && !pendente.saida && regs.saida?.estado !== 'app' && regs.saida?.estado !== 'rastreador') return { erro: 'A Saída desta viagem ainda não está registrada.' };
+  const pessoa = (uid: string) => (args.pessoas.has(uid) ? { uid, nome: args.pessoas.get(uid)! } : null);
+  const base = { viagemId: args.viagemId, itemFrotaId: v.item_frota_id as string, veiculoSnapshot: snapshot, criadoPor: args.eu };
+  const gravar: { id: string; campos: AnyRecord }[] = [];
+  const registros: AnyRecord = {};
+  const completadoPor = { uid: args.eu.uid, nome: args.eu.nome };
+  if (e.saida) {
+    const motorista = pessoa(e.saida.motoristaUid), obra = args.obras.get(e.saida.obraId);
+    if (!motorista) return { erro: 'Motorista da Saída não encontrado.' };
+    if (!obra) return { erro: 'Obra da Saída não encontrada.' };
+    const id = idAtividadeRastreador('saida', snapshot.identificador, saidaT);
+    gravar.push({ id, campos: documentoAtividade({ ...base, tipo: 'saida', t: saidaT, destino: e.saida.destino, motivo: e.saida.motivo, km: e.saida.km, motorista, obraId: e.saida.obraId, obra }) });
+    registros.saida = { estado: 'rastreador', atividadeId: id, faltam: [], km: e.saida.km, motorista, obra: { id: e.saida.obraId, nome: texto(obra.nomeObra) }, destino: e.saida.destino, motivo: e.saida.motivo, completadoPor };
+  }
+  if (e.chegada) {
+    const motorista = pessoa(e.chegada.motoristaUid), fabrica = args.obras.get(OBRA_FABRICA_ID);
+    if (!motorista) return { erro: 'Motorista da Chegada não encontrado.' };
+    if (!fabrica) return { erro: 'A obra Fábrica não foi encontrada.' };
+    const id = idAtividadeRastreador('chegada', snapshot.identificador, chegadaT!);
+    gravar.push({ id, campos: documentoAtividade({ ...base, tipo: 'chegada', t: chegadaT!, destino: LOCAL_PADRAO_CHEGADA, motivo: MOTIVO_CHEGADA, km: e.chegada.km, motorista, obraId: OBRA_FABRICA_ID, obra: fabrica }) });
+    registros.chegada = { estado: 'rastreador', atividadeId: id, faltam: [], km: e.chegada.km, motorista, obra: { id: OBRA_FABRICA_ID, nome: texto(fabrica.nomeObra) }, destino: LOCAL_PADRAO_CHEGADA, motivo: MOTIVO_CHEGADA, completadoPor };
+  }
+  return { gravar, registros };
+}

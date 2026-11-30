@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FILTROS_VAZIOS, type AtividadeComData } from '../src/services/atividade-filtros';
 import {
-  calibracaoDoDocumento, filtrarViagens, linhasACompletar, marcarDuplicados, registroProximo, valoresDaViagem, veiculosSemSinal, viagemDoDocumento,
+  calibracaoDoDocumento, filtrarViagens, kmChegadaSugerido, linhasACompletar, marcarDuplicados, obraPelasParadas, registroProximo, valoresDaViagem,
+  veiculosSemSinal, viagemDoDocumento,
 } from '../src/features/rastreador/domain/viagem';
+import type { ObraV2 } from '../src/utils/cadastrosV2';
 
 // Aba Rastreador de /mecanica/registros. Só dados fictícios.
 const ts = (iso: string) => ({ toDate: () => new Date(iso) });
@@ -93,4 +95,28 @@ test('calibração guardada: ajuste, motivo e amostras', () => {
   assert.equal(c.amostras.length, 1);
   assert.equal(calibracaoDoDocumento(undefined), null);
   assert.equal(calibracaoDoDocumento({ ajusteKm: null, motivo: 'poucas' })!.motivo, 'poucas');
+});
+
+// ---- Fase B: Completar ----
+test('completar: a linha já gravada com a viagem sai da lista a completar antes de a viagem ser regravada', () => {
+  const pendente = { estado: 'pendente', faltam: ['obra'], km: null, motorista: null, obra: null, destino: null, motivo: null };
+  const v = viagemDoDocumento('v1_1', { ...DOC, registros: { saida: pendente, chegada: { ...pendente, faltam: ['saida'] } } })!;
+  assert.equal(linhasACompletar([v]).length, 2);
+  const gravada = { id: 'saida - x', tipo: 'saida', rastreadorViagemId: 'v1_1', dataJS: new Date() } as AtividadeComData;
+  assert.deepEqual(linhasACompletar([v], [gravada]).map((l) => l.tipo), ['chegada']);
+});
+
+test('completar: obra sugerida pelo LOTE a até 600 m de uma parada, só quando é uma obra só', () => {
+  const obra = (id: string, lat: number): ObraV2 => ({ id, codObra: 1, siglaObra: id, nomeObra: id, local: null, status: '', lotes: [{ chave: 'l', nome: 'LOTE', status: '', coordenada: { lat, lng: -53 } }] });
+  const paradas = [{ lat: -28, lng: -53 }];
+  assert.equal(obraPelasParadas(paradas, [obra('A', -28.003), obra('B', -28.1)])?.id, 'A');
+  assert.equal(obraPelasParadas(paradas, [obra('A', -28.003), obra('B', -28.002)]), null);
+  assert.equal(obraPelasParadas(paradas, [obra('B', -28.1)]), null);
+  assert.deepEqual(viagemDoDocumento('v1_1', { ...DOC, paradas: [{ lat: -28, lng: -53, inicio: ts('2026-11-10T13:00:00Z') }, { lat: 'x' }] })!.paradas, paradas);
+});
+
+test('completar: KM da Chegada sugerido é o calibrado ou a Saída mais o que o rastreador andou', () => {
+  assert.equal(kmChegadaSugerido(5000, 100, 50), 5000);
+  assert.equal(kmChegadaSugerido(null, 100, 50), 150);
+  assert.equal(kmChegadaSugerido(null, null, 50), null);
 });

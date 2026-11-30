@@ -15,8 +15,8 @@ import { db } from './firebaseAdmin.js';
 import { editaArea } from './credenciais.js';
 import {
   BORDAS_DIAS, CALIBRACAO_DIAS, OBRA_FABRICA_ID, PROGRAMACAO_ANTES_DIAS, REAVALIAR_DIAS, bordaDaViagem, calibrar,
-  diaBrasilia, documentoViagem, estadoInicial, idViagem, juntarBordas, ligarRastreadores, ordenarPontos, pontoFulltrack,
-  processarPontos, registrosDaViagem, somaDias,
+  diaBrasilia, documentoViagem, entradaCompletar, estadoInicial, idViagem, juntarBordas, ligarRastreadores, ordenarPontos,
+  planoCompletar, pontoFulltrack, processarPontos, registrosDaViagem, somaDias,
   type AtividadeLida, type EstadoVeiculo, type LeituraPainel, type Ponto, type ViagemAberta, type ViagemKm,
 } from './rastreadorDominio.js';
 import { cidadeEstado } from './logisticaLocal.js';
@@ -408,4 +408,55 @@ export const rastreadorBuscarPlaca = onCall({ region: REGIAO, secrets: [fulltrac
   logger.info('rastreador:busca', { ...resumo, itemFrotaId, uid: request.auth.uid });
   if (!resumo.veiculos) throw new HttpsError('not-found', 'Veículo com placa não encontrado.');
   return resumo;
+});
+
+/**
+ * "Completar" (aba Geral de /mecanica/registros; quem edita a Mecânica ou a Logística): grava em `atividades` a
+ * Saída/Chegada a completar da viagem com o que a pessoa informou e marca os registros da viagem, numa transação (se o
+ * id já existe, nada é gravado). O KM do veículo só sobe, como no app.
+ */
+export const rastreadorCompletar = onCall({ region: REGIAO, timeoutSeconds: 60 }, async (request) => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
+  const eu = await db.collection('funcionarios').doc(request.auth.uid).get();
+  if (!editaArea(eu.data(), 'mecanica', 'logistica')) throw new HttpsError('permission-denied', 'Só quem edita a Mecânica ou a Logística completa os registros.');
+  const entrada = entradaCompletar(request.data);
+  if (typeof entrada === 'string') throw new HttpsError('invalid-argument', entrada);
+  const uids = [...new Set([entrada.saida?.motoristaUid, entrada.chegada?.motoristaUid].filter((x): x is string => Boolean(x)))];
+  const obraIds = [...new Set([OBRA_FABRICA_ID, ...(entrada.saida ? [entrada.saida.obraId] : [])])];
+  const [pessoasSnaps, obrasSnaps] = await Promise.all([
+    db.getAll(...uids.map((id) => db.collection('funcionarios').doc(id))),
+    db.getAll(...obraIds.map((id) => db.collection('obras-v2').doc(id))),
+  ]);
+  const pessoas = new Map(pessoasSnaps.filter((s) => s.exists && s.get('ativo') !== false && typeof s.get('nome') === 'string' && (s.get('nome') as string).trim())
+    .map((s) => [s.id, (s.get('nome') as string).trim()]));
+  const obras = new Map(obrasSnaps.filter((s) => s.exists).map((s) => [s.id, s.data()!]));
+  const nomeEu = typeof eu.get('nome') === 'string' && (eu.get('nome') as string).trim() ? (eu.get('nome') as string).trim() : request.auth.token.email ?? request.auth.uid;
+  const viagemRef = db.collection(VIAGENS).doc(entrada.viagemId);
+
+  const resultado = await db.runTransaction(async (tx) => {
+    const viagem = await tx.get(viagemRef);
+    if (!viagem.exists) throw new HttpsError('not-found', 'Viagem não encontrada.');
+    const plano = planoCompletar({ viagemId: viagem.id, viagem: viagem.data()!, entrada, pessoas, obras, eu: { uid: request.auth!.uid, nome: nomeEu } });
+    if ('erro' in plano) throw new HttpsError('failed-precondition', plano.erro);
+    const refs = plano.gravar.map((g) => db.collection('atividades').doc(g.id));
+    const veiculoRef = db.collection('veiculos-v2').doc(String(viagem.get('item_frota_id')));
+    const [veiculo, ...existentes] = await Promise.all([tx.get(veiculoRef), ...refs.map((r) => tx.get(r))]);
+    if (existentes.some((s) => s.exists)) throw new HttpsError('already-exists', 'Já existe um registro deste veículo nesta hora.');
+    plano.gravar.forEach((g, i) => tx.set(refs[i], { ...g.campos, registradoEm: FieldValue.serverTimestamp() }));
+    const maior = Math.max(...plano.gravar.map((g) => g.campos.km as number));
+    const atual = veiculo.get('operacional.quilometragemUltima');
+    if (veiculo.exists && (typeof atual !== 'number' || maior > Math.trunc(atual))) {
+      tx.update(veiculoRef, { 'operacional.quilometragemUltima': maior, 'operacional.dataUltimaAtualizacao': FieldValue.serverTimestamp() });
+    }
+    // O motorista da Saída completada vale para a viagem, como a atribuição manual (a rodada não o troca).
+    const motorista = plano.registros.saida?.motorista;
+    tx.update(viagemRef, {
+      ...Object.fromEntries(Object.entries(plano.registros).map(([tipo, r]) => [`registros.${tipo}`, r])),
+      ...(motorista ? { motorista, motoristaOrigem: 'manual', motoristaAtribuidoPor: { uid: request.auth!.uid, nome: nomeEu }, motoristaAtribuidoEm: FieldValue.serverTimestamp() } : {}),
+      atualizadoEm: FieldValue.serverTimestamp(),
+    });
+    return plano.gravar.map((g) => g.id);
+  });
+  logger.info('rastreador:completar', { viagemId: entrada.viagemId, atividades: resultado, uid: request.auth.uid });
+  return { atividades: resultado };
 });

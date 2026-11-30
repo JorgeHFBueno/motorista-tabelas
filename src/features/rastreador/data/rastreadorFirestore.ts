@@ -52,3 +52,15 @@ export async function buscarNoRastreador(itemFrotaId: string) {
   const resultado = await httpsCallable<{ itemFrotaId: string }, ResumoBusca>(functions, 'rastreadorBuscarPlaca', { timeout: 300_000 })({ itemFrotaId });
   return resultado.data;
 }
+
+export type EntradaCompletar = {
+  viagemId: string;
+  saida: { motoristaUid: string; obraId: string; destino: string; motivo: string; km: number } | null;
+  chegada: { motoristaUid: string; km: number } | null;
+};
+
+/** Completa a Saída/Chegada da viagem em `atividades` (Function rastreadorCompletar; quem edita a Mecânica ou a Logística). */
+export async function completarViagem(entrada: EntradaCompletar) {
+  const resultado = await httpsCallable<EntradaCompletar, { atividades: string[] }>(functions, 'rastreadorCompletar')(entrada);
+  return resultado.data;
+}
