@@ -162,11 +162,11 @@ export default function PainelInicio() {
   return (
     <Card elevation={1}>
       <CardActionArea onClick={alternar} aria-expanded={aberto} aria-controls="painel-inicio"
-        sx={{ height: { xs: 56, sm: 60 }, bgcolor: COR.fundo, borderTop: `4px solid ${COR.destaque}`, '&:hover': { bgcolor: `${COR.destaque}14` } }}>
-        <Stack direction="row" alignItems="center" justifyContent="center" spacing={1.5} sx={{ height: '100%', color: '#12293B' }}>
-          <Box sx={{ display: 'flex', color: COR.destaque }}><DashboardOutlinedIcon /></Box>
-          <Typography sx={{ fontWeight: 700, fontSize: { xs: 17, sm: 19 } }}>Avisos, prazos e novidades</Typography>
-          {aberto ? <KeyboardArrowUpRoundedIcon /> : <ChevronRightRoundedIcon />}
+        sx={{ height: { xs: 44, sm: 46 }, bgcolor: COR.fundo, borderTop: `3px solid ${COR.destaque}`, '&:hover': { bgcolor: `${COR.destaque}14` } }}>
+        <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ height: '100%', color: '#12293B' }}>
+          <Box sx={{ display: 'flex', color: COR.destaque }}><DashboardOutlinedIcon fontSize="small" /></Box>
+          <Typography sx={{ fontWeight: 700, fontSize: { xs: 15, sm: 16 } }}>Avisos, prazos e novidades</Typography>
+          {aberto ? <KeyboardArrowUpRoundedIcon fontSize="small" /> : <ChevronRightRoundedIcon fontSize="small" />}
         </Stack>
       </CardActionArea>
       <Collapse in={aberto} timeout="auto" unmountOnExit>
