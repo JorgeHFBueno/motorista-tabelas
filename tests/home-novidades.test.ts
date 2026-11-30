@@ -53,6 +53,9 @@ test('Home: painel acima das áreas (no celular, embaixo); novidades do build pe
   // > recolhido, ^ aberto; a escolha fica no navegador e, recolhido, nada é montado (nem lido).
   assert.match(painel, /\{aberto \? <KeyboardArrowUpRoundedIcon[^}]*\/> : <ChevronRightRoundedIcon/);
   assert.match(painel, /<Collapse in=\{aberto\} timeout="auto" unmountOnExit>/);
+  // Barra no estilo dos cards das áreas, na largura toda; aberto, o conteúdo fica dentro do mesmo quadro.
+  assert.match(painel, /<Card elevation=\{1\}>\s*<CardActionArea onClick=\{alternar\}[^>]*borderTop: `4px solid \$\{COR\.destaque\}`/);
+  assert.match(painel, /<\/Collapse>\s*<\/Card>/);
   assert.match(painel, /localStorage\.setItem\(CHAVE_ABERTO, a \? '0' : '1'\)/);
   // Sem escolha salva: recolhido no celular (abaixo de 600 px), aberto no computador.
   assert.match(painel, /matchMedia\('\(max-width: 599\.95px\)'\)/);

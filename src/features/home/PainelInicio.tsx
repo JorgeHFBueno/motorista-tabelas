@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Box, ButtonBase, Card, Chip, Collapse, Link, Skeleton, Stack, Typography } from '@mui/material';
+import { Box, ButtonBase, Card, CardActionArea, Chip, Collapse, Link, Skeleton, Stack, Typography } from '@mui/material';
 import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import KeyboardArrowUpRoundedIcon from '@mui/icons-material/KeyboardArrowUpRounded';
 import novidades from 'virtual:novidades';
@@ -19,6 +20,8 @@ import { prazosProximos, type Prazo } from './prazosCore';
 // à direita, "Novidades" (patch notes tirados dos commits no build). The Manuscript, 01_ROTAS_E_NAVEGACAO.md (Home).
 
 const QUANTOS = 4;
+// Azul-marinho da Ledur, como o card do ERP e do Motorista.
+const COR = { fundo: '#EEF2F6', destaque: '#12293B' };
 // Aberto (^) ou recolhido (>): a escolha fica neste navegador. Recolhido, nada é lido (nem os prazos do Friday).
 // Sem escolha salva: aberto no computador e recolhido no celular (tela abaixo de 600 px, onde ele fica embaixo das áreas).
 const CHAVE_ABERTO = 'ledur:painel-inicio-aberto';
@@ -154,26 +157,31 @@ export default function PainelInicio() {
     return !a;
   });
   if (!uid) return null;
+  // No estilo dos cards das áreas (faixa no topo, fundo claro, ícone, título e seta): recolhido é só a barra, na largura
+  // toda; aberto, o mesmo quadro mostra os avisos, os prazos e as novidades embaixo dela.
   return (
-    <Box>
-      <ButtonBase onClick={alternar} aria-expanded={aberto} aria-controls="painel-inicio"
-        sx={{ gap: 0.5, px: 1, py: 0.5, mb: aberto ? 1 : 0, borderRadius: 1, color: 'text.secondary', '&:hover, &:focus-visible': { bgcolor: 'action.hover', color: '#12293B' } }}>
-        {aberto ? <KeyboardArrowUpRoundedIcon fontSize="small" /> : <ChevronRightRoundedIcon fontSize="small" />}
-        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>Avisos, prazos e novidades</Typography>
-      </ButtonBase>
+    <Card elevation={1}>
+      <CardActionArea onClick={alternar} aria-expanded={aberto} aria-controls="painel-inicio"
+        sx={{ height: { xs: 56, sm: 60 }, bgcolor: COR.fundo, borderTop: `4px solid ${COR.destaque}`, '&:hover': { bgcolor: `${COR.destaque}14` } }}>
+        <Stack direction="row" alignItems="center" justifyContent="center" spacing={1.5} sx={{ height: '100%', color: '#12293B' }}>
+          <Box sx={{ display: 'flex', color: COR.destaque }}><DashboardOutlinedIcon /></Box>
+          <Typography sx={{ fontWeight: 700, fontSize: { xs: 17, sm: 19 } }}>Avisos, prazos e novidades</Typography>
+          {aberto ? <KeyboardArrowUpRoundedIcon /> : <ChevronRightRoundedIcon />}
+        </Stack>
+      </CardActionArea>
       <Collapse in={aberto} timeout="auto" unmountOnExit>
-        <Box id="painel-inicio" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 3 }}>
-          <Card elevation={1} sx={{ p: 1.5 }}>
+        <Box id="painel-inicio" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 1.5, p: 1.5, bgcolor: COR.fundo }}>
+          <Card variant="outlined" sx={{ p: 1.5, borderColor: `${COR.destaque}40`, borderRadius: 2 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <Avisos uid={uid} />
               {friday && <Prazos uid={uid} />}
             </Stack>
           </Card>
-          <Card elevation={1} sx={{ p: 1.5 }}>
+          <Card variant="outlined" sx={{ p: 1.5, borderColor: `${COR.destaque}40`, borderRadius: 2 }}>
             <Novidades lista={minhas} />
           </Card>
         </Box>
       </Collapse>
-    </Box>
+    </Card>
   );
 }
