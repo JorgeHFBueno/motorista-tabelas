@@ -552,6 +552,9 @@
 .erp-elevor .plano-conta-ficha .opcoes { flex-wrap: wrap; max-width: 620px; row-gap: 6px; }
 /* Cadastro de Empresas (/erp/empresas/:id): a barra de abas fica dentro da grade da ficha, na linha toda. */
 .erp-elevor .ficha-cad > .abas.empresa-abas { grid-column: 1 / -1; margin: 8px 0 4px; }
+/* Cadastros simples (/erp/cad/:cadastro): os filtros em linha da consulta e a barra de abas da ficha, na linha toda. */
+.erp-elevor .consulta-cad-filtros .cc-em-linha { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; }
+.erp-elevor .ficha-cad > .abas.cadastro-abas { grid-column: 1 / -1; margin: 8px 0 4px; }
 @media (max-width: 900px) {
   .erp-elevor .grade.status-cheques { min-width: 0; width: 100%; }
   .erp-elevor .conc-titulos, .erp-elevor .conc-selecionados { grid-template-columns: 1fr; }

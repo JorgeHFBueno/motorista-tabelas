@@ -14,6 +14,9 @@ test('paginaErp: the route pattern of the screen; each report is its own page; n
   assert.equal(paginaErp('/erp/estoques/relatorios/giro'), 'erp/estoques/relatorios/giro');
   assert.equal(paginaErp('/erp/estoques/relatorios/curva-abc'), 'erp/estoques/relatorios/curva-abc');
   assert.equal(paginaErp('/erp/estoques/relatorios/Giro%20X'), null);
+  assert.equal(paginaErp('/erp/cad/unidades'), 'erp/cad/unidades');
+  assert.equal(paginaErp('/erp/cad/naturezas-operacao/4'), 'erp/cad/naturezas-operacao/:id');
+  assert.equal(paginaErp('/erp/cad/cidades/novo'), 'erp/cad/cidades/:id');
   assert.equal(paginaErp('/erp/nao-existe'), null);
   assert.equal(paginaErp('/erpx'), null);
   assert.equal(paginaErp('/logistica/kpi'), null);

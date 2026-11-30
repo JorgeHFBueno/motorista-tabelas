@@ -102,6 +102,8 @@ export const TELAS: readonly Tela[] = [
   { rota: 'erp/obras/:id', rotulo: 'Cadastro de Obras', grupo: 'erp' },
   { rota: 'erp/fases-obra', rotulo: 'Fases da Obra', grupo: 'erp' },
   { rota: 'erp/fases-obra/:id', rotulo: 'Cadastro de Fases da Obra', grupo: 'erp' },
+  { rota: 'erp/cad/:cadastro', rotulo: 'Cadastro simples do ERP (consulta)', grupo: 'erp' },
+  { rota: 'erp/cad/:cadastro/:id', rotulo: 'Cadastro simples do ERP (ficha)', grupo: 'erp' },
   { rota: 'erp/financeiro/relatorios/:relatorio', rotulo: 'Relatório do Financeiro', grupo: 'erp' },
   { rota: 'erp/financeiro/projecoes', rotulo: 'Projeções Fluxo de Caixa', grupo: 'erp' },
   { rota: 'erp/financeiro/orcamento', rotulo: 'Orçamento Financeiro', grupo: 'erp' },

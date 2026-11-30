@@ -37,6 +37,10 @@ import {
   conferirFase, conferirObra, FASES_EXEMPLO, filtrarFases, filtrarObras, OBRAS_EXEMPLO,
 } from '../src/features/erp/obras/obrasExemplo';
 import { PESSOAS_EXEMPLO } from '../src/features/erp/pessoas/pessoasExemplo';
+import { camposDe, conferirCadastro, filtrarCadastro, filtroInicial } from '../src/features/erp/cadastros/cadastroSimples';
+import { CADASTROS_SIMPLES, cadastroSimples } from '../src/features/erp/cadastros/definicoesCadastros';
+import { GRUPOS, MOTIVOS_ACERTO, UNIDADES } from '../src/features/erp/estoques/estoquesExemplo';
+import { NATUREZAS } from '../src/features/erp/notas/notasExemplo';
 import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
@@ -555,4 +559,44 @@ test('Fases da Obra: type order, filters and Gravar', () => {
   assert.equal(conferirFase(' '), 'Informe a Descrição.');
   assert.equal(conferirFase('X'.repeat(61)), 'A Descrição tem até 60 letras.');
   assert.equal(conferirFase('2º PAVIMENTO'), '');
+});
+
+test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
+  assert.equal(CADASTROS_SIMPLES.length, 9);
+  for (const def of CADASTROS_SIMPLES) {
+    const rotulos = camposDe(def).map((c) => c.rotulo);
+    assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);
+    for (const r of def.registros) for (const k of Object.keys(r.valores)) assert.ok(rotulos.includes(k), `${def.id}: ${k}`);
+    for (const k of [...Object.keys(def.novo), ...def.obrigatorios, ...Object.keys(def.tamanhos ?? {}), ...Object.keys(def.faixas ?? {})]) assert.ok(rotulos.includes(k), `${def.id}: ${k}`);
+    for (const fl of def.filtros ?? []) assert.ok(rotulos.includes(fl.campo), `${def.id}: filtro ${fl.campo}`);
+    assert.equal(filtrarCadastro(def, { ...filtroInicial(def), situacao: '' }).length, def.registros.length, def.id);
+    assert.ok(def.obrigatorios.length && conferirCadastro(def, {}).startsWith('Informe'), def.id);
+  }
+});
+
+test('Cadastros simples: samples come from the other screens; filters and Gravar checks', () => {
+  assert.deepEqual(cadastroSimples('grupos-produtos')!.registros.map((r) => r.valores.Descrição).sort(), GRUPOS.filter(Boolean).sort());
+  assert.deepEqual(cadastroSimples('unidades')!.registros.map((r) => r.valores.Sigla), UNIDADES);
+  assert.deepEqual(cadastroSimples('naturezas-operacao')!.registros.map((r) => [r.id, r.valores.Descrição, r.valores.CFOP]), NATUREZAS.map((n) => [n.codigo, n.descricao, n.cfop]));
+  for (const m of MOTIVOS_ACERTO) assert.ok(cadastroSimples('motivos')!.registros.some((r) => r.valores.Descrição === m && r.valores.Tipo === 'Acerto de Estoque'), m);
+  for (const p of PESSOAS_EXEMPLO.filter((x) => x.cidade)) {
+    assert.ok(cadastroSimples('cidades')!.registros.some((r) => r.valores.Descrição === p.cidade && r.valores.Estado === p.uf), p.cidade);
+  }
+  const nat = cadastroSimples('naturezas-operacao')!;
+  assert.deepEqual(filtrarCadastro(nat, { ...filtroInicial(nat), campos: { Tipo: 'Entrada' } }).map((r) => r.id), [1, 2]);
+  assert.deepEqual(filtrarCadastro(nat, { ...filtroInicial(nat), texto: '5949' }).map((r) => r.id), [3], 'by CFOP');
+  assert.equal(nat.registros.find((r) => r.id === 4)?.valores['CFOP fora do estado'], '6101');
+  const cid = cadastroSimples('cidades')!;
+  assert.deepEqual(filtrarCadastro(cid, { ...filtroInicial(cid), codigo: '1' }).map((r) => r.id), [1], 'code is exact');
+  assert.ok(filtrarCadastro(cid, { ...filtroInicial(cid), campos: { Descrição: 'chapeco', Estado: '', CEP: '' } }).every((r) => r.valores.Descrição === 'Chapecó'), 'without accents');
+  const maq = cadastroSimples('maquinas')!;
+  assert.equal(filtrarCadastro(maq, filtroInicial(maq)).length, 5, 'no situation filter: inactive ones too');
+  const motivos = cadastroSimples('motivos')!;
+  assert.deepEqual(filtrarCadastro(motivos, filtroInicial(motivos)).map((r) => r.valores.Tipo), ['Cancelamento Pedido', 'Acerto de Estoque', 'Acerto de Estoque', 'Acerto de Estoque', 'Cancelamento Nota Fiscal']);
+  const un = cadastroSimples('unidades')!;
+  assert.equal(conferirCadastro(un, { Sigla: 'PECINHA' }), 'Sigla: até 6 letras.');
+  assert.equal(conferirCadastro(un, { Sigla: 'PC', Descrição: 'PEÇA' }), '');
+  const cidC = cadastroSimples('cidades')!;
+  assert.equal(conferirCadastro(cidC, { Descrição: 'Estrela', Estado: 'RS', 'Alíquota ISSQN': '12' }), 'Alíquota ISSQN: um número de 0 a 10.');
+  assert.equal(conferirCadastro(cidC, { Descrição: 'Estrela', Estado: 'RS', 'Alíquota ISSQN': '2,5' }), '');
 });

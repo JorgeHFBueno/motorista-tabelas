@@ -50,9 +50,12 @@ export const MENU_ERP: ModuloErp[] = [
       { rotulo: 'Produtos', icone: Inventory2Outlined, filhos: [
         { rotulo: 'Consulta de Produtos', para: '/erp/produtos' },
         { rotulo: 'Cadastro de Produtos', para: '/erp/produtos/novo' },
-        ...em('Grupos de Produtos', 'Cadastro de Embalagens', 'Unidades'),
+        { rotulo: 'Grupos de Produtos', para: '/erp/cad/grupos-produtos' }, { rotulo: 'Cadastro de Embalagens', para: '/erp/cad/embalagens' },
+        { rotulo: 'Unidades', para: '/erp/cad/unidades' },
       ] },
-      { rotulo: 'Fiscal', icone: AccountBalanceOutlined, filhos: em('Naturezas de Operação', 'Aliquotas Interestaduais') },
+      { rotulo: 'Fiscal', icone: AccountBalanceOutlined, filhos: [
+        { rotulo: 'Naturezas de Operação', para: '/erp/cad/naturezas-operacao' }, { rotulo: 'Aliquotas Interestaduais', para: '/erp/cad/aliquotas-interestaduais' },
+      ] },
       { rotulo: 'Financeiro', icone: PaymentsOutlined, filhos: [{ rotulo: 'Bancos/Caixa', para: '/erp/contas-bancarias' }, { rotulo: 'Plano de Contas', para: '/erp/plano-contas' },
         { rotulo: 'Tipos de Documentos', para: '/erp/tipos-documento' },
         { rotulo: 'Situações de Títulos', para: '/erp/situacoes-titulo' },
@@ -63,13 +66,13 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Sub Centros de Custo', para: '/erp/subcentros-custo' },
         { rotulo: 'Históricos', para: '/erp/historicos' }] },
       { rotulo: 'Empresas', icone: BusinessOutlined, filhos: [{ rotulo: 'Consulta de Empresas', para: '/erp/empresas' }] },
-      { rotulo: 'Cidades', icone: PlaceOutlined },
+      { rotulo: 'Cidades', icone: PlaceOutlined, filhos: [{ rotulo: 'Cidades', para: '/erp/cad/cidades' }] },
       { rotulo: 'Obras', icone: ApartmentOutlined, filhos: [
         { rotulo: 'Consulta de Obras', para: '/erp/obras' }, { rotulo: 'Cadastro de Obras', para: '/erp/obras/novo' }, { rotulo: 'Fases da Obra', para: '/erp/fases-obra' },
       ] },
-      { rotulo: 'Produção', icone: FactoryOutlined, filhos: em('Máquinas') },
-      { rotulo: 'Motivos', icone: LocalOfferOutlined },
-      { rotulo: 'Mensagens', icone: ChatOutlined },
+      { rotulo: 'Produção', icone: FactoryOutlined, filhos: [{ rotulo: 'Máquinas', para: '/erp/cad/maquinas' }] },
+      { rotulo: 'Motivos', icone: LocalOfferOutlined, filhos: [{ rotulo: 'Motivos', para: '/erp/cad/motivos' }] },
+      { rotulo: 'Mensagens', icone: ChatOutlined, filhos: [{ rotulo: 'Mensagens', para: '/erp/cad/mensagens' }] },
     ],
   },
   {

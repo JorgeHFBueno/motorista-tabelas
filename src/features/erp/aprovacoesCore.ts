@@ -23,13 +23,14 @@ export const LIMITE_IMAGEM = 10 * 1024 * 1024;
 
 /**
  * A página do ERP de um caminho, no padrão da rota do Uso do sistema ('/erp/pessoas/1021' e '/erp/pessoas/novo' →
- * 'erp/pessoas/:codigo'); cada relatório é uma página ('erp/estoques/relatorios/giro'). null fora do /erp.
+ * 'erp/pessoas/:codigo'); cada relatório é uma página ('erp/estoques/relatorios/giro'), e cada cadastro simples também
+ * ('erp/cad/unidades', 'erp/cad/unidades/:id'). null fora do /erp.
  */
 export function paginaErp(pathname: string): string | null {
   const rota = telaDaRota(pathname);
   if (!rota || (rota !== 'erp' && !rota.startsWith('erp/'))) return null;
   const partes = pathname.split('/').filter(Boolean);
-  const pagina = rota.split('/').map((p, i) => (p === ':relatorio' ? partes[i] : p));
+  const pagina = rota.split('/').map((p, i) => (p === ':relatorio' || p === ':cadastro' ? partes[i] : p));
   return pagina.every((p) => /^:?[a-z0-9-]+$/.test(p)) ? pagina.join('/') : null;
 }
 

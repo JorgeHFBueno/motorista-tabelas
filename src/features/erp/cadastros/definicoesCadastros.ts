@@ -1,0 +1,274 @@
+import { cols, type Campo, type Item } from '../camposFicha';
+import { EMPRESAS, GRUPOS, MOTIVOS_ACERTO, PRODUTOS_EXEMPLO, UNIDADES } from '../estoques/estoquesExemplo';
+import { BANCOS, CENTROS_CUSTO } from '../financeiro/titulosExemplo';
+import { HISTORICOS_PADRAO } from '../financeiro/fluxoExemplo';
+import { PLANO_CONTAS_EXEMPLO } from '../financeiro/planoContasExemplo';
+import { SITUACOES_TITULO_EXEMPLO } from '../financeiro/situacoesTituloExemplo';
+import { rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO } from '../financeiro/tiposDocumentoExemplo';
+import { NATUREZAS } from '../notas/notasExemplo';
+import { PESSOAS_EXEMPLO, UFS } from '../pessoas/pessoasExemplo';
+import type { DefCadastro, Registro, Valores } from './cadastroSimples';
+
+// As definições dos cadastros simples do ERP em demonstração (2026-11-30), copiadas dos cadastros do ERP do Samuel (server/src/erp/
+// cadastros/gerais.ts e fiscal.ts) e dos mapas do Elevor: Grupos de Produtos, Embalagens, Unidades (Cadastros > Produtos),
+// Naturezas de Operação e Alíquotas Interestaduais (Cadastros > Fiscal), Cidades, Máquinas (Cadastros > Produção), Motivos e
+// Mensagens. Os dados de exemplo saem do que as outras telas já usam (grupos e unidades dos produtos, cidades dos clientes,
+// naturezas das notas, motivos dos acertos). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+
+const AVISO = (oque: string) => `Demonstração: ${oque}, e nada é gravado. Os dados reais virão do Elevor.`;
+const t = (rotulo: string, largura: Campo['largura'] = 'medio', extra: Partial<Campo> = {}): Campo => ({ rotulo, largura, ...extra });
+const op = (rotulo: string, opcoes: string[], largura: Campo['largura'] = 'medio', extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'opcoes', opcoes, largura, ...extra });
+const rd = (rotulo: string, opcoes: string[], extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'radio', opcoes, ...extra });
+const cx = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'caixa', ...extra });
+const pc = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'percentual', largura: 'curto', ...extra });
+const ATIVO = cx('Ativo');
+const reg = (id: number, valores: Valores): Registro => ({ id, valores });
+const porTexto = (campo: string) => (a: Registro, b: Registro) => (a.valores[campo] ?? '').localeCompare(b.valores[campo] ?? '', 'pt-BR');
+const porId = (a: Registro, b: Registro) => a.id - b.id;
+const v = (campo: string) => (r: Registro) => r.valores[campo] ?? '';
+const codigo = (r: Registro) => String(r.id);
+const TODOS = [{ valor: '', rotulo: 'Todos' }];
+
+// ---------------- Grupos de Produtos ----------------
+const FAMILIAS = ['00 - Mercadoria para Revenda', '01 - Matéria-Prima', '02 - Embalagem', '03 - Produto em Processo', '04 - Produto Acabado', '05 - Subproduto',
+  '06 - Produto Intermediário', '07 - Material de Uso e Consumo', '08 - Ativo Imobilizado', '09 - Serviços', '10 - Outros insumos', '99 - Outras'];
+const FAMILIA_DO_GRUPO: Record<string, string> = { 'Insumos de concreto': FAMILIAS[1], Aço: FAMILIAS[1], 'Peças pré-moldadas': FAMILIAS[4] };
+const GRUPOS_CAD = GRUPOS.filter(Boolean);
+const gruposProdutos: DefCadastro = {
+  id: 'grupos-produtos', titulo: 'Cadastro de Grupos de Produtos', tituloFicha: 'Cadastro de Grupos de Produtos', singular: 'grupo', elevor: 'CD_ProdutosGrupos',
+  aviso: AVISO('os grupos são os dos produtos de exemplo'), pesquisa: { rotulo: 'Pesquisa:', campos: ['Descrição'], largura: 250 },
+  colunas: [{ rotulo: 'Descrição', valor: v('Descrição'), link: true }, { rotulo: 'Produtos', valor: (r) => String(PRODUTOS_EXEMPLO.filter((p) => p.grupo === r.valores.Descrição).length), num: true }],
+  campos: [t('Descrição'), op('Grupo Pai', GRUPOS_CAD), op('Família', FAMILIAS), pc('Margem (%)'), pc('Margem 2 (%)'), pc('Comissão (%)'), ATIVO],
+  novo: { Ativo: 'Sim' },
+  registros: GRUPOS_CAD.map((g, i) => reg(i + 1, { Descrição: g, Família: FAMILIA_DO_GRUPO[g] ?? FAMILIAS[7], Ativo: 'Sim' })),
+  ordem: porTexto('Descrição'), obrigatorios: ['Descrição'], tamanhos: { Descrição: 80 },
+  faixas: { 'Margem (%)': [0, 100000], 'Margem 2 (%)': [0, 100000], 'Comissão (%)': [0, 100] },
+};
+
+// ---------------- Embalagens ----------------
+const embalagens: DefCadastro = {
+  id: 'embalagens', titulo: 'Cadastro de Embalagens', tituloFicha: 'Cadastro de Embalagens', singular: 'embalagem', feminino: true, elevor: 'CD_Embalagens',
+  aviso: AVISO('as embalagens são exemplos'), pesquisa: null,
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true },
+    { rotulo: 'Quantidade (Kg)', valor: v('Quantidade (Kg)'), num: true }, { rotulo: 'Ativo', valor: (r) => (r.valores.Ativo ? 'Sim' : 'Não') }],
+  campos: [ATIVO, t('Descrição', 250), t('Quantidade (Kg)', 250)],
+  novo: { Ativo: 'Sim' },
+  registros: [reg(1, { Descrição: 'SACO 50 KG', 'Quantidade (Kg)': '50', Ativo: 'Sim' }), reg(2, { Descrição: 'SACO 25 KG', 'Quantidade (Kg)': '25', Ativo: 'Sim' }),
+    reg(3, { Descrição: 'BIG BAG 1 T', 'Quantidade (Kg)': '1.000', Ativo: 'Sim' }), reg(4, { Descrição: 'TAMBOR 200 L', 'Quantidade (Kg)': '180', Ativo: '' })],
+  ordem: porId, obrigatorios: ['Descrição'], tamanhos: { Descrição: 60 }, faixas: { 'Quantidade (Kg)': [0, 1e9] },
+};
+
+// ---------------- Unidades ----------------
+const NOMES_UNIDADES: Record<string, string> = {
+  BD: 'BALDE', BR: 'BARRA', CX: 'CAIXA', JG: 'JOGO', KG: 'QUILOGRAMA', L: 'LITRO', M: 'METRO', M3: 'METRO CÚBICO', PR: 'PAR', RL: 'ROLO', SC: 'SACO', TON: 'TONELADA', UN: 'UNIDADE',
+};
+const unidades: DefCadastro = {
+  id: 'unidades', titulo: 'Unidades', tituloFicha: 'Cadastro de Unidades', singular: 'unidade', feminino: true,
+  aviso: AVISO('as unidades são as dos produtos de exemplo'), ajuda: 'A sigla é a chave usada no cadastro de produtos: não dá para trocar a sigla de uma unidade em uso.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Sigla', 'Descrição'] },
+  colunas: [{ rotulo: 'Sigla', valor: v('Sigla'), link: true }, { rotulo: 'Descrição', valor: v('Descrição') }],
+  campos: [t('Sigla', 'curto'), t('Descrição')],
+  novo: {}, registros: UNIDADES.map((u, i) => reg(i + 1, { Sigla: u, Descrição: NOMES_UNIDADES[u] ?? '' })),
+  ordem: porTexto('Sigla'), obrigatorios: ['Sigla'], tamanhos: { Sigla: 6, Descrição: 60 },
+};
+
+// ---------------- Naturezas de Operação ----------------
+const lista = (itens: string[][]) => itens.map(([c, r]) => `${c} - ${r}`);
+const CST_ICMS = lista([['00', 'Tributada integralmente'], ['10', 'Tributada e com cobrança do ICMS por ST'], ['20', 'Com redução de base de cálculo'],
+  ['30', 'Isenta/não tributada e com cobrança do ICMS por ST'], ['40', 'Isenta'], ['41', 'Não tributada'], ['50', 'Suspensão'], ['51', 'Diferimento'],
+  ['60', 'ICMS cobrado anteriormente por ST'], ['70', 'Com redução de BC e cobrança do ICMS por ST'], ['90', 'Outras']]);
+const CSOSN = lista([['101', 'Tributada com permissão de crédito'], ['102', 'Tributada sem permissão de crédito'], ['103', 'Isenção para faixa de receita bruta'],
+  ['201', 'Com permissão de crédito e cobrança de ST'], ['202', 'Sem permissão de crédito e com cobrança de ST'], ['203', 'Isenção e cobrança de ST'],
+  ['300', 'Imune'], ['400', 'Não tributada'], ['500', 'ICMS cobrado anteriormente por ST'], ['900', 'Outros']]);
+const CST_IPI = lista([['00', 'Entrada com recuperação de crédito'], ['01', 'Entrada tributada com alíquota zero'], ['02', 'Entrada isenta'], ['03', 'Entrada não-tributada'],
+  ['04', 'Entrada imune'], ['05', 'Entrada com suspensão'], ['49', 'Outras entradas'], ['50', 'Saída tributada'], ['51', 'Saída tributada com alíquota zero'],
+  ['52', 'Saída isenta'], ['53', 'Saída não-tributada'], ['54', 'Saída imune'], ['55', 'Saída com suspensão'], ['99', 'Outras saídas']]);
+const PRESENCA = lista([['0', 'Não se Aplica (NF Complementar ou Ajuste)'], ['1', 'Operação presencial'], ['2', 'Operação não presencial, pela Internet'],
+  ['3', 'Operação não presencial, Teleatendimento'], ['4', 'NFCe - Operação com entrega a domicílio'], ['5', 'Operação presencial, fora do estabelecimento'],
+  ['9', 'Operação não presencial, outros']]);
+const ESTOQUE = ['Não Atualiza', 'Soma', 'Diminui'];
+const VALORES_CONTABEIS = ['Valor Total Nota', 'Valor Produtos', 'Valor Produtos (Líquido)', 'Valor Produtos (Custo Médio)', 'Valor Desconto', 'Valor Frete', 'Valor Despesa',
+  'Valor Despesa Importação', 'Valor Abatimento', 'Valor ICMS', 'Valor ICMS ST', 'Valor IPI', 'Valor Acréscimo', 'Valor Serviço', 'Valor IRRF/IRRF Retido',
+  'Valor INSS/INSS Retido', 'Valor ISS', 'Valor ISSQN Retido', 'Valor Pis', 'Valor Cofins', 'Valor CSLL Retido', 'Valor PIS Retido', 'Valor COFINS Retido',
+  'Base de Cálculo ISSQN', 'Valor Outras Deduções NFSe', 'Valor Diferencial Aliquota UF Origem', 'Valor Diferencial Aliquota UF Destino', 'Valor Dif. Alíquota',
+  'Valor FCP ICMS', 'Valor FCP ICMS ST', 'Valor FCP Difal', 'Valor Seguro', 'Valor ICMS ST Retido', 'Valor ICMS Substituto', 'Valor Imposto Importação (II)'];
+const caixas = (rotulos: string[], secao?: string) => rotulos.map((r, i) => cx(r, i === 0 ? (secao ? { secao } : {}) : { junto: true }));
+const NAT_FISCAIS: Item[] = [
+  t('CFOP', 'curto', { secao: 'CFOPs (Dentro Estado / Fora Estado)' }), t('CFOP fora do estado', 'curto', { anexo: '' }),
+  t('CFOP Serviços', 'curto'), t('CFOP serviços fora', 'curto', { anexo: '' }), t('CFOP ST', 'curto'), t('CFOP ST fora', 'curto', { anexo: '' }),
+  op('CST Dentro do Estado', CST_ICMS, 'cheio', { secao: 'Classificação Fiscal' }), op('CST Fora do Estado', CST_ICMS, 'cheio'),
+  op('CSOSN Dentro do Estado', CSOSN, 'cheio'), op('CSOSN Fora do Estado', CSOSN, 'cheio'), op('CST IPI', CST_IPI, 'cheio'),
+  t('Código Enquadramento IPI', 'curto'), op('Considerar IPI', ['Segue Cadastro da Empresa', 'Sim', 'Não'], 'cheio'),
+  op('Finalidade NFe', ['NFe Normal', 'NFe Complementar', 'NFe de Ajuste', 'NFe de Devolução/Retorno'], 'cheio'), op('Indicador Presença', PRESENCA, 'cheio'),
+  t('Série', 'curto'), t('Espécie', 'medio', { junto: true }),
+  t('CST CBS/IBS', 'curto', { secao: 'Reforma Tributária' }), t('Classificação Tributária CBS/IBS', 'medio', { junto: true }),
+  op('Tipo de operação com o ente governamental', ['Nenhum', 'Fornecimento', 'Recebimento do pagamento, conforme fato gerador do IBS/CBS definido no Art. 10 § 2º'], 'medio'),
+  ...caixas(['Emite Nota Fiscal', 'Incluir IPI Base ICMS NFE', 'Emite NFSe', 'Atualiza Base Fiscal', 'Atualiza Valor Contábil', 'Nota Complementar (ICMS/ST/IPI)',
+    'Importar ICMS ST como Despesas Acessórias - NF Origem', 'Calcular Redução de Impostos', 'Não Calcula IPI', 'Informar Impostos Manualmente',
+    'Calcular Fundo de Reforma - RS', 'Transferência de Mercadorias Tributada'], 'Operações'),
+  t('Mensagem', 'cheio'), t('Observação', 'cheio'), { rotulo: 'Mensagem Nota Fiscal', tipo: 'longo' }, ATIVO,
+];
+const NAT_FINANCEIRO: Item[] = [
+  ...caixas(['Permite Dinheiro', 'Permite a Prazo', 'Permite Boleto', 'Permite Cheques', 'Permite Cartão', 'Permite Créditos/Adiant.', 'Permite Devolução'], 'Formas de Pagamento'),
+  op('Tipo Doc. Receber', TIPOS_DOCUMENTO_EXEMPLO.filter((d) => d.tipo === 'R').map(rotuloTipoDocumento), 'medio', { secao: 'Outras Configurações' }),
+  op('Tipo Doc. Pagar', TIPOS_DOCUMENTO_EXEMPLO.filter((d) => d.tipo === 'P').map(rotuloTipoDocumento)),
+  op('Situação de Títulos', SITUACOES_TITULO_EXEMPLO.map((s) => s.descricao)), op('Banco Padrão', BANCOS),
+  op('Plano de Contas', PLANO_CONTAS_EXEMPLO.filter((c) => c.analitica).map((c) => `${c.classificacao} - ${c.descricao}`), 'medio', { junto: true }),
+  op('Histórico Padrão', HISTORICOS_PADRAO), pc('Desconto Pontualidade (%)', { junto: true }), pc('Desconto(%)'), cx('Baixa Título Manual (Devolução)', { junto: true }),
+];
+const NAT_ESTOQUES: Item[] = [
+  op('Próprio', ESTOQUE, 'curto', { secao: 'Tipos de Estoques' }), op('Fábrica', ESTOQUE, 'curto', { junto: true }), op('Retirado', ESTOQUE, 'curto'),
+  cx('Movimenta Estoque de Terceiros por Cliente Canal'), cx('Baixar Estoque Componentes', { junto: true }),
+  ...caixas(['Atualizar Custo e Custo Médio', 'Atualizar Custo Reposição no Cadastro do Produto', 'Gravar o Custo Reposição do Produto no Custo Médio da Nota',
+    'Não Gravar os Custos na Nota Fiscal', 'Considerar ST Retido para o Cálculo do Custo'], 'Custos'),
+];
+const NAT_PARAMETROS: Item[] = [
+  ...caixas(['Venda de Mercadorias', 'Compra de Mercadorias', 'Venda Entrega Futura', 'Devolução de Mercadoria (Compra/Venda)', 'Remessa Entrega Futura', 'Compra Entrega Futura',
+    'Remessa Compra Futura', 'Devolução Remessa Compra/Venda Entrega Futura', 'Devolução Compra/Venda Entrega Futura', 'Prestação de Serviços', 'Aquisição de Serviços',
+    'Bonificação / Doação ou Brinde', 'Transferência de Mercadorias', 'Consumo Próprio', 'Exportação', 'Compra de Imobilizado', 'Complemento de Preço'], 'Tipo da Operação'),
+  ...caixas(['Emite Ordem de Entrega', 'Emite Comprovante de Venda (PDF80mm)', 'Emite Autorização Desconto Folha', 'Emite Duplicata', 'Emite Nota Promissória', 'Emite Carnê',
+    'Emite Etiquetas', 'Não Imprimir Referência na Danfe', 'Transmitir Itens na NFe com quantidade zero', 'Não Imprimir Valor Aprox. dos Tributos (IBPT)'], 'Impressões'),
+  op('Emite Listagem Conferência', ['Não Emite', 'PDF', '80MM'], 'curto'), cx('Emite Documentos Auxiliares', { junto: true }),
+  ...caixas(['Obrigar Veículo', 'Obrigar Pedido', 'Obrigar Transportador na Nota Fiscal', 'Não Validar Estoque Disponível', 'Não Validar Limite de Crédito',
+    'Não Controlar Preço Mínimo', 'Forçar Validação de Cliente Devedor', 'Solicita Senha de Liberação', 'Não bloquear venda com Quantidade Diferente da Embalagem',
+    'Controlar Contra Notas', 'Utilizar Controle de Entrega NF.', 'Atualiza Flex'], 'Validações'),
+  ...caixas(['Solicitar Nota de Origem', 'Finaliza Ordem de Serviço', 'Permite Adicionar Produto Sem Valor NF/OS.', 'Utilizar Produto Transferência',
+    'Listar no Lançamento de Pedidos / Ordens Serviços', 'Somar na Quantidade do Saldo do Pedido', 'Solicitar agendamento de tarefa', 'Solicitar Cliente Destino Financeiro',
+    'Não Atualiza Pré-Venda', 'Não Atualiza Pedido', 'Considerar em Movimentações no Auxiliar de Compras', 'Atualiza Preços'], 'Adicionais'),
+  op('Comissão Representante', ['Não Atualiza', 'Soma Comissão', 'Diminui Comissão']),
+];
+const NAT_OUTROS: Item[] = [
+  op('Natureza Transferência', NATUREZAS.map((n) => `${n.codigo} - ${n.descricao}`), 'medio', { secao: 'Transferência Automática' }),
+  op('Empresa Transferência', EMPRESAS.map((e) => e.nome), 'medio', { junto: true }),
+  op('Cliente Transferência', [...PESSOAS_EXEMPLO].sort((a, b) => a.nome.localeCompare(b.nome)).map((p) => p.nome)),
+  rd('Intermediação', ['Operação sem intermediador', 'Operação em site ou plataforma de terceiros'], { secao: 'Detalhes de Intermediação' }),
+  ...caixas(['Natureza de Operação Desativada (Novos Lançamentos)', 'Enviar SMS/Whatsapp', 'Natureza de Operação Desativada (Relatórios)', 'Não Enviar Email'], 'Outras Configurações'),
+  { lista: 'Centros de Custo', colunas: [{ rotulo: 'Centro de Custo', opcoes: CENTROS_CUSTO }] },
+  t('Agrupamento'), t('Tabela Preço padrão', 'medio', { junto: true, desabilitado: true, ajuda: 'As tabelas de preço ainda não estão no ERP (campo só leitura).' }),
+  t('Bloquear Vendas Abaixo da Tabela Mínima', 'medio', { desabilitado: true, ajuda: 'As tabelas de preço ainda não estão no ERP (campo só leitura).' }),
+  t('Código do Acumulador'),
+  op('Tipo Frete', ['Contratação do Frete por conta do Remetente (CIF)', 'Contratação do Frete por conta do Destinatário (FOB)', 'Contratação do Frete por conta de Terceiros',
+    'Transporte Próprio por conta do Remetente', 'Transporte Próprio por conta do Destinatário', 'Sem Ocorrência de Transporte'], 'medio', { junto: true }),
+  cx('Exige Documentos Obrigatórios Cliente'),
+];
+const NAT_CONTABILIDADE: Item[] = [
+  cx('Não Integrar Contabilidade'),
+  { lista: 'Integração contábil', colunas: [{ rotulo: 'Valor', opcoes: VALORES_CONTABEIS }, ...cols('Débito', 'Crédito', 'Histórico')] },
+  cx('Considerar Valor Total Bruto ao integrar via Plano de Contas da Nota'),
+];
+const NAT_NFSE: Item[] = [
+  ...caixas(['Calcular ISSQN', 'Reter Pis/Cofins', 'Reter CSLL', 'Reter IRRF', 'Reter INSS', 'Não Considerar Deduções na Base de Cálculo de INSS',
+    'Não Considerar Deduções na Base de Cálculo do IRRF', 'Não Considerar Deduções na Base de Cálculo do CSLL', 'Não Considerar Deduções na Base de Cálculo do ISSQN',
+    'Não Enviar Deduções XML/NFSE', 'Solicitar Dados da Obra', 'Solicitar Dados do Imóvel']),
+  pc('Base de Cálculo de INSS'), pc('% Dedução', { junto: true }),
+  op('Finalidade NFSe', ['Regular', 'Crédito', 'Débito'], 'curto'), t('Indicador de Operação NFSe', 'curto', { junto: true }),
+  t('Natureza Operação Dentro Município', 'curto', { secao: 'Dentro Município' }), t('Descrição Natureza Operação Dentro Município', 'medio', { junto: true }),
+  t('Natureza Operação Fora Município', 'curto', { secao: 'Fora Município' }), t('Descrição Natureza Operação Fora Município', 'medio', { junto: true }),
+  op('Tipo de operação', ['0 - Nenhum', '1 - Fornecimento com pagamento posterior', '2 - Recebimento do pagamento com fornecimento já realizado',
+    '3 - Fornecimento com pagamento já realizado', '4 - Recebimento do pagamento com fornecimento posterior', '5 - Fornecimento e recebimento do pagamento concomitantes'],
+  'medio', { secao: 'Reforma Tributária' }),
+];
+/** CFOP fora do estado: o mesmo, trocando o primeiro dígito (1→2 na entrada, 5→6 na saída). */
+const cfopFora = (cfop: string) => ({ 1: '2', 5: '6' } as Record<string, string>)[cfop[0]] + cfop.slice(1);
+const naturezasOperacao: DefCadastro = {
+  id: 'naturezas-operacao', titulo: 'Consulta de Naturezas de Operação', tituloFicha: 'Cadastro de Naturezas de Operação', singular: 'natureza de operação', feminino: true,
+  elevor: 'CD_NaturezaOperacao', negrito: true, aviso: AVISO('as naturezas são as das notas de exemplo'),
+  ajuda: 'Define o efeito da nota: entrada ou saída, CFOP, se mexe no estoque e se gera título no financeiro.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Descrição', 'CFOP', 'CFOP fora do estado'] },
+  filtros: [{ rotulo: 'Tipo', campo: 'Tipo', tipo: 'radio', opcoes: [...TODOS, { valor: 'Entrada', rotulo: 'Entrada' }, { valor: 'Saída', rotulo: 'Saída' }] }],
+  situacao: { padrao: '' },
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }, { rotulo: 'Tipo', valor: v('Tipo') },
+    { rotulo: 'Estoque', valor: v('Próprio') }, { rotulo: 'CFOP Dentro', valor: v('CFOP') }, { rotulo: 'CFOP Fora', valor: v('CFOP fora do estado') },
+    { rotulo: 'CST', valor: (r) => (r.valores['CST Dentro do Estado'] ?? '').split(' - ')[0] }],
+  topo: [rd('Tipo', ['Entrada', 'Saída']), t('Descrição', 'cheio')],
+  abas: [['Fiscais', NAT_FISCAIS], ['Financeiro', NAT_FINANCEIRO], ['Estoques/Custos', NAT_ESTOQUES], ['Parâmetros', NAT_PARAMETROS], ['Outros', NAT_OUTROS],
+    ['Contabilidade', NAT_CONTABILIDADE], ['NFSe', NAT_NFSE]],
+  novo: { Tipo: 'Saída', 'Considerar IPI': 'Segue Cadastro da Empresa', 'Tipo de operação com o ente governamental': 'Nenhum', Intermediação: 'Operação sem intermediador', Ativo: 'Sim' },
+  registros: NATUREZAS.map((n) => reg(n.codigo, {
+    Tipo: n.tipo === 'E' ? 'Entrada' : 'Saída', Descrição: n.descricao, CFOP: n.cfop, 'CFOP fora do estado': cfopFora(n.cfop),
+    'Considerar IPI': 'Segue Cadastro da Empresa', 'Tipo de operação com o ente governamental': 'Nenhum', Intermediação: 'Operação sem intermediador', Ativo: 'Sim',
+    Próprio: n.compra ? 'Soma' : n.tipo === 'S' ? 'Diminui' : 'Não Atualiza',
+    ...(n.tipo === 'S' ? { 'Emite Nota Fiscal': 'Sim' } : {}), ...(n.venda ? { 'Venda de Mercadorias': 'Sim', 'Permite Boleto': 'Sim', 'Permite a Prazo': 'Sim' } : {}),
+    ...(n.compra ? { 'Compra de Mercadorias': 'Sim', 'Atualizar Custo e Custo Médio': 'Sim' } : {}),
+  })),
+  ordem: porId, obrigatorios: ['Tipo', 'Descrição'], tamanhos: { Descrição: 120, CFOP: 5, 'CFOP fora do estado': 5, Série: 3 },
+  faixas: { 'Desconto Pontualidade (%)': [0, 100], 'Desconto(%)': [0, 100], 'Base de Cálculo de INSS': [0, 100], '% Dedução': [0, 100] },
+};
+
+// ---------------- Alíquotas Interestaduais ----------------
+const aliquota = (id: number, origem: string, destino: string, regiao: string, interna: string, pf: string, pj: string): Registro =>
+  reg(id, { 'Estado Origem': origem, 'Estado Destino': destino, Região: regiao, 'Aliquota Interna': interna, 'Aliquota Pessoa Física': pf, 'Aliquota Pessoa Jurídica': pj });
+const aliquotas: DefCadastro = {
+  id: 'aliquotas-interestaduais', titulo: 'Aliquotas Interestaduais', tituloFicha: 'Consulta de Alíquotas', singular: 'alíquota', feminino: true, elevor: 'CD_ProdutosICMFora',
+  aviso: AVISO('as alíquotas são exemplos (confira as vigentes antes de usar)'), pesquisa: null,
+  colunas: [{ rotulo: 'Origem', valor: v('Estado Origem'), link: true }, { rotulo: 'Destino', valor: v('Estado Destino'), link: true },
+    { rotulo: 'Aliq. Pessoa Física', valor: v('Aliquota Pessoa Física'), num: true }, { rotulo: 'Aliq. Pessoa Jurídica', valor: v('Aliquota Pessoa Jurídica'), num: true },
+    { rotulo: 'Aliq. Interna', valor: v('Aliquota Interna'), num: true }, { rotulo: 'Regiao', valor: v('Região') }],
+  campos: [op('Estado Origem', UFS, 'curto'), op('Estado Destino', UFS, 'curto'), pc('Aliquota Interna'), rd('Região', ['Sul/Sudeste', 'Norte/Nordeste'], { junto: true }),
+    pc('Aliquota Pessoa Física'), cx('Conveniado Substituição Tributária', { junto: true }), pc('Aliquota Pessoa Jurídica'),
+    pc('Clientes não Contribuinte ICMS', { secao: 'Aliquota Produtos Importados:' }), pc('Clientes Contribuinte ICMS', { junto: true }),
+    pc('Alíquota IBS (%)', { secao: 'Reforma Tributária:' })],
+  novo: {},
+  registros: [aliquota(1, 'RS', 'RS', 'Sul/Sudeste', '17', '17', '17'), aliquota(2, 'RS', 'SC', 'Sul/Sudeste', '17', '17', '12'),
+    aliquota(3, 'RS', 'PR', 'Sul/Sudeste', '19,5', '19,5', '12'), aliquota(4, 'RS', 'BA', 'Norte/Nordeste', '20,5', '20,5', '7')],
+  ordem: (a, b) => porTexto('Estado Origem')(a, b) || porTexto('Estado Destino')(a, b), obrigatorios: ['Estado Origem', 'Estado Destino'],
+  faixas: Object.fromEntries(['Aliquota Interna', 'Aliquota Pessoa Física', 'Aliquota Pessoa Jurídica', 'Clientes não Contribuinte ICMS', 'Clientes Contribuinte ICMS',
+    'Alíquota IBS (%)'].map((c) => [c, [0, 100] as [number, number]])),
+};
+
+// ---------------- Cidades ----------------
+const CIDADES = [...new Map(PESSOAS_EXEMPLO.filter((p) => p.cidade).map((p) => [`${p.cidade}-${p.uf}`, p])).values()]
+  .sort((a, b) => a.cidade.localeCompare(b.cidade, 'pt-BR'));
+const cidades: DefCadastro = {
+  id: 'cidades', titulo: 'Consulta de Cidades', tituloFicha: 'Cadastro de Cidades', singular: 'cidade', feminino: true, elevor: 'CD_Cidades', negrito: true,
+  aviso: AVISO('as cidades são as dos clientes e fornecedores de exemplo'), pesquisa: null, filtroCodigo: true, emLinha: true,
+  filtros: [{ rotulo: 'Descrição', campo: 'Descrição', tipo: 'texto', largura: 178 }, { rotulo: 'Estado', campo: 'Estado', tipo: 'opcoes', opcoes: UFS.map((u) => ({ valor: u, rotulo: u })), largura: 80 },
+    { rotulo: 'CEP', campo: 'CEP', tipo: 'texto', largura: 110 }],
+  colunas: [{ rotulo: 'Cod', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }, { rotulo: 'Estado', valor: v('Estado') },
+    { rotulo: 'CEP', valor: v('CEP') }],
+  campos: [t('Descrição', 'cheio'), op('Estado', UFS, 'medio'), t('CEP', 'medio', { junto: true }), pc('Alíquota ISSQN'), cx('Enviar Alíquota ISSQN', { junto: true }),
+    t('Código TOM', 'cheio'), t('Código IBGE', 'medio', { secao: 'Relação com o IBGE' }), pc('Alíquota IBS (%)', { secao: 'Reforma Tributária' })],
+  novo: {}, registros: CIDADES.map((p, i) => reg(i + 1, { Descrição: p.cidade, Estado: p.uf, CEP: p.cep })),
+  ordem: porId, obrigatorios: ['Descrição', 'Estado'], tamanhos: { Descrição: 80, CEP: 9, 'Código TOM': 10 },
+  faixas: { 'Alíquota ISSQN': [0, 10], 'Alíquota IBS (%)': [0, 100], 'Código IBGE': [0, 9999999] },
+};
+
+// ---------------- Máquinas ----------------
+const maquinas: DefCadastro = {
+  id: 'maquinas', titulo: 'Consulta de Máquinas', tituloFicha: 'Cadastro de Máquinas', singular: 'máquina', feminino: true, elevor: 'CL_maquinas',
+  aviso: AVISO('as máquinas são exemplos'), pesquisa: null, filtroCodigo: true, emLinha: true,
+  filtros: [{ rotulo: 'Descrição', campo: 'Descrição', tipo: 'texto', largura: 178 }],
+  colunas: [{ rotulo: 'Cod', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }],
+  campos: [t('Descrição'), ATIVO], novo: { Ativo: 'Sim' },
+  registros: ['PONTE ROLANTE 1', 'PONTE ROLANTE 2', 'CAMINHÃO MUNCK', 'BETONEIRA 1', 'VIBRADOR DE IMERSÃO'].map((d, i) => reg(i + 1, { Descrição: d, Ativo: i === 4 ? '' : 'Sim' })),
+  ordem: porId, obrigatorios: ['Descrição'], tamanhos: { Descrição: 80 },
+};
+
+// ---------------- Motivos ----------------
+const TIPOS_MOTIVO = ['Cancelamento Pedido', 'Acerto de Estoque', 'Cancelamento Nota Fiscal', 'Cancelamento Produção', 'Contrato', 'Outros'];
+const motivos: DefCadastro = {
+  id: 'motivos', titulo: 'Cadastro de Motivos', tituloFicha: 'Cadastro de Motivos', singular: 'motivo', elevor: 'CD_Motivos',
+  aviso: AVISO('os motivos de acerto são os do Acerto de Estoque de exemplo'), pesquisa: null,
+  colunas: [{ rotulo: 'Descrição', valor: v('Descrição'), link: true }, { rotulo: 'Tipo', valor: v('Tipo') }],
+  campos: [t('Descrição', 'cheio'), op('Tipo', TIPOS_MOTIVO), ATIVO], novo: { Tipo: 'Acerto de Estoque', Ativo: 'Sim' },
+  registros: [...MOTIVOS_ACERTO.map((m) => ({ Descrição: m, Tipo: 'Acerto de Estoque' })), { Descrição: 'Cliente desistiu da compra', Tipo: 'Cancelamento Pedido' },
+    { Descrição: 'Nota emitida com dados errados', Tipo: 'Cancelamento Nota Fiscal' }].map((x, i) => reg(i + 1, { ...x, Ativo: 'Sim' })),
+  ordem: (a, b) => TIPOS_MOTIVO.indexOf(a.valores.Tipo) - TIPOS_MOTIVO.indexOf(b.valores.Tipo) || porTexto('Descrição')(a, b),
+  obrigatorios: ['Descrição', 'Tipo'], tamanhos: { Descrição: 120 },
+};
+
+// ---------------- Mensagens ----------------
+const mensagens: DefCadastro = {
+  id: 'mensagens', titulo: 'Cadastro de Mensagens', tituloFicha: 'Cadastro de Mensagens', singular: 'mensagem', feminino: true, elevor: 'CD_MensagensDocumentos',
+  aviso: AVISO('as mensagens são exemplos'), ajuda: 'Textos prontos para a observação das notas fiscais.', pesquisa: null,
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: (r) => (r.valores.Descrição ?? '').slice(0, 80), link: true },
+    { rotulo: 'Finalidade', valor: v('Finalidade') }],
+  campos: [{ rotulo: 'Descrição', tipo: 'longo' }, op('Finalidade', ['Emissão de Nota Fiscal', 'Configurações Fiscais']), ATIVO],
+  novo: { Finalidade: 'Emissão de Nota Fiscal', Ativo: 'Sim' },
+  registros: [reg(1, { Descrição: 'Peças pré-fabricadas conforme projeto aprovado pelo cliente.', Finalidade: 'Emissão de Nota Fiscal', Ativo: 'Sim' }),
+    reg(2, { Descrição: 'Entrega na obra conforme a programação da expedição. Conferir as peças na descarga.', Finalidade: 'Emissão de Nota Fiscal', Ativo: 'Sim' })],
+  ordem: (a, b) => b.id - a.id, obrigatorios: ['Descrição', 'Finalidade'], tamanhos: { Descrição: 2000 },
+};
+
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens];
+export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;
