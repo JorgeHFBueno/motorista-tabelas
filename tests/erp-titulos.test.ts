@@ -20,6 +20,9 @@ import {
   filtroOrcamentoPadrao, gravarOrcamento, matrizOrcamento, ORCAMENTO_EXEMPLO, valorOrcado, variacaoOrcamento,
 } from '../src/features/erp/financeiro/orcamentoExemplo';
 import { conferirConta, filtrarPlano, PLANO_CONTAS_EXEMPLO } from '../src/features/erp/financeiro/planoContasExemplo';
+import {
+  conferirTipoDocumento, filtrarTiposDocumento, rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO, tipoDocumentoExemplo,
+} from '../src/features/erp/financeiro/tiposDocumentoExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -368,4 +371,21 @@ test('Plano de Contas: every account used by títulos, bank and projections is r
   assert.equal(conferirConta({ id: null, classificacao: '4.4.01', descricao: 'X' }), 'A conta 4.4.01 já existe (29 - TARIFAS BANCÁRIAS).');
   assert.equal(conferirConta({ id: 29, classificacao: '4.4.01', descricao: 'TARIFAS' }), '');
   assert.equal(conferirConta({ id: null, classificacao: '4.4.03', descricao: 'JUROS PAGOS' }), '');
+});
+
+test('Tipos de Documentos: every título document type is registered on its side; search by type and text; Gravar checks like the ERP', () => {
+  for (const t of TITULOS_EXEMPLO) {
+    assert.ok(TIPOS_DOCUMENTO_EXEMPLO.some((d) => d.tipo === t.tipo && rotuloTipoDocumento(d) === t.tipoDocumento), `${t.tipo} ${t.tipoDocumento}`);
+  }
+  for (const d of TIPOS_DOCUMENTO_EXEMPLO.filter((x) => x.tipoAdiantamento)) {
+    assert.equal(tipoDocumentoExemplo(d.tipoAdiantamento!)?.tipo, d.tipo, `advance type of ${d.id} is on the same side`);
+  }
+  assert.deepEqual(filtrarTiposDocumento('R', '').map((d) => d.abreviatura), ['BOL', 'DP', 'PIX', 'ADC']);
+  assert.deepEqual(filtrarTiposDocumento('P', 'adiant').map((d) => d.abreviatura), ['ADF']);
+  assert.deepEqual(filtrarTiposDocumento('P', 'pix').map((d) => d.id), [3]);
+  assert.equal(conferirTipoDocumento({ tipo: '', abreviatura: 'X', descricao: 'X' }), 'Informe o Tipo (Pagar ou Receber).');
+  assert.equal(conferirTipoDocumento({ tipo: 'P', abreviatura: ' ', descricao: 'X' }), 'Informe a Abreviatura.');
+  assert.equal(conferirTipoDocumento({ tipo: 'P', abreviatura: 'ABCDEFG', descricao: 'X' }), 'A Abreviatura tem até 6 letras.');
+  assert.equal(conferirTipoDocumento({ tipo: 'R', abreviatura: 'CHQ', descricao: '' }), 'Informe a Descrição.');
+  assert.equal(conferirTipoDocumento({ tipo: 'R', abreviatura: 'CHQ', descricao: 'CHEQUE' }), '');
 });

@@ -67,6 +67,8 @@ const ErpBaixaPage = lazy(() => import('./features/erp/financeiro/ErpBaixaPage')
 const ErpExclusaoBaixasPage = lazy(() => import('./features/erp/financeiro/ErpExclusaoBaixasPage'));
 const ErpPlanoContasPage = lazy(() => import('./features/erp/financeiro/ErpPlanoContasPage'));
 const ErpContaPlanoPage = lazy(() => import('./features/erp/financeiro/ErpContaPlanoPage'));
+const ErpTiposDocumentoPage = lazy(() => import('./features/erp/financeiro/ErpTiposDocumentoPage'));
+const ErpTipoDocumentoPage = lazy(() => import('./features/erp/financeiro/ErpTipoDocumentoPage'));
 const ErpProjecoesPage = lazy(() => import('./features/erp/financeiro/ErpProjecoesPage'));
 const ErpOrcamentoPage = lazy(() => import('./features/erp/financeiro/ErpOrcamentoPage'));
 const ErpBancosPage = lazy(() => import('./features/erp/financeiro/ErpBancosPage'));
@@ -212,6 +214,8 @@ export default function App() {
                 <Route path="erp/exclusao-baixas" element={<ErpExclusaoBaixasPage />} />
                 <Route path="erp/plano-contas" element={<ErpPlanoContasPage />} />
                 <Route path="erp/plano-contas/:id" element={<ErpContaPlanoPage />} />
+                <Route path="erp/tipos-documento" element={<ErpTiposDocumentoPage />} />
+                <Route path="erp/tipos-documento/:id" element={<ErpTipoDocumentoPage />} />
                 <Route path="erp/financeiro/relatorios/:relatorio" element={<ErpRelatorioEstoquePage modulo="financeiro" />} />
                 <Route path="erp/financeiro/projecoes" element={<ErpProjecoesPage />} />
                 <Route path="erp/financeiro/orcamento" element={<ErpOrcamentoPage />} />
