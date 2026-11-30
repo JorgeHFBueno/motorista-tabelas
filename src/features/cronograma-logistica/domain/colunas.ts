@@ -15,7 +15,7 @@ export interface DefColuna {
 }
 
 export const COLUNAS: readonly DefColuna[] = [
-  { chave: 'cod', titulo: 'Cod', largura: 110, ordenavel: true, ocultavel: true },
+  { chave: 'cod', titulo: 'Cod', largura: 130, ordenavel: true, ocultavel: true },
   { chave: 'item', titulo: 'Item', largura: 320, ordenavel: true, ocultavel: false },
   { chave: 'periodo', titulo: 'Período', largura: 250, ordenavel: true, ocultavel: true },
   { chave: 'motorista', titulo: 'Motorista', largura: 170, ordenavel: true, ocultavel: true },

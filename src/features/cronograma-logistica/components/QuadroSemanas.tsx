@@ -107,11 +107,23 @@ function LinhaProgramacao({ programacao, cadastros, conflitos, todosConflitos, a
   const atualizar = acoes.atualizar.bind(null, programacao.id);
   // Em "ver", os campos ficam desligados (fieldset disabled); links da nota e do local continuam abrindo.
   const soLer = (conteudo: ReactNode) => (acoes.podeEditar ? conteudo : <fieldset disabled className="lg-so-ler">{conteudo}</fieldset>);
+  // Duplicar fica junto do Cod; com a coluna Cod oculta, volta para o fim da linha, ao lado da lixeira.
+  const comCod = colunas.some((coluna) => coluna.chave === 'cod');
+  const duplicar = acoes.podeEditar && (
+    <button type="button" className="lg-btn-icone lg-duplicar" onClick={() => acoes.duplicar(programacao)} title="Duplicar (a cópia entra logo abaixo, em conflito com esta)" aria-label={`Duplicar ${programacao.item}`}>
+      <ContentCopyRounded fontSize="inherit" />
+    </button>
+  );
 
   const celula = (chave: ChaveColuna): ReactNode => {
     switch (chave) {
       case 'cod':
-        return <span className="lg-cod" title={programacao.cod === null ? 'Gerando o código…' : undefined}>{programacao.cod === null ? '…' : textoCodigo(programacao.cod)}</span>;
+        return (
+          <span className="lg-cod">
+            <span title={programacao.cod === null ? 'Gerando o código…' : undefined}>{programacao.cod === null ? '…' : textoCodigo(programacao.cod)}</span>
+            {duplicar}
+          </span>
+        );
       case 'item':
         return (
           <span className="lg-item">
@@ -204,9 +216,7 @@ function LinhaProgramacao({ programacao, cadastros, conflitos, todosConflitos, a
       <td className="lg-col-acao">
         {acoes.podeEditar && (
           <span className="lg-acoes-linha">
-            <button type="button" className="lg-btn-icone" onClick={() => acoes.duplicar(programacao)} title="Duplicar (a cópia entra logo abaixo, em conflito com esta)" aria-label={`Duplicar ${programacao.item}`}>
-              <ContentCopyRounded fontSize="small" />
-            </button>
+            {!comCod && duplicar}
             <button type="button" className="lg-btn-icone" onClick={() => acoes.excluir(programacao)} title="Excluir" aria-label={`Excluir ${programacao.item}`}>
               <DeleteOutlineRounded fontSize="small" />
             </button>

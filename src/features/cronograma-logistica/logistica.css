@@ -364,7 +364,11 @@ body.lg-redimensionando, body.lg-redimensionando * { cursor: col-resize !importa
 .lg-btn-ativo { border-color: var(--lg-primaria); color: var(--lg-primaria) !important; }
 
 /* células novas */
-.lg-cod { display: block; text-align: center; }
+.lg-cod { display: flex; align-items: center; justify-content: center; gap: 2px; }
+/* Duplicar junto do Cod: aparece ao passar o mouse na linha, como a alça de arrastar. */
+.lg-tabela .lg-duplicar { font-size: 16px; }
+.lg-tabela tr .lg-col-cod .lg-duplicar { opacity: 0; }
+.lg-tabela tr:hover .lg-col-cod .lg-duplicar, .lg-tabela .lg-col-cod .lg-duplicar:focus-visible { opacity: 1; }
 .lg-em-breve { display: block; padding: 0 8px; color: var(--lg-texto-3); font-size: 12px; font-style: italic; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* nota em PDF (célula e painel) e raio das automações no cabeçalho */
 .lg-nota { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 0 6px; font-size: 13px; }
