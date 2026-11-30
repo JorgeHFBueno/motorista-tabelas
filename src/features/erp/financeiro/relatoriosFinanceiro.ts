@@ -5,6 +5,7 @@ import {
   abreviatura, AVISO_TITULOS, BANCOS, CENTROS_CUSTO, PLANOS_TITULOS, SITUACOES_TITULO, TITULOS_EXEMPLO, type TituloExemplo,
 } from './titulosExemplo';
 import { CONTAS_BANCO, PROJECOES_EXEMPLO, saldoDaConta } from './fluxoExemplo';
+import { matrizOrcamento, MESES_ORCAMENTO } from './orcamentoExemplo';
 
 // Relatórios de Contas a Pagar/Receber do ERP (2026-11-27): as definições do ERP do Samuel (server/src/erp/relatorios/
 // financeiro.ts: contas_pagar_receber e baixas_periodo, tela FN_Relatorios do Elevor, e fluxo_caixa, RL_FluxoCaixa, desde 2026-11-27) com os mesmos filtros e colunas, na
@@ -266,6 +267,35 @@ RELATORIOS_FINANCEIRO.push({
     { nome: 'saldoAcumulado', rotulo: 'Saldo acumulado', tipo: 'moeda' },
   ],
   gerar: fluxoDeCaixa,
+});
+
+/** Orçado × Realizado (orcado_realizado do ERP do Samuel): por conta analítica com orçado ou realizado no período, o orçado
+ * (Orçamento Financeiro; o de exemplo, não o editado na tela do Orçamento), o realizado pela regra de caixa (em módulo), a
+ * diferença e quanto do orçado foi realizado. Mês vazio = o ano todo. Contas fora do orçamento não entram. */
+export function orcadoRealizado(f: Valores): LinhaRel[] {
+  const m = matrizOrcamento({ tipo: f.mes ? 'mes' : 'anual', ano: f.ano ?? '', mes: f.mes ?? '', empresa: f.empresa ?? '', centro: '', soMovimento: false });
+  return m.linhas.filter((l) => l.analitica && (l.totalOrcado || l.totalRealizado)).map((l) => ({
+    conta: `${l.classificacao} - ${l.descricao}`, orcado: l.totalOrcado, realizado: l.totalRealizado, diferenca: r2(l.totalOrcado - l.totalRealizado),
+    percentual: l.totalOrcado ? Math.round((1000 * l.totalRealizado) / l.totalOrcado) / 10 : null,
+  }));
+}
+
+RELATORIOS_FINANCEIRO.push({
+  id: 'orcado-realizado', titulo: 'Orçado × Realizado', elevor: 'FN_Orcamento',
+  aviso: 'Demonstração: o orçado é o de exemplo do Orçamento Financeiro e o realizado vem das baixas dos títulos e dos lançamentos no banco de exemplo (de outubro em diante); nada é gravado. Os dados reais virão do Elevor.',
+  ajuda: 'Orçamento (Financeiro > Orçamento) contra o realizado pelo regime de caixa. Valores em módulo (despesa positiva). Mês: um mês ou o ano todo.',
+  filtros: [
+    EMPRESA,
+    { nome: 'ano', rotulo: 'Ano', tipo: 'inteiro', padrao: hoje().slice(0, 4), obrigatorio: true, largura: 80 },
+    { nome: 'mes', rotulo: 'Mês', tipo: 'opcoes', obrigatorio: true, padrao: '', largura: 120,
+      opcoes: [{ valor: '', rotulo: 'Ano todo' }, ...MESES_ORCAMENTO.map((n, i) => ({ valor: String(i + 1), rotulo: n }))] },
+  ],
+  colunas: [
+    { nome: 'conta', rotulo: 'Conta' }, { nome: 'orcado', rotulo: 'Orçado', tipo: 'moeda', total: true },
+    { nome: 'realizado', rotulo: 'Realizado', tipo: 'moeda', total: true }, { nome: 'diferenca', rotulo: 'Diferença', tipo: 'moeda', total: true },
+    { nome: 'percentual', rotulo: '% realizado', tipo: 'percentual' },
+  ],
+  gerar: orcadoRealizado,
 });
 
 export const relatorioFinanceiro = (id: string | undefined) => RELATORIOS_FINANCEIRO.find((r) => r.id === id) ?? null;

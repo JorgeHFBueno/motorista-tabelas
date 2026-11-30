@@ -7,7 +7,7 @@ import {
 import {
   CONTAS_BANCO, extrato, filtrarProjecoes, FILTRO_PROJECOES, MOVIMENTOS_BANCO, PROJECOES_EXEMPLO, saldoDaConta, saldosEm,
 } from '../src/features/erp/financeiro/fluxoExemplo';
-import { fluxoDeCaixa, relatorioFinanceiro } from '../src/features/erp/financeiro/relatoriosFinanceiro';
+import { fluxoDeCaixa, orcadoRealizado, relatorioFinanceiro } from '../src/features/erp/financeiro/relatoriosFinanceiro';
 import { CHEQUES_EXEMPLO, FILTRO_CHEQUES, filtrarCheques, STATUS_CHEQUES } from '../src/features/erp/financeiro/chequesExemplo';
 import {
   CONCILIACOES_INICIAIS, CONTAS_CONCILIACAO, EXTRATO_BANCO, lerOfx, montarGrade, situacaoDoDia,
@@ -302,4 +302,19 @@ test('Orçamento Editar/Gravar writes the filter company/centre value, zero dele
   assert.equal(ORCAMENTO_EXEMPLO.length, 16 * 12, 'the sample list itself is not changed');
   assert.deepEqual(gravarOrcamento(ORCAMENTO_EXEMPLO, f, [{ conta: 16, mes: 1, valor: '10' }]), { erro: 'A conta MANUTENÇÃO é sintética: o orçado dela é a soma das analíticas.' });
   assert.deepEqual(gravarOrcamento(ORCAMENTO_EXEMPLO, f, [{ conta: 17, mes: 3, valor: '-5' }]), { erro: 'Valor inválido: "-5" (Mar).' });
+});
+
+test('Orçado × Realizado: analytic accounts with budget or actual, difference and % realized; month and company filters', () => {
+  assert.ok(relatorioFinanceiro('orcado-realizado'));
+  const ano = orcadoRealizado({ empresa: '', ano: '2026', mes: '' });
+  const linha = (ls: typeof ano, conta: string) => ls.find((l) => String(l.conta).startsWith(conta))!;
+  assert.ok(ano.every((l) => !/^1\.3|^2\.2/.test(String(l.conta))), 'advances stay out');
+  assert.ok(ano.every((l) => String(l.conta).split(' - ')[0].split('.').length === 3), 'only analytic accounts');
+  assert.deepEqual(linha(ano, '2.1.02'), { conta: '2.1.02 - AÇO PARA ARMAÇÃO', orcado: 936000, realizado: 132839.41, diferenca: 803160.59, percentual: 14.2 });
+  const outubro = orcadoRealizado({ empresa: '', ano: '2026', mes: '10' });
+  assert.deepEqual(linha(outubro, '4.4.01'), { conta: '4.4.01 - TARIFAS BANCÁRIAS', orcado: 150, realizado: 144.8, diferenca: 5.2, percentual: 96.5 });
+  const artebase = orcadoRealizado({ empresa: '2', ano: '2026', mes: '10' });
+  assert.equal(linha(artebase, '2.1.02').realizado, 19381.81);
+  assert.equal(linha(artebase, '4.4.02').orcado, 20, 'group-wide budget counts for any company');
+  assert.deepEqual(orcadoRealizado({ empresa: '', ano: '2025', mes: '' }), []);
 });

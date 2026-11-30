@@ -126,7 +126,7 @@ export const MENU_ERP: ModuloErp[] = [
       { rotulo: 'Adiantamentos/ Empréstimos', icone: SwapHorizOutlined, filhos: [{ rotulo: 'Adiantamentos/ Empréstimos', para: '/erp/adiantamentos' }] },
       { rotulo: 'Recibos', icone: ReceiptOutlined, filhos: [{ rotulo: 'Consulta de Recibos', para: '/erp/recibos' }] },
       { rotulo: 'Orçamento', icone: CalculateOutlined, filhos: [{ rotulo: 'Orçamento Financeiro', para: '/erp/financeiro/orcamento' }] },
-      { rotulo: 'Orçado × Realizado', icone: BalanceOutlined },
+      { rotulo: 'Orçado × Realizado', icone: BalanceOutlined, filhos: [{ rotulo: 'Orçado × Realizado', para: '/erp/financeiro/relatorios/orcado-realizado' }] },
     ],
   },
   {
