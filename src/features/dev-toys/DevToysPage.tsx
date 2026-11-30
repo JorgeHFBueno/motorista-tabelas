@@ -3,6 +3,7 @@ import { CHAVE_BOOT_VISTO, deveMostrarBoot } from './boot';
 import { CrtContexto } from './crt/contexto';
 import { forcaCrt } from './crt/parametros';
 import { ESCALA } from './escala';
+import { FAVICON_DEV } from './IconeDev';
 import { gravarPrefs, lerPrefs, type PrefsDev } from './prefs';
 import BootScreen from './shell/BootScreen';
 import Desktop from './shell/Desktop';
@@ -38,6 +39,17 @@ export default function DevToysPage() {
     const anterior = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = anterior; };
+  }, []);
+
+  // Na aba, a ave do DEV no lugar do logo da Ledur, enquanto a página estiver aberta.
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) return;
+    const href = link.getAttribute('href') ?? '';
+    const type = link.type;
+    link.type = 'image/svg+xml';
+    link.href = FAVICON_DEV;
+    return () => { link.type = type; link.setAttribute('href', href); };
   }, []);
 
   const fimDoBoot = useCallback(() => {
