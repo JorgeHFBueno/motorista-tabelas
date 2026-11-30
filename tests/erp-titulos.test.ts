@@ -32,6 +32,8 @@ import { conferirHistorico, filtrarHistoricos, HISTORICOS_EXEMPLO } from '../src
 import {
   conferirContaBancaria, CONTAS_BANCARIAS_EXEMPLO, filtrarContasBancarias, saldoContaBancaria,
 } from '../src/features/erp/financeiro/contasBancariasExemplo';
+import { conferirEmpresa, EMPRESAS_CADASTRO, filtrarEmpresas } from '../src/features/erp/empresas/empresasExemplo';
+import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -502,4 +504,19 @@ test('Cadastro de Bancos/Caixa: every account with bank movements is registered;
   assert.equal(conferirContaBancaria({ descricao: '', tipo: 'Caixa' }), 'Informe a Descrição.');
   assert.equal(conferirContaBancaria({ descricao: 'APLICAÇÃO', tipo: '' }), 'Escolha o Tipo.');
   assert.equal(conferirContaBancaria({ descricao: 'APLICAÇÃO', tipo: 'Banco(Conta Aplicação)' }), '');
+});
+
+test('Empresas: the ERP companies are registered with their bank of reference; no invented tax data; filters and Gravar like the ERP', () => {
+  assert.deepEqual(EMPRESAS_CADASTRO.map((e) => [e.id, e.nome]), EMPRESAS.map((e) => [e.id, e.nome]));
+  for (const e of EMPRESAS_CADASTRO) {
+    assert.equal(e.cnpj, '', 'real company: CNPJ comes from Elevor, not invented');
+    assert.equal(CONTAS_BANCO.find((c) => c.conta === e.bancoReferencia)?.empresa, e.id, `bank of reference of ${e.nome}`);
+  }
+  assert.equal(filtrarEmpresas({ texto: '', tipo: '', situacao: '' }).length, EMPRESAS_CADASTRO.length);
+  assert.deepEqual(filtrarEmpresas({ texto: 'artebase', tipo: '', situacao: '' }).map((e) => e.id), [2]);
+  assert.deepEqual(filtrarEmpresas({ texto: '', tipo: 'F', situacao: '' }), []);
+  assert.deepEqual(filtrarEmpresas({ texto: '', tipo: '', situacao: 'nao' }), []);
+  assert.equal(conferirEmpresa({ tipo: '', nome: 'X' }), 'Escolha o Tipo (Física ou Jurídica).');
+  assert.equal(conferirEmpresa({ tipo: 'J', nome: ' ' }), 'Informe a Descrição.');
+  assert.equal(conferirEmpresa({ tipo: 'J', nome: 'NOVA EMPRESA' }), '');
 });

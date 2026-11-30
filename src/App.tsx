@@ -85,6 +85,8 @@ const ErpHistoricosPage = lazy(() => import('./features/erp/financeiro/ErpHistor
 const ErpHistoricoPage = lazy(() => import('./features/erp/financeiro/ErpHistoricoPage'));
 const ErpContasBancariasPage = lazy(() => import('./features/erp/financeiro/ErpContasBancariasPage'));
 const ErpContaBancariaPage = lazy(() => import('./features/erp/financeiro/ErpContaBancariaPage'));
+const ErpEmpresasPage = lazy(() => import('./features/erp/empresas/ErpEmpresasPage'));
+const ErpEmpresaPage = lazy(() => import('./features/erp/empresas/ErpEmpresaPage'));
 const ErpProjecoesPage = lazy(() => import('./features/erp/financeiro/ErpProjecoesPage'));
 const ErpOrcamentoPage = lazy(() => import('./features/erp/financeiro/ErpOrcamentoPage'));
 const ErpBancosPage = lazy(() => import('./features/erp/financeiro/ErpBancosPage'));
@@ -248,6 +250,8 @@ export default function App() {
                 <Route path="erp/historicos/:id" element={<ErpHistoricoPage />} />
                 <Route path="erp/contas-bancarias" element={<ErpContasBancariasPage />} />
                 <Route path="erp/contas-bancarias/:id" element={<ErpContaBancariaPage />} />
+                <Route path="erp/empresas" element={<ErpEmpresasPage />} />
+                <Route path="erp/empresas/:id" element={<ErpEmpresaPage />} />
                 <Route path="erp/financeiro/relatorios/:relatorio" element={<ErpRelatorioEstoquePage modulo="financeiro" />} />
                 <Route path="erp/financeiro/projecoes" element={<ErpProjecoesPage />} />
                 <Route path="erp/financeiro/orcamento" element={<ErpOrcamentoPage />} />
