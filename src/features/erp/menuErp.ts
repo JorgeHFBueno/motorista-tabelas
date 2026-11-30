@@ -64,7 +64,9 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Históricos', para: '/erp/historicos' }] },
       { rotulo: 'Empresas', icone: BusinessOutlined, filhos: [{ rotulo: 'Consulta de Empresas', para: '/erp/empresas' }] },
       { rotulo: 'Cidades', icone: PlaceOutlined },
-      { rotulo: 'Obras', icone: ApartmentOutlined, filhos: em('Consulta de Obras', 'Cadastro de Obras', 'Fases da Obra') },
+      { rotulo: 'Obras', icone: ApartmentOutlined, filhos: [
+        { rotulo: 'Consulta de Obras', para: '/erp/obras' }, { rotulo: 'Cadastro de Obras', para: '/erp/obras/novo' }, { rotulo: 'Fases da Obra', para: '/erp/fases-obra' },
+      ] },
       { rotulo: 'Produção', icone: FactoryOutlined, filhos: em('Máquinas') },
       { rotulo: 'Motivos', icone: LocalOfferOutlined },
       { rotulo: 'Mensagens', icone: ChatOutlined },

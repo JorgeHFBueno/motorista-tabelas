@@ -33,6 +33,10 @@ import {
   conferirContaBancaria, CONTAS_BANCARIAS_EXEMPLO, filtrarContasBancarias, saldoContaBancaria,
 } from '../src/features/erp/financeiro/contasBancariasExemplo';
 import { conferirEmpresa, EMPRESAS_CADASTRO, filtrarEmpresas } from '../src/features/erp/empresas/empresasExemplo';
+import {
+  conferirFase, conferirObra, FASES_EXEMPLO, filtrarFases, filtrarObras, OBRAS_EXEMPLO,
+} from '../src/features/erp/obras/obrasExemplo';
+import { PESSOAS_EXEMPLO } from '../src/features/erp/pessoas/pessoasExemplo';
 import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
@@ -519,4 +523,36 @@ test('Empresas: the ERP companies are registered with their bank of reference; n
   assert.equal(conferirEmpresa({ tipo: '', nome: 'X' }), 'Escolha o Tipo (Física ou Jurídica).');
   assert.equal(conferirEmpresa({ tipo: 'J', nome: ' ' }), 'Informe a Descrição.');
   assert.equal(conferirEmpresa({ tipo: 'J', nome: 'NOVA EMPRESA' }), '');
+});
+
+test('Obras: the obras of the measurement títulos are registered with their subcentre and client; filters; Gravar like the ERP', () => {
+  for (const t of TITULOS_EXEMPLO.filter((x) => x.historico.startsWith('Medição'))) {
+    const sub = t.rateio[0].subcentro;
+    const obra = OBRAS_EXEMPLO.find((o) => o.nome === sub);
+    assert.ok(obra, sub);
+    assert.equal(SUBCENTROS_EXEMPLO.find((s) => s.id === obra!.subcentro)?.descricao, sub);
+    assert.equal(obra!.cliente, t.pessoa);
+  }
+  for (const o of OBRAS_EXEMPLO) assert.ok(PESSOAS_EXEMPLO.some((p) => p.nome === o.cliente), o.cliente);
+  assert.deepEqual(filtrarObras('', 'ativa').map((o) => o.nome), ['OBRA CENTRO', 'RESIDENCIAL EXEMPLO']);
+  assert.deepEqual(filtrarObras('', 'inativa').map((o) => o.id), [3]);
+  assert.deepEqual(filtrarObras('rex', '').map((o) => o.id), [2], 'by Plannix sigla');
+  assert.deepEqual(filtrarObras('galpao', '').map((o) => o.id), [3], 'without accents');
+  const ok = { nome: 'NOVA OBRA', situacao: 'Ativa', sigla: 'NOV', codigo: '103' };
+  assert.equal(conferirObra(ok), '');
+  assert.equal(conferirObra({ ...ok, nome: '' }), 'Informe o Nome.');
+  assert.equal(conferirObra({ ...ok, situacao: '' }), 'Escolha a Situação.');
+  assert.equal(conferirObra({ ...ok, sigla: 'X'.repeat(21) }), 'A Sigla no Plannix tem até 20 letras.');
+  assert.equal(conferirObra({ ...ok, codigo: '10A' }), 'O Código da obra no Plannix é um número.');
+});
+
+test('Fases da Obra: type order, filters and Gravar', () => {
+  assert.deepEqual(filtrarFases('', '', 'sim').map((f) => f.tipo), ['Pavimento', 'Pavimento', 'Pavimento', 'Fase', 'Fase', 'SubFase', 'SubFase', 'SubFase']);
+  assert.deepEqual(filtrarFases('', 'Fase', 'sim').map((f) => f.descricao), ['ESTRUTURA', 'FUNDAÇÃO']);
+  assert.deepEqual(filtrarFases('', '', 'nao').map((f) => f.descricao), ['MEZANINO']);
+  assert.equal(filtrarFases('', '', '').length, FASES_EXEMPLO.length);
+  assert.deepEqual(filtrarFases('fundacao', '', '').map((f) => f.id), [4], 'without accents');
+  assert.equal(conferirFase(' '), 'Informe a Descrição.');
+  assert.equal(conferirFase('X'.repeat(61)), 'A Descrição tem até 60 letras.');
+  assert.equal(conferirFase('2º PAVIMENTO'), '');
 });
