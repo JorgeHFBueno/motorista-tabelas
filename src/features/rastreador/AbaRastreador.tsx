@@ -51,12 +51,17 @@ function estadoTexto(tipo: string, r: RegistroViagem, atividades: AtividadeComDa
   return `${tipo} a completar: ${r.faltam.map((f) => NOMES_FALTA[f]).join(', ')}`;
 }
 
+const NOME_FONTE = { combustivel: 'abastecimento', atividade: 'Saída/Chegada informada' } as const;
+
 function textoCalibracao(v: VeiculoRastreador) {
   const c = v.calibracao;
   if (!c) return 'ainda não calibrado';
-  if (c.ajusteKm == null) return `sem ajuste: ${c.motivo ?? 'leituras insuficientes'}`;
-  const concordam = c.amostras.filter((a) => a.concorda).length;
-  return `KM do painel = rastreador ${c.ajusteKm >= 0 ? '+' : '−'} ${km.format(Math.abs(c.ajusteKm))} km (${concordam} de ${c.amostras.length} leituras concordam)`;
+  if (c.ajusteKm == null) return `sem KM: ${c.motivo ?? 'nenhum KM informado'}`;
+  const base = c.amostras[0];
+  const conferido = c.conferencia ? `; de ${dataHora.format(c.conferencia.de)} a ${dataHora.format(c.conferencia.ate)}, ${km.format(c.conferencia.kmPainel)} km no painel e ${km.format(c.conferencia.kmRastreador)} no rastreador` : '';
+  return base
+    ? `último KM informado: ${fmtKm(base.km)} (${NOME_FONTE[base.fonte]} de ${dataHora.format(base.data)}) + o que o rastreador andou desde então${conferido}`
+    : 'sem KM informado';
 }
 
 export default function AbaRastreador({ filtros, atividades, dados }: { filtros: FiltrosAtividade; atividades: AtividadeComData[]; dados: DadosRastreador }) {
@@ -197,7 +202,7 @@ export default function AbaRastreador({ filtros, atividades, dados }: { filtros:
       <Alert severity="info">
         Uma linha por viagem lida do rastreador (Fulltrack) duas vezes por dia, às 05:00 e às 12:00, ou na hora pelo Buscar no rastreador: saiu do raio
         de 1 km da Fábrica e voltou a ele; chegada a 600 m da obra programada (Local da programação ou LOTE da obra). Sem registro do App, a Saída e a
-        Chegada prontas (motorista, obra confirmada e KM calibrado) vão para a aba Geral; as outras aparecem lá a completar. Sem data inicial no filtro,
+        Chegada prontas (motorista, obra confirmada e KM pelo último KM informado) vão para a aba Geral; as outras aparecem lá a completar. Sem data inicial no filtro,
         mostra as viagens dos últimos 7 dias. Os filtros de Local e Tipo não se aplicam aqui.
       </Alert>
       {podeEditar && comRastreador.length > 0 && (
@@ -223,22 +228,23 @@ export default function AbaRastreador({ filtros, atividades, dados }: { filtros:
         <Accordion disableGutters variant="outlined">
           <AccordionSummary expandIcon={<ExpandMoreIcon />}>
             <Typography variant="body2">
-              Calibração do KM: {veiculos.filter((v) => v.calibracao?.ajusteKm != null).length} de {veiculos.filter((v) => v.temRastreador).length} veículos com ajuste
+              KM do painel: {veiculos.filter((v) => v.calibracao?.ajusteKm != null).length} de {veiculos.filter((v) => v.temRastreador).length} veículos com KM informado
             </Typography>
           </AccordionSummary>
           <AccordionDetails>
             <Typography variant="caption" color="text.secondary" component="p" mb={1}>
-              Cada leitura do painel dos últimos 15 dias (Saída/Chegada do App e abastecimentos), com o veículo na Fábrica ou a até 60 min da saída/volta,
-              é comparada ao hodômetro do rastreador na mesma hora. O ajuste é a mediana das 7 mais recentes; vale com pelo menos 3 a até 15 km dela.
-              Recalculado uma vez por dia.
+              O hodômetro do rastreador não é o do veículo: é só a soma do que o rastreador andou. O KM de cada saída e volta é o último KM informado
+              (Saída/Chegada do App ou da WEB, completada, abastecimento) dos últimos 15 dias, com o veículo na Fábrica ou a até 60 min da saída/volta,
+              mais o que o rastreador andou desde ele. Trava: se entre as duas leituras mais recentes (com 20 km ou mais de rastreador) o painel andou
+              menos de 0,8 ou mais de 1,25 vez o rastreador (KM com a casa decimal, digitado errado), o veículo fica com o KM a completar. Recalculado a cada rodada.
             </Typography>
             <Stack spacing={1}>
               {veiculos.filter((v) => v.temRastreador).sort((a, b) => a.identificador.localeCompare(b.identificador, 'pt-BR')).map((v) => (
                 <Box key={v.id}>
                   <Typography variant="body2"><strong>{v.identificador}</strong>: {textoCalibracao(v)}</Typography>
                   {v.calibracao?.amostras.map((a) => (
-                    <Typography key={`${a.fonte}-${a.data.getTime()}`} variant="caption" color={a.concorda ? 'text.secondary' : 'warning.dark'} component="div" sx={{ pl: 2 }}>
-                      {dataHora.format(a.data)} · {a.fonte === 'combustivel' ? 'abastecimento' : 'Saída/Chegada do App'}: painel {fmtKm(a.km)} − rastreador {fmtKm(a.kmRastreador)} = {a.diferenca >= 0 ? '' : '−'}{fmtKm(Math.abs(a.diferenca))}{a.concorda ? '' : ' (fora)'}
+                    <Typography key={`${a.fonte}-${a.data.getTime()}`} variant="caption" color="text.secondary" component="div" sx={{ pl: 2 }}>
+                      {dataHora.format(a.data)} · {NOME_FONTE[a.fonte]}: KM {fmtKm(a.km)}, hodômetro do rastreador {fmtKm(a.kmRastreador)}
                     </Typography>
                   ))}
                 </Box>

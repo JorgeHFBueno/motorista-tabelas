@@ -90,7 +90,11 @@ test('aba Geral: Saída/Chegada a completar viram linhas; o rastreador com App a
 });
 
 test('calibração guardada: ajuste, motivo e amostras', () => {
-  const c = calibracaoDoDocumento({ ajusteKm: 402000, motivo: null, amostras: [{ fonte: 'combustivel', data: new Date('2026-11-20T10:00:00Z'), km: 403100, kmRastreador: 1100, diferenca: 402000, concorda: true }, { fonte: 'x' }] })!;
+  const c = calibracaoDoDocumento({
+    ajusteKm: 402000, motivo: null, amostras: [{ fonte: 'combustivel', data: new Date('2026-11-20T10:00:00Z'), km: 403100, kmRastreador: 1100, diferenca: 402000 }, { fonte: 'x' }],
+    conferencia: { de: new Date('2026-11-18T10:00:00Z'), ate: new Date('2026-11-20T10:00:00Z'), kmPainel: 107, kmRastreador: 100, razao: 1.07 },
+  })!;
+  assert.equal(c.conferencia?.razao, 1.07);
   assert.equal(c.ajusteKm, 402000);
   assert.equal(c.amostras.length, 1);
   assert.equal(calibracaoDoDocumento(undefined), null);

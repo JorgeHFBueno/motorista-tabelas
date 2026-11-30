@@ -15,7 +15,7 @@ import { db } from './firebaseAdmin.js';
 import { editaArea } from './credenciais.js';
 import {
   BORDAS_DIAS, CALIBRACAO_DIAS, OBRA_FABRICA_ID, PROGRAMACAO_ANTES_DIAS, REAVALIAR_DIAS, bordaDaViagem, calibrar,
-  diaBrasilia, documentoViagem, entradaCompletar, estadoInicial, idViagem, juntarBordas, ligarRastreadores, ordenarPontos,
+  diaBrasilia, documentoViagem, entradaCompletar, estadoInicial, idViagem, juntarBordas, kmPainelNaHora, ligarRastreadores, ordenarPontos,
   planoCompletar, pontoFulltrack, processarPontos, registrosDaViagem, somaDias,
   type AtividadeLida, type EstadoVeiculo, type LeituraPainel, type Ponto, type ViagemAberta, type ViagemKm,
 } from './rastreadorDominio.js';
@@ -34,8 +34,6 @@ export const FROTA = 'frota';
 const INICIO = Date.UTC(2026, 10, 9, 3, 0, 0);
 /** A Fulltrack devolveu 7 dias numa consulta só; janelas maiores não foram testadas. */
 const JANELA = 7 * 864e5;
-/** A calibração é refeita quando tem mais que isso (uma vez por dia, na prática). */
-const CALIBRACAO_VALIDADE = 20 * 3600e3;
 /** Cidades sugeridas (Nominatim, 1 pedido por segundo) por execução. */
 const SUGESTOES_POR_EXECUCAO = 15;
 const SIMULTANEAS = 3;
@@ -250,23 +248,19 @@ export async function processarRastreador(chaves: Chaves, opcoes: Opcoes = {}) {
   const porId = new Map(novas.map((n) => [n.id, n]));
   const avaliar = [...new Set([...porId.keys(), ...lidos.keys()])];
 
-  // 3. Calibração (uma vez por dia, só na rodada agendada): leituras do painel dos últimos 15 dias.
-  const calibrarAgora = !itens && [...ligados.keys()].some((id) => {
-    const em = estados[id]?.calibracao?.calculadaEm;
-    const ms = em instanceof Timestamp ? em.toMillis() : em instanceof Date ? em.getTime() : null;
-    return ms == null || agora - ms > CALIBRACAO_VALIDADE;
-  });
+  // 3. KM do painel (toda rodada e no botão): os KM informados dos últimos 15 dias (atividades e abastecimentos).
   const saidas = avaliar.map((id) => porId.get(id)?.viagem.saida.t ?? viagemDoDocumento(lidos.get(id)!)?.saida.t ?? agora);
   const maisAntiga = Math.min(agora, ...saidas);
-  const desdeAtividades = Math.min(maisAntiga - 3600e3, calibrarAgora ? agora - CALIBRACAO_DIAS * 864e5 : Infinity);
+  const desdeAtividades = Math.min(maisAntiga - 3600e3, agora - CALIBRACAO_DIAS * 864e5);
 
   // 4. Contexto, só o necessário: programações que começam até 14 dias antes da viagem mais antiga, as obras e os
   // motoristas delas (por id) e as atividades do período.
-  const [progsSnap, atividadesSnap] = avaliar.length || calibrarAgora ? await Promise.all([
+  const [progsSnap, atividadesSnap, combustivel] = await Promise.all([
     avaliar.length ? db.collection('logistica-programacoes').where('inicio', '>=', somaDias(diaBrasilia(maisAntiga), -PROGRAMACAO_ANTES_DIAS)).get() : null,
     db.collection('atividades').where('data', '>=', new Date(desdeAtividades)).get(),
-  ]) : [null, null];
-  contar((progsSnap?.size ?? 0) + (atividadesSnap?.size ?? 0));
+    db.collection('03-combustivel').where('data', '>=', new Date(agora - CALIBRACAO_DIAS * 864e5)).get(),
+  ]);
+  contar((progsSnap?.size ?? 0) + atividadesSnap.size + combustivel.size);
   const programacoes = (progsSnap?.docs ?? []).map((d) => ({ id: d.id, ...d.data() })) as AnyRecord[];
   const obraIds = [...new Set([OBRA_FABRICA_ID, ...programacoes.map((p) => p.obra?.id).filter((x): x is string => typeof x === 'string' && ID_VALIDO.test(x))])];
   const uids = [...new Set(programacoes.map((p) => p.motorista?.uid).filter((x): x is string => typeof x === 'string' && ID_VALIDO.test(x)))];
@@ -285,39 +279,44 @@ export async function processarRastreador(chaves: Chaves, opcoes: Opcoes = {}) {
     for (const s of uidSnaps) if (s.exists) funcionarios.push(pessoa(s));
     for (const q of fridaySnaps) for (const d of q.docs) funcionarios.push(pessoa(d));
   }
-  const atividades: AtividadeLida[] = (atividadesSnap?.docs ?? []).flatMap((d) => {
+  const atividades: AtividadeLida[] = atividadesSnap.docs.flatMap((d) => {
     const a = d.data(), t = a.data instanceof Timestamp ? a.data.toMillis() : null;
     if (t == null || (a.tipo !== 'saida' && a.tipo !== 'chegada') || !a.item_frota_id) return [];
     const m = a.motorista && typeof a.motorista === 'object' ? { uid: typeof a.motorista.uid === 'string' ? a.motorista.uid : null, nome: String(a.motorista.nome ?? '') } : null;
     return [{ id: d.id, tipo: a.tipo, t, itemFrotaId: String(a.item_frota_id), motorista: m, rastreadorViagemId: typeof a.rastreadorViagemId === 'string' ? a.rastreadorViagemId : null }];
   });
 
-  if (calibrarAgora) {
-    const combustivel = await db.collection('03-combustivel').where('data', '>=', new Date(agora - CALIBRACAO_DIAS * 864e5)).get();
-    contar(combustivel.size);
-    const leiturasPainel = new Map<string, LeituraPainel[]>();
-    const somar = (itemId: unknown, l: LeituraPainel) => { if (typeof itemId === 'string') leiturasPainel.set(itemId, [...(leiturasPainel.get(itemId) ?? []), l]); };
-    for (const a of atividadesSnap?.docs ?? []) {
-      const x = a.data();
-      if (!x.rastreadorViagemId && x.data instanceof Timestamp && typeof x.km === 'number' && x.data.toMillis() >= agora - CALIBRACAO_DIAS * 864e5) somar(x.item_frota_id, { id: a.id, fonte: 'atividade', t: x.data.toMillis(), km: x.km });
-    }
-    for (const c of combustivel.docs) {
-      const x = c.data();
-      if (x.data instanceof Timestamp && typeof x.quilometragem === 'number') somar(x.item_frota_id, { id: c.id, fonte: 'combustivel', t: x.data.toMillis(), km: x.quilometragem });
-    }
-    for (const itemId of ligados.keys()) {
-      const c = calibrar(leiturasPainel.get(itemId) ?? [], (estados[itemId]?.bordas ?? []) as ViagemKm[]);
-      estados[itemId] = {
-        ...estados[itemId],
-        calibracao: {
-          ajusteKm: c.ajusteKm, motivo: c.motivo, calculadaEm: new Date(agora),
-          amostras: c.amostras.map((a) => ({ fonte: a.fonte, id: a.id, data: new Date(a.t), km: a.km, kmRastreador: a.kmRastreador, diferenca: a.diferenca, concorda: a.concorda })),
-        },
-      };
-      alterados.set(itemId, estados[itemId]);
-    }
-    resumo.calibrados = [...ligados.keys()].filter((id) => estados[id]?.calibracao?.ajusteKm != null).length;
+  // KM informado: Saídas/Chegadas do App e da WEB e as completadas por uma pessoa (não as gravadas sozinhas pelo
+  // rastreador, que vêm do próprio cálculo) e abastecimentos.
+  const leiturasPainel = new Map<string, LeituraPainel[]>();
+  const somar = (itemId: unknown, l: LeituraPainel) => { if (typeof itemId === 'string') leiturasPainel.set(itemId, [...(leiturasPainel.get(itemId) ?? []), l]); };
+  for (const a of atividadesSnap.docs) {
+    const x = a.data();
+    const informado = !x.rastreadorViagemId || typeof x.criadoPor?.uid === 'string';
+    if (informado && x.data instanceof Timestamp && typeof x.km === 'number' && x.data.toMillis() >= agora - CALIBRACAO_DIAS * 864e5) somar(x.item_frota_id, { id: a.id, fonte: 'atividade', t: x.data.toMillis(), km: x.km });
   }
+  for (const c of combustivel.docs) {
+    const x = c.data();
+    if (x.data instanceof Timestamp && typeof x.quilometragem === 'number') somar(x.item_frota_id, { id: c.id, fonte: 'combustivel', t: x.data.toMillis(), km: x.quilometragem });
+  }
+  const calibracoes = new Map<string, ReturnType<typeof calibrar>>();
+  for (const itemId of ligados.keys()) {
+    const c = calibrar(leiturasPainel.get(itemId) ?? [], (estados[itemId]?.bordas ?? []) as ViagemKm[]);
+    calibracoes.set(itemId, c);
+    const novo = {
+      ...estados[itemId],
+      calibracao: {
+        ajusteKm: c.ajusteKm, motivo: c.motivo,
+        conferencia: c.conferencia ? { ...c.conferencia, de: new Date(c.conferencia.de), ate: new Date(c.conferencia.ate) } : null,
+        amostras: c.amostras.map((a) => ({ fonte: a.fonte, id: a.id, data: new Date(a.t), km: a.km, kmRastreador: a.kmRastreador, diferenca: a.diferenca })),
+      },
+    };
+    // calculadaEm só muda com a calibração: o documento da frota não é regravado à toa.
+    const mesma = !mudou(estados[itemId]?.calibracao, novo.calibracao);
+    estados[itemId] = { ...novo, calibracao: { ...novo.calibracao, calculadaEm: mesma ? estados[itemId]?.calibracao?.calculadaEm ?? new Date(agora) : new Date(agora) } };
+    if (!mesma) alterados.set(itemId, estados[itemId]);
+  }
+  resumo.calibrados = [...ligados.keys()].filter((id) => calibracoes.get(id)?.ajusteKm != null).length;
 
   // 5. Cada viagem: programação, obra e motorista (as fechadas e as novas), a Saída/Chegada em `atividades` e a cidade
   // sugerida; grava só o que mudou.
@@ -338,7 +337,12 @@ export async function processarRastreador(chaves: Chaves, opcoes: Opcoes = {}) {
       viagemId: id, itemFrotaId: itemId, veiculoSnapshot: campos?.item_frota_snapshot ?? existente!.item_frota_snapshot,
       saida: { t: viagem.saida.t, km: viagem.saida.km }, chegada: viagem.chegada ? { t: viagem.chegada.t, km: viagem.chegada.km } : null, motorista,
       programacaoDaVisita: visita?.programacaoId ? programacoes.find((p) => p.id === visita.programacaoId) ?? null : null,
-      ajusteKm: estados[itemId]?.calibracao?.ajusteKm ?? null, obras, atividades, agora,
+      kmPainel: (t, km) => kmPainelNaHora(calibracoes.get(itemId) ?? null, t, km),
+      bordas: {
+        saida: ((estados[itemId]?.bordas ?? []) as ViagemKm[]).map((b) => b.saida.t),
+        chegada: ((estados[itemId]?.bordas ?? []) as ViagemKm[]).flatMap((b) => (b.chegada ? [b.chegada.t] : [])),
+      },
+      obras, atividades, agora,
     });
     for (const g of registros.gravar) {
       contar(2);

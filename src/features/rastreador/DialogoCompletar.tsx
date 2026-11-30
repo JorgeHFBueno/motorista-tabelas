@@ -136,7 +136,7 @@ export default function DialogoCompletar({ viagem, atividades, onClose, onFeito 
               <TextField label="Motivo" size="small" value={motivo} disabled={desligado} onChange={(e) => setMotivo(e.target.value)} />
               <TextField label="KM da Saída (painel)" size="small" value={kmSaida} disabled={desligado} inputMode="numeric"
                 onChange={(e) => setKmSaida(e.target.value.replace(/\D/g, ''))}
-                helperText={rs?.km != null ? 'Calibrado pelo rastreador' : 'Sem calibração para este veículo: informe o KM do painel'} />
+                helperText={rs?.km != null ? 'Último KM informado + o que o rastreador andou' : 'Sem KM informado para este veículo: informe o KM do painel'} />
             </>
           )}
           {precisaChegada && (
@@ -147,7 +147,7 @@ export default function DialogoCompletar({ viagem, atividades, onClose, onFeito 
                 renderInput={(params) => <TextField {...params} label="Motorista" size="small" />} />
               <TextField label="KM da Chegada (painel)" size="small" value={kmChegadaTexto} disabled={desligado} inputMode="numeric"
                 onChange={(e) => setKmChegada(e.target.value.replace(/\D/g, ''))}
-                helperText={rc?.km != null ? 'Calibrado pelo rastreador'
+                helperText={rc?.km != null ? 'Último KM informado + o que o rastreador andou'
                   : kmChegada == null && kmChegadaAuto != null ? 'KM da Saída + o que o rastreador andou' : undefined} />
             </>
           )}

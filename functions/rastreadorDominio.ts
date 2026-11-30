@@ -262,10 +262,16 @@ export const idViagem = (itemFrotaId: string, saidaT: number) => `${itemFrotaId}
 export const JANELA_REGISTRO_MIN = 60;
 /** O rastreador espera 30 min depois da saída/volta antes de gravar, para o registro do App chegar primeiro. */
 export const ESPERA_GRAVAR_MIN = 30;
-/** Calibração: as 7 leituras do painel mais recentes que dá para comparar; pelo menos 3 a até 15 km da mediana. */
+/**
+ * KM do painel (decisão do responsável de 2026-11-30): o hodômetro da Fulltrack não foi acertado com o do veículo na
+ * instalação, é só a soma do que o rastreador andou. O KM é o último KM informado (Saída/Chegada do App ou da WEB,
+ * abastecimento) mais o que o rastreador andou desde então. Guardadas as 7 leituras mais recentes que dá para comparar.
+ */
 export const CALIBRACAO_AMOSTRAS = 7;
-export const CALIBRACAO_MINIMO = 3;
-export const CALIBRACAO_TOLERANCIA_KM = 15;
+/** Trava: entre as duas leituras mais recentes com 20 km ou mais de rastreador, o painel tem de andar de 0,8 a 1,25 vez o rastreador. */
+export const CONFERENCIA_MINIMA_KM = 20;
+export const CONFERENCIA_RAZAO_MIN = 0.8;
+export const CONFERENCIA_RAZAO_MAX = 1.25;
 /** Leituras do painel e viagens usadas na calibração, e janela das viagens conferidas a cada execução. */
 export const CALIBRACAO_DIAS = 15;
 export const LOCAL_PADRAO_CHEGADA = 'Palmeira das Missões - RS';
@@ -294,15 +300,14 @@ export function kmRastreadorNaHora(t: number, viagens: ViagemKm[]): number | nul
   return naFabrica ? perto.km : null;
 }
 
-const mediana = (xs: number[]) => {
-  const s = [...xs].sort((a, b) => a - b), m = s.length >> 1;
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-};
+export type AmostraKm = { t: number; km: number; kmRastreador: number };
 
 /**
- * Ajuste do veículo: KM do painel = hodômetro do rastreador + ajuste. Compara cada leitura do painel (Saída/Chegada
- * do App e abastecimentos) com o hodômetro do rastreador na mesma hora; o ajuste é a mediana das diferenças que
- * concordam. Sem 3 que concordem, não há ajuste e o KM fica a completar.
+ * Leituras do painel (Saída/Chegada do App e da WEB, completadas por uma pessoa, abastecimentos) com o hodômetro do
+ * rastreador na mesma hora, as 7 mais recentes. `ajusteKm` é a diferença da mais recente (painel − rastreador), só
+ * para mostrar; o KM de cada saída/volta sai de `kmPainelNaHora`. A trava confere as duas mais recentes com 20 km ou
+ * mais de rastreador entre elas: o painel fora de 0,8 a 1,25 vez o rastreador (KM com a casa decimal, digitado errado)
+ * deixa o veículo sem KM, a completar.
  */
 export function calibrar(leituras: LeituraPainel[], viagens: ViagemKm[]) {
   const amostras = leituras
@@ -313,14 +318,29 @@ export function calibrar(leituras: LeituraPainel[], viagens: ViagemKm[]) {
       return kr == null ? [] : [{ ...l, kmRastreador: Math.round(kr), diferenca: Math.round(l.km - kr) }];
     })
     .slice(0, CALIBRACAO_AMOSTRAS);
-  if (amostras.length < CALIBRACAO_MINIMO) {
-    return { ajusteKm: null, motivo: `${amostras.length} leitura(s) do painel para comparar; são precisas ${CALIBRACAO_MINIMO}`, amostras: amostras.map((a) => ({ ...a, concorda: false })) };
+  if (!amostras.length) return { ajusteKm: null, motivo: 'nenhum KM informado perto de uma saída ou volta nos últimos 15 dias', amostras, conferencia: null };
+  const recente = amostras[0];
+  const anterior = amostras.find((a) => recente.kmRastreador - a.kmRastreador >= CONFERENCIA_MINIMA_KM);
+  const conferencia = anterior ? {
+    de: anterior.t, ate: recente.t, kmPainel: recente.km - anterior.km, kmRastreador: recente.kmRastreador - anterior.kmRastreador,
+    razao: Math.round(((recente.km - anterior.km) / (recente.kmRastreador - anterior.kmRastreador)) * 100) / 100,
+  } : null;
+  if (conferencia && (conferencia.razao < CONFERENCIA_RAZAO_MIN || conferencia.razao > CONFERENCIA_RAZAO_MAX)) {
+    return { ajusteKm: null, motivo: `o KM do App não acompanha o rastreador: ${conferencia.kmPainel} km no painel contra ${conferencia.kmRastreador} km no rastreador`, amostras, conferencia };
   }
-  const med = mediana(amostras.map((a) => a.diferenca));
-  const marcadas = amostras.map((a) => ({ ...a, concorda: Math.abs(a.diferenca - med) <= CALIBRACAO_TOLERANCIA_KM }));
-  const concordam = marcadas.filter((a) => a.concorda);
-  if (concordam.length < CALIBRACAO_MINIMO) return { ajusteKm: null, motivo: 'as leituras do painel não concordam entre si', amostras: marcadas };
-  return { ajusteKm: Math.round(mediana(concordam.map((a) => a.diferenca))), motivo: null, amostras: marcadas };
+  return { ajusteKm: recente.diferenca, motivo: null, amostras, conferencia };
+}
+
+/**
+ * KM do painel numa saída/volta: o último KM informado até a hora (ou até 60 min depois, o registro do App que chega
+ * logo depois) mais o que o rastreador andou desde ele; sem leitura antes, a primeira depois menos o que andou até
+ * ela. Sem calibração (sem leitura ou travado), null.
+ */
+export function kmPainelNaHora(cal: { ajusteKm: number | null; amostras: AmostraKm[] } | null, t: number, kmRastreador: number | null) {
+  if (kmRastreador == null || !cal || cal.ajusteKm == null || !cal.amostras.length) return null;
+  const ordem = [...cal.amostras].sort((a, b) => a.t - b.t);
+  const base = ordem.filter((a) => a.t <= t + JANELA_REGISTRO_MIN * 60e3).pop() ?? ordem[0];
+  return Math.round(base.km + (kmRastreador - base.kmRastreador));
 }
 
 export type Pessoa = { uid: string | null; nome: string };
@@ -338,10 +358,14 @@ export type Registro = {
   motivo: string | null;
 };
 
-/** Registro do App/WEB do mesmo veículo e tipo, o mais perto da hora, a até 60 min. */
-export function registroDoApp(atividades: AtividadeLida[], itemFrotaId: string, tipo: 'saida' | 'chegada', t: number) {
+/**
+ * Registro do App/WEB do mesmo veículo e tipo, o mais perto da hora, a até 60 min. Um registro vale para uma viagem
+ * só: se outra saída/volta do mesmo tipo do veículo (`outras`, as horas) está mais perto dele, não é desta.
+ */
+export function registroDoApp(atividades: AtividadeLida[], itemFrotaId: string, tipo: 'saida' | 'chegada', t: number, outras: number[] = []) {
   return atividades
     .filter((a) => !a.rastreadorViagemId && a.itemFrotaId === itemFrotaId && a.tipo === tipo && Math.abs(a.t - t) <= JANELA_REGISTRO_MIN * 60e3)
+    .filter((a) => !outras.some((o) => o !== t && Math.abs(a.t - o) < Math.abs(a.t - t)))
     .sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0] ?? null;
 }
 
@@ -376,12 +400,15 @@ export function documentoAtividade(args: {
 export function registrosDaViagem(args: {
   viagemId: string; itemFrotaId: string; veiculoSnapshot: { categoria: string; identificador: string; nome: string };
   saida: { t: number; km: number | null }; chegada: { t: number; km: number | null } | null;
-  motorista: Pessoa | null; programacaoDaVisita: AnyRecord | null; ajusteKm: number | null;
+  motorista: Pessoa | null; programacaoDaVisita: AnyRecord | null;
+  /** KM do painel na hora pelo hodômetro do rastreador (`kmPainelNaHora`); null sem calibração. */
+  kmPainel: (t: number, kmRastreador: number | null) => number | null;
+  /** Horas das saídas e voltas do veículo (as guardadas no estado), para um registro do App valer para uma viagem só. */
+  bordas?: { saida: number[]; chegada: number[] };
   obras: Map<string, AnyRecord>; atividades: AtividadeLida[]; agora: number;
 }) {
   // O nome da obra é o `nomeObra`, como o snapshot mostra na aba Geral (o filtro Obra serve aos dois).
   const gravar: { id: string; campos: AnyRecord }[] = [];
-  const kmPainel = (km: number | null) => (km != null && args.ajusteKm != null ? Math.round(km + args.ajusteKm) : null);
   const documento = (tipo: 'saida' | 'chegada', t: number, r: Registro, obraId: string) => documentoAtividade({
     tipo, t, viagemId: args.viagemId, itemFrotaId: args.itemFrotaId, veiculoSnapshot: args.veiculoSnapshot,
     destino: r.destino, motivo: r.motivo, km: r.km, motorista: r.motorista, obraId, obra: args.obras.get(obraId)!, criadoPor: CRIADO_POR_RASTREADOR,
@@ -390,7 +417,7 @@ export function registrosDaViagem(args: {
     // Gravada pelo rastreador ou completada por uma pessoa: o motorista é o do registro (o completado pode não estar na programação).
     const doRastreador = args.atividades.find((a) => a.rastreadorViagemId === args.viagemId && a.tipo === tipo);
     if (doRastreador) return { ...r, faltam: [], estado: 'rastreador', atividadeId: doRastreador.id, motorista: doRastreador.motorista ?? r.motorista };
-    const app = registroDoApp(args.atividades, args.itemFrotaId, tipo, t);
+    const app = registroDoApp(args.atividades, args.itemFrotaId, tipo, t, args.bordas?.[tipo]);
     if (app) return { ...r, faltam: [], estado: 'app', atividadeId: app.id, motorista: app.motorista };
     if (args.agora - t < ESPERA_GRAVAR_MIN * 60e3) return { ...r, estado: 'aguardando', atividadeId: null };
     if (r.faltam.length || !obraId) return { ...r, estado: 'pendente', atividadeId: null };
@@ -407,7 +434,7 @@ export function registrosDaViagem(args: {
   const local = prog?.local;
   const destino = [texto(local?.cidade), texto(local?.uf)].filter(Boolean).join(' - ') || (obra && typeof obra.local === 'string' ? obra.local.trim() : '');
   const motivo = texto(prog?.item);
-  const kmSaida = kmPainel(args.saida.km);
+  const kmSaida = args.kmPainel(args.saida.t, args.saida.km);
   const faltamSaida: Falta[] = [
     ...(!motoristaOk ? ['motorista' as const] : []),
     ...(!obra ? ['obra' as const] : []),
@@ -423,7 +450,7 @@ export function registrosDaViagem(args: {
 
   const fabrica = args.obras.get(OBRA_FABRICA_ID);
   const motoristaChegada = motoristaOk ?? (saida.motorista?.uid ? saida.motorista : null);
-  const kmChegada = kmPainel(args.chegada.km);
+  const kmChegada = args.kmPainel(args.chegada.t, args.chegada.km);
   const faltamChegada: Falta[] = [
     ...(saida.estado === 'pendente' || saida.estado === 'aguardando' ? ['saida' as const] : []),
     ...(!motoristaChegada ? ['motorista' as const] : []),

@@ -135,23 +135,53 @@ test('KM do rastreador na hora: perto da saída/volta ou parado na Fábrica; no 
   assert.equal(d.kmRastreadorNaHora(T0 + 40 * H, viagensKm), null);
 });
 
-test('calibração: mediana das diferenças que concordam; sem 3, KM a completar', () => {
+test('calibração: o último KM informado mais o que o rastreador andou (decisão de 2026-11-30)', () => {
   const leituras = [
     { id: 'a', fonte: 'combustivel', t: T0 - 10 * 60e3, km: 403000 },
-    { id: 'b', fonte: 'atividade', t: T0 + 5 * H + 5 * 60e3, km: 403102 },
-    { id: 'c', fonte: 'combustivel', t: T0 + 12 * H, km: 403099 },
-    { id: 'd', fonte: 'atividade', t: T0 + 24 * H, km: 4031000 },
+    { id: 'b', fonte: 'atividade', t: T0 + 5 * H + 5 * 60e3, km: 403107 },
     { id: 'e', fonte: 'combustivel', t: T0 + 2.5 * H, km: 403050 },
   ];
   const c = d.calibrar(leituras, viagensKm);
-  assert.equal(c.ajusteKm, 402000);
-  assert.equal(c.amostras.length, 4);
-  assert.deepEqual(c.amostras.map((a) => a.concorda), [false, true, true, true]);
-  const poucas = d.calibrar(leituras.slice(0, 2), viagensKm);
-  assert.equal(poucas.ajusteKm, null);
-  assert.match(poucas.motivo, /2 leitura/);
-  const discordam = d.calibrar([leituras[0], { ...leituras[1], km: 403300 }, { ...leituras[2], km: 402500 }], viagensKm);
-  assert.equal(discordam.ajusteKm, null);
+  assert.equal(c.amostras.length, 2);
+  assert.equal(c.ajusteKm, 402007);
+  assert.deepEqual([c.conferencia.kmPainel, c.conferencia.kmRastreador, c.conferencia.razao], [107, 100, 1.07]);
+  // A saída seguinte (hodômetro 1100) = a Chegada do App (403.107) + 0; a volta (1250) = + 150.
+  assert.equal(d.kmPainelNaHora(c, T0 + 24 * H, 1100), 403107);
+  assert.equal(d.kmPainelNaHora(c, T0 + 30 * H, 1250), 403257);
+  // Antes da Chegada do App, a base é o abastecimento anterior; antes de todas, a primeira menos o que andou até ela.
+  assert.equal(d.kmPainelNaHora(c, T0, 1000), 403000);
+  assert.equal(d.kmPainelNaHora(c, T0 - 48 * H, 900), 402900);
+  assert.equal(d.kmPainelNaHora(c, T0, null), null);
+  const uma = d.calibrar(leituras.slice(0, 1), viagensKm);
+  assert.equal(uma.ajusteKm, 402000);
+  assert.equal(uma.conferencia, null);
+  const nenhuma = d.calibrar([leituras[2]], viagensKm);
+  assert.equal(nenhuma.ajusteKm, null);
+  assert.equal(d.kmPainelNaHora(nenhuma, T0, 1000), null);
+});
+
+test('calibração: KM do App que não acompanha o rastreador (casa decimal a mais) trava o veículo', () => {
+  const decimal = [
+    { id: 'a', fonte: 'atividade', t: T0, km: 1252066 },
+    { id: 'b', fonte: 'combustivel', t: T0 + 12 * H, km: 1253066 },
+  ];
+  const c = d.calibrar(decimal, viagensKm);
+  assert.equal(c.ajusteKm, null);
+  assert.match(c.motivo, /não acompanha/);
+  assert.equal(c.conferencia.razao, 10);
+  assert.equal(d.kmPainelNaHora(c, T0 + 24 * H, 1100), null);
+  // Menos de 20 km de rastreador entre as leituras não confere (o mesmo KM na Saída e na Chegada de uma volta curta).
+  const curta = d.calibrar([{ id: 'x', fonte: 'atividade', t: T0, km: 5000 }, { id: 'y', fonte: 'atividade', t: T0 + 12 * H, km: 5000 }],
+    [{ saida: { t: T0, km: 1000 }, chegada: { t: T0 + 5 * H, km: 1010 } }, { saida: { t: T0 + 24 * H, km: 1010 }, chegada: null }]);
+  assert.equal(curta.conferencia, null);
+  assert.equal(curta.ajusteKm, 3990);
+});
+
+test('registro do App vale para uma viagem só: a saída mais perto dele', () => {
+  const app = { id: 'saida - app', tipo: 'saida', t: T0 + 44 * 60e3, itemFrotaId: 'v1', motorista: null, rastreadorViagemId: null };
+  assert.equal(d.registroDoApp([app], 'v1', 'saida', T0)?.id, 'saida - app');
+  assert.equal(d.registroDoApp([app], 'v1', 'saida', T0, [T0, T0 + 41 * 60e3]), null);
+  assert.equal(d.registroDoApp([app], 'v1', 'saida', T0 + 41 * 60e3, [T0, T0 + 41 * 60e3])?.id, 'saida - app');
 });
 
 test('id da atividade do rastreador: hora de Brasília, como o app', () => {
@@ -166,7 +196,7 @@ const prog = { id: 'p1', item: 'Transporte de Material', obra: { id: 'o1', nome:
 const baseRegistros = {
   viagemId: 'v1_1', itemFrotaId: 'v1', veiculoSnapshot: { categoria: 'PLACA', identificador: 'AAA-1B11', nome: 'CAMINHAO' },
   saida: { t: T0, km: 1000 }, chegada: { t: T0 + 5 * H, km: 1100 },
-  motorista: { uid: 'u1', nome: 'Fulano' }, programacaoDaVisita: prog, ajusteKm: 402000, obras: obrasA1, atividades: [], agora: T0 + 6 * H,
+  motorista: { uid: 'u1', nome: 'Fulano' }, programacaoDaVisita: prog, kmPainel: (_t, km) => (km == null ? null : km + 402000), obras: obrasA1, atividades: [], agora: T0 + 6 * H,
 };
 
 test('registros: pronta grava Saída e Chegada; a Chegada espera 30 min', () => {
@@ -186,7 +216,7 @@ test('registros: pronta grava Saída e Chegada; a Chegada espera 30 min', () => 
 });
 
 test('registros: sem obra confirmada, motorista ou calibração fica a completar; a Chegada espera a Saída', () => {
-  const r = d.registrosDaViagem({ ...baseRegistros, programacaoDaVisita: null, motorista: null, ajusteKm: null });
+  const r = d.registrosDaViagem({ ...baseRegistros, programacaoDaVisita: null, motorista: null, kmPainel: () => null });
   assert.equal(r.saida.estado, 'pendente');
   assert.deepEqual(r.saida.faltam, ['motorista', 'obra', 'destino', 'motivo', 'km']);
   assert.deepEqual(r.chegada.faltam, ['saida', 'motorista', 'km']);

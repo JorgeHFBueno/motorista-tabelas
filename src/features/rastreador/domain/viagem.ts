@@ -42,8 +42,11 @@ export type ViagemRastreador = {
   /** Cidade da parada mais longa, sugestão para o destino da Saída a completar. */
   destinoSugerido: string | null;
 };
-export type AmostraCalibracao = { fonte: 'atividade' | 'combustivel'; data: Date; km: number; kmRastreador: number; diferenca: number; concorda: boolean };
-export type Calibracao = { ajusteKm: number | null; motivo: string | null; amostras: AmostraCalibracao[] };
+export type AmostraCalibracao = { fonte: 'atividade' | 'combustivel'; data: Date; km: number; kmRastreador: number; diferenca: number };
+/** Conferência das duas leituras mais recentes com 20 km ou mais de rastreador entre elas (a trava). */
+export type ConferenciaKm = { de: Date; ate: Date; kmPainel: number; kmRastreador: number; razao: number };
+/** KM do painel = último KM informado + o que o rastreador andou (2026-11-30); `ajusteKm` é a diferença da leitura mais recente. */
+export type Calibracao = { ajusteKm: number | null; motivo: string | null; amostras: AmostraCalibracao[]; conferencia: ConferenciaKm | null };
 export type VeiculoRastreador = {
   id: string; identificador: string; temRastreador: boolean; ultimaComunicacao: Date | null; erro: string | null;
   calibracao: Calibracao | null;
@@ -94,9 +97,12 @@ export function calibracaoDoDocumento(v: unknown): Calibracao | null {
     const m = map(a); const data = toDate(m.data);
     const kmPainel = num(m.km), kmRastreador = num(m.kmRastreador), diferenca = num(m.diferenca);
     return data && kmPainel != null && kmRastreador != null && diferenca != null
-      ? [{ fonte: m.fonte === 'atividade' ? 'atividade' as const : 'combustivel' as const, data, km: kmPainel, kmRastreador, diferenca, concorda: m.concorda === true }] : [];
+      ? [{ fonte: m.fonte === 'atividade' ? 'atividade' as const : 'combustivel' as const, data, km: kmPainel, kmRastreador, diferenca }] : [];
   });
-  return { ajusteKm: num(c.ajusteKm), motivo: text(c.motivo) || null, amostras };
+  const f = map(c.conferencia); const de = toDate(f.de), ate = toDate(f.ate);
+  const kmPainel = num(f.kmPainel), kmRastreador = num(f.kmRastreador), razao = num(f.razao);
+  const conferencia = de && ate && kmPainel != null && kmRastreador != null && razao != null ? { de, ate, kmPainel, kmRastreador, razao } : null;
+  return { ajusteKm: num(c.ajusteKm), motivo: text(c.motivo) || null, amostras, conferencia };
 }
 
 export function viagemDoDocumento(id: string, raw: AnyRecord): ViagemRastreador | null {
