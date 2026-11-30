@@ -20,8 +20,14 @@ import { prazosProximos, type Prazo } from './prazosCore';
 
 const QUANTOS = 4;
 // Aberto (^) ou recolhido (>): a escolha fica neste navegador. Recolhido, nada é lido (nem os prazos do Friday).
+// Sem escolha salva: aberto no computador e recolhido no celular (tela abaixo de 600 px, onde ele fica embaixo das áreas).
 const CHAVE_ABERTO = 'ledur:painel-inicio-aberto';
-const lerAberto = () => { try { return localStorage.getItem(CHAVE_ABERTO) !== '0'; } catch { return true; } };
+const celular = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 599.95px)').matches;
+const lerAberto = () => {
+  let salvo: string | null = null;
+  try { salvo = localStorage.getItem(CHAVE_ABERTO); } catch { /* sem escolha salva */ }
+  return salvo === '1' ? true : salvo === '0' ? false : !celular();
+};
 // Prazos: lidos de novo no máximo a cada 15 minutos por aba (são várias leituras do Friday).
 const VALIDADE_PRAZOS = 15 * 60 * 1000;
 

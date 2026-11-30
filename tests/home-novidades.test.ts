@@ -54,6 +54,9 @@ test('Home: painel acima das áreas (no celular, embaixo); novidades do build pe
   assert.match(painel, /\{aberto \? <KeyboardArrowUpRoundedIcon[^}]*\/> : <ChevronRightRoundedIcon/);
   assert.match(painel, /<Collapse in=\{aberto\} timeout="auto" unmountOnExit>/);
   assert.match(painel, /localStorage\.setItem\(CHAVE_ABERTO, a \? '0' : '1'\)/);
+  // Sem escolha salva: recolhido no celular (abaixo de 600 px), aberto no computador.
+  assert.match(painel, /matchMedia\('\(max-width: 599\.95px\)'\)/);
+  assert.match(painel, /salvo === '1' \? true : salvo === '0' \? false : !celular\(\)/);
   assert.match(source('vite.config.ts'), /execFileSync\('git', \['log', '-300', '--no-merges', '--pretty=%cs%x09%s'\]/);
   for (const f of ['firebase-hosting-merge.yml', 'firebase-hosting-pull-request.yml']) {
     assert.match(source(`.github/workflows/${f}`), /actions\/checkout@v4\n[^\n]*\n\s+with:\n\s+fetch-depth: 300/, f);
