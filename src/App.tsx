@@ -75,6 +75,8 @@ const ErpCondicoesPagamentoPage = lazy(() => import('./features/erp/financeiro/E
 const ErpCondicaoPagamentoPage = lazy(() => import('./features/erp/financeiro/ErpCondicaoPagamentoPage'));
 const ErpMeiosPagamentoPage = lazy(() => import('./features/erp/financeiro/ErpMeiosPagamentoPage'));
 const ErpMeioPagamentoPage = lazy(() => import('./features/erp/financeiro/ErpMeioPagamentoPage'));
+const ErpBandeirasCartaoPage = lazy(() => import('./features/erp/financeiro/ErpBandeirasCartaoPage'));
+const ErpBandeiraCartaoPage = lazy(() => import('./features/erp/financeiro/ErpBandeiraCartaoPage'));
 const ErpProjecoesPage = lazy(() => import('./features/erp/financeiro/ErpProjecoesPage'));
 const ErpOrcamentoPage = lazy(() => import('./features/erp/financeiro/ErpOrcamentoPage'));
 const ErpBancosPage = lazy(() => import('./features/erp/financeiro/ErpBancosPage'));
@@ -228,6 +230,8 @@ export default function App() {
                 <Route path="erp/condicoes-pagamento/:id" element={<ErpCondicaoPagamentoPage />} />
                 <Route path="erp/meios-pagamento" element={<ErpMeiosPagamentoPage />} />
                 <Route path="erp/meios-pagamento/:id" element={<ErpMeioPagamentoPage />} />
+                <Route path="erp/bandeiras-cartao" element={<ErpBandeirasCartaoPage />} />
+                <Route path="erp/bandeiras-cartao/:id" element={<ErpBandeiraCartaoPage />} />
                 <Route path="erp/financeiro/relatorios/:relatorio" element={<ErpRelatorioEstoquePage modulo="financeiro" />} />
                 <Route path="erp/financeiro/projecoes" element={<ErpProjecoesPage />} />
                 <Route path="erp/financeiro/orcamento" element={<ErpOrcamentoPage />} />

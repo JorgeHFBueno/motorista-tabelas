@@ -26,6 +26,7 @@ import {
 import { conferirSituacao, filtrarSituacoes, SITUACOES_TITULO_EXEMPLO } from '../src/features/erp/financeiro/situacoesTituloExemplo';
 import { conferirCondicao, CONDICOES_EXEMPLO, FILTRO_CONDICOES, filtrarCondicoes } from '../src/features/erp/financeiro/condicoesPagamentoExemplo';
 import { conferirMeio, filtrarMeios, MEIOS_EXEMPLO } from '../src/features/erp/financeiro/meiosPagamentoExemplo';
+import { BANDEIRAS_EXEMPLO, conferirBandeira, filtrarBandeiras } from '../src/features/erp/financeiro/bandeirasCartaoExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -430,4 +431,18 @@ test('Meios de Pagamento: the Lançamento de Títulos meios are registered; sear
   assert.equal(conferirMeio({ descricao: 'X', abreviatura: 'ABCDEFG', forma: 'PIX' }), 'A Abreviatura tem até 6 letras.');
   assert.equal(conferirMeio({ descricao: 'X', abreviatura: '', forma: '' }), 'Escolha a Forma de Pagamento.');
   assert.equal(conferirMeio({ descricao: 'DÉBITO AUTOMÁTICO', abreviatura: 'DA', forma: 'Débito em conta' }), '');
+});
+
+test('Bandeiras de Cartão: situation filter opens on Ativo, name order; Gravar checks name, days and rates like the ERP', () => {
+  assert.deepEqual(filtrarBandeiras('', 'Ativo').map((b) => b.descricao), ['ELO', 'MASTERCARD', 'PIX', 'VISA']);
+  assert.deepEqual(filtrarBandeiras('', 'Desativar apenas para novos lançamentos').map((b) => b.descricao), ['HIPERCARD']);
+  assert.equal(filtrarBandeiras('', '').length, BANDEIRAS_EXEMPLO.length);
+  assert.deepEqual(filtrarBandeiras('master', 'Ativo').map((b) => b.id), [2]);
+  const ok = { descricao: 'AMEX', diasDebito: '', taxaDebito: '', diasCredito: '30', taxaCredito: '3,5' };
+  assert.equal(conferirBandeira(ok), '');
+  assert.equal(conferirBandeira({ ...ok, descricao: ' ' }), 'Informe o Nome do Cartão.');
+  assert.equal(conferirBandeira({ ...ok, diasDebito: '400' }), 'Dias para Recebimento: um número de 0 a 365.');
+  assert.equal(conferirBandeira({ ...ok, taxaDebito: '101' }), '% Taxa Adm.: uma porcentagem de 0 a 100.');
+  assert.equal(conferirBandeira({ ...ok, diasCredito: 'x' }), 'Dias para Recebimento (Intervalo Parcelas): um número de 0 a 365.');
+  assert.equal(conferirBandeira({ ...ok, taxaCredito: '-1' }), '% Taxa Adm. Crédito: uma porcentagem de 0 a 100.');
 });
