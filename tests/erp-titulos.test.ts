@@ -14,6 +14,9 @@ import {
 } from '../src/features/erp/financeiro/conciliacaoExemplo';
 import { NOTAS_EXEMPLO } from '../src/features/erp/notas/notasExemplo';
 import { filtrarRecibos, filtroRecibosPadrao, RECIBOS_EXEMPLO } from '../src/features/erp/financeiro/recibosExemplo';
+import {
+  filtroOrcamentoPadrao, gravarOrcamento, matrizOrcamento, ORCAMENTO_EXEMPLO, valorOrcado, variacaoOrcamento,
+} from '../src/features/erp/financeiro/orcamentoExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -241,4 +244,62 @@ test('recibo filters follow FN_Recibos: type, Crédito/Adto, no cancelled, perio
   const porTitulo = filtrarRecibos({ ...todos, titulo: 'EMP-0002' });
   assert.equal(porTitulo.length, 1);
   assert.equal(porTitulo[0].pessoa, 'João Modelo de Souza');
+});
+
+test('Orçamento: realizado comes from título baixas and bank entries (cash, absolute), synthetic accounts sum their children', () => {
+  const m = matrizOrcamento(filtroOrcamentoPadrao('2026-11-30'));
+  assert.deepEqual(m.meses, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const linha = (classificacao: string) => m.linhas.find((l) => l.classificacao === classificacao)!;
+  assert.equal(linha('2.1.02').realizado[9], 103856.69, 'steel paid in October, both companies');
+  assert.equal(linha('2.1.02').realizado[10], 28982.72);
+  assert.equal(linha('4.4.01').realizado[9], 144.8, 'bank fees of both accounts');
+  assert.equal(linha('1.1.01').realizado[10], 48500, 'received sales');
+  assert.equal(linha('2.1.02').orcado[0], 78000);
+  assert.equal(linha('4.1.01').orcado[11], 270000, 'December payroll carries the 13th salary');
+  assert.ok(!m.linhas.some((l) => l.classificacao.startsWith('1.3') || l.classificacao.startsWith('2.2')), 'advances stay out of the budget');
+  for (const s of m.linhas.filter((l) => !l.analitica)) {
+    const filhas = m.linhas.filter((l) => l.analitica && l.classificacao.startsWith(`${s.classificacao}.`));
+    assert.equal(s.totalOrcado, Math.round(filhas.reduce((a, l) => a + l.totalOrcado, 0) * 100) / 100, s.classificacao);
+    s.realizado.forEach((v, i) => assert.equal(v, Math.round(filhas.reduce((a, l) => a + l.realizado[i], 0) * 100) / 100, `${s.classificacao} mês ${i + 1}`));
+  }
+  assert.equal(variacaoOrcamento(100, 80), -20);
+  assert.equal(variacaoOrcamento(0, 80), 0);
+});
+
+test('Orçamento filters: company (group-wide budget counts for every company), cost centre, month and only accounts with movement', () => {
+  const base = filtroOrcamentoPadrao('2026-11-30');
+  const artebase = matrizOrcamento({ ...base, empresa: '2' });
+  const linha = (m: ReturnType<typeof matrizOrcamento>, c: string) => m.linhas.find((l) => l.classificacao === c)!;
+  assert.equal(linha(artebase, '2.1.02').realizado[9], 19381.81);
+  assert.equal(linha(artebase, '2.1.02').orcado[0], 18000);
+  assert.equal(linha(artebase, '4.4.02').orcado[0], 20, 'IOF budget has no company: it counts for any');
+  assert.equal(linha(artebase, '4.4.02').proprio![0], 0, 'but it is not this company\'s own value');
+  const obras = matrizOrcamento({ ...base, centro: 'OBRAS', soMovimento: true });
+  assert.deepEqual(obras.linhas.map((l) => l.classificacao), ['1', '1.1', '1.1.01']);
+  const dezembro = matrizOrcamento({ ...base, tipo: 'mes', mes: '12' });
+  assert.deepEqual(dezembro.meses, [12]);
+  assert.equal(linha(dezembro, '4.1.01').totalOrcado, 270000);
+  assert.equal(matrizOrcamento({ ...base, ano: '2025' }).linhas.every((l) => !l.totalOrcado && !l.totalRealizado), true);
+});
+
+test('Orçamento Editar/Gravar writes the filter company/centre value, zero deletes, synthetic and invalid values are refused', () => {
+  const f = { ...filtroOrcamentoPadrao('2026-11-30'), empresa: '1', centro: 'FÁBRICA' };
+  assert.equal(valorOrcado('2.500,50'), 2500.5);
+  assert.equal(valorOrcado(''), 0);
+  assert.ok(Number.isNaN(valorOrcado('abc')));
+  const r = gravarOrcamento(ORCAMENTO_EXEMPLO, f, [{ conta: 17, mes: 1, valor: '2.500,00' }, { conta: 20, mes: 2, valor: '' }]);
+  assert.ok(!('erro' in r));
+  if ('erro' in r) return;
+  assert.equal(r.gravados, 1);
+  assert.equal(r.apagados, 1);
+  const m = matrizOrcamento(f, r.lancamentos);
+  const linha = (c: string) => m.linhas.find((l) => l.classificacao === c)!;
+  assert.equal(linha('3.1.04').orcado[0], 2500);
+  assert.equal(linha('3.1.04').proprio![0], 2500);
+  assert.equal(linha('3.2.09').orcado[1], 0);
+  assert.equal(linha('3.2.09').orcado[2], 2000, 'other months untouched');
+  assert.equal(r.lancamentos.length, ORCAMENTO_EXEMPLO.length - 1, 'one replaced, one removed');
+  assert.equal(ORCAMENTO_EXEMPLO.length, 16 * 12, 'the sample list itself is not changed');
+  assert.deepEqual(gravarOrcamento(ORCAMENTO_EXEMPLO, f, [{ conta: 16, mes: 1, valor: '10' }]), { erro: 'A conta MANUTENÇÃO é sintética: o orçado dela é a soma das analíticas.' });
+  assert.deepEqual(gravarOrcamento(ORCAMENTO_EXEMPLO, f, [{ conta: 17, mes: 3, valor: '-5' }]), { erro: 'Valor inválido: "-5" (Mar).' });
 });

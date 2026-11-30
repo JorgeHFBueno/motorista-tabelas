@@ -474,6 +474,44 @@
 .erp-elevor .recibo-assinatura { text-align: center; margin: 60px 0 20px; }
 @media print { .erp-elevor .nao-imprimir { display: none; } }
 
+/* Orçamento Financeiro (FN_Orcamento): medidas do ERP do Samuel (.orc-*). A grade com os 12 meses só aparece na impressão. */
+.erp-elevor .orc-botoes { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
+.erp-elevor .orc-resumo { color: var(--texto-2); margin: 8px 0 0; }
+.erp-elevor .orc-dica { color: var(--texto-2); margin: 6px 0; }
+.erp-elevor .orc-rolagem { overflow-x: auto; }
+.erp-elevor .grade.orc-grade { margin-top: 18px; width: auto; min-width: 100%; }
+.erp-elevor .grade.orc-completa { display: none; }
+.erp-elevor .orc-grade th { white-space: nowrap; }
+.erp-elevor .orc-grade thead tr.orc-meses th { border-bottom: 0; padding-bottom: 0; }
+.erp-elevor .orc-grade thead tr.orc-meses th[rowspan] { vertical-align: bottom; border-bottom: 1px solid var(--grade-linha); padding-bottom: 10px; }
+.erp-elevor .orc-grade thead th.orc-mes { text-align: center; padding-left: 40px; }
+.erp-elevor .orc-grade th.orc-total, .erp-elevor .orc-grade td.orc-total { padding-left: 24px; }
+.erp-elevor .orc-grade td { padding: 10px; }
+.erp-elevor .orc-grade .orc-conta { min-width: 200px; max-width: 240px; }
+.erp-elevor .orc-grade td.orc-cod { position: relative; width: 70px; padding-left: calc(24px + var(--nivel, 0) * 12px); }
+.erp-elevor .orc-grade td.orc-cod::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(10px + var(--nivel, 0) * 12px); border-left: 1px solid var(--texto-2); }
+.erp-elevor .orc-grade td.orc-cod::after { content: ''; position: absolute; top: 19px; left: calc(10px + var(--nivel, 0) * 12px); width: 8px; border-top: 1px solid var(--texto-2); }
+.erp-elevor .orc-grade tr.sintetica td { font-weight: 700; }
+.erp-elevor .orc-grade th.orc-setas, .erp-elevor .orc-grade td.orc-setas { width: 36px; padding: 0 4px; text-align: center; vertical-align: middle; }
+.erp-elevor .orc-seta { border: 0; background: transparent; color: var(--texto); cursor: pointer; padding: 2px; display: inline-flex; }
+.erp-elevor .orc-seta:hover { color: var(--link-hover); }
+.erp-elevor .orc-grade .campo.orc-campo { width: 110px; height: 28px; padding: 0 6px; text-align: right; }
+.erp-elevor .modal.orc-filtros { width: min(560px, 94vw); }
+.erp-elevor .orc-filtros-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.erp-elevor .orc-filtros-topo h3 { margin: 0; }
+.erp-elevor .orc-fechar { border: 0; background: transparent; color: var(--texto); cursor: pointer; display: inline-flex; }
+.erp-elevor .orc-filtro-linha { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.erp-elevor .orc-rotulo { width: 130px; font-weight: 700; text-align: right; }
+.erp-elevor .orc-filtros .campo.orc-ano { width: 80px; }
+.erp-elevor .orc-filtros .campo.orc-lista { width: 340px; max-width: 100%; }
+.erp-elevor .orc-marcar { display: flex; align-items: center; gap: 6px; margin: 4px 0 0 138px; cursor: pointer; }
+.erp-elevor .orc-filtros .botoes.orc-pesquisar { margin: 16px 0 0 138px; justify-content: flex-start; }
+@media print {
+  .erp-elevor .grade.orc-tela { display: none; }
+  .erp-elevor .grade.orc-completa { display: table; font-size: 9px; }
+  .erp-elevor .orc-rolagem { overflow: visible; }
+  .erp-elevor .orc-grade td.orc-cod::before, .erp-elevor .orc-grade td.orc-cod::after { border-color: #999; }
+}
 @media (max-width: 900px) {
   .erp-elevor .grade.status-cheques { min-width: 0; width: 100%; }
   .erp-elevor .conc-titulos, .erp-elevor .conc-selecionados { grid-template-columns: 1fr; }
