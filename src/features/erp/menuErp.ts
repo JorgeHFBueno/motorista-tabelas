@@ -54,7 +54,8 @@ export const MENU_ERP: ModuloErp[] = [
       ] },
       { rotulo: 'Fiscal', icone: AccountBalanceOutlined, filhos: em('Naturezas de Operação', 'Aliquotas Interestaduais') },
       { rotulo: 'Financeiro', icone: PaymentsOutlined, filhos: [...em('Bancos/Caixa'), { rotulo: 'Plano de Contas', para: '/erp/plano-contas' },
-        { rotulo: 'Tipos de Documentos', para: '/erp/tipos-documento' }, ...em('Situações de Títulos',
+        { rotulo: 'Tipos de Documentos', para: '/erp/tipos-documento' },
+        { rotulo: 'Situações de Títulos', para: '/erp/situacoes-titulo' }, ...em(
         'Condições de Pagamento', 'Meios de Pagamento', 'Bandeiras de Cartão', 'Centros de Custo', 'Sub Centros de Custo', 'Históricos')] },
       { rotulo: 'Empresas', icone: BusinessOutlined },
       { rotulo: 'Cidades', icone: PlaceOutlined },

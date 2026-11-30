@@ -74,6 +74,8 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/erp/plano-contas/:id', titulo: 'Cadastro de Plano de Contas' },
   { padrao: '/erp/tipos-documento', titulo: 'Tipos de Documentos' },
   { padrao: '/erp/tipos-documento/:id', titulo: 'Cadastro de Tipo de Documento' },
+  { padrao: '/erp/situacoes-titulo', titulo: 'Situação de Títulos' },
+  { padrao: '/erp/situacoes-titulo/:id', titulo: 'Cadastro de Situação de Títulos' },
   { padrao: '/erp/financeiro/relatorios/:relatorio', titulo: 'Relatórios do Financeiro' },
   { padrao: '/erp/financeiro/projecoes', titulo: 'Projeções Fluxo de Caixa' },
   { padrao: '/erp/financeiro/orcamento', titulo: 'Orçamento Financeiro' },

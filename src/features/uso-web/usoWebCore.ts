@@ -80,6 +80,8 @@ export const TELAS: readonly Tela[] = [
   { rota: 'erp/plano-contas/:id', rotulo: 'Cadastro de Plano de Contas', grupo: 'erp' },
   { rota: 'erp/tipos-documento', rotulo: 'Tipos de Documentos', grupo: 'erp' },
   { rota: 'erp/tipos-documento/:id', rotulo: 'Cadastro de Tipo de Documento', grupo: 'erp' },
+  { rota: 'erp/situacoes-titulo', rotulo: 'Situação de Títulos', grupo: 'erp' },
+  { rota: 'erp/situacoes-titulo/:id', rotulo: 'Cadastro de Situação de Títulos', grupo: 'erp' },
   { rota: 'erp/financeiro/relatorios/:relatorio', rotulo: 'Relatório do Financeiro', grupo: 'erp' },
   { rota: 'erp/financeiro/projecoes', rotulo: 'Projeções Fluxo de Caixa', grupo: 'erp' },
   { rota: 'erp/financeiro/orcamento', rotulo: 'Orçamento Financeiro', grupo: 'erp' },

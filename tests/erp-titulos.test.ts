@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ehAdiantamento, FILTRO_ADIANTAMENTOS, filtrarAdiantamentos, FILTRO_TITULOS, filtrarTitulos, parcelasDaCondicao, parcelasDoDocumento, TITULOS_EXEMPLO, titulosDaNota,
+  ehAdiantamento, FILTRO_ADIANTAMENTOS, filtrarAdiantamentos, FILTRO_TITULOS, filtrarTitulos, parcelasDaCondicao, parcelasDoDocumento, SITUACOES_TITULO, TITULOS_EXEMPLO, titulosDaNota,
   vencido,
 } from '../src/features/erp/financeiro/titulosExemplo';
 import {
@@ -23,6 +23,7 @@ import { conferirConta, filtrarPlano, PLANO_CONTAS_EXEMPLO } from '../src/featur
 import {
   conferirTipoDocumento, filtrarTiposDocumento, rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO, tipoDocumentoExemplo,
 } from '../src/features/erp/financeiro/tiposDocumentoExemplo';
+import { conferirSituacao, filtrarSituacoes, SITUACOES_TITULO_EXEMPLO } from '../src/features/erp/financeiro/situacoesTituloExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -388,4 +389,16 @@ test('Tipos de Documentos: every título document type is registered on its side
   assert.equal(conferirTipoDocumento({ tipo: 'P', abreviatura: 'ABCDEFG', descricao: 'X' }), 'A Abreviatura tem até 6 letras.');
   assert.equal(conferirTipoDocumento({ tipo: 'R', abreviatura: 'CHQ', descricao: '' }), 'Informe a Descrição.');
   assert.equal(conferirTipoDocumento({ tipo: 'R', abreviatura: 'CHQ', descricao: 'CHEQUE' }), '');
+});
+
+test('Situações de Títulos: every situation the títulos use is registered, NORMAL is the default; search and Gravar check like the ERP', () => {
+  const descricoes = SITUACOES_TITULO_EXEMPLO.map((s) => s.descricao);
+  for (const s of [...SITUACOES_TITULO, ...TITULOS_EXEMPLO.map((t) => t.situacao)]) assert.ok(descricoes.includes(s), s);
+  assert.deepEqual(SITUACOES_TITULO_EXEMPLO.filter((s) => s.padrao).map((s) => s.descricao), ['NORMAL']);
+  assert.equal(filtrarSituacoes('').length, SITUACOES_TITULO_EXEMPLO.length);
+  assert.deepEqual(filtrarSituacoes('titulo').map((s) => s.abreviatura), ['REC', 'DES'], 'without accents');
+  assert.deepEqual(filtrarSituacoes('cre').map((s) => s.id), [2]);
+  assert.equal(conferirSituacao({ descricao: ' ', abreviatura: '' }), 'Informe a Descrição.');
+  assert.equal(conferirSituacao({ descricao: 'X', abreviatura: 'ABCDEFG' }), 'A Abreviatura tem até 6 letras.');
+  assert.equal(conferirSituacao({ descricao: 'EM COBRANÇA', abreviatura: '' }), '');
 });
