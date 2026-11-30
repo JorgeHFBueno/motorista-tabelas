@@ -100,6 +100,12 @@ export function corTexto(fundo: string) {
   return (r * 299 + g * 587 + b * 114) / 1000 > 175 ? '#323338' : '#fff';
 }
 
+// Status vazio (sem texto, no cinza padrão #c4c4c4): no modo noturno vira um cinza escuro, para não acender no meio da
+// tabela. O cinza continua gravado no quadro; só a tela muda. Status com texto mantém a cor escolhida.
+const CINZA_VAZIO = '#c4c4c4';
+export const corDoStatus = (r: { cor?: string; texto?: string } | undefined) =>
+  !r?.texto && (r?.cor ?? CINZA_VAZIO).toLowerCase() === CINZA_VAZIO ? `light-dark(${CINZA_VAZIO}, #3a4654)` : r!.cor!;
+
 export const CORES = [
   '#00a36c', '#fdab3d', '#e2445c', '#579bfc', '#a25ddc', '#ff642e', '#037f4c', '#9cd326',
   '#cab641', '#ffcb00', '#0086c0', '#66ccff', '#bb3354', '#ff158a', '#ff5ac4', '#784bd1',

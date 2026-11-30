@@ -5,7 +5,7 @@ import { useNav } from '../nav.tsx';
 import { calcular } from './formula.ts';
 import { IconeTipo, urlArquivo } from './Atualizacoes.tsx';
 import { Avatar, Popover, useAvisoRapido, usePopover } from '../ui/base.tsx';
-import { CORES, corTexto, diasEntre, fmtData, fmtDataComAno, fmtNumeroColuna, hojeISO, MONDAY_NA_TELA, somarDias } from '../util.ts';
+import { CORES, corDoStatus, corTexto, diasEntre, fmtData, fmtDataComAno, fmtNumeroColuna, hojeISO, MONDAY_NA_TELA, somarDias } from '../util.ts';
 import { ehPrazo, itemConcluido, rotuloDe, textoFormula, vazio, type Coluna, type Item, type Rotulo } from './tipos.ts';
 import { CelulaTempo } from './CelulaTempo.tsx';
 import { ColaboradoresDoQuadro } from './colaboradores.ts';
@@ -93,7 +93,7 @@ function CelulaStatus({ coluna, valor, onMudar, onConfig }: CelulaProps) {
   const rotulos = (coluna.config.rotulos ?? []) as Rotulo[];
   return (
     <>
-      <div ref={pop.ref} className="cel cel-status" style={{ background: r?.cor ?? '#c4c4c4', color: corTexto(r?.cor ?? '#c4c4c4') }} onClick={pop.alternar}>
+      <div ref={pop.ref} className="cel cel-status" style={{ background: corDoStatus(r), color: corTexto(r?.cor ?? '#c4c4c4') }} onClick={pop.alternar}>
         <span>{r?.texto}</span>
         <span className="dobra" />
       </div>

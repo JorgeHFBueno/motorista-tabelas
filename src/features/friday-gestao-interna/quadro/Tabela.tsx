@@ -7,7 +7,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import type { Pessoa } from '../api.ts';
 import { useNav } from '../nav.tsx';
 import { Menu, Popover, useConfirmar, usePopover, Editavel, type ItemMenu } from '../ui/base.tsx';
-import { areaQueRola, arrastarBorda, arrastarCabecalho, CORES, fmtData, fmtNumeroColuna, larguraDoConteudo, NOME_TRAVADO, posEntre } from '../util.ts';
+import { areaQueRola, arrastarBorda, arrastarCabecalho, CORES, corDoStatus, fmtData, fmtNumeroColuna, larguraDoConteudo, NOME_TRAVADO, posEntre } from '../util.ts';
 import { Celula } from './Celula.tsx';
 import { EditorFormula } from './EditorFormula.tsx';
 import { AGRUPAVEIS, type GrupoVirtual } from './filtros.ts';
@@ -640,7 +640,7 @@ export function Resumo({ coluna, itens, colunas }: { coluna: Coluna; itens: Item
       for (const i of itens) { const k = String(i.valores[coluna.id] ?? '0'); cont.set(k, (cont.get(k) ?? 0) + 1); }
       return (
         <div className="resumo-status" title={rotulos.filter(r => cont.get(r.id)).map(r => `${r.texto || 'sem rótulo'}: ${cont.get(r.id)}`).join('\n')}>
-          {rotulos.filter(r => cont.get(r.id)).map(r => <span key={r.id} style={{ background: r.cor, flexGrow: cont.get(r.id) }} />)}
+          {rotulos.filter(r => cont.get(r.id)).map(r => <span key={r.id} style={{ background: corDoStatus(r), flexGrow: cont.get(r.id) }} />)}
         </div>
       );
     }

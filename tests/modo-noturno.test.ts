@@ -36,3 +36,14 @@ test('cores que mudam com o modo: a clara de sempre e a escura', () => {
   assert.equal(TEXTO_MARINHO, 'light-dark(#12293B, #E6ECF1)');
   assert.equal(fundoSuave('#EAF4FF', '#1F4E8C'), 'light-dark(#EAF4FF, color-mix(in srgb, #1F4E8C 18%, #161e26))');
 });
+
+test('Friday: só o status vazio (sem texto, cinza padrão) escurece no modo noturno', async () => {
+  const { corDoStatus } = await import('../src/features/friday-gestao-interna/util');
+  assert.equal(corDoStatus(undefined), 'light-dark(#c4c4c4, #3a4654)');
+  assert.equal(corDoStatus({ texto: '', cor: '#C4C4C4' }), 'light-dark(#c4c4c4, #3a4654)');
+  // Rótulo com texto mantém a cor escolhida, mesmo que seja o cinza.
+  assert.equal(corDoStatus({ texto: 'Parado', cor: '#c4c4c4' }), '#c4c4c4');
+  assert.equal(corDoStatus({ texto: '', cor: '#00a36c' }), '#00a36c');
+  assert.match(source('src/features/friday-gestao-interna/quadro/Celula.tsx'), /className="cel cel-status" style=\{\{ background: corDoStatus\(r\)/);
+  assert.match(source('src/features/friday-gestao-interna/quadro/Tabela.tsx'), /style=\{\{ background: corDoStatus\(r\), flexGrow/);
+});
