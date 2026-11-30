@@ -24,6 +24,7 @@ import {
   conferirTipoDocumento, filtrarTiposDocumento, rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO, tipoDocumentoExemplo,
 } from '../src/features/erp/financeiro/tiposDocumentoExemplo';
 import { conferirSituacao, filtrarSituacoes, SITUACOES_TITULO_EXEMPLO } from '../src/features/erp/financeiro/situacoesTituloExemplo';
+import { conferirCondicao, CONDICOES_EXEMPLO, FILTRO_CONDICOES, filtrarCondicoes } from '../src/features/erp/financeiro/condicoesPagamentoExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -401,4 +402,20 @@ test('Situações de Títulos: every situation the títulos use is registered, N
   assert.equal(conferirSituacao({ descricao: ' ', abreviatura: '' }), 'Informe a Descrição.');
   assert.equal(conferirSituacao({ descricao: 'X', abreviatura: 'ABCDEFG' }), 'A Abreviatura tem até 6 letras.');
   assert.equal(conferirSituacao({ descricao: 'EM COBRANÇA', abreviatura: '' }), '');
+});
+
+test('Condições de Pagamento: the Lançamento de Títulos conditions are registered; filters and Gravar check like the ERP', () => {
+  for (const c of [1, 2, 3, 4]) assert.ok(CONDICOES_EXEMPLO.some((x) => x.id === c && x.ativo && x.empresa === null), `condição ${c}`);
+  assert.deepEqual(filtrarCondicoes(FILTRO_CONDICOES).map((c) => c.id), [1, 2, 3, 4, 5], 'opens on Ativos');
+  assert.deepEqual(filtrarCondicoes({ ...FILTRO_CONDICOES, situacao: 'nao' }).map((c) => c.descricao), ['120 DIAS']);
+  assert.equal(filtrarCondicoes({ ...FILTRO_CONDICOES, situacao: '' }).length, CONDICOES_EXEMPLO.length);
+  assert.deepEqual(filtrarCondicoes({ ...FILTRO_CONDICOES, empresa: '2' }).map((c) => c.descricao), ['15/30/45 DIAS'], 'company filter is exact, like the ERP');
+  assert.deepEqual(filtrarCondicoes({ ...FILTRO_CONDICOES, texto: 'vista' }).map((c) => c.id), [1], 'without accents');
+  const ok = { descricao: '10/20', parcelas: '2', intervalo: '10', primeira: '10' };
+  assert.equal(conferirCondicao(ok), '');
+  assert.equal(conferirCondicao({ ...ok, descricao: '' }), 'Informe a Descrição.');
+  assert.equal(conferirCondicao({ ...ok, parcelas: '0' }), 'Parcelas: um número de 1 a 360.');
+  assert.equal(conferirCondicao({ ...ok, parcelas: '361' }), 'Parcelas: um número de 1 a 360.');
+  assert.equal(conferirCondicao({ ...ok, intervalo: '-1' }), 'Intervalo de Dias: um número de 0 a 3650.');
+  assert.equal(conferirCondicao({ ...ok, primeira: '3651' }), 'Primeira Parcela (dias): um número de 0 a 3650.');
 });
