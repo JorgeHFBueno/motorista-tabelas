@@ -56,8 +56,9 @@ export const MENU_ERP: ModuloErp[] = [
       { rotulo: 'Financeiro', icone: PaymentsOutlined, filhos: [...em('Bancos/Caixa'), { rotulo: 'Plano de Contas', para: '/erp/plano-contas' },
         { rotulo: 'Tipos de Documentos', para: '/erp/tipos-documento' },
         { rotulo: 'Situações de Títulos', para: '/erp/situacoes-titulo' },
-        { rotulo: 'Condições de Pagamento', para: '/erp/condicoes-pagamento' }, ...em(
-        'Meios de Pagamento', 'Bandeiras de Cartão', 'Centros de Custo', 'Sub Centros de Custo', 'Históricos')] },
+        { rotulo: 'Condições de Pagamento', para: '/erp/condicoes-pagamento' },
+        { rotulo: 'Meios de Pagamento', para: '/erp/meios-pagamento' }, ...em(
+        'Bandeiras de Cartão', 'Centros de Custo', 'Sub Centros de Custo', 'Históricos')] },
       { rotulo: 'Empresas', icone: BusinessOutlined },
       { rotulo: 'Cidades', icone: PlaceOutlined },
       { rotulo: 'Obras', icone: ApartmentOutlined, filhos: em('Consulta de Obras', 'Cadastro de Obras', 'Fases da Obra') },

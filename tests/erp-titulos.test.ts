@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ehAdiantamento, FILTRO_ADIANTAMENTOS, filtrarAdiantamentos, FILTRO_TITULOS, filtrarTitulos, parcelasDaCondicao, parcelasDoDocumento, SITUACOES_TITULO, TITULOS_EXEMPLO, titulosDaNota,
+  ehAdiantamento, FILTRO_ADIANTAMENTOS, filtrarAdiantamentos, FILTRO_TITULOS, filtrarTitulos, parcelasDaCondicao, parcelasDoDocumento, MEIOS_PAGAMENTO, SITUACOES_TITULO, TITULOS_EXEMPLO, titulosDaNota,
   vencido,
 } from '../src/features/erp/financeiro/titulosExemplo';
 import {
@@ -25,6 +25,7 @@ import {
 } from '../src/features/erp/financeiro/tiposDocumentoExemplo';
 import { conferirSituacao, filtrarSituacoes, SITUACOES_TITULO_EXEMPLO } from '../src/features/erp/financeiro/situacoesTituloExemplo';
 import { conferirCondicao, CONDICOES_EXEMPLO, FILTRO_CONDICOES, filtrarCondicoes } from '../src/features/erp/financeiro/condicoesPagamentoExemplo';
+import { conferirMeio, filtrarMeios, MEIOS_EXEMPLO } from '../src/features/erp/financeiro/meiosPagamentoExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -418,4 +419,15 @@ test('Condições de Pagamento: the Lançamento de Títulos conditions are regis
   assert.equal(conferirCondicao({ ...ok, parcelas: '361' }), 'Parcelas: um número de 1 a 360.');
   assert.equal(conferirCondicao({ ...ok, intervalo: '-1' }), 'Intervalo de Dias: um número de 0 a 3650.');
   assert.equal(conferirCondicao({ ...ok, primeira: '3651' }), 'Primeira Parcela (dias): um número de 0 a 3650.');
+});
+
+test('Meios de Pagamento: the Lançamento de Títulos meios are registered; search in description order; Gravar checks like the ERP', () => {
+  for (const m of MEIOS_PAGAMENTO) assert.ok(MEIOS_EXEMPLO.some((x) => x.descricao === m && x.ativo), m);
+  assert.deepEqual(filtrarMeios('').map((m) => m.abreviatura), ['BOL', 'CC', 'CHQ', 'DIN', 'PIX', 'TED'], 'description order');
+  assert.deepEqual(filtrarMeios('transferencia').map((m) => m.abreviatura), ['TED'], 'without accents');
+  assert.deepEqual(filtrarMeios('chq').map((m) => m.descricao), ['CHEQUE'], 'by abbreviation');
+  assert.equal(conferirMeio({ descricao: '', abreviatura: '', forma: 'PIX' }), 'Informe a Descrição.');
+  assert.equal(conferirMeio({ descricao: 'X', abreviatura: 'ABCDEFG', forma: 'PIX' }), 'A Abreviatura tem até 6 letras.');
+  assert.equal(conferirMeio({ descricao: 'X', abreviatura: '', forma: '' }), 'Escolha a Forma de Pagamento.');
+  assert.equal(conferirMeio({ descricao: 'DÉBITO AUTOMÁTICO', abreviatura: 'DA', forma: 'Débito em conta' }), '');
 });
