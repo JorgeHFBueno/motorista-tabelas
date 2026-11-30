@@ -71,7 +71,7 @@ import {
   sameObraExceptMasters,
   updateObraStatusByLoteId,
 } from "./application/localPlanner";
-import { calculatedEnd, todayCivil } from "./domain/temporal";
+import { calculatedEnd, janelaCalendario, todayCivil } from "./domain/temporal";
 import { separarObrasPorSituacao } from "./domain/contractStatus";
 import { useAuth } from "../../contexts/AuthContext";
 import { editaArea } from "../../services/credenciais";
@@ -605,18 +605,21 @@ export function CronogramaObrasView({
       ),
     [obras, mestres],
   );
-  const filtered = useMemo(() => filterObras(obras, filters), [obras, filters]);
+  // The calendar (from Oct/26 to 2 months ahead, 2026-11-30): the grids, the Mestres load and the indicators use it.
+  const janela = useMemo(() => janelaCalendario(), []);
+  const filtered = useMemo(() => filterObras(obras, filters, janela), [obras, filters, janela]);
   // The administrative index must not hide a contract merely because it has no
-  // valid period yet (the synthetic "Analisar Contrato" row is still useful).
+  // valid period yet (the synthetic "Analisar Contrato" row is still useful), nor
+  // a work planned before the calendar: the section lists ignore the period.
   const obrasDasSecoes = useMemo(
     () =>
       filters.search ||
       filters.status.length ||
       filters.empresa ||
       filters.mestre
-        ? filtered
+        ? filterObras(obras, filters, null)
         : obras,
-    [filtered, filters, obras],
+    [filters, obras],
   );
   const obrasPorSituacao = useMemo(
     () => measureCronogramaCompute("separarObrasPorSituacao", () => separarObrasPorSituacao(obrasDasSecoes)),
@@ -637,9 +640,10 @@ export function CronogramaObrasView({
     [obrasPorSituacao],
   );
   // Tabs layout (/testes): the Mestres tab has no Status filter, so its load ignores the Status chosen in Cronograma.
-  const obrasMestres = useMemo(() => (abas ? filterObras(obras, { ...filters, status: [] }) : filtered), [abas, obras, filters, filtered]);
-  const workloads = useMemo(() => measureCronogramaCompute("buildWorkloads", () => buildWorkloads(obrasMestres)), [obrasMestres]);
-  const indicators = useMemo(() => calculateIndicators(filtered), [filtered]);
+  const obrasMestres = useMemo(() => (abas ? filterObras(obras, { ...filters, status: [] }, janela) : filtered), [abas, obras, filters, filtered, janela]);
+  // The /testes/mki grid (no tabs) still draws the load of 2026, day by day.
+  const workloads = useMemo(() => measureCronogramaCompute("buildWorkloads", () => buildWorkloads(obrasMestres, abas ? janela : undefined)), [obrasMestres, abas, janela]);
+  const indicators = useMemo(() => calculateIndicators(filtered, abas ? janela : undefined), [filtered, abas, janela]);
   const timelineYears = useRef<number[]>([]);
   const years = useMemo(() => {
     const next = measureCronogramaCompute("planningYears", () => planningYears(obras, Number(todayCivil().slice(0, 4))));

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterObras } from "../src/features/cronograma-obras/domain/cronograma";
+import { buildWorkloads, filterObras } from "../src/features/cronograma-obras/domain/cronograma";
+import { addDays, janelaCalendario } from "../src/features/cronograma-obras/domain/temporal";
 import type { CronogramaFilters, ObraCronograma } from "../src/features/cronograma-obras/domain/models";
 
 const obra = (id: string, status: string, inicioPlanejado: string | null = "2026-10-05") =>
@@ -15,6 +16,25 @@ test("status filter keeps any of the checked statuses; none checked shows all", 
   assert.deepEqual(ids({ ...sem, status: ["Em andamento", "Próxima a Iniciar"] }), ["a", "c"]);
 });
 
-test("without the Período filter, only works planned in 2026 stay (the former default)", () => {
-  assert.deepEqual(filterObras([obra("x", "Parada", "2025-01-01"), obra("y", "Parada", "2026-12-25")], sem).map((item) => item.id), ["y"]);
+test("only works planned inside the calendar stay; null ignores the period (section lists)", () => {
+  const lista = [obra("x", "Parada", "2026-09-01"), obra("y", "Parada", "2026-09-25"), obra("z", "Parada", "2027-02-01"), obra("w", "Parada", null)];
+  const janela = janelaCalendario("2026-11-30");
+  assert.deepEqual(filterObras(lista, sem, janela).map((item) => item.id), ["y"]);
+  assert.deepEqual(filterObras(lista, sem, null).map((item) => item.id), ["x", "y", "z", "w"]);
+});
+
+test("the calendar goes from 01/10/26 to the last day of the second month after today", () => {
+  const fim = (hoje: string) => { const janela = janelaCalendario(hoje); return [janela.inicio, addDays(janela.inicio, janela.dias - 1)]; };
+  assert.deepEqual(fim("2026-11-30"), ["2026-10-01", "2027-01-31"]);
+  assert.deepEqual(fim("2026-12-01"), ["2026-10-01", "2027-02-28"]);
+  assert.deepEqual(fim("2027-11-15"), ["2026-10-01", "2028-01-31"]);
+});
+
+test("the mestres' load counts only the days of the calendar", () => {
+  const lote = (id: string, inicio: string, dias: number) => ({ ...obra(id, "Em andamento", inicio), tempoPlanejado: dias, mestresPlanejados: [{ localId: id, nome: "DINE", inicio, tempoPlanejado: dias }] }) as unknown as ObraCronograma;
+  const [carga] = buildWorkloads([lote("a", "2026-09-21", 20), lote("b", "2027-01-30", 5)], janelaCalendario("2026-11-30"));
+  assert.equal(carga.daily[0].date, "2026-10-01");
+  assert.equal(carga.daily.at(-1)!.date, "2027-01-31");
+  assert.equal(carga.diasProgramados, 10 + 2);
+  assert.equal(carga.weekly[0].start, "2026-09-28");
 });

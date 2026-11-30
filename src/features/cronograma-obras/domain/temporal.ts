@@ -38,6 +38,15 @@ export function weeklyMonthGroups(year: number): Array<{ label: string; start: C
   }, []);
 }
 export function monthlyHeader(year: number) { return MONTHS.map((label, index) => ({ label, start: `${year}-${String(index + 1).padStart(2, '0')}-01` })); }
+/** A stretch of civil days: the first day and how many. */
+export type PeriodoCivil = { inicio: CivilDate; dias: number };
+/** Start of the CronoObra calendar (2026-11-30: fixed in October 2026, the months before are not shown). */
+export const INICIO_CALENDARIO_CRONOOBRA: CivilDate = '2026-10-01';
+/** CronoObra calendar: from 1 Oct 2026 to the last day of the second month after today (today in Nov/26: up to 31/01/27). */
+export function janelaCalendario(hoje: CivilDate = todayCivil()): PeriodoCivil {
+  const fim = format(new Date(Date.UTC(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)) + 2, 0)));
+  return { inicio: INICIO_CALENDARIO_CRONOOBRA, dias: inclusiveCivilDays(INICIO_CALENDARIO_CRONOOBRA, fim) ?? 1 };
+}
 /** Calendar date in the browser's local timezone, kept in the YYYY-MM-DD civil contract. */
 export function todayCivil(): CivilDate { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; }
 /** Display-only formatter. Civil dates remain ISO strings throughout the domain. */

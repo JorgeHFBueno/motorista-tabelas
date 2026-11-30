@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { MONTHS } from "../domain/models";
-import { formatDateShort, inclusiveCivilDays, eachDay, todayCivil, yearDays } from "../domain/temporal";
+import { formatDateShort, inclusiveCivilDays, eachDay, janelaCalendario, todayCivil } from "../domain/temporal";
 import { feriadoEm, fimDeSemana } from "../../cronograma-logistica/domain/feriados";
 
 /**
  * CronoObra: calendário usado pelas grades QuadroGantt (Cronograma), QuadroMestres (Mestres) e QuadroPrazos
- * (Prazos Contratuais). Por padrão, o ano corrente; Prazos passa o intervalo dos contratos.
+ * (Prazos Contratuais). Por padrão, de outubro/26 até 2 meses à frente (`janelaCalendario`); Prazos passa o intervalo dos contratos.
  */
 export type ZoomCalendario = "day" | "week" | "month";
 const LARGURA_DIA: Record<ZoomCalendario, number> = { day: 30, week: 12, month: 4 };
@@ -20,14 +20,17 @@ const semanaIso = (d: string) => {
 
 export type Geometria = { inicio: string; dias: string[]; dw: number; indice: (d: string) => number };
 
-/** Days of the current year, the day width for the zoom, the paint of the rows, and the scroll that opens near today. */
+/** Days of the calendar (or of `intervalo`), the day width for the zoom, the paint of the rows, and the scroll that opens near today. */
 export function useCalendario(zoomPedido: string, centerRequest: number, intervalo?: { inicio: string; fim: string }) {
   const zoom: ZoomCalendario = zoomPedido === "day" || zoomPedido === "month" ? zoomPedido : "week";
   const hoje = todayCivil();
-  const ano = Number(hoje.slice(0, 4));
   const de = intervalo?.inicio;
   const ate = intervalo?.fim;
-  const dias = useMemo(() => (de && ate ? eachDay(de, inclusiveCivilDays(de, ate) ?? 1) : yearDays(ano)), [ano, de, ate]);
+  const dias = useMemo(() => {
+    if (de && ate) return eachDay(de, inclusiveCivilDays(de, ate) ?? 1);
+    const janela = janelaCalendario(hoje);
+    return eachDay(janela.inicio, janela.dias);
+  }, [hoje, de, ate]);
   const dw = LARGURA_DIA[zoom];
   const geo: Geometria = useMemo(() => ({ inicio: dias[0], dias, dw, indice: (d: string) => diaNum(d) - diaNum(dias[0]) }), [dias, dw]);
   const rolagem = useRef<HTMLDivElement>(null);
