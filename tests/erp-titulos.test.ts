@@ -19,6 +19,7 @@ import {
 import {
   filtroOrcamentoPadrao, gravarOrcamento, matrizOrcamento, ORCAMENTO_EXEMPLO, valorOrcado, variacaoOrcamento,
 } from '../src/features/erp/financeiro/orcamentoExemplo';
+import { conferirConta, filtrarPlano, PLANO_CONTAS_EXEMPLO } from '../src/features/erp/financeiro/planoContasExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -343,4 +344,28 @@ test('Exclusão de Baixas: one line per título baixa, with its recibo; FN_Lanca
   assert.ok(filtrarBaixas({ ...FILTRO_BAIXAS, data: um.data, conta: um.conta }).every((b) => b.data === um.data && b.conta === um.conta));
   assert.equal(filtrarBaixas({ ...FILTRO_BAIXAS, empresa: '2' }).every((b) => b.empresa === 2), true);
   assert.equal(filtrarBaixas({ ...FILTRO_BAIXAS, pessoa: 'Ninguém' }).length, 0);
+});
+
+test('Plano de Contas: every account used by títulos, bank and projections is registered; search and Gravar check like the ERP', () => {
+  const nomes = new Set(PLANO_CONTAS_EXEMPLO.map((c) => `${c.classificacao} - ${c.descricao}`));
+  const usadas = [...TITULOS_EXEMPLO.flatMap((t) => t.rateio.map((r) => r.plano)), ...MOVIMENTOS_BANCO.filter((m) => m.plano).map((m) => m.plano),
+    ...PROJECOES_EXEMPLO.map((p) => p.plano)];
+  for (const u of usadas) assert.ok(nomes.has(u), u);
+  for (const c of PLANO_CONTAS_EXEMPLO.filter((x) => x.classificacao.includes('.'))) {
+    const mae = PLANO_CONTAS_EXEMPLO.find((x) => x.classificacao === c.classificacao.split('.').slice(0, -1).join('.'));
+    assert.ok(mae && !mae.analitica, `conta-mãe de ${c.classificacao}`);
+    assert.equal(c.grau, c.classificacao.split('.').length);
+  }
+  assert.ok(PLANO_CONTAS_EXEMPLO.filter((c) => c.marcas.includes('Não Considerar no Painel Orçamento')).every((c) => /^(1\.3|2\.2)/.test(c.classificacao)));
+  const todas = filtrarPlano('');
+  assert.equal(todas.length, PLANO_CONTAS_EXEMPLO.length);
+  assert.ok(todas.every((c, i) => i === 0 || todas[i - 1].classificacao.localeCompare(c.classificacao, 'pt-BR', { numeric: true }) < 0), 'classification order');
+  assert.deepEqual(filtrarPlano('tarifas').map((c) => c.classificacao), ['4.4.01']);
+  assert.deepEqual(filtrarPlano('4.4').map((c) => c.classificacao), ['4.4', '4.4.01', '4.4.02']);
+  assert.ok(filtrarPlano('despesas operacionais').some((c) => c.classificacao === '3.2.05'), 'by grouping');
+  assert.equal(conferirConta({ id: null, classificacao: '', descricao: 'X' }), 'Informe a Conta.');
+  assert.equal(conferirConta({ id: null, classificacao: '4.4.03', descricao: ' ' }), 'Informe a Descrição.');
+  assert.equal(conferirConta({ id: null, classificacao: '4.4.01', descricao: 'X' }), 'A conta 4.4.01 já existe (29 - TARIFAS BANCÁRIAS).');
+  assert.equal(conferirConta({ id: 29, classificacao: '4.4.01', descricao: 'TARIFAS' }), '');
+  assert.equal(conferirConta({ id: null, classificacao: '4.4.03', descricao: 'JUROS PAGOS' }), '');
 });

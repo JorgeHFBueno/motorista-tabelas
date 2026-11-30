@@ -547,6 +547,9 @@
   .erp-elevor.exclusao-baixas .eb-linha.eb-par { grid-template-columns: minmax(0, 1fr); }
   .erp-elevor.exclusao-baixas .eb-par .eb-rotulo + .campo + .eb-rotulo { padding-left: 0; }
 }
+/* Plano de Contas (/erp/plano-contas): as contas sintéticas em negrito na consulta; os grupos de opções da ficha quebram linha. */
+.erp-elevor .grade.plano-contas tr.sintetica td { font-weight: 700; }
+.erp-elevor .plano-conta-ficha .opcoes { flex-wrap: wrap; max-width: 620px; row-gap: 6px; }
 @media (max-width: 900px) {
   .erp-elevor .grade.status-cheques { min-width: 0; width: 100%; }
   .erp-elevor .conc-titulos, .erp-elevor .conc-selecionados { grid-template-columns: 1fr; }
