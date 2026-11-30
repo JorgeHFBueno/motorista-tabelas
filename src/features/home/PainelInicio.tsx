@@ -1,0 +1,154 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Box, ButtonBase, Card, Chip, Link, Skeleton, Stack, Typography } from '@mui/material';
+import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneRounded';
+import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
+import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import novidades from 'virtual:novidades';
+import { useAuth } from '../../contexts/AuthContext';
+import { veArea } from '../../services/credenciais';
+import { marcarAvisoComoLido, observarAvisos } from '../../services/avisos';
+import { tempoRelativo, type Aviso } from '../../services/avisosCore';
+import { entraNoFriday } from '../friday-gestao-interna/acesso';
+import { novidadesPara, type Novidade } from './novidadesCore';
+import { prazosProximos, type Prazo } from './prazosCore';
+
+// Painel do topo da Home (2026-11-30): à esquerda, "Para você" (últimos avisos do sino e prazos próximos do Friday);
+// à direita, "Novidades" (patch notes tirados dos commits no build). The Manuscript, 01_ROTAS_E_NAVEGACAO.md (Home).
+
+const QUANTOS = 4;
+// Prazos: lidos de novo no máximo a cada 15 minutos por aba (são várias leituras do Friday).
+const VALIDADE_PRAZOS = 15 * 60 * 1000;
+
+const linhaSx = {
+  display: 'flex', alignItems: 'flex-start', gap: 1, width: '100%', textAlign: 'left', borderRadius: 1, px: 1, py: 0.75,
+  '&:hover, &:focus-visible': { bgcolor: 'action.hover' },
+} as const;
+const duasLinhas = { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' } as const;
+const dataCurta = (iso: string) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
+
+function Secao({ icone, titulo, acao, children }: { icone: ReactNode; titulo: string; acao?: ReactNode; children: ReactNode }) {
+  return (
+    <Stack spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1, color: '#12293B' }}>
+        <Box sx={{ display: 'flex', color: 'secondary.main', '& svg': { fontSize: 20 } }}>{icone}</Box>
+        <Typography sx={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{titulo}</Typography>
+        {acao}
+      </Stack>
+      {children}
+    </Stack>
+  );
+}
+
+const Vazio = ({ children }: { children: ReactNode }) => <Typography variant="body2" color="text.secondary" sx={{ px: 1, py: 0.75 }}>{children}</Typography>;
+const Carregando = () => <Stack sx={{ px: 1 }}>{[0, 1, 2].map((i) => <Skeleton key={i} height={28} />)}</Stack>;
+
+function Avisos({ uid }: { uid: string }) {
+  const navigate = useNavigate();
+  const [lista, setLista] = useState<Aviso[] | null>(null);
+  // A mesma consulta do sino (os 50 mais recentes): o Firestore aproveita a mesma escuta, sem leituras a mais.
+  useEffect(() => observarAvisos(uid, setLista), [uid]);
+  const abrir = (n: Aviso) => {
+    if (!n.lida) marcarAvisoComoLido(uid, n.id).catch((e) => console.warn('[avisos] não marcado como lido', e));
+    if (n.rota) navigate(n.rota);
+  };
+  return (
+    <Secao icone={<NotificationsNoneRoundedIcon />} titulo="Avisos">
+      {!lista ? <Carregando /> : !lista.length ? <Vazio>Nenhum aviso.</Vazio> : lista.slice(0, QUANTOS).map((n) => (
+        <ButtonBase key={n.id} onClick={() => abrir(n)} sx={linhaSx}>
+          <Box sx={{ width: 8, height: 8, mt: 0.9, flexShrink: 0, borderRadius: '50%', bgcolor: n.lida ? 'transparent' : 'secondary.main' }} />
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography variant="body2" sx={{ ...duasLinhas, fontWeight: n.lida ? 400 : 600 }}>
+              {n.deNome ? <><strong>{n.deNome}</strong> {n.titulo}</> : n.titulo}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">{tempoRelativo(n.criadoEm)}{n.local ? ` · ${n.local}` : ''}</Typography>
+          </Box>
+        </ButtonBase>
+      ))}
+    </Secao>
+  );
+}
+
+function Prazos({ uid }: { uid: string }) {
+  const [lista, setLista] = useState<Prazo[] | null>(null);
+  const [erro, setErro] = useState(false);
+  useEffect(() => {
+    const chave = `ledur:prazos-home:${uid}`;
+    try {
+      const salvo = JSON.parse(sessionStorage.getItem(chave) ?? 'null') as { em: number; lista: Prazo[] } | null;
+      if (salvo && Date.now() - salvo.em < VALIDADE_PRAZOS) { setLista(salvo.lista); return; }
+    } catch { /* sem cache */ }
+    let vivo = true;
+    // O Friday só carrega aqui, depois dos cards (a Home não espera por ele).
+    import('../friday-gestao-interna/api')
+      .then(({ meuTrabalho }) => meuTrabalho())
+      .then((itens) => {
+        const proximos = prazosProximos(itens);
+        try { sessionStorage.setItem(chave, JSON.stringify({ em: Date.now(), lista: proximos })); } catch { /* só nesta visita */ }
+        if (vivo) setLista(proximos);
+      })
+      .catch((e) => { console.warn('[home] prazos do Friday indisponíveis', e); if (vivo) setErro(true); });
+    return () => { vivo = false; };
+  }, [uid]);
+  return (
+    <Secao icone={<EventOutlinedIcon />} titulo="Prazos do Friday" acao={<Link href="/friday/meu-trabalho" underline="hover" sx={{ fontSize: 13 }}>Meu trabalho</Link>}>
+      {erro ? <Vazio>Não foi possível ler os prazos agora.</Vazio> : !lista ? <Carregando /> : !lista.length ? <Vazio>Nada atrasado nem nos próximos 7 dias.</Vazio> : lista.slice(0, QUANTOS).map((p) => (
+        <ButtonBase key={p.id} href={p.rota} sx={linhaSx}>
+          <Typography variant="caption" sx={{ flexShrink: 0, mt: 0.25, minWidth: 40, fontWeight: 700, color: p.atrasado ? 'error.main' : p.hoje ? 'success.main' : 'text.secondary' }}>
+            {p.hoje ? 'Hoje' : dataCurta(p.data)}
+          </Typography>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography variant="body2" sx={duasLinhas}>{p.nome}</Typography>
+            <Typography variant="caption" color={p.atrasado ? 'error.main' : 'text.secondary'} noWrap component="div">
+              {p.atrasado ? `${p.diasAtraso} d atrasado · ` : ''}{p.quadro}
+            </Typography>
+          </Box>
+        </ButtonBase>
+      ))}
+    </Secao>
+  );
+}
+
+const ROTULO_TIPO: Record<Novidade['tipo'], string> = { novo: 'Novo', correcao: 'Correção', melhoria: 'Melhoria' };
+
+function Novidades({ lista }: { lista: Novidade[] }) {
+  return (
+    <Secao icone={<AutoAwesomeOutlinedIcon />} titulo="Novidades">
+      {!lista.length ? <Vazio>Sem novidades por enquanto.</Vazio> : (
+        <Box sx={{ maxHeight: 236, overflowY: 'auto', pr: 0.5 }}>
+          {lista.map((n, i) => (
+            <Box key={i} sx={{ px: 1, py: 0.75, borderTop: i ? '1px solid' : 'none', borderColor: 'divider' }}>
+              <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.25 }}>
+                <Typography variant="caption" color="text.secondary">{dataCurta(n.data)}</Typography>
+                <Chip size="small" label={n.etiqueta} sx={{ height: 18, fontSize: 11 }} />
+                {n.tipo !== 'novo' && <Typography variant="caption" color="text.secondary">{ROTULO_TIPO[n.tipo]}</Typography>}
+              </Stack>
+              <Typography variant="body2" sx={duasLinhas} title={n.texto}>{n.texto}</Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Secao>
+  );
+}
+
+export default function PainelInicio() {
+  const { currentUser, authorizationProfile } = useAuth();
+  const uid = currentUser?.uid;
+  const friday = entraNoFriday(authorizationProfile);
+  const minhas = useMemo(() => novidadesPara(novidades, (area) => veArea(authorizationProfile, area)), [authorizationProfile]);
+  if (!uid) return null;
+  return (
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 3 }}>
+      <Card elevation={1} sx={{ p: 1.5 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+          <Avisos uid={uid} />
+          {friday && <Prazos uid={uid} />}
+        </Stack>
+      </Card>
+      <Card elevation={1} sx={{ p: 1.5 }}>
+        <Novidades lista={minhas} />
+      </Card>
+    </Box>
+  );
+}

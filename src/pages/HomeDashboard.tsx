@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
 import { filtrarMenuPrincipal } from '../components/menuPrincipal';
 import { useOrdemMenu } from '../components/ordemMenu';
+import PainelInicio from '../features/home/PainelInicio';
 
 export default function HomeDashboard() {
   const { loading: authorizationLoading, profile } = useAuthorizationProfile();
@@ -40,7 +41,12 @@ export default function HomeDashboard() {
           'radial-gradient(circle at top left, rgba(47, 107, 152, 0.12), transparent 28rem), linear-gradient(180deg, #ffffff 0%, #f7f9fb 100%)',
       }}
     >
-      <Box component="main" maxWidth={960} width="100%">
+      <Box component="main" maxWidth={960} width="100%" sx={{ display: 'flex', flexDirection: 'column' }}>
+        {/* Para você (avisos e prazos do Friday) e Novidades: acima das áreas; no celular, embaixo, para as áreas
+            continuarem na primeira tela. */}
+        <Box sx={{ order: { xs: 1, sm: 0 }, mt: { xs: 3, sm: 0 }, mb: { xs: 0, sm: 3 } }}>
+          <PainelInicio />
+        </Box>
         {/* uma coluna no celular; a partir de sm, duas colunas independentes */}
         <Box
           sx={{
