@@ -6,6 +6,9 @@ import {
 } from '../src/features/saida-chegada/domain/atividade';
 import { EnviadorAtividades, esperaApos, mensagemDeErro } from '../src/features/saida-chegada/domain/enviador';
 import type { ItemFrotaV2, ObraV2 } from '../src/utils/cadastrosV2';
+import { comCopiaLocal, veiculoParaGuardar } from '../src/features/saida-chegada/data/listasGuardadas';
+import { apagarSessao, guardarSessao, lerSessao, usarSessaoGuardada, type SessaoLocal } from '../src/services/sessaoLocal';
+import { emptyAuthorizationProfile } from '../src/services/authorizationProfileCore';
 
 const veiculo = (extra: Partial<ItemFrotaV2> = {}): ItemFrotaV2 => ({
   id: 'vv1', categoria: 'PLACA', identificador: 'ICV-8E43', nome: 'Caminhão 1', ativo: true, situacao: null,
@@ -169,3 +172,85 @@ test('mensagem de erro curta', () => {
   assert.equal(mensagemDeErro({ code: 'permission-denied' }), 'Sem permissão para gravar. Avise o responsável.');
   assert.equal(mensagemDeErro(new Error('O veículo X não está mais no cadastro.')), 'O veículo X não está mais no cadastro.');
 });
+
+// ------------------------------------------------------------------ sem internet (2026-11-30)
+
+/** Relógio de mentira: `passar()` dispara o que foi agendado. */
+function agendaFalsa() {
+  const fila = new Map<number, () => void>();
+  let proximo = 1;
+  return {
+    agenda: { agendar: (fn: () => void) => { fila.set(proximo, fn); return proximo++; }, cancelar: (id: unknown) => { fila.delete(id as number); } },
+    passar: () => { for (const [id, fn] of [...fila]) { fila.delete(id); fn(); } },
+  };
+}
+const adiada = <T,>() => {
+  let resolver!: (v: T) => void;
+  let rejeitar!: (e: unknown) => void;
+  const promessa = new Promise<T>((res, rej) => { resolver = res; rejeitar = rej; });
+  return { promessa, resolver, rejeitar };
+};
+const tique = () => new Promise((r) => setTimeout(r, 0));
+
+test('listas guardadas: com resposta, usa a consulta e guarda; sem resposta, a cópia; e a consulta tardia renova a cópia', async () => {
+  const guardadas: string[][] = [];
+  const rapida = await comCopiaLocal({ buscar: async () => ['A'], ler: async () => ['velha'], guardar: async (v) => { guardadas.push(v); }, agenda: agendaFalsa().agenda });
+  assert.deepEqual(rapida, ['A']);
+  await tique();
+  assert.deepEqual(guardadas, [['A']]);
+
+  const consulta = adiada<string[]>();
+  const relogio = agendaFalsa();
+  const lenta = comCopiaLocal({ buscar: () => consulta.promessa, ler: async () => ['velha'], guardar: async (v) => { guardadas.push(v); }, agenda: relogio.agenda });
+  relogio.passar();
+  assert.deepEqual(await lenta, ['velha']);
+  consulta.resolver(['nova']);
+  await tique();
+  assert.deepEqual(guardadas.at(-1), ['nova']);
+});
+
+test('listas guardadas: sem cópia, espera a consulta; com erro, a cópia, e sem cópia o erro', async () => {
+  const consulta = adiada<string[]>();
+  const relogio = agendaFalsa();
+  let pronto = false;
+  const semCopia = comCopiaLocal({ buscar: () => consulta.promessa, ler: async () => null, guardar: async () => undefined, agenda: relogio.agenda });
+  void semCopia.then(() => { pronto = true; });
+  relogio.passar();
+  await tique();
+  assert.equal(pronto, false);
+  consulta.resolver(['chegou']);
+  assert.deepEqual(await semCopia, ['chegou']);
+
+  assert.deepEqual(await comCopiaLocal({ buscar: async () => { throw new Error('offline'); }, ler: async () => ['velha'], guardar: async () => undefined, agenda: agendaFalsa().agenda }), ['velha']);
+  await assert.rejects(comCopiaLocal({ buscar: async () => { throw new Error('offline'); }, ler: async () => null, guardar: async () => undefined, agenda: agendaFalsa().agenda }), /offline/);
+});
+
+test('listas guardadas: o veículo vai sem os dados crus nem as datas do Firestore', () => {
+  const v = veiculoParaGuardar(veiculo({ raw: { x: 1 }, dataUltimaAtualizacao: { seconds: 1 } } as Partial<ItemFrotaV2>));
+  assert.deepEqual(v.raw, {});
+  assert.equal(v.dataUltimaAtualizacao, null);
+  assert.equal(v.identificador, 'ICV-8E43');
+});
+
+test('sessão guardada: só em /motorista, da mesma pessoa, e só funcionário ativo é guardado', () => {
+  const memoria = new Map<string, string>();
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => memoria.get(k) ?? null, setItem: (k: string, v: string) => { memoria.set(k, v); }, removeItem: (k: string) => { memoria.delete(k); },
+  };
+  const profile = { ...emptyAuthorizationProfile(), exists: true, ativo: true, motorista: true, nome: 'Ana' };
+  const sessao: SessaoLocal = { uid: 'u1', email: 'ana@ledur.test', nome: 'Ana', profile };
+  guardarSessao(sessao);
+  assert.deepEqual(lerSessao(), sessao);
+  assert.equal(usarSessaoGuardada({ caminho: '/motorista', sessao, uidDoAuth: null }), true);
+  assert.equal(usarSessaoGuardada({ caminho: '/motorista/saida', sessao, uidDoAuth: 'u1' }), true);
+  assert.equal(usarSessaoGuardada({ caminho: '/motorista/saida', sessao, uidDoAuth: 'outra' }), false);
+  assert.equal(usarSessaoGuardada({ caminho: '/mecanica/checklists', sessao, uidDoAuth: null }), false);
+  assert.equal(usarSessaoGuardada({ caminho: '/motorista', sessao: null, uidDoAuth: null }), false);
+  guardarSessao({ ...sessao, profile: { ...profile, ativo: false } });
+  assert.equal(lerSessao(), null);
+  guardarSessao(sessao);
+  apagarSessao();
+  assert.equal(lerSessao(), null);
+  delete (globalThis as { localStorage?: unknown }).localStorage;
+});
+

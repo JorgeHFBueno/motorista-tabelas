@@ -4,6 +4,7 @@ import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from '
 import { db } from '../../../firebase';
 import { lerRevisao, type RevisaoLida } from '../domain/documento';
 import { ordenarHistorico } from '../domain/regras';
+import { guardada } from '../../saida-chegada/data/listasGuardadas';
 
 /** Quantos registros o histórico mostra sem filtro de veículo. */
 export const LIMITE_HISTORICO = 100;
@@ -19,11 +20,11 @@ export async function listarRevisoes(veiculoId?: string | null): Promise<Revisao
   return ordenarHistorico(snapshot.docs.map((d) => lerRevisao(d.id, d.data())));
 }
 
-/** Registros em manutenção, de qualquer aparelho. */
-export async function listarAbertas(): Promise<RevisaoLida[]> {
+/** Registros em manutenção, de qualquer aparelho; sem resposta, a cópia guardada no aparelho. */
+export const listarAbertas = (): Promise<RevisaoLida[]> => guardada('revisoes-abertas', async () => {
   const snapshot = await getDocs(query(colecao(), where('status', '==', 'aberta')));
   return ordenarHistorico(snapshot.docs.map((d) => lerRevisao(d.id, d.data())));
-}
+});
 
 export async function obterRevisao(id: string): Promise<RevisaoLida | null> {
   const snapshot = await getDoc(doc(db, 'manutencoes-v2', id));

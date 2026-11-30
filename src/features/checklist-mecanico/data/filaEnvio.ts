@@ -3,8 +3,9 @@
 // tela, ao voltar a internet e ao voltar para o app; o envio só acontece com o app aberto (limite do iPhone).
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { getMetadata, ref, uploadBytes } from 'firebase/storage';
-import { getAuth } from 'firebase/auth';
+import { getAuth, onAuthStateChanged } from 'firebase/auth';
 import { useEffect, useSyncExternalStore } from 'react';
+import { uidDaSessaoEmUso } from '../../../services/sessaoLocal';
 import { app, db, storage } from '../../../firebase';
 import { deveAtualizarMedidor, montarDocumento } from '../domain/documento';
 import { EnviadorChecklist, type DestinoChecklist } from '../domain/enviador';
@@ -53,7 +54,8 @@ const destinoFirebase: DestinoChecklist = {
 export const enviador = new EnviadorChecklist({
   armazenamento: { listarPendentes, salvarPendente, removerPendente, lerArquivo, apagarArquivosDoChecklist },
   destino: destinoFirebase,
-  uidAtual: () => getAuth(app).currentUser?.uid ?? null,
+  // Com a sessão guardada em uso (sem resposta do Auth), conta o que é desta pessoa; o envio só passa com o Auth.
+  uidAtual: () => getAuth(app).currentUser?.uid ?? uidDaSessaoEmUso(),
 });
 
 let iniciada = false;
@@ -63,6 +65,8 @@ function iniciarFila() {
   if (iniciada) return;
   iniciada = true;
   window.addEventListener('online', () => void enviador.enviarPendentes({ forcar: true }));
+  // O Auth respondeu (ou trocou de pessoa): conta e envia o que é de quem está logado.
+  onAuthStateChanged(getAuth(app), () => void enviador.enviarPendentes());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void enviador.enviarPendentes();
   });

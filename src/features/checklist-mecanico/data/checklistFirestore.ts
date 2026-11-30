@@ -6,10 +6,13 @@ import type { ItemFrotaV2 } from '../../../utils/cadastrosV2';
 import { normalizarChecklist, type Checklist } from '../../../services/checklist-normalizer';
 import type { ChecklistMotorista, ChecklistVeiculo } from '../domain/rascunho';
 import { naoSeAplicaDoUltimo } from '../domain/regras';
+import { guardada, veiculoParaGuardar } from '../../saida-chegada/data/listasGuardadas';
 
-/** Veículos (`PLACA`) e máquinas (`EXTRA`) ativos, por identificador. */
-export async function listarVeiculosChecklist(): Promise<ItemFrotaV2[]> {
-  return (await listVeiculosAtivos()).sort((a, b) => a.identificador.localeCompare(b.identificador, 'pt-BR'));
+/** Veículos (`PLACA`) e máquinas (`EXTRA`) ativos, por identificador; sem resposta, a cópia guardada no aparelho. */
+export function listarVeiculosChecklist(): Promise<ItemFrotaV2[]> {
+  return guardada('veiculos-checklist', async () => (await listVeiculosAtivos())
+    .sort((a, b) => a.identificador.localeCompare(b.identificador, 'pt-BR'))
+    .map(veiculoParaGuardar));
 }
 
 export const checklistVeiculoDe = (item: ItemFrotaV2): ChecklistVeiculo => ({
@@ -20,8 +23,11 @@ export const checklistVeiculoDe = (item: ItemFrotaV2): ChecklistVeiculo => ({
   medidorUltimo: item.quilometragemUltima,
 });
 
-/** Quem tem a credencial `motorista` (sugestão; o nome digitado continua aceito), por nome. */
-export async function listarMotoristasChecklist(): Promise<ChecklistMotorista[]> {
+/** Quem tem a credencial `motorista` (sugestão; o nome digitado continua aceito); sem resposta, a cópia guardada. */
+export const listarMotoristasChecklist = (): Promise<ChecklistMotorista[]> => guardada('motoristas-checklist', lerMotoristasChecklist);
+
+/** Por nome. */
+async function lerMotoristasChecklist(): Promise<ChecklistMotorista[]> {
   const snapshot = await getDocs(query(collection(db, 'funcionarios'), where('ativo', '==', true), where('perfis.motorista', '==', true)));
   return snapshot.docs
     .map((d) => ({ uid: d.id, nome: typeof d.data().nome === 'string' ? (d.data().nome as string).trim() : '' }))

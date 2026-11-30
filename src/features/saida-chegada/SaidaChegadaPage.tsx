@@ -6,6 +6,7 @@ import { itemFrotaLabel, obraLabel, type ItemFrotaV2, type ObraV2 } from '../../
 import {
   LOCAL_PADRAO_CHEGADA, MOTIVOS_SAIDA, filtrarObras, lerKm, novaAtividade, validarKm, validarMotivo, type Pessoa, type TipoAtividade,
 } from './domain/atividade';
+import { guardada } from './data/listasGuardadas';
 import { lerFabrica, listarMotoristas, listarObrasAtividade, listarVeiculosAtividade } from './data/atividadesFirestore';
 import { enviador, useFilaEnvio } from './data/filaEnvio';
 import AjudaKm from './components/AjudaKm';
@@ -47,7 +48,7 @@ export default function SaidaChegadaPage({ tipo }: { tipo: TipoAtividade }) {
     setCarga({ estado: 'carregando' });
     try {
       // O adm2 registra por um motorista; sem a lista (sem conexão), registra para si.
-      const motoristas = adm2 ? listarMotoristas().catch(() => [] as Pessoa[]) : Promise.resolve([] as Pessoa[]);
+      const motoristas = adm2 ? guardada('motoristas', listarMotoristas).catch(() => [] as Pessoa[]) : Promise.resolve([] as Pessoa[]);
       const [veiculos, obras, fabrica] = await Promise.all([
         listarVeiculosAtividade(),
         chegada ? Promise.resolve([] as ObraV2[]) : listarObrasAtividade(),

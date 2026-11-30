@@ -8,19 +8,25 @@ import { listVeiculosAtivos } from '../../../services/veiculos.service';
 import { obraFromV2, type ItemFrotaV2, type ObraV2 } from '../../../utils/cadastrosV2';
 import { FABRICA_ID, deveAtualizarKm, documentoAtividade, veiculoDaAtividade, type AtividadePendente, type Pessoa } from '../domain/atividade';
 import type { DestinoAtividades } from '../domain/enviador';
+import { guardada, veiculoParaGuardar } from './listasGuardadas';
+
+// Sem resposta do Firestore em 3 s (sem internet), as listas da Saída/Chegada vêm da cópia guardada no aparelho
+// (./listasGuardadas.ts).
 
 /** Placas ativas, por identificador. */
-export async function listarVeiculosAtividade(): Promise<ItemFrotaV2[]> {
-  return (await listVeiculosAtivos()).filter(veiculoDaAtividade);
+export function listarVeiculosAtividade(): Promise<ItemFrotaV2[]> {
+  return guardada('veiculos-atividade', async () => (await listVeiculosAtivos()).filter(veiculoDaAtividade).map(veiculoParaGuardar));
 }
 
 /** Obras de `obras-v2` sem as finalizadas, para a Saída. */
-export const listarObrasAtividade = listObrasAtivas;
+export const listarObrasAtividade = (): Promise<ObraV2[]> => guardada('obras-atividade', listObrasAtivas);
 
 /** A obra Fábrica, gravada em toda Chegada. */
-export async function lerFabrica(): Promise<ObraV2 | null> {
-  const snapshot = await getDoc(doc(db, 'obras-v2', FABRICA_ID));
-  return snapshot.exists() ? obraFromV2(snapshot.id, snapshot.data()) : null;
+export function lerFabrica(): Promise<ObraV2 | null> {
+  return guardada('fabrica', async () => {
+    const snapshot = await getDoc(doc(db, 'obras-v2', FABRICA_ID));
+    return snapshot.exists() ? obraFromV2(snapshot.id, snapshot.data()) : null;
+  });
 }
 
 /** Quem tem a credencial `motorista` (o adm2 registra por um deles), por nome. */
