@@ -14,6 +14,7 @@ import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined
 import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import MailOutlineOutlinedIcon from '@mui/icons-material/MailOutlineOutlined';
 import Corvo from '../../components/corvo/Corvo';
+import { claroEscuro, TEXTO_MARINHO } from '../../theme/cores';
 
 // /erp (2026-11-24): início do ERP próprio, com o mosaico de atalhos da tela inicial do Elevor (ERP360), que inspirou o
 // ERP próprio: mesmos blocos, posições e tamanhos, nas cores da Ledur (o roxo do Elevor virou azul-marinho). Bloco com
@@ -21,14 +22,15 @@ import Corvo from '../../components/corvo/Corvo';
 // "Estamos trabalhando nisso".
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-// Cores do src/theme/ledurTheme.ts; texto escuro onde o fundo é claro.
+// Cores do src/theme/ledurTheme.ts; texto escuro onde o fundo é claro. No modo noturno o azul-marinho clareia um tom (para
+// não sumir no fundo) e o cinza-claro do Relatório vira cinza-escuro com texto claro.
 const CORES = {
   financeiro: { fundo: '#E79A25', texto: '#12293B' }, // amarelo do Elevor → âmbar (warning)
-  painel: { fundo: '#12293B', texto: '#FFFFFF' }, // roxo do Elevor → azul-marinho
+  painel: { fundo: claroEscuro('#12293B', '#1F3A52'), texto: '#FFFFFF' }, // roxo do Elevor → azul-marinho
   comercial: { fundo: '#2E9D6F', texto: '#FFFFFF' },
   estoque: { fundo: '#2F6B98', texto: '#FFFFFF' },
   cadastro: { fundo: '#5B5D5B', texto: '#FFFFFF' },
-  relatorio: { fundo: '#DDE3E8', texto: '#12293B' },
+  relatorio: { fundo: claroEscuro('#DDE3E8', '#2A3642'), texto: TEXTO_MARINHO },
   mensagens: { fundo: '#4E83AA', texto: '#FFFFFF' },
 } as const;
 

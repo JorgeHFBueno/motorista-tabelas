@@ -45,7 +45,11 @@ const LIMITE = 180;
 
 // "feat(erp): Exclusão de Baixas em demonstração — a FN_... ; ..." → "Exclusão de Baixas em demonstração".
 export function resumir(texto: string): string {
-  const primeira = texto.split(/ — | – |; /)[0].trim().replace(/[.:,]$/, '');
+  let primeira = texto.split(/ — | – |; /)[0].trim();
+  // O corte caiu dentro de um parêntese ("menor (14 px; 13 no celular)"): fica só o que vem antes dele.
+  const aberto = primeira.lastIndexOf('(');
+  if (aberto > 0 && aberto > primeira.lastIndexOf(')')) primeira = primeira.slice(0, aberto).trim();
+  primeira = primeira.replace(/[.:,]$/, '');
   const curta = primeira.length > LIMITE ? `${primeira.slice(0, LIMITE - 1).replace(/\s+\S*$/, '')}…` : primeira;
   return curta.charAt(0).toUpperCase() + curta.slice(1);
 }

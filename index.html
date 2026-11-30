@@ -24,6 +24,15 @@
         tema.setAttribute('content', '#12293B');
       })();
     </script>
+    <script>
+      // Modo noturno (src/theme/ledurTheme.ts): aplica o tema salvo antes do React carregar, para não piscar em branco.
+      (function () {
+        var modo = 'light';
+        try { if (localStorage.getItem('ledur:tema') === 'dark') modo = 'dark'; } catch (e) { /* sem localStorage */ }
+        document.documentElement.setAttribute('data-tema', modo);
+        document.documentElement.setAttribute('data-bs-theme', modo);
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ledur Pré-Fabricados - Central de Controle</title>
   </head>

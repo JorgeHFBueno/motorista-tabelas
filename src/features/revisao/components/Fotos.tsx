@@ -6,6 +6,7 @@ import { urlDaFoto } from '../../../services/checklists.service';
 import type { ChecklistFoto } from '../../checklist-mecanico/domain/rascunho';
 import { lerArquivo } from '../data/armazenamentoLocal';
 import { fotoRemota } from '../domain/documento';
+import { claroEscuro } from '../../../theme/cores';
 
 const TAMANHO = 72;
 
@@ -54,7 +55,7 @@ function Quadro({ children, onClick, rotulo }: { children: ReactNode; onClick?: 
       aria-label={rotulo}
       sx={{
         p: 0, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', width: TAMANHO, height: TAMANHO,
-        bgcolor: 'grey.200', cursor: onClick ? 'zoom-in' : 'default', display: 'grid', placeItems: 'center',
+        bgcolor: claroEscuro('#eeeeee', '#1c2630'), cursor: onClick ? 'zoom-in' : 'default', display: 'grid', placeItems: 'center',
       }}
     >
       {children}

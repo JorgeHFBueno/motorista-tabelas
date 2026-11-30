@@ -3,6 +3,7 @@ import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { useEffect, useState } from 'react';
 import { lerArquivo } from '../data/armazenamentoLocal';
 import type { ChecklistFoto } from '../domain/rascunho';
+import { claroEscuro } from '../../../theme/cores';
 
 /** URL temporária de um arquivo guardado no aparelho (liberada ao sair). */
 function useArquivoUrl(chave: string | null): string | null {
@@ -39,7 +40,7 @@ export default function FotoMiniatura({ foto, onRemover }: { foto: ChecklistFoto
         type="button"
         onClick={() => setAberta(true)}
         aria-label="Ampliar foto"
-        sx={{ p: 0, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', width: 72, height: 72, bgcolor: 'grey.200', cursor: 'pointer' }}
+        sx={{ p: 0, border: 1, borderColor: 'divider', borderRadius: 2, overflow: 'hidden', width: 72, height: 72, bgcolor: claroEscuro('#eeeeee', '#1c2630'), cursor: 'pointer' }}
       >
         {miniatura && <img src={miniatura} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />}
       </Box>

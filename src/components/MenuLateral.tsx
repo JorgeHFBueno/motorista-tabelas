@@ -25,7 +25,7 @@ export default function MenuLateral({ open, onClose }: { open: boolean; onClose:
   return (
     <>
       {/* Same look as the client portal's menu: logo only, active item in the technical blue. */}
-      <Drawer anchor="left" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: 256, maxWidth: '85vw', bgcolor: 'primary.main', color: '#fff', borderRadius: 0 } } }}>
+      <Drawer anchor="left" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: 256, maxWidth: '85vw', bgcolor: 'var(--ledur-cabecalho)', color: '#fff', borderRadius: 0 } } }}>
         <Box component="nav" aria-label="Menu principal" sx={{ height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ p: 3, borderBottom: '1px solid rgb(255 255 255 / 0.10)' }}>
             <Box component={Link} to="/" onClick={onClose} aria-label="Início" sx={{ display: 'inline-flex' }}>
@@ -37,7 +37,7 @@ export default function MenuLateral({ open, onClose }: { open: boolean; onClose:
               </IconButton>
             </Tooltip>
           </Stack>
-          <List disablePadding sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 0.5, '& .MuiListItemButton-root': { color: 'rgb(255 255 255 / 0.70)', borderRadius: '8px', width: 'auto', transition: 'all 0.2s', '& .MuiListItemText-primary': { fontSize: 14 }, '&:hover, &:focus-visible': { color: '#fff', bgcolor: 'rgb(255 255 255 / 0.10)' }, '&.Mui-selected, &.Mui-selected:hover': { color: '#fff', bgcolor: 'secondary.main', '& .MuiListItemText-primary': { fontWeight: 500 } } } }}>
+          <List disablePadding sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 0.5, '& .MuiListItemButton-root': { color: 'rgb(255 255 255 / 0.70)', borderRadius: '8px', width: 'auto', transition: 'all 0.2s', '& .MuiListItemText-primary': { fontSize: 14 }, '&:hover, &:focus-visible': { color: '#fff', bgcolor: 'rgb(255 255 255 / 0.10)' }, '&.Mui-selected, &.Mui-selected:hover': { color: '#fff', bgcolor: '#2F6B98', '& .MuiListItemText-primary': { fontWeight: 500 } } } }}>
             {actions.map((action) => {
               const hasChildren = Boolean(action.children);
               const childIsActive = action.children?.some((child) => isActiveRoute(child.to)) ?? false;

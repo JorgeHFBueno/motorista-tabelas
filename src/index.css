@@ -32,6 +32,38 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Modo noturno (2026-11-30): <html data-tema="dark"> (ledurTheme.ts). As telas com CSS próprio usam estas variáveis ou
+   têm o seu próprio bloco [data-tema="dark"]. --ledur-cabecalho é o azul-marinho do cabeçalho e do menu lateral, nos dois. */
+:root {
+  --ledur-cabecalho: #12293b;
+  color-scheme: light;
+}
+
+[data-tema="dark"] {
+  --ledur-background: #0f151b;
+  --ledur-foreground: #e6ecf1;
+  --ledur-card: #161e26;
+  --ledur-card-foreground: #e6ecf1;
+  --ledur-primary: #8db8de;
+  --ledur-primary-hover: #b4d2ec;
+  --ledur-primary-foreground: #0b1620;
+  --ledur-secondary: #6fa8d6;
+  --ledur-secondary-hover: #9cc4e6;
+  --ledur-secondary-foreground: #0b1620;
+  --ledur-muted: #1c2630;
+  --ledur-muted-foreground: #a3b0bc;
+  --ledur-border: #2a3642;
+  --ledur-input: #34424f;
+  --ledur-success: #3fbf8a;
+  --ledur-warning: #f0ae45;
+  --ledur-destructive: #e5675f;
+  --ledur-shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.4);
+  --ledur-shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.5);
+  --ledur-shadow-lg: 0 8px 24px -4px rgb(0 0 0 / 0.55);
+  --ledur-cabecalho: #0c1b27;
+  color-scheme: dark;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -69,6 +101,10 @@ a:hover {
 
 ::selection {
   background: rgb(47 107 152 / 0.22);
+}
+
+[data-tema="dark"] ::selection {
+  background: rgb(111 168 214 / 0.35);
 }
 
 .no-number-spinner::-webkit-outer-spin-button,

@@ -1,10 +1,11 @@
-import { Box, Button, Divider, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material';
+import { Box, Button, Divider, IconButton, ListItemIcon, Menu, MenuItem, Switch, Tooltip, Typography } from '@mui/material';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
 import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
+import DarkModeOutlinedIcon from '@mui/icons-material/DarkModeOutlined';
 import { Link, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useState } from 'react';
 import MenuLateral from './MenuLateral';
@@ -14,6 +15,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { veArea } from '../services/credenciais';
 import { rotaAnterior, useCabecalhoPagina } from './cabecalhoPagina';
 import { ehAppMotorista, ehRotaMotorista } from '../features/saida-chegada/appMotorista';
+import { useModoNoturno } from '../theme/useModoNoturno';
 
 // Aprovar página: só nas telas do ERP, carregada só lá.
 const AprovarPagina = lazy(() => import('../features/erp/AprovarPagina'));
@@ -36,6 +38,7 @@ export default function Header() {
   const pagina = useCabecalhoPagina();
   const [menuLateralOpen, setMenuLateralOpen] = useState(false);
   const [menuUsuario, setMenuUsuario] = useState<HTMLElement | null>(null);
+  const { noturno, alternar: alternarModoNoturno } = useModoNoturno();
   // App Motorista instalado: nada leva para fora de /motorista (sem menu lateral, sem voltar à Home, sem Meu perfil).
   const appMotorista = ehAppMotorista();
   const comMenuLateral = Boolean(currentUser) && !appMotorista && !SEM_MENU_LATERAL.includes(location.pathname);
@@ -50,7 +53,7 @@ export default function Header() {
     <>
       <Box
         component="header"
-        sx={{ bgcolor: 'primary.main', color: '#fff', borderBottom: '1px solid rgb(255 255 255 / 0.10)' }}
+        sx={{ bgcolor: 'var(--ledur-cabecalho)', color: '#fff', borderBottom: '1px solid rgb(255 255 255 / 0.10)' }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1.5, md: 2 }, px: { xs: 2, md: 4 }, py: { xs: 1.5, md: 2 } }}>
           {comMenuLateral && (
@@ -131,6 +134,12 @@ export default function Header() {
                     Meu perfil
                   </MenuItem>
                 )}
+                {/* Modo noturno (2026-11-30): todas as telas; salvo neste navegador. O menu fica aberto para ver a troca. */}
+                <MenuItem onClick={alternarModoNoturno} role="menuitemcheckbox" aria-checked={noturno}>
+                  <ListItemIcon><DarkModeOutlinedIcon fontSize="small" /></ListItemIcon>
+                  <Box component="span" sx={{ flex: 1 }}>Modo noturno</Box>
+                  <Switch size="small" edge="end" checked={noturno} tabIndex={-1} sx={{ pointerEvents: 'none' }} inputProps={{ 'aria-hidden': true }} />
+                </MenuItem>
                 <MenuItem onClick={() => { setMenuUsuario(null); signOut(); }}>
                   <ListItemIcon><LogoutRoundedIcon fontSize="small" /></ListItemIcon>
                   Sair

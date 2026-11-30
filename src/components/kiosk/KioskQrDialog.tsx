@@ -46,7 +46,8 @@ export default function KioskQrDialog({ credential, onClose }: KioskQrDialogProp
         {credential?.replaced && <Alert severity="warning">Novo QR emitido. O QR anterior não é mais válido.</Alert>}
         <Alert severity="info">Este QR é exibido apenas uma vez. Salve ou imprima antes de fechar.</Alert>
         <Typography align="center">{credential?.nome}<br /><Typography component="span" variant="body2" color="text.secondary">{credential?.uid}</Typography></Typography>
-        <Box sx={{ bgcolor: 'white', p: 2, minHeight: 260, display: 'grid', placeItems: 'center' }}>
+        {/* Fundo branco do QR Code nos dois modos (leitura pela câmera); o texto, preto como no claro. */}
+        <Box sx={{ bgcolor: 'white', color: 'common.black', p: 2, minHeight: 260, display: 'grid', placeItems: 'center' }}>
           {dataUrl ? <img src={dataUrl} alt="QR Code da credencial Kiosk" width="100%" style={{ maxWidth: 360, display: 'block' }} /> : 'Gerando QR Code...'}
         </Box>
       </Stack>

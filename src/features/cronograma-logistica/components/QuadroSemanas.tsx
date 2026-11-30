@@ -18,6 +18,7 @@ import { CampoEscolha, CampoEscolhaVarios, CampoLocal, CampoNota, CampoPeriodo, 
 import { LISTA_ITENS } from '../domain/preencher';
 import { CabecalhoColuna, type MudarPrefs } from './Colunas';
 import { BotaoConflitos } from './Conflitos';
+import { claroEscuro } from '../../../theme/cores';
 import {
   opcaoObra, opcaoPessoa, opcoesVeiculos, refCadastro, refPessoa, refsCadastro,
   type AcoesLogistica, type CadastrosLogistica, type ConflitosLogistica,
@@ -25,7 +26,7 @@ import {
 
 export type TipoSemana = 'futura' | 'atual' | 'anterior';
 
-const COR: Record<TipoSemana, string> = { futura: '#2e9d6f', atual: '#2f6fde', anterior: '#9699a6' };
+const COR: Record<TipoSemana, string> = { futura: claroEscuro('#2e9d6f', '#3fbf8a'), atual: claroEscuro('#2f6fde', '#5c97c9'), anterior: '#9699a6' };
 const LARGURA_ACAO = 72;
 
 interface Comum {

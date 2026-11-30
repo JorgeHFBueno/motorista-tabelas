@@ -40,6 +40,7 @@ import {
 } from './comercialDominio';
 import FiltrosComercial from './FiltrosComercial';
 import NegocioDialog from './NegocioDialog';
+import { claroEscuro } from '../../theme/cores';
 import { useComercial } from './useComercial';
 
 type Aberto = { negocio: Negocio | null; novoId: string; inicial?: Partial<NegocioForm> } | null;
@@ -109,7 +110,7 @@ export default function NegociosPage() {
               <Paper key={e.id} variant="outlined"
                 onDragOver={(ev) => { if (arrastando) ev.preventDefault(); }}
                 onDrop={(ev) => { ev.preventDefault(); void soltar(e.id); }}
-                sx={{ minWidth: 260, width: 260, flexShrink: 0, bgcolor: '#F6F8FA', borderTop: `4px solid ${e.cor}` }}>
+                sx={{ minWidth: 260, width: 260, flexShrink: 0, bgcolor: claroEscuro('#F6F8FA', '#1C2630'), borderTop: `4px solid ${e.cor}` }}>
                 <Box px={1.5} py={1}>
                   <Stack direction="row" justifyContent="space-between" alignItems="baseline">
                     <Typography variant="subtitle2">{e.rotulo}</Typography>

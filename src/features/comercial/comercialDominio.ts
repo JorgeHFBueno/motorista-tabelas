@@ -2,6 +2,8 @@
 // Contrato: The Manuscript, 01_FIRESTORE/COLECOES/comercial.md e 03_APLICACAO_WEB/17_COMERCIAL.md. Os dados vieram da
 // pasta CRM LEDUR do Friday (quadros Negócios privados/públicos 2025/2026, Projetos Privados/Públicos e Contatos).
 
+import { claroEscuro } from '../../theme/cores';
+
 export const SEGMENTOS = [
   { id: 'privado', rotulo: 'Privado' },
   { id: 'publico', rotulo: 'Público' },
@@ -24,8 +26,8 @@ export const ETAPAS = [
   { id: 'projeto_basico', rotulo: 'Projeto básico', cor: '#3A6EA5', situacao: 'aberto' },
   { id: 'orcamentacao', rotulo: 'Orçamentação', cor: '#C9822B', situacao: 'aberto' },
   { id: 'apresentacao', rotulo: 'Apresentação', cor: '#E79A25', situacao: 'aberto' },
-  { id: 'proposta_enviada', rotulo: 'Proposta enviada', cor: '#1E405B', situacao: 'aberto' },
-  { id: 'licitado', rotulo: 'Licitado', cor: '#12293B', situacao: 'aberto' },
+  { id: 'proposta_enviada', rotulo: 'Proposta enviada', cor: claroEscuro('#1E405B', '#4A7BA6'), situacao: 'aberto' },
+  { id: 'licitado', rotulo: 'Licitado', cor: claroEscuro('#12293B', '#3A6288'), situacao: 'aberto' },
   { id: 'ganho', rotulo: 'Ganho', cor: '#2E9D6F', situacao: 'ganho' },
   { id: 'perdido', rotulo: 'Perdido', cor: '#C13B3B', situacao: 'perdido' },
   { id: 'pos_venda', rotulo: 'Pós-venda', cor: '#23805A', situacao: 'ganho' },

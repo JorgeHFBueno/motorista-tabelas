@@ -1,0 +1,96 @@
+/* Modo noturno das telas do ERP: só regras [data-tema="dark"], carregadas por src/main.tsx (os CSS do ERP ficam como estão).
+   O erpElevor.css chega depois (com as telas), então cada regra aqui leva o [data-tema="dark"] a mais e ganha pela
+   especificidade, não pela ordem. Tudo vale só na tela: na impressão (recibo, relatórios, orçamento) o ERP volta às cores
+   claras, para não sair texto claro no papel. */
+
+@media screen {
+  /* ---------------- variáveis do erpElevor.css ---------------- */
+  [data-tema="dark"] .erp-elevor {
+    --fundo: #0f151b;
+    --divisoria: #2a3642;
+    --texto: #e6ecf1;
+    --texto-forte: #e6ecf1;
+    --texto-2: #a3b0bc;
+    --campo-fundo: #10171e;
+    --campo-borda: #34424f;
+    --foco: #6fa8d6;
+    --link: #6fa8d6;
+    --link-hover: #9cc4e6;
+    /* botão principal, marcação e página atual: o azul técnico de sempre, que segura o texto branco */
+    --primario: #2f6b98;
+    --primario-borda: #3b7aaa;
+    --primario-hover: #3a79a8;
+    --secundario: #1c2630;
+    --secundario-borda: #34424f;
+    --grade-linha: #2a3642;
+    --grade-hover: #1c2630;
+    --aba-linha: #2a3642;
+    --aba-ativa: #6fa8d6;
+  }
+
+  /* ---------------- campos e botões ---------------- */
+  [data-tema="dark"] .erp-elevor .campo:focus { box-shadow: 0 0 0 3px rgb(111 168 214 / 0.3); }
+  [data-tema="dark"] .erp-elevor input[type=checkbox] { border-color: #5a6b7a; }
+  [data-tema="dark"] .erp-elevor input[type=checkbox]:checked { border-color: var(--primario); }
+  [data-tema="dark"] .erp-elevor input[type=checkbox]:focus-visible,
+  [data-tema="dark"] .erp-elevor input[type=radio]:focus-visible { box-shadow: 0 0 0 3px rgb(111 168 214 / 0.4); }
+  /* o fundo do botão comum é o mesmo do hover da grade: o hover do botão fica um tom acima */
+  [data-tema="dark"] .erp-elevor .btn:hover:not(:disabled) { background: #24303b; }
+  [data-tema="dark"] .erp-elevor .btn.primario:hover:not(:disabled) { background: var(--primario-hover); }
+  [data-tema="dark"] .erp-elevor .aba.ativa { color: #8db8de; }
+
+  /* ---------------- painéis por cima da tela ---------------- */
+  [data-tema="dark"] .erp-elevor .menu-gerar { background: #161e26; border-color: #2a3642; }
+  [data-tema="dark"] .erp-elevor .modal-fundo { background: rgb(0 0 0 / 0.55); }
+  [data-tema="dark"] .erp-elevor .modal { background: #161e26; border: 1px solid #2a3642; box-shadow: 0 12px 32px rgb(0 0 0 / 0.6); }
+
+  /* ---------------- seleção e item ativo ---------------- */
+  [data-tema="dark"] .erp-elevor .abas-lateral button.ativa { background: #24435f; color: #e6ecf1; }
+  [data-tema="dark"] .erp-elevor .grade tr.selecionada td,
+  [data-tema="dark"] .erp-elevor.exclusao-baixas tr.eb-escolher.escolhida td { background: #24435f; color: #e6ecf1; }
+
+  /* ---------------- etiquetas e selos (texto branco sobre a cor) ---------------- */
+  [data-tema="dark"] .erp-elevor .etiqueta.insumo { color: var(--ledur-warning); }
+  [data-tema="dark"] .erp-elevor .selo-situacao { background: #2f6b98; }
+  [data-tema="dark"] .erp-elevor .selo-situacao.cancelado { background: #b8413c; }
+  [data-tema="dark"] .erp-elevor .prj-tipo.pagar,
+  [data-tema="dark"] .erp-elevor .selo-tipo.pagar { background: #b8413c; }
+  [data-tema="dark"] .erp-elevor .prj-tipo.receber { background: #23835c; }
+  [data-tema="dark"] .erp-elevor .selo-tipo.receber { background: #2f6b98; }
+
+  /* ---------------- Conciliação Bancária: as cores das linhas do Elevor, em tom escuro ---------------- */
+  [data-tema="dark"] .erp-elevor .conc-grade tr.conc-conc td, [data-tema="dark"] .erp-elevor .conc-legenda .conc-conc { background: #173328; }
+  [data-tema="dark"] .erp-elevor .conc-grade tr.conc-sug td, [data-tema="dark"] .erp-elevor .conc-grade tr.conc-regra td,
+  [data-tema="dark"] .erp-elevor .conc-legenda .conc-sug, [data-tema="dark"] .erp-elevor .conc-legenda .conc-regra { background: #352d16; }
+  [data-tema="dark"] .erp-elevor .conc-grade tr.conc-ex td, [data-tema="dark"] .erp-elevor .conc-legenda .conc-ex { background: #3a1f24; }
+  [data-tema="dark"] .erp-elevor .conc-grade tr.conc-mv td, [data-tema="dark"] .erp-elevor .conc-legenda .conc-mv { background: #3a2619; }
+  [data-tema="dark"] .erp-elevor .conc-grade tr.conc-saldo td, [data-tema="dark"] .erp-elevor .conc-legenda .conc-saldo { background: #1e4031; }
+
+  /* ---------------- menu lateral do ERP (erpMenu.css) ---------------- */
+  /* --ledur-primary vira azul claro no escuro: a faixa e o menu ficam no azul-marinho do cabeçalho, como o menu do painel. */
+  [data-tema="dark"] .erp-menu-faixa { background: var(--ledur-cabecalho); box-shadow: inset -1px 0 0 #2a3642; }
+  [data-tema="dark"] .erp-menu { background: var(--ledur-cabecalho); box-shadow: var(--ledur-shadow-lg), 1px 0 0 #2a3642; }
+  [data-tema="dark"] .erp-menu-no.folha.ativa, [data-tema="dark"] .erp-menu-no.folha.ativa:hover { background: #24435f; color: #e6ecf1; }
+}
+
+@media print {
+  /* Na impressão o ERP usa as cores claras do index.css (:root), como antes do modo noturno. */
+  [data-tema="dark"] .erp-elevor {
+    color-scheme: light;
+    --ledur-background: #ffffff;
+    --ledur-foreground: #000000;
+    --ledur-card: #ffffff;
+    --ledur-card-foreground: #12293b;
+    --ledur-primary: #12293b;
+    --ledur-primary-hover: #193750;
+    --ledur-secondary: #2f6b98;
+    --ledur-secondary-hover: #285b82;
+    --ledur-muted: #f3f5f7;
+    --ledur-muted-foreground: #5b5d5b;
+    --ledur-border: #dde3e8;
+    --ledur-input: #d9e1e8;
+    --ledur-success: #2e9d6f;
+    --ledur-warning: #e79a25;
+    --ledur-destructive: #c13b3b;
+  }
+}

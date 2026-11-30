@@ -9,6 +9,7 @@ import { normalizarAtividade } from '../services/atividade-normalizer';
 import { atualizarErpVeiculos, lerErpVeiculos, type ErpGuardado } from '../services/erp-veiculos.service';
 import { RegistrosFiltros, type MasterDetailFilters } from './ManutencoesList';
 import FrotaKpiTestes from './FrotaKpiTestes';
+import { usePlotlyNoturno } from './plotlyNoturno';
 import {
   agruparPorVeiculo, fleetMetrics, KPI_INICIO, monthlyMetrics, periodoKpi, placaParaErp, registrosDoPeriodo, vehicleMetrics,
   type ActivityAnalyticsRecord, type AnalyticsPeriod, type ErpAnalyticsRow, type FleetMetrics, type FuelAnalyticsRecord,
@@ -81,22 +82,23 @@ function Cartoes({ m, medidor }: { m: FleetMetrics; medidor: 'km' | 'h' | 'ambos
 
 function Graficos({ series, titulo }: { series: MonthlyMetric[]; titulo?: string }) {
   const x = series.map((item) => item.label);
+  const plotly = usePlotlyNoturno();
   return <>
     <Secao titulo={`Custo por mês${titulo ?? ''}`} descricao="Quanto foi gasto em cada mês, separado pela origem do gasto: combustível (diesel interno a R$ 5,90 por litro, sem o abastecimento externo que já foi lançado como manutenção), manutenções lançadas no FROTA e despesas do ERP (Query 47, quando incluído). Mês sem barra não teve gasto registrado.">
     <Plot data={[
       { type: 'bar', name: 'Combustível', x, y: series.map((item) => item.custoCombustivel) },
       { type: 'bar', name: 'Manutenção', x, y: series.map((item) => item.custoManutencao) },
       { type: 'bar', name: 'ERP', x, y: series.map((item) => item.custoErp ?? 0) },
-    ] as Data[]} layout={{ barmode: 'stack', yaxis: { title: { text: 'R$' } }, autosize: true, margin: { t: 20 } }} style={{ width: '100%', height: 320 }} useResizeHandler />
+    ] as Data[]} layout={{ ...plotly, barmode: 'stack', yaxis: { title: { text: 'R$' } }, autosize: true, margin: { t: 20 } }} style={{ width: '100%', height: 320 }} useResizeHandler />
     </Secao>
     <Secao titulo={`KM rodado e viagens por mês${titulo ?? ''}`} descricao="Barras: quilômetros rodados em cada mês, pela diferença entre leituras de odômetro seguidas (abastecimentos e saídas do app; leituras soltas, como zero ou um dígito a mais, ficam de fora). Linha: número de saídas registradas no app no mês.">
     <Plot data={[
       { type: 'bar', name: 'KM rodado', x, y: series.map((item) => item.kmRodado), yaxis: 'y' },
       { type: 'scatter', mode: 'lines+markers', name: 'Viagens', x, y: series.map((item) => item.viagens), yaxis: 'y2' },
-    ] as Data[]} layout={{ yaxis: { title: { text: 'KM' } }, yaxis2: { title: { text: 'Viagens' }, overlaying: 'y', side: 'right' }, autosize: true, margin: { t: 20 } }} style={{ width: '100%', height: 300 }} useResizeHandler />
+    ] as Data[]} layout={{ ...plotly, yaxis: { title: { text: 'KM' } }, yaxis2: { title: { text: 'Viagens' }, overlaying: 'y', side: 'right' }, autosize: true, margin: { t: 20 } }} style={{ width: '100%', height: 300 }} useResizeHandler />
     </Secao>
     {series.some((item) => item.horasTrabalhadas) && <Secao titulo={`Horas trabalhadas por mês${titulo ?? ''}`} descricao="Horas das máquinas (EXTRA) em cada mês, pela diferença entre leituras de horímetro seguidas nos abastecimentos; leituras soltas (zero, queda ou mais de 24 h por dia) ficam de fora.">
-    <Plot data={[{ type: 'bar', name: 'Horas', x, y: series.map((item) => item.horasTrabalhadas) }] as Data[]} layout={{ yaxis: { title: { text: 'h' } }, autosize: true, margin: { t: 20 } }} style={{ width: '100%', height: 280 }} useResizeHandler />
+    <Plot data={[{ type: 'bar', name: 'Horas', x, y: series.map((item) => item.horasTrabalhadas) }] as Data[]} layout={{ ...plotly, yaxis: { title: { text: 'h' } }, autosize: true, margin: { t: 20 } }} style={{ width: '100%', height: 280 }} useResizeHandler />
     </Secao>}
   </>;
 }
@@ -143,6 +145,7 @@ function RegistrosVeiculo({ data, period }: { data: VehicleData; period: Analyti
 
 export default function FrotaAnalyticsPanel({ vehicles, vehicle }: Props) {
   const limite = useMemo(() => periodoKpi(), []);
+  const plotly = usePlotlyNoturno();
   const anos = useMemo(() => Array.from({ length: limite.end.getFullYear() - KPI_INICIO.getFullYear() + 1 }, (_, i) => KPI_INICIO.getFullYear() + i), [limite]);
   const [mode, setMode] = useState<Mode>('all');
   const [year, setYear] = useState(limite.end.getFullYear());
@@ -290,8 +293,8 @@ export default function FrotaAnalyticsPanel({ vehicles, vehicle }: Props) {
             ['R$/km', metric(metricsA.rsKm, 'rate'), metric(metricsB.rsKm, 'rate')],
             ['R$/h', metric(metricsA.rsHora, 'rateH'), metric(metricsB.rsHora, 'rateH')],
           ].map(row => <TableRow key={row[0]}>{row.map((cell, index) => <TableCell key={`${row[0]}-${index}`}>{cell}</TableCell>)}</TableRow>)}</TableBody></Table>
-          <Plot data={[{ type: 'bar', name: vehicleLabel(vehicleA), x: seriesA.map(item => item.label), y: seriesA.map(item => item.kmRodado) }, { type: 'bar', name: vehicleLabel(vehicleB), x: seriesB.map(item => item.label), y: seriesB.map(item => item.kmRodado) }] as Data[]} layout={{ title: { text: 'KM rodado — comparação' }, barmode: 'group', autosize: true }} style={{ width: '100%', height: 300 }} useResizeHandler />
-          <Plot data={[{ type: 'bar', name: vehicleLabel(vehicleA), x: seriesA.map(item => item.label), y: seriesA.map(item => item.custoTotal) }, { type: 'bar', name: vehicleLabel(vehicleB), x: seriesB.map(item => item.label), y: seriesB.map(item => item.custoTotal) }] as Data[]} layout={{ title: { text: 'Custo total — comparação' }, barmode: 'group', autosize: true }} style={{ width: '100%', height: 300 }} useResizeHandler />
+          <Plot data={[{ type: 'bar', name: vehicleLabel(vehicleA), x: seriesA.map(item => item.label), y: seriesA.map(item => item.kmRodado) }, { type: 'bar', name: vehicleLabel(vehicleB), x: seriesB.map(item => item.label), y: seriesB.map(item => item.kmRodado) }] as Data[]} layout={{ ...plotly, title: { text: 'KM rodado — comparação' }, barmode: 'group', autosize: true }} style={{ width: '100%', height: 300 }} useResizeHandler />
+          <Plot data={[{ type: 'bar', name: vehicleLabel(vehicleA), x: seriesA.map(item => item.label), y: seriesA.map(item => item.custoTotal) }, { type: 'bar', name: vehicleLabel(vehicleB), x: seriesB.map(item => item.label), y: seriesB.map(item => item.custoTotal) }] as Data[]} layout={{ ...plotly, title: { text: 'Custo total — comparação' }, barmode: 'group', autosize: true }} style={{ width: '100%', height: 300 }} useResizeHandler />
         </>}
       </Secao>}
       <FrotaKpiTestes alvos={alvosTestes} period={resolved.period} individual={Boolean(vehicle)} />

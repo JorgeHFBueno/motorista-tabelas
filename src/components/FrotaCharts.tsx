@@ -1,5 +1,6 @@
 import Plot from 'react-plotly.js';
 import type { Data, Layout } from 'plotly.js';
+import { usePlotlyNoturno } from './plotlyNoturno';
 
 export type ChartPoint = {
   label: string;
@@ -23,6 +24,7 @@ export default function FrotaCharts({
   valueFormatter,
   xAxisTickAngle,
 }: Props) {
+  const plotly = usePlotlyNoturno();
   if (data.length === 0) {
     return null;
   }
@@ -49,6 +51,7 @@ export default function FrotaCharts({
         },
       ] as Data[]}
       layout={{
+        ...plotly,
         title: { text: resolvedTitle },
         xaxis: {
           title: { text: resolvedXAxisTitle },

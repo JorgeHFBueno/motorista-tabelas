@@ -9,6 +9,7 @@ const source = (path: string) => readFileSync(path, 'utf8');
 test('novidade: só a primeira frase do commit, com maiúscula, cortada no " — " ou no "; "', () => {
   assert.equal(resumir('Exclusão de Baixas em demonstração — a FN_LancamentosBaixas do Elevor'), 'Exclusão de Baixas em demonstração');
   assert.equal(resumir('botão "Restaurar ordem padrão" na Home; apaga a ordem salva'), 'Botão "Restaurar ordem padrão" na Home');
+  assert.equal(resumir('texto da barra menor (14 px; 13 no celular)'), 'Texto da barra menor');
   const longa = resumir('palavra '.repeat(60));
   assert.ok(longa.length <= 180 && longa.endsWith('…'));
 });

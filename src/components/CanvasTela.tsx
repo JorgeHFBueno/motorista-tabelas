@@ -438,7 +438,7 @@ export default function CanvasTela({ onFechar }: { onFechar: () => void }) {
           rows={Math.max(1, editor.texto.split('\n').length)}
           sx={{
             position: 'absolute', left: editor.x, top: editor.y, zIndex: 2050, m: 0, p: 0, border: 0,
-            outline: '1px dashed rgb(0 0 0 / 0.45)', outlineOffset: '3px', bgcolor: 'transparent', resize: 'none',
+            outline: '1px dashed light-dark(rgb(0 0 0 / 0.45), rgb(255 255 255 / 0.45))', outlineOffset: '3px', bgcolor: 'transparent', resize: 'none',
             overflow: 'hidden', whiteSpace: 'pre', fieldSizing: 'content', minWidth: 40,
             color: cor, caretColor: cor, font: `600 ${tamEditor}px/${ALTURA_LINHA} ${fonte}`,
           }}
@@ -450,7 +450,7 @@ export default function CanvasTela({ onFechar }: { onFechar: () => void }) {
           aria-label="Ferramentas do Canvas"
           sx={{
             position: 'absolute', left: barra.x, top: barra.y, zIndex: 2100, display: 'flex', alignItems: 'center', gap: 0.5,
-            flexWrap: 'wrap', maxWidth: 'calc(100vw - 16px)', p: 0.75, borderRadius: '12px', bgcolor: 'primary.main',
+            flexWrap: 'wrap', maxWidth: 'calc(100vw - 16px)', p: 0.75, borderRadius: '12px', bgcolor: 'var(--ledur-cabecalho)',
             color: '#fff', boxShadow: '0 8px 24px rgb(0 0 0 / 0.3)', userSelect: 'none',
           }}
         >
@@ -523,7 +523,7 @@ export default function CanvasTela({ onFechar }: { onFechar: () => void }) {
       {aviso && !capturando && (
         <Box role="status" sx={{
           position: 'absolute', left: '50%', bottom: 24, transform: 'translateX(-50%)', zIndex: 2100, px: 2, py: 1,
-          borderRadius: '8px', bgcolor: 'primary.main', color: '#fff', fontSize: 14, boxShadow: '0 8px 24px rgb(0 0 0 / 0.3)',
+          borderRadius: '8px', bgcolor: 'var(--ledur-cabecalho)', color: '#fff', fontSize: 14, boxShadow: '0 8px 24px rgb(0 0 0 / 0.3)',
         }}>
           {aviso}
         </Box>

@@ -4,9 +4,22 @@ import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 import { useState } from 'react';
 import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
-import { filtrarMenuPrincipal } from '../components/menuPrincipal';
+import { filtrarMenuPrincipal, type MenuPrincipalItem } from '../components/menuPrincipal';
 import { useOrdemMenu } from '../components/ordemMenu';
 import PainelInicio from '../features/home/PainelInicio';
+import { claroEscuro, fundoSuave, TEXTO_MARINHO } from '../theme/cores';
+
+// Modo noturno: o destaque do card fica mais claro (o azul-marinho vira o azul claro do tema) e o fundo pastel vira um tom
+// escuro do destaque. O card CRT (DEV) é escuro nos dois modos e fica como está.
+const destaqueEscuro = (accent: string) => (accent.toUpperCase() === '#12293B' ? '#8DB8DE' : `color-mix(in srgb, ${accent} 60%, #e6ecf1)`);
+const coresDoCard = ({ accent, color, crt }: MenuPrincipalItem) => crt
+  ? { fundo: color, destaque: accent, borda: `${accent}59`, hover: `${accent}1A` }
+  : {
+    fundo: fundoSuave(color, destaqueEscuro(accent)),
+    destaque: claroEscuro(accent, destaqueEscuro(accent)),
+    borda: claroEscuro(`${accent}59`, `color-mix(in srgb, ${destaqueEscuro(accent)} 35%, transparent)`),
+    hover: claroEscuro(`${accent}1A`, `color-mix(in srgb, ${destaqueEscuro(accent)} 12%, transparent)`),
+  };
 
 export default function HomeDashboard() {
   const { loading: authorizationLoading, profile } = useAuthorizationProfile();
@@ -38,7 +51,7 @@ export default function HomeDashboard() {
         p: { xs: 2, sm: 3 },
         pt: { xs: 3, sm: 6 },
         background:
-          'radial-gradient(circle at top left, rgba(47, 107, 152, 0.12), transparent 28rem), linear-gradient(180deg, #ffffff 0%, #f7f9fb 100%)',
+          'radial-gradient(circle at top left, light-dark(rgba(47, 107, 152, 0.12), rgba(92, 151, 201, 0.1)), transparent 28rem), linear-gradient(180deg, light-dark(#ffffff, #0f151b) 0%, light-dark(#f7f9fb, #121a21) 100%)',
       }}
     >
       <Box component="main" maxWidth={960} width="100%" sx={{ display: 'flex', flexDirection: 'column' }}>
@@ -65,7 +78,7 @@ export default function HomeDashboard() {
                   onDragOver={(e) => { if (arrastando && arrastando !== action.label) { e.preventDefault(); setAlvo(action.label); } }}
                   onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setAlvo((a) => (a === action.label ? null : a)); }}
                   onDrop={(e) => { e.preventDefault(); soltar(); }}
-                  sx={{ opacity: arrastando === action.label ? 0.4 : 1, outline: alvo === action.label ? `2px dashed ${action.accent}` : 'none', outlineOffset: 3, transition: 'opacity 0.15s ease' }}
+                  sx={{ opacity: arrastando === action.label ? 0.4 : 1, outline: alvo === action.label ? `2px dashed ${coresDoCard(action).destaque}` : 'none', outlineOffset: 3, transition: 'opacity 0.15s ease' }}
                 >
                   <CardActionArea
                     draggable
@@ -87,8 +100,8 @@ export default function HomeDashboard() {
                     className={action.crt ? 'dev-crt-card' : undefined}
                     sx={{
                       height: { xs: 68, sm: 76 },
-                      backgroundColor: action.color,
-                      borderTop: `4px solid ${action.accent}`,
+                      backgroundColor: coresDoCard(action).fundo,
+                      borderTop: `4px solid ${coresDoCard(action).destaque}`,
                       transition: 'transform 0.2s ease, box-shadow 0.2s ease',
                       '&:hover': {
                         transform: 'translateY(-3px)',
@@ -102,9 +115,9 @@ export default function HomeDashboard() {
                         alignItems="center"
                         justifyContent="center"
                         spacing={1.5}
-                        sx={{ height: '100%', color: '#12293B' }}
+                        sx={{ height: '100%', color: TEXTO_MARINHO }}
                       >
-                        <Box sx={{ color: action.accent, display: 'flex' }}>{action.icon}</Box>
+                        <Box sx={{ color: coresDoCard(action).destaque, display: 'flex' }}>{action.icon}</Box>
                         {/* Card CRT (DEV): só o ícone, sem texto nem seta. */}
                         {!action.crt && (
                           <Typography variant="h6" fontWeight={700}>
@@ -121,14 +134,14 @@ export default function HomeDashboard() {
                     <Collapse in={expandedGroup === action.label} timeout="auto" unmountOnExit>
                       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5, p: 1.5 }}>
                         {action.children.map((child) => (
-                          <Card key={child.label} variant="outlined" sx={{ borderColor: `${action.accent}59`, borderRadius: 2, bgcolor: action.color }}>
+                          <Card key={child.label} variant="outlined" sx={{ borderColor: coresDoCard(action).borda, borderRadius: 2, bgcolor: coresDoCard(action).fundo }}>
                             <CardActionArea
                               href={child.to}
                               aria-label={`Abrir ${child.label}`}
-                              sx={{ minHeight: 120, p: 2, transition: 'transform 0.2s ease, background-color 0.2s ease', '&:hover': { bgcolor: `${action.accent}1A`, transform: 'translateY(-2px)' }, '&:focus-visible': { outline: `3px solid ${action.accent}`, outlineOffset: -3 } }}
+                              sx={{ minHeight: 120, p: 2, transition: 'transform 0.2s ease, background-color 0.2s ease', '&:hover': { bgcolor: coresDoCard(action).hover, transform: 'translateY(-2px)' }, '&:focus-visible': { outline: `3px solid ${coresDoCard(action).destaque}`, outlineOffset: -3 } }}
                             >
-                              <Stack alignItems="center" justifyContent="center" spacing={0.75} sx={{ height: '100%', color: '#12293B' }}>
-                                <Box sx={{ color: action.accent, display: 'flex', '& svg': { fontSize: 24 } }}>{child.icon}</Box>
+                              <Stack alignItems="center" justifyContent="center" spacing={0.75} sx={{ height: '100%', color: TEXTO_MARINHO }}>
+                                <Box sx={{ color: coresDoCard(action).destaque, display: 'flex', '& svg': { fontSize: 24 } }}>{child.icon}</Box>
                                 <Typography sx={{ fontSize: 18, fontWeight: 700 }}>{child.label}</Typography>
                                 <Typography variant="body2" color="text.secondary" textAlign="center">{child.descricao}</Typography>
                               </Stack>

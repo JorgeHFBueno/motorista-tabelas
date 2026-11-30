@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { marcarAvisoComoLido, marcarAvisoComoNaoLido, marcarTodosComoLidos, observarAvisos, reagirAoAviso } from '../services/avisos';
 import { agruparAvisos, EMOJIS_REACAO, filtrarAvisos, resumoReacoes, tempoRelativo, type Aviso } from '../services/avisosCore';
 import { estadoPush, ligarPush, registrarAparelho, type EstadoPush } from '../services/push';
+import { fundoSuave } from '../theme/cores';
 
 // Sino do sistema, no cabeçalho de todas as telas: os avisos da pessoa (avisos/{uid}/itens), de qualquer área, em tempo
 // real. O painel segue o do monday: busca, "Só não lidos", grupos por período e, em cada cartão, o tempo e a bolinha de
@@ -15,6 +16,11 @@ import { estadoPush, ligarPush, registrarAparelho, type EstadoPush } from '../se
 
 const CORES = ['#579bfc', '#00c875', '#fdab3d', '#e2445c', '#a25ddc', '#037f4c', '#ff642e', '#0086c0'];
 const corDe = (nome: string) => CORES[[...nome].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % CORES.length];
+// Fundos azuis dos avisos não lidos (e do aviso de push); no modo noturno, tons escuros do mesmo azul.
+const AZUL = '#0073ea';
+const FUNDO_AVISO = fundoSuave('#f0f6ff', AZUL, 16);
+const FUNDO_NAO_LIDO = fundoSuave('#e5f0ff', AZUL, 22);
+const FUNDO_NAO_LIDO_HOVER = fundoSuave('#d4e5ff', AZUL, 30);
 const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
 
 type Props = { botaoSx: object };
@@ -113,7 +119,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
           {naoLidas > 0 && (
             <Box component="span" sx={{
               position: 'absolute', top: -5, right: -5, bgcolor: '#d83a52', color: '#fff', fontSize: 10, fontWeight: 700,
-              minWidth: 18, height: 18, borderRadius: '9px', display: 'grid', placeItems: 'center', px: '4px', border: '2px solid #12293b',
+              minWidth: 18, height: 18, borderRadius: '9px', display: 'grid', placeItems: 'center', px: '4px', border: '2px solid var(--ledur-cabecalho)',
             }}>
               {naoLidas > 9 ? '9+' : naoLidas}
             </Box>
@@ -138,7 +144,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
           </Menu>
         </Box>
         {(push === 'desligado' || push === 'bloqueado') && (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mx: 2.25, mt: 0.5, px: 1.5, py: 1, borderRadius: 2, bgcolor: '#f0f6ff', fontSize: 13 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mx: 2.25, mt: 0.5, px: 1.5, py: 1, borderRadius: 2, bgcolor: FUNDO_AVISO, fontSize: 13 }}>
             <Box component="span" sx={{ flex: 1 }}>
               {push === 'desligado'
                 ? 'Receba os avisos como notificação neste computador, mesmo com o sistema fechado.'
@@ -197,7 +203,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
                     <IconButton
                       key={emoji} size="small" aria-label={`Reagir com ${emoji}`} title={meu ? 'Tirar a reação' : undefined}
                       onClick={() => reagir(menuAviso.aviso, emoji)}
-                      sx={{ fontSize: 18, width: 34, height: 34, bgcolor: meu ? '#e5f0ff' : undefined, outline: meu ? '1px solid #0073ea' : undefined }}
+                      sx={{ fontSize: 18, width: 34, height: 34, bgcolor: meu ? FUNDO_NAO_LIDO : undefined, outline: meu ? `1px solid ${AZUL}` : undefined }}
                     >
                       {emoji}
                     </IconButton>
@@ -239,14 +245,14 @@ function Cartao({ aviso: n, onAbrir, onMenu }: { aviso: Aviso; onAbrir: () => vo
       onTouchStart={inicioToque} onTouchEnd={fimToque} onTouchMove={fimToque}
       sx={{
         display: 'flex', alignItems: 'flex-start', gap: 1.25, width: '100%', textAlign: 'left', p: 1.5, mb: 1, borderRadius: 2,
-        border: 1, borderColor: n.lida ? 'divider' : 'transparent', bgcolor: n.lida ? 'background.paper' : '#e5f0ff',
-        '&:hover': { bgcolor: n.lida ? 'action.hover' : '#d4e5ff' },
+        border: 1, borderColor: n.lida ? 'divider' : 'transparent', bgcolor: n.lida ? 'background.paper' : FUNDO_NAO_LIDO,
+        '&:hover': { bgcolor: n.lida ? 'action.hover' : FUNDO_NAO_LIDO_HOVER },
       }}
     >
       <Box sx={{ position: 'relative', flex: 'none', display: 'inline-flex' }}>
         <Avatar sx={{ width: 34, height: 34, fontSize: 13, bgcolor: nome ? corDe(nome) : 'primary.main' }}>{nome ? iniciais(nome) : <Bell size={16} />}</Avatar>
         {n.tipo === 'mencao' && (
-          <Box component="span" sx={{ position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: '50%', bgcolor: '#0073ea', color: '#fff', display: 'grid', placeItems: 'center', border: '2px solid #fff' }}>
+          <Box component="span" sx={{ position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: '50%', bgcolor: AZUL, color: '#fff', display: 'grid', placeItems: 'center', border: '2px solid', borderColor: 'background.paper' }}>
             <AtSign size={11} />
           </Box>
         )}
@@ -271,7 +277,7 @@ function Cartao({ aviso: n, onAbrir, onMenu }: { aviso: Aviso; onAbrir: () => vo
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 'none', color: 'text.secondary', fontSize: 12 }}>
         <small>{tempoRelativo(n.criadoEm)}</small>
-        {!n.lida && <Box component="span" aria-label="Não lido" sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: '#0073ea' }} />}
+        {!n.lida && <Box component="span" aria-label="Não lido" sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: AZUL }} />}
       </Box>
     </ButtonBase>
   );

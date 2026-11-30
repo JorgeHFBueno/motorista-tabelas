@@ -3,6 +3,7 @@ import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Chip, Stack
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type { Data } from 'plotly.js';
 import Plot from 'react-plotly.js';
+import { usePlotlyNoturno } from './plotlyNoturno';
 import {
   consumo, custoPorCategoria, dadosACorrigir, duplicidadesFrotaErp,
   type AnalyticsPeriod, type VehicleAnalyticsIdentity, type VehicleData,
@@ -34,6 +35,7 @@ function Teste({ titulo, resumo, descricao, children }: { titulo: string; resumo
 }
 
 export default function FrotaKpiTestes({ alvos, period, individual }: Props) {
+  const plotly = usePlotlyNoturno();
 
   const duplicidades = useMemo(() => alvos.map(({ vehicle, data }) => ({ vehicle, lista: duplicidadesFrotaErp(data, period) })), [alvos, period]);
   // Só veículos com placa têm ERP (máquina EXTRA não conta).
@@ -114,7 +116,7 @@ export default function FrotaKpiTestes({ alvos, period, individual }: Props) {
       >
         {!topo.length ? <Typography variant="body2">Sem custo no período.</Typography> :
           <Plot data={[{ type: 'bar', orientation: 'h', x: [...topo].reverse().map((item) => item.valor), y: [...topo].reverse().map((item) => item.categoria), hovertemplate: '%{y}<br>R$ %{x:,.2f}<extra></extra>' }] as Data[]}
-            layout={{ autosize: true, margin: { l: 280, r: 20, t: 10, b: 40 }, xaxis: { title: { text: 'R$' } } }}
+            layout={{ ...plotly, autosize: true, margin: { l: 280, r: 20, t: 10, b: 40 }, xaxis: { title: { text: 'R$' } } }}
             style={{ width: '100%', height: Math.max(220, topo.length * 28 + 60) }} useResizeHandler />}
       </Teste>
 

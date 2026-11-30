@@ -1,15 +1,15 @@
 /* LOTEs do detalhe da obra (ListaLotes.tsx). Cores da identidade Ledur (src/theme/ledurTheme.ts): azul-marinho #12293B, borda #DDE3E8. */
-.obra-lotes { border: 1px solid #DDE3E8; border-radius: 10px; }
-.obra-lotes th { background: #f8fafc; font-weight: 700; white-space: nowrap; }
+.obra-lotes { border: 1px solid var(--ledur-border); border-radius: 10px; }
+.obra-lotes th { background: light-dark(#f8fafc, #1c2630); font-weight: 700; white-space: nowrap; }
 .obra-lotes td { vertical-align: middle; }
 /* Textos e itens centralizados nas colunas (pedido do responsável, 2026-11-25). */
 .obra-lotes th, .obra-lotes td { text-align: center; }
-.obra-lotes th.obra-lotes__grupo { background: #E8EEF3; color: #12293B; }
-.obra-lotes tr.obra-lotes__tipo td { background: #f8fafc; padding-bottom: 2px; padding-top: 2px; }
+.obra-lotes th.obra-lotes__grupo { background: light-dark(#E8EEF3, #1d2b38); color: light-dark(#12293B, #E6ECF1); }
+.obra-lotes tr.obra-lotes__tipo td { background: light-dark(#f8fafc, #1c2630); padding-bottom: 2px; padding-top: 2px; }
 /* Linha mais forte entre um LOTE e o seguinte; entre os itens do mesmo LOTE, a linha fina. */
-.obra-lotes tr.obra-lotes__fim td, .obra-lotes td.obra-lotes__lote { border-bottom: 2px solid #cbd5e1; }
+.obra-lotes tr.obra-lotes__fim td, .obra-lotes td.obra-lotes__lote { border-bottom: 2px solid light-dark(#cbd5e1, #3a4754); }
 .obra-lotes tbody tr:last-child td { border-bottom: 0; }
-.obra-lotes__lote { border-right: 1px solid #DDE3E8; min-width: 240px; vertical-align: top !important; }
+.obra-lotes__lote { border-right: 1px solid var(--ledur-border); min-width: 240px; vertical-align: top !important; }
 /* Nome longo do LOTE quebra em linhas em vez de ser cortado. */
 .obra-lotes__lote .MuiChip-root { height: auto; min-height: 32px; padding: 4px 0; }
 .obra-lotes__lote .MuiChip-label { white-space: normal; }
@@ -18,5 +18,5 @@
 .obra-lotes__link:hover { text-decoration: underline; }
 
 /* Arrastar um PDF: cada célula de PDF que aceita vira área de soltar (verde da identidade, success #2E9D6F). */
-.obra-lotes__soltar { border: 2px dashed #2E9D6F; border-radius: 6px; padding: 4px 6px; min-height: 34px; }
+.obra-lotes__soltar { border: 2px dashed var(--ledur-success); border-radius: 6px; padding: 4px 6px; min-height: 34px; }
 .obra-lotes__soltar--sobre { background: rgba(46, 157, 111, 0.12); border-style: solid; }

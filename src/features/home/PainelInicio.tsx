@@ -15,13 +15,19 @@ import { tempoRelativo, type Aviso } from '../../services/avisosCore';
 import { entraNoFriday } from '../friday-gestao-interna/acesso';
 import { novidadesPara, type Novidade } from './novidadesCore';
 import { prazosProximos, type Prazo } from './prazosCore';
+import { claroEscuro, fundoSuave, TEXTO_MARINHO } from '../../theme/cores';
 
 // Painel do topo da Home (2026-11-30): à esquerda, "Para você" (últimos avisos do sino e prazos próximos do Friday);
 // à direita, "Novidades" (patch notes tirados dos commits no build). The Manuscript, 01_ROTAS_E_NAVEGACAO.md (Home).
 
 const QUANTOS = 4;
-// Azul-marinho da Ledur, como o card do ERP e do Motorista.
-const COR = { fundo: '#EEF2F6', destaque: '#12293B' };
+// Azul-marinho da Ledur, como o card do ERP e do Motorista (no modo noturno, o azul claro do tema, como lá).
+const COR = {
+  fundo: fundoSuave('#EEF2F6', '#8DB8DE'),
+  destaque: claroEscuro('#12293B', '#8DB8DE'),
+  hover: claroEscuro('#12293B14', 'rgb(141 184 222 / 0.08)'),
+  borda: claroEscuro('#12293B40', 'rgb(141 184 222 / 0.25)'),
+};
 // Aberto (^) ou recolhido (>): a escolha fica neste navegador. Recolhido, nada é lido (nem os prazos do Friday).
 // Sem escolha salva: aberto no computador e recolhido no celular (tela abaixo de 600 px, onde ele fica embaixo das áreas).
 const CHAVE_ABERTO = 'ledur:painel-inicio-aberto';
@@ -44,7 +50,7 @@ const dataCurta = (iso: string) => { const [, m, d] = iso.split('-'); return `${
 function Secao({ icone, titulo, acao, children }: { icone: ReactNode; titulo: string; acao?: ReactNode; children: ReactNode }) {
   return (
     <Stack spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1, color: '#12293B' }}>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 1, color: TEXTO_MARINHO }}>
         <Box sx={{ display: 'flex', color: 'secondary.main', '& svg': { fontSize: 20 } }}>{icone}</Box>
         <Typography sx={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{titulo}</Typography>
         {acao}
@@ -162,8 +168,8 @@ export default function PainelInicio() {
   return (
     <Card elevation={1}>
       <CardActionArea onClick={alternar} aria-expanded={aberto} aria-controls="painel-inicio"
-        sx={{ height: { xs: 44, sm: 46 }, bgcolor: COR.fundo, borderTop: `3px solid ${COR.destaque}`, '&:hover': { bgcolor: `${COR.destaque}14` } }}>
-        <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ height: '100%', color: '#12293B' }}>
+        sx={{ height: { xs: 44, sm: 46 }, bgcolor: COR.fundo, borderTop: `3px solid ${COR.destaque}`, '&:hover': { bgcolor: COR.hover } }}>
+        <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ height: '100%', color: TEXTO_MARINHO }}>
           <Box sx={{ display: 'flex', color: COR.destaque }}><DashboardOutlinedIcon fontSize="small" /></Box>
           <Typography sx={{ fontWeight: 700, fontSize: { xs: 13, sm: 14 } }}>Avisos, prazos e novidades</Typography>
           {aberto ? <KeyboardArrowUpRoundedIcon fontSize="small" /> : <ChevronRightRoundedIcon fontSize="small" />}
@@ -171,13 +177,13 @@ export default function PainelInicio() {
       </CardActionArea>
       <Collapse in={aberto} timeout="auto" unmountOnExit>
         <Box id="painel-inicio" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 1.5, p: 1.5, bgcolor: COR.fundo }}>
-          <Card variant="outlined" sx={{ p: 1.5, borderColor: `${COR.destaque}40`, borderRadius: 2 }}>
+          <Card variant="outlined" sx={{ p: 1.5, borderColor: COR.borda, borderRadius: 2 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <Avisos uid={uid} />
               {friday && <Prazos uid={uid} />}
             </Stack>
           </Card>
-          <Card variant="outlined" sx={{ p: 1.5, borderColor: `${COR.destaque}40`, borderRadius: 2 }}>
+          <Card variant="outlined" sx={{ p: 1.5, borderColor: COR.borda, borderRadius: 2 }}>
             <Novidades lista={minhas} />
           </Card>
         </Box>

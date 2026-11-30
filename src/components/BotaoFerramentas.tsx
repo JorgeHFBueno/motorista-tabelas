@@ -35,7 +35,7 @@ export default function BotaoFerramentas({ botaoSx }: Props) {
             onClick={() => { setAncora(null); setCanvas(true); }}
             sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, width: '100%', textAlign: 'left', p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', '&:hover': { bgcolor: 'action.hover' } }}
           >
-            <Box sx={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: 'secondary.main', color: '#fff' }}>
+            <Box sx={{ flex: 'none', width: 34, height: 34, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: 'secondary.main', color: 'secondary.contrastText' }}>
               <PenTool size={17} />
             </Box>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, fontSize: 13 }}>

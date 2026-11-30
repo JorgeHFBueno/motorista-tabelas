@@ -5,6 +5,7 @@ import {
   resumoPainel, type FiltroNegocios, type LinhaPainel,
 } from './comercialDominio';
 import FiltrosComercial from './FiltrosComercial';
+import { claroEscuro } from '../../theme/cores';
 import { useComercial } from './useComercial';
 
 // Painel do Comercial: indicadores do funil para os filtros escolhidos (começa no ano corrente, em Brasília).
@@ -28,8 +29,8 @@ export default function ComercialPainelPage() {
           <Box sx={{ display: 'grid', gap: 1.5, mt: 2, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)', lg: 'repeat(6, 1fr)' } }}>
             <Indicador titulo="Em negociação" valor={formatarMoedaCurta(r.abertos.valor)} detalhe={`${r.abertos.quantidade} negócios abertos`} />
             <Indicador titulo="Propostas enviadas" valor={String(r.propostas.quantidade)} detalhe={formatarMoedaCurta(r.propostas.valor)} />
-            <Indicador titulo="Ganhos" valor={formatarMoedaCurta(r.ganhos.valor)} detalhe={`${r.ganhos.quantidade} negócios`} cor="#2E9D6F" />
-            <Indicador titulo="Perdidos" valor={String(r.perdidos.quantidade)} detalhe={formatarMoedaCurta(r.perdidos.valor)} cor="#C13B3B" />
+            <Indicador titulo="Ganhos" valor={formatarMoedaCurta(r.ganhos.valor)} detalhe={`${r.ganhos.quantidade} negócios`} cor="success.main" />
+            <Indicador titulo="Perdidos" valor={String(r.perdidos.quantidade)} detalhe={formatarMoedaCurta(r.perdidos.valor)} cor="error.main" />
             <Indicador titulo="Taxa de conversão" valor={formatarPercentual(r.conversao)} detalhe="ganhos ÷ (ganhos + perdidos)" />
             <Indicador titulo="Ticket médio" valor={formatarMoedaCurta(r.ticketMedio)}
               detalhe={r.cicloMedio ? `ciclo médio de ${r.cicloMedio.dias} dias (${r.cicloMedio.base} com fechamento)` : 'ciclo: sem data de fechamento'} />
@@ -93,7 +94,7 @@ function Barras({ linhas, semValor, comGanhos }: { linhas: LinhaPainel[]; semVal
       {linhas.map((l) => (
         <Box key={l.id || 'vazio'} sx={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 34%) 1fr auto', gap: 1, alignItems: 'center' }}>
           <Typography variant="body2" noWrap title={l.rotulo} color={l.id ? 'text.primary' : 'text.secondary'}>{l.rotulo}</Typography>
-          <Box sx={{ height: 14, bgcolor: '#EEF2F6', borderRadius: 1, overflow: 'hidden' }}>
+          <Box sx={{ height: 14, bgcolor: claroEscuro('#EEF2F6', '#1C2630'), borderRadius: 1, overflow: 'hidden' }}>
             <Box sx={{ height: '100%', width: `${(l.quantidade / max) * 100}%`, bgcolor: l.cor ?? 'secondary.main', borderRadius: 1 }} />
           </Box>
           <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', textAlign: 'right', minWidth: 120 }}>

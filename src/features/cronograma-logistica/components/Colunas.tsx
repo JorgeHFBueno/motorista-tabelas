@@ -13,6 +13,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import { useState } from 'react';
 import { automacaoDaColuna } from '../domain/automacoes';
+import { claroEscuro } from '../../../theme/cores';
 import { COLUNAS, fixacao, LARGURA_MAX, LARGURA_MIN, rotuloOrdem, type ColunaVisivel, type OrdemColuna, type PrefsColunas } from '../domain/colunas';
 
 export type MudarPrefs = (alterar: (atuais: PrefsColunas) => PrefsColunas) => void;
@@ -161,7 +162,7 @@ export function BarraColunas({ prefs, mudar }: { prefs: PrefsColunas; mudar: Mud
           );
         })}
         {prefs.ocultas.length > 0 && (
-          <MenuItem dense onClick={() => mudar((atuais) => ({ ...atuais, ocultas: [] }))} sx={{ borderTop: '1px solid #e6e9ef', mt: 0.5 }}>
+          <MenuItem dense onClick={() => mudar((atuais) => ({ ...atuais, ocultas: [] }))} sx={{ borderTop: `1px solid ${claroEscuro('#e6e9ef', '#2a3642')}`, mt: 0.5 }}>
             Mostrar todas
           </MenuItem>
         )}

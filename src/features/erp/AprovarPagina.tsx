@@ -13,6 +13,7 @@ import {
   LIMITE_DESCRICAO, LIMITE_IMAGENS, paginaErp, problemaDaDecisao, type AprovacaoPagina, type ImagemAprovacao, type SituacaoAprovacao,
 } from './aprovacoesCore';
 import { receberImagensParaAprovacao } from './imagemParaAprovacao';
+import { claroEscuro } from '../../theme/cores';
 
 // "Aprovar página" no cabeçalho das telas do /erp (Header.tsx, ao lado das Ferramentas): mostra a decisão da página e,
 // para quem edita o ERP, aprova ou não, com descrição obrigatória quando não aprova. É a única coisa do ERP que grava
@@ -37,7 +38,7 @@ function Miniaturas({ imagens, onTirar }: { imagens: Array<{ chave: string; url:
           </Box>
           {onTirar && (
             <IconButton size="small" aria-label={`Tirar a imagem ${n + 1}`} onClick={() => onTirar(i.chave)}
-              sx={{ position: 'absolute', top: 2, right: 2, bgcolor: 'rgb(255 255 255 / 0.9)', '&:hover': { bgcolor: '#fff' }, p: 0.25 }}>
+              sx={{ position: 'absolute', top: 2, right: 2, bgcolor: claroEscuro('rgb(255 255 255 / 0.9)', 'rgb(22 30 38 / 0.9)'), '&:hover': { bgcolor: claroEscuro('#fff', '#161e26') }, p: 0.25 }}>
               <CloseRoundedIcon sx={{ fontSize: 16 }} />
             </IconButton>
           )}

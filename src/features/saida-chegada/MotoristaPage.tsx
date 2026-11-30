@@ -12,6 +12,7 @@ import { useFilaEnvio } from './data/filaEnvio';
 import PaginaMotorista from './components/PaginaMotorista';
 import AvisoInstalar from './components/AvisoInstalar';
 import { CORES_LEDUR } from './appMotorista';
+import { claroEscuro, TEXTO_MARINHO } from '../../theme/cores';
 
 // Só no chunk de quem tem o Checklist.
 const AvisoChecklistsPendentes = lazy(() => import('../checklist-mecanico/components/AvisoChecklistsPendentes'));
@@ -51,14 +52,14 @@ export default function MotoristaPage() {
             <Card
               key={b.to}
               elevation={0}
-              sx={{ borderRadius: 3, bgcolor: '#FFFFFF', border: `1px solid ${CORES_LEDUR.borda}`, boxShadow: '0 1px 3px rgb(18 41 59 / 0.08)' }}
+              sx={{ borderRadius: 3, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', boxShadow: '0 1px 3px rgb(18 41 59 / 0.08)' }}
             >
               <CardActionArea
                 href={b.to}
                 aria-label={`Abrir ${b.label}`}
-                sx={{ height: '100%', minHeight: 116, p: 1.5, '&:focus-visible': { outline: `3px solid ${CORES_LEDUR.azulMarinho}`, outlineOffset: -3 } }}
+                sx={{ height: '100%', minHeight: 116, p: 1.5, '&:focus-visible': { outline: `3px solid ${claroEscuro(CORES_LEDUR.azulMarinho, '#8DB8DE')}`, outlineOffset: -3 } }}
               >
-                <Stack alignItems="center" justifyContent="center" spacing={1.25} sx={{ height: '100%', color: CORES_LEDUR.azulMarinho }}>
+                <Stack alignItems="center" justifyContent="center" spacing={1.25} sx={{ height: '100%', color: TEXTO_MARINHO }}>
                   <Box sx={{ display: 'flex', '& svg': { fontSize: 34 } }}>{b.icon}</Box>
                   <Typography sx={{ fontSize: 15, fontWeight: 600, textAlign: 'center' }}>{b.label}</Typography>
                 </Stack>

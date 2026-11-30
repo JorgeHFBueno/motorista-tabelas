@@ -140,8 +140,8 @@ const BUCKET_WIDTH: Record<Exclude<ZoomCronograma, "year">, number> = {
   month: 88,
 };
 // Grid line colors; a theme (/testes) can change them through these CSS variables.
-const DAY_GRID_LINE = "var(--co-grid-line-day, #dfe8ec)";
-const WEEK_GRID_LINE = "var(--co-grid-line-week, #b7c8d1)";
+const DAY_GRID_LINE = "var(--co-grid-line-day, light-dark(#dfe8ec, #222c36))";
+const WEEK_GRID_LINE = "var(--co-grid-line-week, light-dark(#b7c8d1, #34424f))";
 const displayRawValue = (value: unknown): string => {
   if (value === null || value === undefined) return "â€”";
   if (typeof value === "string") return value.trim() || "â€”";
@@ -152,7 +152,7 @@ const displayRawValue = (value: unknown): string => {
   }
   return "â€”";
 };
-const MONTH_GRID_LINE = "var(--co-grid-line-month, #8ca6b6)";
+const MONTH_GRID_LINE = "var(--co-grid-line-month, light-dark(#8ca6b6, #4a5866))";
 const colorStyle = (key: string): React.CSSProperties =>
   ({
     "--co-master-color": getMestreColor(key).background,

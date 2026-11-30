@@ -11,42 +11,40 @@ const background = '#FFFFFF';
 const radiusCard = 12;
 const radiusControl = 10;
 
+// Modo noturno (2026-11-30): o tema tem os dois esquemas, claro (o de sempre) e escuro, em variáveis CSS. O escolhido
+// fica em <html data-tema="light|dark"> (o mesmo atributo das variáveis --ledur-* do index.css e das telas com CSS
+// próprio); a chave fica no menu do usuário (Header). Sem escolha, claro.
+export const ATRIBUTO_TEMA = 'data-tema';
+export const CHAVE_TEMA = 'ledur:tema';
+
 export const ledurTheme = createTheme({
-  palette: {
-    mode: 'light',
-    primary: {
-      main: primary,
-      dark: '#0D1D2A',
-      light: '#1E405B',
-      contrastText: '#FFFFFF',
+  cssVariables: { colorSchemeSelector: `[${ATRIBUTO_TEMA}="%s"]` },
+  colorSchemes: {
+    light: {
+      palette: {
+        primary: { main: primary, dark: '#0D1D2A', light: '#1E405B', contrastText: '#FFFFFF' },
+        secondary: { main: secondary, dark: '#285B82', light: '#4E83AA', contrastText: '#FFFFFF' },
+        success: { main: '#2E9D6F', contrastText: '#FFFFFF' },
+        warning: { main: '#E79A25', contrastText: '#000000' },
+        error: { main: '#C13B3B', contrastText: '#FFFFFF' },
+        background: { default: background, paper: '#FFFFFF' },
+        text: { primary: '#000000', secondary: '#5B5D5B' },
+        divider: border,
+      },
     },
-    secondary: {
-      main: secondary,
-      dark: '#285B82',
-      light: '#4E83AA',
-      contrastText: '#FFFFFF',
+    dark: {
+      palette: {
+        // O azul-marinho some no fundo escuro: botões e destaques "primary" usam um azul mais claro.
+        primary: { main: '#5C97C9', dark: '#3F7DB3', light: '#8DB8DE', contrastText: '#0B1620' },
+        secondary: { main: '#6FA8D6', dark: '#4E8BBD', light: '#9CC4E6', contrastText: '#0B1620' },
+        success: { main: '#3FBF8A', contrastText: '#0B1620' },
+        warning: { main: '#F0AE45', contrastText: '#0B1620' },
+        error: { main: '#E5675F', contrastText: '#0B1620' },
+        background: { default: '#0F151B', paper: '#161E26' },
+        text: { primary: '#E6ECF1', secondary: '#A3B0BC' },
+        divider: '#2A3642',
+      },
     },
-    success: {
-      main: '#2E9D6F',
-      contrastText: '#FFFFFF',
-    },
-    warning: {
-      main: '#E79A25',
-      contrastText: '#000000',
-    },
-    error: {
-      main: '#C13B3B',
-      contrastText: '#FFFFFF',
-    },
-    background: {
-      default: background,
-      paper: '#FFFFFF',
-    },
-    text: {
-      primary: '#000000',
-      secondary: '#5B5D5B',
-    },
-    divider: border,
   },
   typography: {
     fontFamily: "'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
@@ -83,11 +81,11 @@ export const ledurTheme = createTheme({
       },
     },
     MuiCssBaseline: {
-      styleOverrides: {
+      styleOverrides: ({ vars }) => ({
         body: {
-          backgroundColor: background,
+          backgroundColor: vars.palette.background.default,
         },
-      },
+      }),
     },
     MuiButton: {
       defaultProps: {
@@ -100,30 +98,35 @@ export const ledurTheme = createTheme({
           minHeight: 40,
           textTransform: 'none',
         },
-        containedPrimary: {
+        containedPrimary: ({ theme }) => ({
           backgroundColor: primary,
-          '&:hover': {
-            backgroundColor: '#193750',
-          },
-        },
-        outlinedPrimary: {
+          '&:hover': { backgroundColor: '#193750' },
+          ...theme.applyStyles('dark', {
+            backgroundColor: theme.vars.palette.primary.main,
+            '&:hover': { backgroundColor: theme.vars.palette.primary.light },
+          }),
+        }),
+        outlinedPrimary: ({ theme }) => ({
           borderColor: secondary,
           color: primary,
-          '&:hover': {
-            backgroundColor: 'rgb(47 107 152 / 0.07)',
-            borderColor: primary,
-          },
-        },
+          '&:hover': { backgroundColor: 'rgb(47 107 152 / 0.07)', borderColor: primary },
+          ...theme.applyStyles('dark', {
+            borderColor: theme.vars.palette.primary.main,
+            color: theme.vars.palette.primary.light,
+            '&:hover': { backgroundColor: 'rgb(92 151 201 / 0.12)', borderColor: theme.vars.palette.primary.light },
+          }),
+        }),
       },
     },
     MuiCard: {
       styleOverrides: {
-        root: {
-          border: `1px solid ${border}`,
+        root: ({ theme }) => ({
+          border: `1px solid ${theme.vars.palette.divider}`,
           borderRadius: radiusCard,
           boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.05)',
           color: primary,
-        },
+          ...theme.applyStyles('dark', { color: theme.vars.palette.text.primary, boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.4)' }),
+        }),
       },
     },
     MuiPaper: {
@@ -132,43 +135,38 @@ export const ledurTheme = createTheme({
           backgroundImage: 'none',
           borderRadius: radiusCard,
         },
-        elevation1: {
-          border: `1px solid ${border}`,
+        elevation1: ({ theme }) => ({
+          border: `1px solid ${theme.vars.palette.divider}`,
           boxShadow: '0 1px 3px 0 rgb(0 0 0 / 0.05)',
-        },
-        elevation2: {
-          border: `1px solid ${border}`,
+        }),
+        elevation2: ({ theme }) => ({
+          border: `1px solid ${theme.vars.palette.divider}`,
           boxShadow: '0 4px 12px -2px rgb(0 0 0 / 0.08)',
-        },
-        elevation3: {
-          border: `1px solid ${border}`,
+        }),
+        elevation3: ({ theme }) => ({
+          border: `1px solid ${theme.vars.palette.divider}`,
           boxShadow: '0 8px 24px -4px rgb(0 0 0 / 0.1)',
-        },
+        }),
       },
     },
     MuiOutlinedInput: {
       styleOverrides: {
-        root: {
+        root: ({ theme }) => ({
           borderRadius: radiusControl,
-          '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderColor: secondary,
-          },
-          '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-            borderColor: secondary,
-          },
-        },
-        notchedOutline: {
+          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: theme.vars.palette.secondary.main },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: theme.vars.palette.secondary.main },
+        }),
+        notchedOutline: ({ theme }) => ({
           borderColor: '#D9E1E8',
-        },
+          ...theme.applyStyles('dark', { borderColor: '#34424F' }),
+        }),
       },
     },
     MuiInputLabel: {
       styleOverrides: {
-        root: {
-          '&.Mui-focused': {
-            color: secondary,
-          },
-        },
+        root: ({ theme }) => ({
+          '&.Mui-focused': { color: theme.vars.palette.secondary.main },
+        }),
       },
     },
     MuiAlert: {
@@ -188,9 +186,9 @@ export const ledurTheme = createTheme({
     },
     MuiTabs: {
       styleOverrides: {
-        indicator: {
-          backgroundColor: secondary,
-        },
+        indicator: ({ theme }) => ({
+          backgroundColor: theme.vars.palette.secondary.main,
+        }),
       },
     },
     MuiTab: {

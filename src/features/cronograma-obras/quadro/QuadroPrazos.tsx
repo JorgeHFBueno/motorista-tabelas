@@ -9,6 +9,7 @@ import {
   type Limites, type LinhaPrazo, type ObraPrazo, type SituacaoPrazo,
 } from "../../prazos-contratuais/domain/prazos";
 import { CabecalhoCalendario, useCalendario, type Geometria } from "./calendario";
+import { claroEscuro, fundoSuave } from "../../../theme/cores";
 
 /**
  * CronoObra: aba Prazos Contratuais (substituiu a página /engenharia/prazos), na linguagem das outras abas: cartão com os contadores por situação e a
@@ -77,7 +78,7 @@ export function QuadroPrazos({ carregar }: { carregar: () => Promise<ObraPrazo[]
         <div className="qp-contadores" role="group" aria-label="Obras por situação do prazo (clique para filtrar)">
           {SITUACOES_PRAZO.map((s) => (
             <button key={s} type="button" aria-pressed={situacoes.includes(s)} className={`qp-contador${situacoes.includes(s) ? " is-ativo" : ""}${situacoes.length && !situacoes.includes(s) ? " is-apagado" : ""}`}
-              style={{ "--pz-fundo": CORES_SITUACAO[s].fundo, "--pz-texto": CORES_SITUACAO[s].texto } as CSSProperties} onClick={() => setSituacoes((atual) => alternar(atual, s))}>
+              style={{ "--pz-fundo": CORES_SITUACAO[s].fundo, "--pz-texto": CORES_SITUACAO[s].texto, "--pz-forte": CORES_SITUACAO[s].forte } as CSSProperties} onClick={() => setSituacoes((atual) => alternar(atual, s))}>
               <strong>{contagem[s]}</strong><span>{ROTULO_SITUACAO[s]}</span>
             </button>
           ))}
@@ -159,7 +160,7 @@ function LinhaContrato({ linha, colunas, geo, hoje, fundo, largura }: { linha: L
       case "restam": return <span key="restam" className={`qg-numero ${restam !== null && restam < 0 ? "qp-negativo" : ""}`}>{restam ?? "—"}</span>;
       case "pct": return <span key="pct" className="qg-numero">{linha.pctDecorrido === null ? "—" : `${Math.round(linha.pctDecorrido)}%`}</span>;
       case "obs": return <span key="obs" title={linha.observacao}><span className="qp-obs">{linha.observacao || "—"}</span></span>;
-      case "situacao": return <span key="situacao" className="qg-status"><span className="qp-etiqueta" style={{ background: cor.fundo, color: cor.texto }}>{ROTULO_SITUACAO[linha.situacaoPrazo]}</span></span>;
+      case "situacao": return <span key="situacao" className="qg-status"><span className="qp-etiqueta" style={{ background: fundoSuave(cor.fundo, cor.forte, 24), color: claroEscuro(cor.texto, `color-mix(in srgb, ${cor.forte} 30%, #e6ecf1)`) }}>{ROTULO_SITUACAO[linha.situacaoPrazo]}</span></span>;
     }
   };
   // Bar: from Início to Fim; the part up to today is strong (elapsed), the rest light.

@@ -265,7 +265,8 @@ export default function BombasPage() {
                 minHeight: { xs: 220, lg: 'auto' },
                 gridColumn: { xs: 'auto', sm: '1 / -1', lg: '1' },
                 gridRow: { lg: 'span 2' },
-                color: 'primary.contrastText',
+                // Card azul-marinho nos dois modos: texto branco (no escuro, primary.contrastText é escuro).
+                color: 'common.white',
                 background: 'linear-gradient(145deg, #12293b, #2f6b98)',
               }}>
                 <Stack height="100%" minHeight="inherit" justifyContent="center" alignItems="center" spacing={3}>
@@ -299,7 +300,7 @@ export default function BombasPage() {
                     disabled={!canRegister || selectedId !== DIESEL_PATIO_ID || loading}
                     sx={{
                       bgcolor: '#fff',
-                      color: 'primary.main',
+                      color: '#12293B',
                       '&:hover': { bgcolor: 'rgb(255 255 255 / 0.88)' },
                       '&.Mui-disabled': { bgcolor: 'rgb(255 255 255 / 0.18)', color: 'rgb(255 255 255 / 0.55)' },
                     }}
