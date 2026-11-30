@@ -19,8 +19,8 @@ import { editaArea } from './credenciais.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import { COLUNA_PEDIDO, pedidoDaCelula } from './plannixPreFabricados.js';
 import {
-  COM_O_ROBO, EntradaInvalida, StatusFora, formatoChavePreFabricados, hashChavePreFabricados, passoDoRobo, pdfIdValido, pdfsAtuaisDoLote,
-  pedidoDaRota, pessoaDaChavePreFabricados, sincronizacaoIdValido, sincronizacaoParaRobo,
+  COM_O_ROBO, EntradaInvalida, StatusFora, chaveLidaVale, formatoChavePreFabricados, hashChavePreFabricados, passoDoRobo, pdfIdValido,
+  pdfsAtuaisDoLote, pedidoDaRota, pessoaDaChavePreFabricados, sincronizacaoIdValido, sincronizacaoParaRobo,
 } from './preFabricadosApiDominio.js';
 
 type AnyRecord = Record<string, any>;
@@ -30,21 +30,34 @@ class Recusa extends Error {
   constructor(readonly status: number, mensagem: string) { super(mensagem); }
 }
 
+/** Chaves válidas lidas há pouco nesta instância, pelo hash (CHAVE_NA_MEMORIA_MS). */
+const chavesLidas = new Map<string, { registro: AnyRecord; funcionario: AnyRecord | undefined; lidaEm: number }>();
+
 /**
  * Pessoa da chave do cabeçalho; sem chave válida, 401 sem detalhes. `edita`: edita a área Engenharia (ou é adm2), para
- * gravar o passo do robô. Marca o último uso no máximo uma vez por hora.
+ * gravar o passo do robô. Marca o último uso no máximo uma vez por hora. `releitura`: lê a chave e a pessoa de novo
+ * mesmo com elas na memória (o POST, que grava).
  */
-async function pessoaDoPedido(chave: unknown): Promise<{ pessoa: Pessoa; chaveId: string; edita: boolean }> {
+async function pessoaDoPedido(chave: unknown, releitura: boolean): Promise<{ pessoa: Pessoa; chaveId: string; edita: boolean }> {
   if (!formatoChavePreFabricados(chave)) throw new Recusa(401, 'Não autorizado.');
   const hash = hashChavePreFabricados(chave);
   const ref = db.collection('prefabricados-chaves-api').doc(hash);
-  const registro = (await ref.get()).data();
-  const funcionario = registro?.uid ? (await db.collection('funcionarios').doc(String(registro.uid)).get()).data() : undefined;
-  const pessoa = pessoaDaChavePreFabricados(registro, funcionario);
-  if (!pessoa) throw new Recusa(401, 'Não autorizado.');
+  let lida = chavesLidas.get(hash);
+  if (releitura || !lida || !chaveLidaVale(lida.lidaEm, Date.now())) {
+    chavesLidas.delete(hash);
+    const registro = (await ref.get()).data();
+    const funcionario = registro?.uid ? (await db.collection('funcionarios').doc(String(registro.uid)).get()).data() : undefined;
+    if (!pessoaDaChavePreFabricados(registro, funcionario)) throw new Recusa(401, 'Não autorizado.');
+    lida = { registro: registro!, funcionario, lidaEm: Date.now() };
+    chavesLidas.set(hash, lida);
+  }
+  const pessoa = pessoaDaChavePreFabricados(lida.registro, lida.funcionario)!;
   const agora = dataLocal();
-  if (String(registro!.ultimo_uso ?? '').slice(0, 13) !== agora.slice(0, 13)) await ref.update({ ultimo_uso: agora }).catch(() => undefined);
-  return { pessoa, chaveId: hash.slice(0, 12), edita: editaArea(funcionario, 'engenharia') };
+  if (String(lida.registro.ultimo_uso ?? '').slice(0, 13) !== agora.slice(0, 13)) {
+    lida.registro.ultimo_uso = agora;
+    await ref.update({ ultimo_uso: agora }).catch(() => undefined);
+  }
+  return { pessoa, chaveId: hash.slice(0, 12), edita: editaArea(lida.funcionario, 'engenharia') };
 }
 
 /** GET /eu: de quem é a chave. */
@@ -167,7 +180,7 @@ export const preFabricadosApi = onRequest({ region: 'southamerica-east1', timeou
     if (req.method !== 'GET' && !(req.method === 'POST' && passoDoRoboNaRota)) {
       throw new Recusa(405, 'Use GET (consulta); só POST /sincronizacoes/{id} grava.');
     }
-    const { pessoa, chaveId, edita } = await pessoaDoPedido(req.get('x-prefabricados-chave'));
+    const { pessoa, chaveId, edita } = await pessoaDoPedido(req.get('x-prefabricados-chave'), req.method === 'POST');
     logger.info('prefabricados-api', { uid: pessoa.uid, chave: chaveId, metodo: req.method, rota: req.path });
     if (req.method === 'POST') {
       if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Engenharia.');

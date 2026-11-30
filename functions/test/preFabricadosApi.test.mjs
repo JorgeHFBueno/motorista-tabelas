@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, StatusFora, formatoChavePreFabricados, hashChavePreFabricados, passoDoRobo, pdfIdValido, pdfsAtuaisDoLote, pedidoDaRota,
+  CHAVE_NA_MEMORIA_MS, EntradaInvalida, StatusFora, chaveLidaVale, formatoChavePreFabricados, hashChavePreFabricados, passoDoRobo, pdfIdValido, pdfsAtuaisDoLote, pedidoDaRota,
   pessoaDaChavePreFabricados, sincronizacaoIdValido, sincronizacaoParaRobo,
 } from '../lib/preFabricadosApiDominio.js';
 
@@ -26,6 +26,15 @@ test('Pré-Fabricados key person: not revoked, active employee who sees the Enge
   assert.equal(pessoaDaChavePreFabricados({ ...registro, revogada_em: '2026-11-24 10:00:00' }, engenharia), null);
   assert.equal(pessoaDaChavePreFabricados(registro, { ...engenharia, ativo: false }), null);
   assert.equal(pessoaDaChavePreFabricados(undefined, engenharia), null);
+});
+
+test('key read kept in the instance memory for 5 minutes on GET (the robot polls every ~30 s)', () => {
+  assert.equal(CHAVE_NA_MEMORIA_MS, 5 * 60 * 1000);
+  const lidaEm = 1_000_000;
+  assert.equal(chaveLidaVale(lidaEm, lidaEm), true);
+  assert.equal(chaveLidaVale(lidaEm, lidaEm + CHAVE_NA_MEMORIA_MS - 1), true);
+  assert.equal(chaveLidaVale(lidaEm, lidaEm + CHAVE_NA_MEMORIA_MS), false, 'after 5 min it reads again');
+  assert.equal(chaveLidaVale(lidaEm, lidaEm - 1), false, 'clock going back reads again');
 });
 
 test('pedido from the route and PDF id', () => {

@@ -19,6 +19,14 @@ export function pessoaDaChavePreFabricados(registro: AnyRecord | undefined, func
   return { uid: registro.uid, nome: String(funcionario.nome ?? registro.nome ?? ''), adm2: (funcionario.perfis as AnyRecord | undefined)?.adm2 === true };
 }
 
+/**
+ * Por quanto tempo a chave e a pessoa lidas valem na memória da instância nas consultas (GET), sem reler os dois
+ * documentos (2026-11-30: o robô consulta a fila a cada ~30 s, dia e noite). Revogar a chave, desativar a pessoa ou tirar
+ * a área leva até esse tempo nas consultas; o passo do robô (POST) sempre lê de novo.
+ */
+export const CHAVE_NA_MEMORIA_MS = 5 * 60 * 1000;
+export const chaveLidaVale = (lidaEm: number, agora: number) => agora >= lidaEm && agora - lidaEm < CHAVE_NA_MEMORIA_MS;
+
 /** Pedido que não pode ser atendido como veio (vira 400 com a mensagem). */
 export class EntradaInvalida extends Error {}
 
