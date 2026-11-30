@@ -32,3 +32,24 @@ export function conferirCentro(c: { descricao: string; situacao: string }): stri
   if (!SITUACOES_CENTRO.includes(c.situacao)) return 'Escolha a Situação.';
   return '';
 }
+
+// ---------------- Sub Centros de Custo (CL_/CD_SubCentrosCusto) ----------------
+// Como o cadastro "subcentros_custo" do ERP do Samuel: descrição e a mesma situação de três estados. Só gerencial (não vai para a
+// contabilidade); as obras ficam ligadas ao subcentro. Os de exemplo são os que os títulos de exemplo usam (rateio.subcentro) e
+// mais Ponte Rolante 2 e Caminhão Munck (desativado).
+
+export const AVISO_SUBCENTROS = 'Demonstração: os subcentros de custo são os dos títulos de exemplo, e nada é gravado. Os dados reais virão do Elevor.';
+export const AJUDA_SUBCENTROS = 'Só gerencial (não vai para a contabilidade). As obras ficam ligadas ao subcentro em Cadastros > Obras.';
+export type SubcentroCusto = { id: number; descricao: string; situacao: string };
+export const SUBCENTROS_EXEMPLO: SubcentroCusto[] = [
+  { id: 1, descricao: 'PONTE ROLANTE 1', situacao: 'Ativo' }, { id: 2, descricao: 'RESIDENCIAL EXEMPLO', situacao: 'Ativo' },
+  { id: 3, descricao: 'OBRA CENTRO', situacao: 'Ativo' }, { id: 4, descricao: 'PONTE ROLANTE 2', situacao: 'Ativo' },
+  { id: 5, descricao: 'CAMINHÃO MUNCK', situacao: 'Desativar para novos lançamentos e relatórios' },
+];
+export const subcentroExemplo = (id: string | number | undefined) => SUBCENTROS_EXEMPLO.find((s) => String(s.id) === String(id)) ?? null;
+/** Consulta (como a do ERP do Samuel): a pesquisa na descrição e a situação (Todos, Ativos ou Inativos; abre em Ativos), pelo código. */
+export function filtrarSubcentros(texto: string, situacao: '' | 'sim' | 'nao') {
+  const t = semAcento(texto.trim());
+  return SUBCENTROS_EXEMPLO.filter((s) => (!situacao || (s.situacao === 'Ativo') === (situacao === 'sim')) && (!t || semAcento(s.descricao).includes(t)))
+    .sort((a, b) => a.id - b.id);
+}

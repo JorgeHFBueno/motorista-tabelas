@@ -27,7 +27,7 @@ import { conferirSituacao, filtrarSituacoes, SITUACOES_TITULO_EXEMPLO } from '..
 import { conferirCondicao, CONDICOES_EXEMPLO, FILTRO_CONDICOES, filtrarCondicoes } from '../src/features/erp/financeiro/condicoesPagamentoExemplo';
 import { conferirMeio, filtrarMeios, MEIOS_EXEMPLO } from '../src/features/erp/financeiro/meiosPagamentoExemplo';
 import { BANDEIRAS_EXEMPLO, conferirBandeira, filtrarBandeiras } from '../src/features/erp/financeiro/bandeirasCartaoExemplo';
-import { CENTROS_EXEMPLO, conferirCentro, filtrarCentros } from '../src/features/erp/financeiro/centrosCustoExemplo';
+import { CENTROS_EXEMPLO, conferirCentro, filtrarCentros, filtrarSubcentros, SUBCENTROS_EXEMPLO } from '../src/features/erp/financeiro/centrosCustoExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -461,4 +461,14 @@ test('Centros de Custo: every centre used by títulos and bank is registered; Si
   assert.equal(conferirCentro({ descricao: '', situacao: 'Ativo' }), 'Informe a Descrição.');
   assert.equal(conferirCentro({ descricao: 'PROJETOS', situacao: '' }), 'Escolha a Situação.');
   assert.equal(conferirCentro({ descricao: 'PROJETOS', situacao: 'Ativo' }), '');
+});
+
+test('Sub Centros de Custo: every subcentre used by títulos is registered; Situação filter and search', () => {
+  const nomes = SUBCENTROS_EXEMPLO.map((s) => s.descricao);
+  for (const s of TITULOS_EXEMPLO.flatMap((t) => t.rateio.map((r) => r.subcentro)).filter(Boolean)) assert.ok(nomes.includes(s), s);
+  assert.deepEqual(filtrarSubcentros('', 'sim').map((s) => s.id), [1, 2, 3, 4]);
+  assert.deepEqual(filtrarSubcentros('', 'nao').map((s) => s.descricao), ['CAMINHÃO MUNCK']);
+  assert.equal(filtrarSubcentros('', '').length, SUBCENTROS_EXEMPLO.length);
+  assert.deepEqual(filtrarSubcentros('ponte', 'sim').map((s) => s.id), [1, 4]);
+  assert.deepEqual(filtrarSubcentros('caminhao', '').map((s) => s.id), [5], 'without accents');
 });

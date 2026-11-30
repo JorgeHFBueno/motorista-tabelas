@@ -59,8 +59,9 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Condições de Pagamento', para: '/erp/condicoes-pagamento' },
         { rotulo: 'Meios de Pagamento', para: '/erp/meios-pagamento' },
         { rotulo: 'Bandeiras de Cartão', para: '/erp/bandeiras-cartao' },
-        { rotulo: 'Centros de Custo', para: '/erp/centros-custo' }, ...em(
-        'Sub Centros de Custo', 'Históricos')] },
+        { rotulo: 'Centros de Custo', para: '/erp/centros-custo' },
+        { rotulo: 'Sub Centros de Custo', para: '/erp/subcentros-custo' }, ...em(
+        'Históricos')] },
       { rotulo: 'Empresas', icone: BusinessOutlined },
       { rotulo: 'Cidades', icone: PlaceOutlined },
       { rotulo: 'Obras', icone: ApartmentOutlined, filhos: em('Consulta de Obras', 'Cadastro de Obras', 'Fases da Obra') },
