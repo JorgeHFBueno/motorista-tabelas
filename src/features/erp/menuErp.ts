@@ -53,7 +53,7 @@ export const MENU_ERP: ModuloErp[] = [
         ...em('Grupos de Produtos', 'Cadastro de Embalagens', 'Unidades'),
       ] },
       { rotulo: 'Fiscal', icone: AccountBalanceOutlined, filhos: em('Naturezas de Operação', 'Aliquotas Interestaduais') },
-      { rotulo: 'Financeiro', icone: PaymentsOutlined, filhos: [...em('Bancos/Caixa'), { rotulo: 'Plano de Contas', para: '/erp/plano-contas' },
+      { rotulo: 'Financeiro', icone: PaymentsOutlined, filhos: [{ rotulo: 'Bancos/Caixa', para: '/erp/contas-bancarias' }, { rotulo: 'Plano de Contas', para: '/erp/plano-contas' },
         { rotulo: 'Tipos de Documentos', para: '/erp/tipos-documento' },
         { rotulo: 'Situações de Títulos', para: '/erp/situacoes-titulo' },
         { rotulo: 'Condições de Pagamento', para: '/erp/condicoes-pagamento' },

@@ -29,6 +29,9 @@ import { conferirMeio, filtrarMeios, MEIOS_EXEMPLO } from '../src/features/erp/f
 import { BANDEIRAS_EXEMPLO, conferirBandeira, filtrarBandeiras } from '../src/features/erp/financeiro/bandeirasCartaoExemplo';
 import { CENTROS_EXEMPLO, conferirCentro, filtrarCentros, filtrarSubcentros, SUBCENTROS_EXEMPLO } from '../src/features/erp/financeiro/centrosCustoExemplo';
 import { conferirHistorico, filtrarHistoricos, HISTORICOS_EXEMPLO } from '../src/features/erp/financeiro/historicosExemplo';
+import {
+  conferirContaBancaria, CONTAS_BANCARIAS_EXEMPLO, filtrarContasBancarias, saldoContaBancaria,
+} from '../src/features/erp/financeiro/contasBancariasExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -484,4 +487,19 @@ test('Históricos: every bank entry history is registered; code is exact, descri
   assert.equal(conferirHistorico(' '), 'Informe a Descrição.');
   assert.equal(conferirHistorico('X'.repeat(201)), 'A Descrição tem até 200 letras.');
   assert.equal(conferirHistorico('PAGAMENTO DE FORNECEDOR'), '');
+});
+
+test('Cadastro de Bancos/Caixa: every account with bank movements is registered; balance = sum of its movements; filters; Gravar like the ERP', () => {
+  const nomes = CONTAS_BANCARIAS_EXEMPLO.map((c) => c.descricao);
+  for (const m of MOVIMENTOS_BANCO) assert.ok(nomes.includes(m.conta), m.conta);
+  for (const c of CONTAS_BANCO) assert.equal(saldoContaBancaria(c.conta), saldoDaConta(c.conta, '2100-01-01'), c.conta);
+  assert.deepEqual(filtrarContasBancarias({ texto: '', empresa: '', tipo: '' }).map((c) => c.id), [1, 2, 3, 4]);
+  assert.deepEqual(filtrarContasBancarias({ texto: '', empresa: '', tipo: 'Banco' }).map((c) => c.id), [2, 3]);
+  assert.deepEqual(filtrarContasBancarias({ texto: '', empresa: '', tipo: 'Outros' }).map((c) => c.descricao), ['COMPENSAÇÃO']);
+  assert.deepEqual(filtrarContasBancarias({ texto: '', empresa: '2', tipo: '' }).map((c) => c.id), [3]);
+  assert.deepEqual(filtrarContasBancarias({ texto: 'compensacao', empresa: '', tipo: '' }).map((c) => c.id), [4], 'without accents');
+  assert.deepEqual(filtrarContasBancarias({ texto: '54321', empresa: '', tipo: '' }).map((c) => c.id), [3], 'by account number');
+  assert.equal(conferirContaBancaria({ descricao: '', tipo: 'Caixa' }), 'Informe a Descrição.');
+  assert.equal(conferirContaBancaria({ descricao: 'APLICAÇÃO', tipo: '' }), 'Escolha o Tipo.');
+  assert.equal(conferirContaBancaria({ descricao: 'APLICAÇÃO', tipo: 'Banco(Conta Aplicação)' }), '');
 });
