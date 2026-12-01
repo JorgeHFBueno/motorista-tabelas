@@ -7,6 +7,16 @@ import type { Dados } from './useQuadro.ts';
 const visivel = (i: Item) => i.arquivado_em == null && i.excluido_em == null;
 
 /**
+ * Itens que esta tela acabou de criar ou duplicar entram no fim da lista, com as atualizações zeradas, menos os que a
+ * escuta já trouxe. Num quadro oficial (ex.: GESTÃO DE OBRAS), a criação espera a Function do cadastro, e o item chega
+ * pela escuta antes de ela terminar; acrescentado de novo, ele aparecia duas vezes. O da escuta fica (é o gravado).
+ */
+export function acrescentarItens(lista: Item[], novos: Item[]): Item[] {
+  const naTela = new Set(lista.map(i => i.id));
+  return [...lista, ...novos.filter(n => !naTela.has(n.id)).map(n => ({ ...n, n_atualizacoes: 0 }))];
+}
+
+/**
  * Encaixa itens novos ou alterados (já com os valores oficiais e restritos) e tira os removidos. Arquivado, na lixeira,
  * num grupo que não está na tela ou subitem de um item que não está na tela sai. Os contadores (atualizações, anexos)
  * ficam os da tela; o de subitens é recontado.

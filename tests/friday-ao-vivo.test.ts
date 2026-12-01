@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encaixarItens } from '../src/features/friday-gestao-interna/quadro/aoVivo.ts';
+import { acrescentarItens, encaixarItens } from '../src/features/friday-gestao-interna/quadro/aoVivo.ts';
 import type { Dados } from '../src/features/friday-gestao-interna/quadro/useQuadro.ts';
 import type { Item } from '../src/features/friday-gestao-interna/quadro/tipos.ts';
 
@@ -51,4 +51,21 @@ test('subitem novo, mudado ou excluído atualiza a lista e a contagem do item pa
   d = encaixarItens(d, [sub(201, 100, { excluido_em: '2026-11-27 10:00:00' })]);
   assert.equal(d.itens.find(i => i.id === 100)!.n_subitens, 1);
   assert.deepEqual(encaixarItens(dados(), [sub(203, 999)]).sub!.itens.map(s => s.id), [200, 201]);
+});
+
+test('item criado pela tela que a escuta já trouxe não entra duas vezes (cadastro oficial: a Function demora)', () => {
+  // A escuta trouxe o item 102 já vinculado enquanto a criação esperava a Function; depois a criação devolve o mesmo item.
+  const daEscuta = encaixarItens(dados(), [it(102, { vinculo: { cadastro: 'obras', id: 'abc' } })]);
+  const itens = acrescentarItens(daEscuta.itens, [it(102)]);
+  assert.deepEqual(itens.map(i => i.id), [100, 101, 102]);
+  assert.deepEqual(itens[2].vinculo, { cadastro: 'obras', id: 'abc' });
+});
+
+test('item criado antes de a escuta chegar entra no fim, com as atualizações zeradas; a escuta depois só troca', () => {
+  const itens = acrescentarItens(dados().itens, [it(102), it(103)]);
+  assert.deepEqual(itens.map(i => i.id), [100, 101, 102, 103]);
+  assert.equal(itens[2].n_atualizacoes, 0);
+  const d = encaixarItens({ ...dados(), itens }, [it(102, { nome: 'renomeado' })]);
+  assert.deepEqual(d.itens.map(i => i.id), [100, 101, 102, 103]);
+  assert.equal(d.itens[2].nome, 'renomeado');
 });

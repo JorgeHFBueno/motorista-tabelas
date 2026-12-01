@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { atualizar, completo, criar, criarSubitens, duplicarItem, excluir, gravarValor, mudarEstado, observarAutomacoes, observarItens, operarTempoItem, type Row } from '../api.ts';
 import { useAvisoRapido } from '../ui/base.tsx';
 import { posEntre } from '../util.ts';
-import { encaixarItens } from './aoVivo.ts';
+import { acrescentarItens, encaixarItens } from './aoVivo.ts';
 import { colunaDoMenu, type Coluna, type Grupo, type Item, type Sub, type TipoMenu, type Visao } from './tipos.ts';
 import type { OpTempo } from './tempo.ts';
 import { colunaSoNoTipo, tiposDoSub, type TiposSub } from './tiposSubitem.ts';
@@ -71,6 +71,9 @@ export function useQuadro(quadroId: number) {
     try {
       return await p;
     } catch (e) { avisar(`Não foi possível salvar: ${(e as Error).message}`); recarregar(); } finally { emVoo.current--; }
+  };
+  const criarNaTela = async (corpo: Record<string, unknown>) => {
+    try { return (await criar('itens', corpo)) as Item; } catch (e) { avisar(`Não foi possível salvar: ${(e as Error).message}`); return undefined; }
   };
   const tirarItens = (ids: number[]) => mudar(d => comItens(d, l => l.filter(i => !ids.includes(i.id) && !ids.includes(i.item_pai_id ?? -1))));
 
@@ -245,18 +248,21 @@ export function useQuadro(quadroId: number) {
     },
 
     // ---------------- itens e subitens
+    // Num quadro oficial, a criação espera a Function do cadastro, e o ao vivo mostra o item antes (acrescentarItens não
+    // o repete). A recusa do cadastro (ex.: já existe obra com esse nome; o item fica no quadro sem vínculo) aparece no
+    // aviso, em vez de sumir; aí volta undefined.
     criarItem: async (grupoId: number, nome: string, noTopo = false, valores: Record<string, unknown> = {}) => {
       const doGrupo = (dados?.itens ?? []).filter(i => i.grupo_id === grupoId && !i.item_pai_id).sort(porPosicao);
       const posicao = noTopo ? posEntre(null, doGrupo[0]?.posicao) : posEntre(doGrupo.at(-1)?.posicao, null);
-      const it = (await criar('itens', { quadro_id: quadroId, grupo_id: grupoId, nome, posicao, valores })) as Item;
-      mudar(d => ({ ...d, itens: [...d.itens, { ...it, n_atualizacoes: 0 }] }));
+      const it = await criarNaTela({ quadro_id: quadroId, grupo_id: grupoId, nome, posicao, valores });
+      if (it) mudar(d => ({ ...d, itens: acrescentarItens(d.itens, [it]) }));
       return it;
     },
     criarSubitem: async (paiId: number, nome: string) => {
       const s = await garantirSub();
       // Sem "posicao": o servidor coloca no fim dos subitens do mesmo pai.
-      const it = (await criar('itens', { quadro_id: s.quadro_id, grupo_id: s.grupo_id, item_pai_id: paiId, nome })) as Item;
-      mudar(d => (d.sub ? { ...d, sub: { ...d.sub, itens: [...d.sub.itens, { ...it, n_atualizacoes: 0 }] } } : d));
+      const it = await criarNaTela({ quadro_id: s.quadro_id, grupo_id: s.grupo_id, item_pai_id: paiId, nome });
+      if (it) mudar(d => (d.sub ? { ...d, sub: { ...d.sub, itens: acrescentarItens(d.sub.itens, [it]) } } : d));
       return it;
     },
     renomearItem: (id: number, nome: string) => {
@@ -309,11 +315,10 @@ export function useQuadro(quadroId: number) {
     },
     duplicarItens: async (ids: number[]) => {
       const novos = (await Promise.all(ids.map(id => duplicarItem(id)))) as Item[];
-      const marcar = (l: Item[]) => l.map(n => ({ ...n, n_atualizacoes: 0 }));
       mudar(d => ({
         ...d,
-        itens: [...d.itens, ...marcar(novos.filter(n => !n.item_pai_id))],
-        sub: d.sub && { ...d.sub, itens: [...d.sub.itens, ...marcar(novos.filter(n => n.item_pai_id))] },
+        itens: acrescentarItens(d.itens, novos.filter(n => !n.item_pai_id)),
+        sub: d.sub && { ...d.sub, itens: acrescentarItens(d.sub.itens, novos.filter(n => n.item_pai_id)) },
       }));
     },
     moverItens: async (ids: number[], grupoId: number) => {

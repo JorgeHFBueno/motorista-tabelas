@@ -178,7 +178,7 @@ export default function QuadroPage() {
   const novoItem = async () => {
     const g = grupos[0] ?? (await q.criarGrupo('Grupo 1'));
     const it = await q.criarItem(g.id, `Novo ${nomeItem.toLowerCase()}`, true);
-    abrirItem(it.id);
+    if (it) abrirItem(it.id);
   };
 
   const colaboradores = pessoasDoQuadro(quadro, nav.usuarios);
