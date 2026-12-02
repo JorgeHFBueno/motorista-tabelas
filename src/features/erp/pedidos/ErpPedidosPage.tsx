@@ -8,6 +8,7 @@ import '../erpElevor.css';
 import { Linha, Opcoes } from '../estoques/campos';
 import { data, moeda } from '../estoques/estoquesExemplo';
 import { expedicoesDoPedido } from './expedicoesDados';
+import { opsDoPedido } from '../producao/producaoExemplo';
 import {
   AVISO_PEDIDOS, CENTROS_PEDIDO, EMPRESAS_PEDIDO, FILTRO_PEDIDOS, filtrarPedidos, GRUPOS_PEDIDO, NATUREZAS_PEDIDO, obraDoPedido, pessoaDoPedido,
   STATUS_PEDIDO, statusPedido, TRANSPORTADORES, UFS_CLIENTES, valorPedido, VENDEDORES, type FiltroPedidos,
@@ -158,7 +159,7 @@ export default function ErpPedidosPage() {
                 <td>{statusPedido(p.status)?.descricao ?? ''}</td>
                 <td>{p.situacao === 'cancelado' ? <span className="selo-situacao cancelado">Cancelado</span> : <span className="selo-situacao">Normal</span>}</td>
                 <td>{obraDoPedido(p)?.nome ?? ''}</td>
-                <td className="num" />
+                <td className="num">{opsDoPedido(p.numero).filter((o) => o.situacao === 'normal').length || ''}</td>
                 <td>{expedicoesDoPedido(p.numero).map((x) => x.numero).join(', ')}</td>
                 <td className="num">{moeda(valorPedido(p))}</td>
               </tr>

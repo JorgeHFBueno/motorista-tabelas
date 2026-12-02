@@ -37,8 +37,6 @@ import TuneOutlined from '@mui/icons-material/TuneOutlined';
 export type ItemMenuErp = { rotulo: string; para?: string; icone?: SvgIconComponent; filhos?: ItemMenuErp[] };
 export type ModuloErp = { rotulo: string; icone: SvgIconComponent; filhos: ItemMenuErp[] };
 
-const em = (...rotulos: string[]): ItemMenuErp[] => rotulos.map((rotulo) => ({ rotulo }));
-
 export const MENU_ERP: ModuloErp[] = [
   {
     rotulo: 'Cadastros', icone: BadgeOutlined, filhos: [
@@ -158,8 +156,15 @@ export const MENU_ERP: ModuloErp[] = [
   },
   {
     rotulo: 'Produção', icone: FactoryOutlined, filhos: [
-      { rotulo: 'Produção (MRP)', icone: FactoryOutlined, filhos: em('Lançamento de Produção', 'Consulta de Produções', 'Painel de Produções',
-        'Relatório de Produções', 'Relatório de Produtos/Componentes', 'Configurador de Status', 'Consumo Previsto × Real') },
+      { rotulo: 'Produção (MRP)', icone: FactoryOutlined, filhos: [
+        { rotulo: 'Lançamento de Produção', para: '/erp/producoes/novo' },
+        { rotulo: 'Consulta de Produções', para: '/erp/producoes' },
+        { rotulo: 'Painel de Produções', para: '/erp/producoes/painel' },
+        { rotulo: 'Relatório de Produções', para: '/erp/producao/relatorios/producoes' },
+        { rotulo: 'Relatório de Produtos/Componentes', para: '/erp/producao/relatorios/produtos-componentes' },
+        { rotulo: 'Configurador de Status', para: '/erp/cad/status-producao' },
+        { rotulo: 'Consumo Previsto × Real', para: '/erp/producao/relatorios/consumo-previsto-real' },
+      ] },
     ],
   },
   {

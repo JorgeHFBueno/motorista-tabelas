@@ -9,13 +9,14 @@ import {
 } from './pedidosExemplo';
 import { naturezaExemplo } from '../notas/notasExemplo';
 import { emCarga, EXPEDICOES_EXEMPLO } from './expedicoesDados';
+import { opsDoPedido } from '../producao/producaoExemplo';
 import { AVISO_EXPEDICOES, totaisDaExpedicao } from './expedicoesExemplo';
 import { AVISO_NOTAS_SAIDA, linkNota as linkNotaRel, relacaoCanhotos, TITULOS_DOS_PEDIDOS, TODAS_NOTAS } from '../notas/notasSaidaExemplo';
 
 // Relatórios de Pedidos do ERP (2026-12-02): as definições do ERP do Samuel (server/src/erp/relatorios/comercial.ts: pedidos, a
 // RL_Pedidos do Elevor, e carteira_entregar, só do ERP) com os mesmos filtros e colunas, na tela de relatório do ERP
 // (ErpRelatorioEstoquePage.tsx, em /erp/comercial/relatorios/:relatorio). A conta, que lá é SQL, aqui roda sobre os pedidos de
-// exemplo (pedidosExemplo.ts). Filtro sem dado na demonstração (títulos, rotas, OP, tabela de comissões) aparece desligado, e o
+// exemplo (pedidosExemplo.ts). Filtro sem dado na demonstração (títulos, rotas, tabela de comissões) aparece desligado, e o
 // período "Vencimento" (pelos títulos do pedido) e os quadros de resumo ficam de fora até existirem.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
@@ -83,6 +84,7 @@ export function relatorioPedidos(f: Valores): LinhaRel[] {
           valor_saldo: componentes ? null : r2((i.quantidade - i.entregue) * (i.quantidade ? total! / i.quantidade : 0)), item: i.item,
           numero_origem: p.numeroOrigem, total_pedido: f.mostrar_total === 'true' ? r2(valorPedido(p) - (f.sem_frete === 'true' ? p.frete : 0)) : null,
           obs: f.mostrar_obs === 'true' ? p.observacoes : null, notas: f.mostrar_notas === 'true' ? p.notas.join(', ') : null,
+          producao: f.mostrar_producao === 'true' ? opsDoPedido(p.numero, i.item).map((o) => o.numero).join(', ') : null,
         });
       }
     }
@@ -146,7 +148,7 @@ const RELATORIO_PEDIDOS: RelatorioDef = {
     { nome: 'mostrar_comissoes', rotulo: 'Mostrar Tabela Comissões', tipo: 'caixa', mais: true, desabilitado: true,
       ajuda: 'O ERP não tem tabela de comissões por produto/faixa (só o percentual do vendedor, usado no Relatório de Comissões); esta caixa não muda o relatório.' },
     { nome: 'mostrar_vencimento', rotulo: 'Mostrar Vencimento', tipo: 'caixa', mais: true, desabilitado: true, ajuda: SEM_TITULOS },
-    { nome: 'mostrar_producao', rotulo: 'Mostrar Produção', tipo: 'caixa', mais: true, desabilitado: true, ajuda: 'A Produção (MRP) ainda não está na demonstração.' },
+    { nome: 'mostrar_producao', rotulo: 'Mostrar Produção', tipo: 'caixa', mais: true },
     { nome: 'agrupar_vendedor', rotulo: 'Agrupar por Vendedor', tipo: 'caixa', mais: true },
     { nome: 'sem_frete', rotulo: 'Desconsiderar valor do Frete', tipo: 'caixa', mais: true },
     // do ERP (o Elevor não tem): obra do pedido e situação da entrega
@@ -171,6 +173,7 @@ const RELATORIO_PEDIDOS: RelatorioDef = {
     { nome: 'valor_saldo', rotulo: 'Total a entregar', tipo: 'moeda', total: true },
     { nome: 'total_pedido', rotulo: 'Total Pedido', tipo: 'moeda', soSe: mostra('mostrar_total') },
     { nome: 'notas', rotulo: 'Notas', soSe: mostra('mostrar_notas') },
+    { nome: 'producao', rotulo: 'Produção', soSe: mostra('mostrar_producao') },
     { nome: 'obs', rotulo: 'OBS', soSe: mostra('mostrar_obs') },
   ],
   gerar: relatorioPedidos,

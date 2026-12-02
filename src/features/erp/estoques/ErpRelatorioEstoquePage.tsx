@@ -12,11 +12,12 @@ import { Linha } from './campos';
 import { AVISO_ESTOQUES, data, largura, moeda, num } from './estoquesExemplo';
 import { relatorioFinanceiro } from '../financeiro/relatoriosFinanceiro';
 import { relatorioComercial } from '../pedidos/relatoriosComercial';
+import { relatorioProducao } from '../producao/relatoriosProducao';
 import { opcoesDoFiltro, padraoDoFiltro, relatorioEstoque, type ColunaRel, type FiltroRel, type LinhaRel, type RelatorioDef, type Valores } from './relatoriosEstoque';
 
 // /erp/estoques/relatorios/:relatorio: os relatórios de Estoques (Relação de Acertos, Posição de Estoque, Giro, Produtos sem
 // Giro, Curva ABC e Relação de Notas) e, em /erp/financeiro/relatorios/:relatorio (2026-11-27), os de Contas a Pagar/Receber
-// (relatoriosFinanceiro.ts) e, em /erp/comercial/relatorios/:relatorio (2026-12-02), os de Pedidos, o de Expedições e a Relação de Canhotos (relatoriosComercial.ts) na tela de relatório do ERP do Samuel (web/src/erp/relatorios/Relatorio.tsx): filtros na disposição do
+// (relatoriosFinanceiro.ts) e, em /erp/comercial/relatorios/:relatorio (2026-12-02), os de Pedidos, o de Expedições e a Relação de Canhotos (relatoriosComercial.ts) e, em /erp/producao/relatorios/:relatorio, os da Produção (relatoriosProducao.ts) na tela de relatório do ERP do Samuel (web/src/erp/relatorios/Relatorio.tsx): filtros na disposição do
 // Elevor, "Mais Opções" com os escondidos, "Gerar" com a setinha para Exportar CSV e Imprimir, e a grade com subtotal por
 // quebra e o total. Demonstração: a conta roda sobre os dados de exemplo (relatoriosEstoque.ts).
 
@@ -186,10 +187,11 @@ function Relatorio({ def }: { def: RelatorioDef }) {
   );
 }
 
-export default function ErpRelatorioEstoquePage({ modulo = 'estoques' }: { modulo?: 'estoques' | 'financeiro' | 'comercial' }) {
+export default function ErpRelatorioEstoquePage({ modulo = 'estoques' }: { modulo?: 'estoques' | 'financeiro' | 'comercial' | 'producao' }) {
   const { relatorio } = useParams();
   const navigate = useNavigate();
-  const def = modulo === 'financeiro' ? relatorioFinanceiro(relatorio) : modulo === 'comercial' ? relatorioComercial(relatorio) : relatorioEstoque(relatorio);
+  const def = modulo === 'financeiro' ? relatorioFinanceiro(relatorio) : modulo === 'comercial' ? relatorioComercial(relatorio)
+    : modulo === 'producao' ? relatorioProducao(relatorio) : relatorioEstoque(relatorio);
   if (!def) {
     return (
       <div className="erp-elevor">
@@ -199,6 +201,8 @@ export default function ErpRelatorioEstoquePage({ modulo = 'estoques' }: { modul
             ? <button className="btn" type="button" onClick={() => navigate('/erp/titulos')}>Consulta Títulos</button>
             : modulo === 'comercial'
             ? <button className="btn" type="button" onClick={() => navigate('/erp/pedidos')}>Consulta de Pedidos</button>
+            : modulo === 'producao'
+            ? <button className="btn" type="button" onClick={() => navigate('/erp/producoes')}>Consulta de Produções</button>
             : <button className="btn" type="button" onClick={() => navigate('/erp/estoques')}>Conferência de Estoques</button>}
         </div>
       </div>

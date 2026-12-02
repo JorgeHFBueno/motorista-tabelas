@@ -714,6 +714,27 @@
 .erp-elevor .grafico-dica { position: absolute; top: 4px; transform: translateX(-50%); background: var(--secundario); border: 1px solid var(--campo-borda); border-radius: 4px;
   padding: 6px 10px; pointer-events: none; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--texto-forte); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
 .erp-elevor .grafico-dica i { margin-left: 0; }
+/* Produção (2026-12-02): Lançamento de Produção e Consulta de Produções, medidas do ERP do Samuel. */
+.erp-elevor .op-cabeca { display: grid; grid-template-columns: 110px minmax(0, 300px) 120px minmax(0, 269px) 110px minmax(0, 269px); gap: 12px; align-items: center; margin: 8px 0 18px; }
+.erp-elevor .op-cabeca .form-rotulo { font-weight: 400; text-align: left; }
+.erp-elevor .op-cabeca .campo:not(.mini):not(.curto) { width: 100%; }
+.erp-elevor .op-cabeca .campo.status-grande { height: 35px; font-size: 18px; }
+.erp-elevor .op-numero { display: flex; align-items: center; height: 35px; padding: 0 12px; border: 1px solid var(--campo-borda); border-radius: 4px; font-size: 18px; color: var(--texto-forte); }
+.erp-elevor .op-status { display: flex; gap: 6px; align-items: center; }
+.erp-elevor .op-cliente { grid-column: 2 / span 3; display: flex; gap: 6px; align-items: center; }
+.erp-elevor .op-pedidos { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.erp-elevor .op-pedidos .icone-apagado { opacity: 0.45; }
+.erp-elevor .op-produto .entrada-produto { flex: 1; }
+.erp-elevor .op-un { display: inline-block; min-width: 30px; line-height: 34px; }
+.erp-elevor .op-custo { margin: 8px 0 14px; }
+.erp-elevor .op-custo .form-rotulo { font-weight: 400; margin-right: 8px; }
+.erp-elevor .op-observacao { max-width: 650px; margin-top: 14px; }
+.erp-elevor .op-observacao .campo.area { height: auto; padding: 8px 12px; resize: vertical; }
+.erp-elevor .ficha-elevor.consulta-producoes { max-width: 760px; margin: 8px auto 14px; }
+@media (max-width: 900px) {
+  .erp-elevor .op-cabeca { grid-template-columns: 110px minmax(0, 1fr); }
+  .erp-elevor .op-cliente { grid-column: 2; }
+}
 /* As linhas duplas da parte de baixo têm as larguras do Elevor a 1600px; em tela menor, quebram em vez de passar da página. */
 @media (max-width: 1399px) {
   .erp-elevor .pedido-baixo .pb-linha.pb-dupla, .erp-elevor .pedido-baixo .pb-frete .pb-linha.pb-dupla { display: flex; flex-wrap: wrap; align-items: center; }

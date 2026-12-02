@@ -9,7 +9,7 @@ import { EMPRESAS_GERENCIAL, painelGerencial } from './gerencialExemplo';
 // /erp/painel: Painel Gerencial, como o do ERP do Samuel (web/src/erp/PainelGerencial.tsx e server/src/erp/rotas_painel.ts), que junta os
 // GR_Financeiro, GR_Vendas e GR_Estoques do Elevor: os números do dia por área (Financeiro com o saldo nos bancos, vencidos, próximos 7
 // dias, resultado do mês, extrato a conciliar e o gráfico recebido × pago dos últimos 6 meses; Operação com carteira, pedidos, expedições
-// e estoque), cada um levando à tela que o detalha. Demonstração: a conta roda sobre os dados de exemplo (gerencialExemplo.ts).
+// OPs e estoque), cada um levando à tela que o detalha. Demonstração: a conta roda sobre os dados de exemplo (gerencialExemplo.ts).
 // Cores do gráfico validadas para o fundo claro e o escuro (azul e laranja, --serie-1 e --serie-2), com legenda e a tabela com os mesmos
 // números. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
@@ -119,6 +119,7 @@ export default function ErpPainelGerencialPage() {
   const f = d.financeiro;
   const c = d.comercial;
   const e = d.estoque;
+  const p = d.producao;
   return (
     <div className="erp-elevor painel">
       <div className="erp-aviso">Demonstração: os números saem dos títulos, do banco, dos pedidos e do estoque de exemplo. Os dados reais virão do Elevor.</div>
@@ -150,10 +151,11 @@ export default function ErpPainelGerencialPage() {
           <Indicador rotulo="Carteira a entregar" valor={reais(c.carteira)} cheio={moeda(c.carteira)} sub={`${c.pedidosAbertos} pedido(s) em aberto`} para="/erp/comercial/relatorios/carteira-entregar" />
           <Indicador rotulo="Pedidos no mês" valor={String(c.pedidosMes)} para="/erp/pedidos" />
           <Indicador rotulo="Expedições abertas" valor={String(c.expedicoesAbertas)} para="/erp/expedicoes" />
+          <Indicador rotulo="OPs em aberto" valor={String(p.abertas)} sub={`${p.finalizadasMes} finalizada(s) no mês`} para="/erp/producoes/painel" />
+          <Indicador rotulo="OPs atrasadas" valor={String(p.atrasadas)} alerta={p.atrasadas > 0} sub="previsão vencida" para="/erp/producao/relatorios/producoes" />
           <Indicador rotulo="Valor do estoque próprio" valor={reais(e.valor)} cheio={moeda(e.valor)} para="/erp/estoques/relatorios/posicao" />
           <Indicador rotulo="Produtos com saldo negativo" valor={String(e.negativos)} alerta={e.negativos > 0} para="/erp/estoques" />
         </div>
-        <p className="muted small">OPs em aberto e atrasadas entram aqui quando a Produção (MRP) chegar à demonstração.</p>
       </section>
     </div>
   );

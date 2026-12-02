@@ -8,6 +8,7 @@ import { rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO } from '../financeiro/tipo
 import { NATUREZAS } from '../notas/notasExemplo';
 import { PESSOAS_EXEMPLO, UFS } from '../pessoas/pessoasExemplo';
 import { MARCAS_STATUS, STATUS_PEDIDO } from '../pedidos/pedidosExemplo';
+import { STATUS_PRODUCAO } from '../producao/producaoExemplo';
 import type { DefCadastro, Registro, Valores } from './cadastroSimples';
 
 // As definições dos cadastros simples do ERP em demonstração (2026-11-30), copiadas dos cadastros do ERP do Samuel (server/src/erp/
@@ -334,5 +335,23 @@ const statusPedido: DefCadastro = {
   tamanhos: { Descrição: 60, Texto: 1000, 'Mensagem Pedidos': 2000, 'Comando SQL do Status Anterior': 4000, 'Comando SQL do Status Posterior': 4000 },
 };
 
-export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco];
+// ---------------- Configurador de Status de Produção (2026-12-02) ----------------
+// O status_producao do ERP do Samuel (cadastros/comercial.ts; CD_ProducoesStatus do Elevor): só Novo na consulta, sem pesquisa nem situação;
+// a OP nova começa no primeiro status (pela sequência) que não finaliza nem atualiza estoque.
+const statusProducaoDef: DefCadastro = {
+  id: 'status-producao', titulo: 'Configurador de Status', tituloFicha: 'Configurador de Status', singular: 'status', elevor: 'CD_ProducoesStatus',
+  aviso: AVISO('os status são os das ordens de produção de exemplo'),
+  ajuda: 'Ao entrar num status que "atualiza estoque", a OP dá saída nos componentes e entrada no produto (uma vez só); ao sair dele, estorna.',
+  pesquisa: null, colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }],
+  campos: [t('Descrição', 'cheio'), t('Sequência', 'curto', { tipo: 'numero' }), cx('Atualiza estoque'), cx('Finaliza a OP'), cx('Listar no Painel de Produções'), ATIVO],
+  novo: { Ativo: 'Sim' },
+  registros: STATUS_PRODUCAO.map((s) => reg(s.id, {
+    Descrição: s.descricao, Sequência: String(s.sequencia), 'Atualiza estoque': s.atualizaEstoque ? 'Sim' : '', 'Finaliza a OP': s.finalizado ? 'Sim' : '',
+    'Listar no Painel de Produções': s.painel ? 'Sim' : '', Ativo: s.ativo ? 'Sim' : '',
+  })),
+  ordem: (a, b) => Number(a.valores.Sequência || 999) - Number(b.valores.Sequência || 999) || porTexto('Descrição')(a, b),
+  obrigatorios: ['Descrição'], tamanhos: { Descrição: 60 }, faixas: { Sequência: [0, 999] },
+};
+
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef];
 export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;

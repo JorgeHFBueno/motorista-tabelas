@@ -7,6 +7,7 @@ import { EMPRESAS, SALDOS } from '../estoques/estoquesExemplo';
 import type { LinhaRel, Valores } from '../estoques/relatoriosEstoque';
 import { EXPEDICOES_EXEMPLO } from '../pedidos/expedicoesDados';
 import { PEDIDOS_EXEMPLO } from '../pedidos/pedidosExemplo';
+import { aberta, OPS_EXEMPLO } from '../producao/producaoExemplo';
 
 // Gerencial do ERP em demonstração (2026-12-02): Painel Gerencial, DRE Financeiro e Análise de Despesas e Receitas, como o ERP do Samuel
 // (web/src/erp/PainelGerencial.tsx com server/src/erp/rotas_painel.ts, e o dre e o analise_despesas_receitas de relatorios/financeiro.ts).
@@ -190,6 +191,11 @@ export function painelGerencial(empresa: string, dia: string) {
         .reduce((s, i) => s + ((i.quantidade - i.entregue) * (i.quantidade * i.valorUnitario - i.desconto)) / i.quantidade, 0)),
       expedicoesAbertas: EXPEDICOES_EXEMPLO.filter((x) => x.status === 'aberta' && daEmpresa(x.empresa)).length,
       pedidosMes: vendas.filter((p) => mesDe(p.data) === mesAtual).length,
+    },
+    producao: {
+      abertas: OPS_EXEMPLO.filter((o) => aberta(o) && daEmpresa(o.empresa)).length,
+      atrasadas: OPS_EXEMPLO.filter((o) => aberta(o) && daEmpresa(o.empresa) && !!o.previsao && o.previsao < dia).length,
+      finalizadasMes: OPS_EXEMPLO.filter((o) => o.situacao === 'normal' && daEmpresa(o.empresa) && !!o.fechamento && mesDe(o.fechamento) === mesAtual).length,
     },
     estoque: {
       valor: r2(saldosProprio.reduce((s, x) => s + Math.max(x.saldo, 0) * (x.custoMedio || 0), 0)),

@@ -47,6 +47,10 @@ import {
 } from '../src/features/erp/pedidos/pedidosExemplo';
 import { carteiraEntregar, relatorioComercial, relatorioComissoes, relatorioExpedicoes, relatorioPedidos } from '../src/features/erp/pedidos/relatoriosComercial';
 import { EXPEDICOES_EXEMPLO } from '../src/features/erp/pedidos/expedicoesDados';
+import {
+  aberta, conferirOp, emProducao, FILTRO_PRODUCOES, filtrarProducoes, OPS_EXEMPLO, painelProducoes, STATUS_INICIAL,
+} from '../src/features/erp/producao/producaoExemplo';
+import { consumoPrevistoReal, produtosComponentes, relatorioProducoes } from '../src/features/erp/producao/relatoriosProducao';
 import { analiseDespesasReceitas, CAIXAS_TIPO, dre, painelGerencial, realizado, rotulosDre } from '../src/features/erp/gerencial/gerencialExemplo';
 import {
   calcularNota, conferirConfirmacao, conferirNota, controleEntregas, FILTRO_ENTREGAS, itensDoPedido, notasEmTransito, NOTAS_SAIDA, notaSaida, proximoNumeroNota,
@@ -576,7 +580,7 @@ test('Fases da Obra: type order, filters and Gravar', () => {
 });
 
 test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
-  assert.equal(CADASTROS_SIMPLES.length, 11);
+  assert.equal(CADASTROS_SIMPLES.length, 12);
   for (const def of CADASTROS_SIMPLES) {
     const rotulos = camposDe(def).map((c) => c.rotulo);
     assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);
@@ -872,4 +876,52 @@ test('Painel Gerencial: bank balance, overdue, next 7 days, the last 6 months an
   const artebase = painelGerencial('2', '2026-12-02');
   assert.equal(artebase.comercial.pedidosAbertos, 0);
   assert.ok(artebase.financeiro.saldoBancos < p.financeiro.saldoBancos);
+});
+
+test('Produção: open OPs add up to each part\'s "Em Produção"; finished OPs cover what the orders delivered; components follow the formula', () => {
+  for (const p of PRODUTOS_PEDIDOS.filter((x) => x.emProducao !== undefined)) assert.equal(emProducao(p.codigo), p.emProducao, p.descricao);
+  for (const ped of PEDIDOS_EXEMPLO.filter((x) => x.tipo === 'V' && x.situacao === 'normal')) {
+    for (const i of ped.itens) {
+      const concluido = OPS_EXEMPLO.filter((o) => o.situacao === 'normal' && !aberta(o)).flatMap((o) => o.pedidos)
+        .filter((x) => x.pedido === ped.numero && x.item === i.item).reduce((s, x) => s + x.quantidade, 0);
+      assert.ok(concluido + 1e-9 >= i.entregue, `${ped.numero}/${i.item}: delivered ${i.entregue} but produced ${concluido}`);
+    }
+  }
+  const op515 = OPS_EXEMPLO.find((o) => o.numero === 515)!;
+  assert.deepEqual(op515.componentes.map((c) => [c.produto, c.previsto]), [[1001, 2280], [1002, 2.7], [1003, 3.9], [1010, 360]]);
+  assert.ok(OPS_EXEMPLO.filter((o) => o.estoqueAtualizado).every((o) => o.fechamento));
+  assert.equal(STATUS_INICIAL.descricao, 'Programada');
+});
+
+test('Consulta and Painel de Produções; Gravar checks like the ERP', () => {
+  assert.deepEqual(filtrarProducoes(FILTRO_PRODUCOES).map((o) => o.numero), [519, 518, 516, 515, 513, 512, 511, 510, 502, 501]);
+  assert.deepEqual(filtrarProducoes({ ...FILTRO_PRODUCOES, situacao: 'cancelada' }).map((o) => o.numero), [514]);
+  assert.deepEqual(filtrarProducoes({ ...FILTRO_PRODUCOES, pedido: '1215', status: '3' }).map((o) => o.numero), [513, 512, 511, 510]);
+  assert.deepEqual(filtrarProducoes({ ...FILTRO_PRODUCOES, periodo: 'previsao', de: '2026-12-01', ate: '2026-12-31' }).map((o) => o.numero), [518, 516, 515]);
+  const painel = painelProducoes('', '2026-12-02');
+  assert.deepEqual(painel.colunas.map((c) => [c.status.descricao, c.ops, c.quantidade]), [['Programada', 2, 6], ['Em Produção', 2, 12]]);
+  assert.equal(painel.cartoes.find((c) => c.op.numero === 519)!.cliente, '');
+  const ok = { empresa: '1', produto: '2001', quantidade: '2', componentes: [{ quantidade: '760' }], gradeVelha: false };
+  assert.equal(conferirOp(ok), '');
+  assert.equal(conferirOp({ ...ok, produto: '' }), 'Escolha o produto a produzir.');
+  assert.equal(conferirOp({ ...ok, quantidade: '' }), 'Preencha Quantidade.');
+  assert.equal(conferirOp({ ...ok, componentes: [{ quantidade: '-1' }] }), 'Componente 1: quantidade: no mínimo 0.');
+  assert.ok(conferirOp({ ...ok, gradeVelha: true }).startsWith('Produto, formulação'));
+  const gerencial = painelGerencial('', '2026-12-02');
+  assert.deepEqual([gerencial.producao.abertas, gerencial.producao.atrasadas, gerencial.producao.finalizadasMes], [4, 1, 0]);
+});
+
+test('Relatórios da Produção: OPs by period, synthetic and component summary; formula costs; consumption previsto × real', () => {
+  const nov = relatorioProducoes({ de: '2026-11-01', ate: '2026-11-30', periodo: 'fechamento', situacao: 'normal', analise: 'analitica' });
+  assert.deepEqual(nov.map((l) => l.numero), [510, 511, 512, 513]);
+  const sint = relatorioProducoes({ situacao: 'normal', analise: 'sintetica', periodo: 'abertura' });
+  assert.equal(sint.reduce((s, l) => s + Number(l.ops), 0), 10);
+  const resumo = relatorioProducoes({ situacao: 'normal', resumo_componentes: 'true', periodo: 'abertura' });
+  assert.ok(resumo.some((l) => String(l.produto).startsWith('1012')));
+  const pc = produtosComponentes({ empresa: '1', tipo_custo: 'atual', produto: '2001' });
+  assert.deepEqual(pc.map((l) => [l.componente, l.custo]), [['1001 - CIMENTO CP V ARI', 323], ['1002 - AREIA MÉDIA LAVADA', 54], ['1003 - BRITA 1', 91], ['1010 - AÇO CA-50 10MM', 474]]);
+  const consumo = consumoPrevistoReal({ de: '2026-09-01', ate: '2026-11-30' });
+  const cimento = consumo.find((l) => String(l.componente).startsWith('1001'))!;
+  assert.ok(Number(cimento.real) > Number(cimento.previsto));
+  assert.equal(consumoPrevistoReal({ de: '2026-12-01', ate: '2026-12-31' }).length, 0);
 });

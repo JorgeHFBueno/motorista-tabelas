@@ -11,6 +11,7 @@ import { data, hoje, moeda, num, produtoExemplo } from '../estoques/estoquesExem
 import { CONTAS_BANCARIAS_EXEMPLO } from '../financeiro/contasBancariasExemplo';
 import { FASES_EXEMPLO } from '../obras/obrasExemplo';
 import { expedicoesDoPedido } from './expedicoesDados';
+import { opsDoPedido, statusProducao } from '../producao/producaoExemplo';
 import { UFS } from '../pessoas/pessoasExemplo';
 import {
   AVISO_PEDIDOS, CENTROS_PEDIDO, CLIENTES_PEDIDO, conferirPedido, EMPRESAS_PEDIDO, FORMAS_PAGAMENTO, FORNECEDORES_PEDIDO, lerValor, MODALIDADES_FRETE,
@@ -139,18 +140,32 @@ function Ficha({ pedido: p, copiaDe }: { pedido: PedidoExemplo | null; copiaDe: 
   };
   const excluir = () => {
     if (!p || !window.confirm(`Excluir o pedido ${p.numero}? Isso não pode ser desfeito.`)) return;
-    if (p.itens.some((i) => i.entregue > 0)) { setAviso(''); setErro('O pedido tem OP, expedição ou entrega: não dá para excluir. Cancele em vez de excluir.'); return; }
+    if (p.itens.some((i) => i.entregue > 0) || opsDoPedido(p.numero).some((o) => o.situacao === 'normal')) {
+      setAviso(''); setErro('O pedido tem OP, expedição ou entrega: não dá para excluir. Cancele em vez de excluir.'); return;
+    }
     avisar('Demonstração: nada foi excluído.');
   };
-  const cancelar = () => { const motivo = window.prompt('Motivo do cancelamento:'); if (motivo?.trim()) avisar(`Demonstração: nada foi cancelado. Motivo informado: ${motivo.trim()}.`); };
+  const cancelar = () => {
+    const motivo = window.prompt('Motivo do cancelamento:');
+    if (!motivo?.trim()) return;
+    const abertas = p ? opsDoPedido(p.numero).filter((o) => o.situacao === 'normal' && !statusProducao(o.status)?.finalizado).length : 0;
+    if (abertas) { setAviso(''); setErro(`O pedido tem ${abertas} OP(s) em aberto. Cancele as OPs antes.`); return; }
+    avisar(`Demonstração: nada foi cancelado. Motivo informado: ${motivo.trim()}.`);
+  };
+  // Quanto do item ainda não tem OP (as OPs não canceladas que atendem o item).
+  const semOpDe = (i: ItemForm) => (p && i.item ? n(i.quantidade) - opsDoPedido(p.numero, i.item).filter((o) => o.situacao === 'normal')
+    .flatMap((o) => o.pedidos).filter((x) => x.pedido === p.numero && x.item === i.item).reduce((s, x) => s + x.quantidade, 0) : 0);
   const gerarOps = () => {
-    const semOp = itens.filter((i) => i.item);
+    const semOp = itens.filter((i) => i.item && semOpDe(i) > 0);
     const escolhidos = window.prompt(`Gerar OP para quais itens? (números separados por vírgula)\nItens sem OP: ${semOp.map((i) => i.item).join(', ') || 'nenhum'}`,
       semOp.map((i) => i.item).join(', '));
     if (!escolhidos) return;
     const nums = escolhidos.split(/[,; ]+/).map(Number).filter(Boolean);
-    if (!itens.some((i) => i.item && nums.includes(i.item))) { setAviso(''); setErro('Nenhum item escolhido.'); return; }
-    avisar('Demonstração: nenhuma OP foi gerada. A Produção (MRP) ainda não está na demonstração.');
+    const escolhidosItens = itens.filter((i) => i.item && nums.includes(i.item));
+    if (!escolhidosItens.length) { setAviso(''); setErro('Nenhum item escolhido.'); return; }
+    const cheio = escolhidosItens.find((i) => semOpDe(i) <= 0);
+    if (cheio) { setAviso(''); setErro(`Item ${cheio.item}: já tem OP para toda a quantidade.`); return; }
+    avisar(`Demonstração: nenhuma OP foi gerada. No ERP, sairia uma OP por item: ${escolhidosItens.map((i) => `item ${i.item} (${num(semOpDe(i))})`).join(', ')}.`);
   };
   const fasesDoTipo = (tipo: string) => FASES_EXEMPLO.filter((f) => f.tipo === tipo && f.ativo);
   const bancos = CONTAS_BANCARIAS_EXEMPLO.filter((b) => !cab.empresa || !b.empresa || String(b.empresa) === cab.empresa);
@@ -294,7 +309,7 @@ function Ficha({ pedido: p, copiaDe }: { pedido: PedidoExemplo | null; copiaDe: 
                   <td className="num">{ro ? moeda(n(i.desconto)) : <input className="campo mini num" aria-label={`Item ${i.item ?? ''} desconto`} value={i.desconto} onChange={(e) => mudarItem(i.chave, { desconto: e.target.value })} />}</td>
                   <td className="num">{moeda(totalDe(i))}</td>
                   <td>{ro ? data(i.dataEntrega) : <input type="date" className="campo" aria-label={`Item ${i.item ?? ''} data de entrega`} value={i.dataEntrega} onChange={(e) => mudarItem(i.chave, { dataEntrega: e.target.value })} />}</td>
-                  <td />
+                  <td>{p && i.item ? opsDoPedido(p.numero, i.item).filter((o) => o.situacao === 'normal').map((o) => o.numero).join(', ') : ''}</td>
                   {!ro && (
                     <td>
                       <button type="button" className="btn btn-icone" title="Tirar do pedido" aria-label="Tirar do pedido" disabled={i.entregue > 0}
@@ -533,7 +548,20 @@ function Ficha({ pedido: p, copiaDe }: { pedido: PedidoExemplo | null; copiaDe: 
       {p && (
         <>
           <div className="secao-titulo">Ordens de produção</div>
-          <p className="muted">Nenhuma OP ligada a este pedido. A Produção (MRP) ainda não está na demonstração.</p>
+          {opsDoPedido(p.numero).length === 0 ? <p className="muted">Nenhuma OP ligada a este pedido.</p> : (
+            <table className="grade compacta">
+              <thead><tr><th className="num">Número</th><th>Abertura</th><th>Fechamento</th><th>Produto</th><th className="num">Quantidade</th><th>Status</th></tr></thead>
+              <tbody>
+                {opsDoPedido(p.numero).map((o) => (
+                  <tr key={o.numero}>
+                    <td className="num"><Link className="linha-link" to={`/erp/producoes/${o.numero}`}>{o.numero}</Link></td>
+                    <td>{data(o.abertura)}</td><td>{data(o.fechamento)}</td><td>{produtoExemplo(o.produto)?.descricao}</td><td className="num">{num(o.quantidade)}</td>
+                    <td>{o.situacao === 'cancelada' ? <span className="etiqueta erro">cancelada</span> : statusProducao(o.status)?.descricao}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
           <div className="secao-titulo">Expedições</div>
           {expedicoesDoPedido(p.numero).length === 0 ? <p className="muted">Nenhuma expedição deste pedido.</p> : (
             <table className="grade compacta">
