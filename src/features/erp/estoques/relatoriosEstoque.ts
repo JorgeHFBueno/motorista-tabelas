@@ -31,6 +31,8 @@ export type FiltroRel = {
   radio?: true;
   desabilitado?: true;
   ajuda?: string;
+  /** Título da linha quando ela junta vários filtros (as caixas de Tipo Despesa/Receita): o rótulo do filtro vai antes do controle. */
+  rotuloLinha?: string;
 };
 export type ColunaRel = {
   nome: string;
@@ -52,6 +54,8 @@ export type RelatorioDef = {
   colunas: ColunaRel[];
   /** Coluna que agrupa as linhas, com subtotal (ou a conta que a escolhe pelos filtros). */
   quebra?: string | ((f: Valores) => string | undefined);
+  /** Nomes de coluna que dependem dos filtros (os meses e anos da DRE: jan/26, 2026...), pelo nome da coluna. */
+  rotulos?: (f: Valores) => Record<string, string>;
   gerar: (f: Valores) => LinhaRel[];
 };
 

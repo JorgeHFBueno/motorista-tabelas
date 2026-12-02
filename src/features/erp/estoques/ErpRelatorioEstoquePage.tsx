@@ -57,7 +57,8 @@ function Relatorio({ def }: { def: RelatorioDef }) {
 
   const linhas = useMemo(() => (aplicado ? def.gerar(aplicado) : null), [aplicado, def]);
   const quebra = typeof def.quebra === 'function' ? (aplicado ? def.quebra(aplicado) : undefined) : def.quebra;
-  const colunas = def.colunas.filter((c) => (!c.soSe || (aplicado && c.soSe(aplicado))) && c.nome !== quebra);
+  const nomes = aplicado && def.rotulos ? def.rotulos(aplicado) : {};
+  const colunas = def.colunas.filter((c) => (!c.soSe || (aplicado && c.soSe(aplicado))) && c.nome !== quebra).map((c) => (nomes[c.nome] ? { ...c, rotulo: nomes[c.nome] } : c));
   const grupos = useMemo(() => {
     if (!linhas || !quebra) return null;
     const mapa = new Map<string, LinhaRel[]>();
@@ -113,8 +114,8 @@ function Relatorio({ def }: { def: RelatorioDef }) {
       p = proximo.par;
     }
     return (
-      <Linha key={f.nome} rotulo={f.rotulo ? `${f.rotulo}:` : ''}>
-        {controle(f)}{extras(f)}
+      <Linha key={f.nome} rotulo={f.rotuloLinha ? `${f.rotuloLinha}:` : f.rotulo ? `${f.rotulo}:` : ''}>
+        {f.rotuloLinha && `${f.rotulo} `}{controle(f)}{extras(f)}
         {seguintes.map((par) => <Fragment key={par.nome}> {par.rotulo} {controle(par)}</Fragment>)}
       </Linha>
     );

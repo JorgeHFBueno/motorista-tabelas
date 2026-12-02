@@ -686,6 +686,34 @@
 .erp-elevor .ficha-elevor.entregas-filtros, .erp-elevor .ficha-elevor.transito-filtros { max-width: 900px; margin: 8px auto 14px; }
 .erp-elevor .entregas-filtros .etiqueta { display: inline-flex; align-items: center; gap: 4px; }
 .erp-elevor .entregas-situacao { white-space: nowrap; }
+/* Painel Gerencial (2026-12-02), como o do ERP do Samuel. Séries do gráfico validadas (dataviz) no fundo claro: azul e laranja;
+   o tema escuro (erpEscuro.css) troca pelos passos validados no fundo escuro. Sem roxo. */
+.erp-elevor { --serie-1: #2a78d6; --serie-2: #eb6834; }
+.erp-elevor.painel section { margin-bottom: 26px; }
+.erp-elevor.painel h3 { color: var(--texto-forte); font-weight: 400; font-size: 18px; border-bottom: 1px solid var(--divisoria); padding-bottom: 6px; }
+.erp-elevor .painel-filtro { display: flex; justify-content: flex-end; }
+.erp-elevor .painel-heroi { margin: 8px 0 16px; }
+.erp-elevor .heroi-valor { font-size: 48px; font-weight: 600; color: var(--texto-forte); line-height: 1.1; }
+.erp-elevor .indicadores { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.erp-elevor .indicador-link { color: inherit; text-decoration: none; }
+.erp-elevor .indicador { border: 1px solid var(--grade-linha); border-radius: 6px; padding: 12px 14px; height: 100%; }
+.erp-elevor .indicador-link:hover .indicador { background: var(--grade-hover); }
+.erp-elevor .indicador-rotulo { color: var(--texto-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.erp-elevor .indicador-rotulo svg { width: 16px; height: 16px; }
+.erp-elevor .indicador-valor { font-size: 24px; font-weight: 600; color: var(--texto-forte); margin-top: 4px; }
+.erp-elevor .indicador-sub { color: var(--texto-2); font-size: 12px; margin-top: 2px; }
+.erp-elevor .indicador-alerta .indicador-rotulo svg { color: var(--ledur-destructive); }
+.erp-elevor .painel-grafico { margin-top: 18px; border: 1px solid var(--grade-linha); border-radius: 6px; padding: 12px 14px; }
+.erp-elevor .painel-grafico-cabeca { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.erp-elevor .painel-grafico-cabeca .btn { margin-left: auto; }
+.erp-elevor .legenda, .erp-elevor .grafico-dica div { display: inline-flex; align-items: center; gap: 6px; color: var(--texto-2); font-size: 13px; }
+.erp-elevor .legenda i, .erp-elevor .grafico-dica i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-left: 8px; }
+.erp-elevor .grafico-area { position: relative; margin-top: 8px; }
+.erp-elevor .grafico-area svg { display: block; }
+.erp-elevor .grafico-area .eixo { fill: var(--texto-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.erp-elevor .grafico-dica { position: absolute; top: 4px; transform: translateX(-50%); background: var(--secundario); border: 1px solid var(--campo-borda); border-radius: 4px;
+  padding: 6px 10px; pointer-events: none; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--texto-forte); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+.erp-elevor .grafico-dica i { margin-left: 0; }
 /* As linhas duplas da parte de baixo têm as larguras do Elevor a 1600px; em tela menor, quebram em vez de passar da página. */
 @media (max-width: 1399px) {
   .erp-elevor .pedido-baixo .pb-linha.pb-dupla, .erp-elevor .pedido-baixo .pb-frete .pb-linha.pb-dupla { display: flex; flex-wrap: wrap; align-items: center; }

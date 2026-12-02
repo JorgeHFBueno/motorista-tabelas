@@ -6,6 +6,9 @@
 @media screen {
   /* ---------------- variáveis do erpElevor.css ---------------- */
   [data-tema="dark"] .erp-elevor {
+    /* séries do gráfico do Painel Gerencial, validadas no fundo escuro */
+    --serie-1: #3987e5;
+    --serie-2: #d95926;
     --fundo: #0f151b;
     --divisoria: #2a3642;
     --texto: #e6ecf1;

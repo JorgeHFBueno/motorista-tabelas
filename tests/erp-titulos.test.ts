@@ -47,6 +47,7 @@ import {
 } from '../src/features/erp/pedidos/pedidosExemplo';
 import { carteiraEntregar, relatorioComercial, relatorioComissoes, relatorioExpedicoes, relatorioPedidos } from '../src/features/erp/pedidos/relatoriosComercial';
 import { EXPEDICOES_EXEMPLO } from '../src/features/erp/pedidos/expedicoesDados';
+import { analiseDespesasReceitas, CAIXAS_TIPO, dre, painelGerencial, realizado, rotulosDre } from '../src/features/erp/gerencial/gerencialExemplo';
 import {
   calcularNota, conferirConfirmacao, conferirNota, controleEntregas, FILTRO_ENTREGAS, itensDoPedido, notasEmTransito, NOTAS_SAIDA, notaSaida, proximoNumeroNota,
   relacaoCanhotos, TODAS_NOTAS, type FormNota,
@@ -830,4 +831,45 @@ test('Relatório de Comissões: pending = open order títulos by due date at the
   assert.equal(relatorioComissoes({ ...base, documento: 'NF 4526' }).length, 0, 'the avulsa note has no order');
   assert.equal(relatorioComissoes({ ...base, tipo: 'liberada' }).length, 0);
   assert.ok(relatorioComercial('comissoes'));
+});
+
+test('Gerencial: the DRE adds the same cash base as the Orçado × Realizado; Análise splits receitas and despesas; types and centre filter', () => {
+  const f = { de: '2026-01-01', ate: '2026-12-31', agrupamento: 'mes', regime: 'caixa' };
+  const base = realizado(f.de, f.ate, '', 'caixa');
+  const linhas = dre(f);
+  assert.equal(Math.round(linhas.reduce((s, l) => s + Number(l.total), 0) * 100) / 100, Math.round(base.filter((l) => !l.conta.marcas.includes('Não Listar no Relatório Analise Despesas/Receitas')).reduce((s, l) => s + l.v, 0) * 100) / 100);
+  for (const l of linhas) {
+    const meses = Array.from({ length: 12 }, (_, i) => Number(l[`m${i + 1}`] ?? 0)).reduce((s, v) => s + v, 0);
+    assert.equal(Math.round(meses * 100) / 100, l.total, String(l.conta));
+  }
+  assert.ok(linhas.every((l) => !String(l.conta).startsWith('1.3')), 'advances stay out (Não listar na Análise)');
+  assert.deepEqual([rotulosDre(f).m1, rotulosDre(f).m12, rotulosDre({ ...f, de: '2026-11-01' }).m3, rotulosDre(f).a1], ['Jan/26', 'Dez/26', 'Jan/27', '2026']);
+  const grupos = [...new Set(linhas.map((l) => l.grupo))];
+  assert.deepEqual(grupos, [...grupos].sort((a, b) => Number(String(a).split('.')[0]) - Number(String(b).split('.')[0])));
+  const todas = Object.fromEntries(CAIXAS_TIPO.map(([k]) => [k, 'true']));
+  const an = analiseDespesasReceitas({ ...f, analise: 'realizado', tipo_conta: 'ambas', ...todas });
+  assert.equal(Math.round(an.reduce((s, l) => s + Number(l.resultado), 0) * 100) / 100, Math.round(linhas.reduce((s, l) => s + Number(l.total), 0) * 100) / 100);
+  assert.ok(an.every((l, i) => i === 0 || Number(an[i - 1].despesas ?? -1) >= Number(l.despesas ?? -1)));
+  assert.equal(Math.round(an.reduce((s, l) => s + Number(l.participacao ?? 0), 0)), 100);
+  assert.ok(analiseDespesasReceitas({ ...f, analise: 'realizado', tipo_conta: 'despesas', ...todas }).every((l) => !l.receitas));
+  const so = analiseDespesasReceitas({ ...f, analise: 'realizado', tipo_conta: 'ambas', ...todas, td_receita: '' });
+  assert.ok(!so.some((l) => String(l.item).startsWith('1.1')));
+  const proj = analiseDespesasReceitas({ ...f, analise: 'projetado', tipo_conta: 'ambas', tipo_analise: 'sintetica', ...todas });
+  assert.ok(proj.length > 0 && proj.every((l) => /^\d+\. /.test(String(l.item))));
+});
+
+test('Painel Gerencial: bank balance, overdue, next 7 days, the last 6 months and the operation numbers come from the samples', () => {
+  const p = painelGerencial('', '2026-12-02');
+  assert.equal(p.financeiro.meses.length, 6);
+  assert.deepEqual(p.financeiro.meses.map((m) => m.mes), ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+  assert.equal(p.financeiro.resultadoMes, Math.round((p.financeiro.meses[5].recebido - p.financeiro.meses[5].pago) * 100) / 100);
+  assert.ok(p.financeiro.saldoBancos > 0);
+  assert.equal(p.comercial.expedicoesAbertas, 1);
+  assert.equal(p.comercial.pedidosAbertos, 3);
+  const vendas = PEDIDOS_EXEMPLO.filter((x) => x.tipo === 'V' && x.situacao === 'normal').flatMap((x) => x.itens);
+  const aEntregar = vendas.reduce((s, i) => s + ((i.quantidade - i.entregue) * (i.quantidade * i.valorUnitario - i.desconto)) / i.quantidade, 0);
+  assert.equal(p.comercial.carteira, Math.round(aEntregar * 100) / 100);
+  const artebase = painelGerencial('2', '2026-12-02');
+  assert.equal(artebase.comercial.pedidosAbertos, 0);
+  assert.ok(artebase.financeiro.saldoBancos < p.financeiro.saldoBancos);
 });

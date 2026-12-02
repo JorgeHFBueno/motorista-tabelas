@@ -18,7 +18,8 @@ import { claroEscuro, TEXTO_MARINHO } from '../../theme/cores';
 
 // /erp (2026-11-24): início do ERP próprio, com o mosaico de atalhos da tela inicial do Elevor (ERP360), que inspirou o
 // ERP próprio: mesmos blocos, posições e tamanhos, nas cores da Ledur (o roxo do Elevor virou azul-marinho). Bloco com
-// `para` abre a tela (Clientes e Fornecedores, Conferência de Estoques, Entrada de Fornecedor, os títulos e Bancos/Caixa, em demonstração); os outros abrem o aviso
+// `para` abre a tela em demonstração (desde 2026-12-02, todos os que já têm tela: Financeiro, Pedidos, Expedições, Produtos, o Painel
+// Gerencial no Painel Financeiro, a DRE e a Análise de Despesas e Receitas); os outros (Painel de Estoques e os da direita) abrem o aviso
 // "Estamos trabalhando nisso".
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
@@ -41,19 +42,19 @@ const BLOCOS: Bloco[] = [
   { rotulo: 'Bancos/Caixa', icone: <PaidOutlinedIcon />, cor: 'financeiro', coluna: 1, linha: 1, para: '/erp/bancos' },
   { rotulo: 'Lançamento de Títulos', icone: <AttachMoneyOutlinedIcon />, cor: 'financeiro', coluna: 1, linha: 2, para: '/erp/titulos/novo' },
   { rotulo: 'Consulta Títulos', icone: <AttachMoneyOutlinedIcon />, cor: 'financeiro', coluna: 1, linha: 3, para: '/erp/titulos' },
-  { rotulo: 'Conciliação Bancária', icone: <PaidOutlinedIcon />, cor: 'financeiro', coluna: 1, linha: 4 },
+  { rotulo: 'Conciliação Bancária', icone: <PaidOutlinedIcon />, cor: 'financeiro', coluna: 1, linha: 4, para: '/erp/financeiro/conciliacao' },
   { rotulo: 'Conferência de Estoques', icone: <AssignmentOutlinedIcon />, cor: 'estoque', coluna: 1, linha: 5, para: '/erp/estoques' },
   { rotulo: 'Painel de Estoques', icone: <AreaChartOutlinedIcon />, cor: 'painel', coluna: 2, linha: 1 },
-  { rotulo: 'Relatório Despesas e Receitas', icone: <AssignmentOutlinedIcon />, cor: 'painel', coluna: 2, linha: 2, alto: true },
-  { rotulo: 'DRE Financeiro', icone: <TrendingUpOutlinedIcon />, cor: 'painel', coluna: 2, linha: 4 },
-  { rotulo: 'Manutenção de Produtos', icone: <WidgetsOutlinedIcon />, cor: 'cadastro', coluna: 2, linha: 5 },
-  { rotulo: 'Expedições', icone: <Inventory2OutlinedIcon />, cor: 'comercial', coluna: 3, linha: 1 },
+  { rotulo: 'Relatório Despesas e Receitas', icone: <AssignmentOutlinedIcon />, cor: 'painel', coluna: 2, linha: 2, alto: true, para: '/erp/financeiro/relatorios/analise-despesas-receitas' },
+  { rotulo: 'DRE Financeiro', icone: <TrendingUpOutlinedIcon />, cor: 'painel', coluna: 2, linha: 4, para: '/erp/financeiro/relatorios/dre' },
+  { rotulo: 'Manutenção de Produtos', icone: <WidgetsOutlinedIcon />, cor: 'cadastro', coluna: 2, linha: 5, para: '/erp/produtos' },
+  { rotulo: 'Expedições', icone: <Inventory2OutlinedIcon />, cor: 'comercial', coluna: 3, linha: 1, para: '/erp/expedicoes' },
   { rotulo: 'Entrada de Fornecedor', icone: <DescriptionOutlinedIcon />, cor: 'comercial', coluna: 3, linha: 2, para: '/erp/notas/entrada' },
-  { rotulo: 'Painel Financeiro', icone: <AreaChartOutlinedIcon />, cor: 'painel', coluna: 3, linha: 3, alto: true },
-  { rotulo: 'Consulta de Pedidos', icone: <AssignmentOutlinedIcon />, cor: 'comercial', coluna: 4, linha: 1, alto: true },
+  { rotulo: 'Painel Financeiro', icone: <AreaChartOutlinedIcon />, cor: 'painel', coluna: 3, linha: 3, alto: true, para: '/erp/painel' },
+  { rotulo: 'Consulta de Pedidos', icone: <AssignmentOutlinedIcon />, cor: 'comercial', coluna: 4, linha: 1, alto: true, para: '/erp/pedidos' },
   { rotulo: 'Consulta de Clientes e Fornecedores', icone: <PersonOutlineOutlinedIcon />, cor: 'cadastro', coluna: 4, linha: 3, alto: true, para: '/erp/pessoas' },
-  { rotulo: 'Painel de Pedidos', icone: <AssignmentOutlinedIcon />, cor: 'comercial', coluna: 5, linha: 1, alto: true },
-  { rotulo: 'Relatório Financeiro', icone: <AssignmentOutlinedIcon />, cor: 'relatorio', coluna: 5, linha: 3, alto: true },
+  { rotulo: 'Painel de Pedidos', icone: <AssignmentOutlinedIcon />, cor: 'comercial', coluna: 5, linha: 1, alto: true, para: '/erp/pedidos/painel' },
+  { rotulo: 'Relatório Financeiro', icone: <AssignmentOutlinedIcon />, cor: 'relatorio', coluna: 5, linha: 3, alto: true, para: '/erp/financeiro/relatorios/contas-pagar-receber' },
 ];
 
 // Coluna da direita do Elevor.
