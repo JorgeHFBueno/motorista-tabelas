@@ -21,6 +21,10 @@ test('pessoas: só itens ativos de primeiro nível, por nome; função pela cél
   const curriculos = [item(10, 'Ana', { valores: { 77: '2' } }), item(11, 'Bruno', { valores: { 77: null } })];
   assert.deepEqual(pessoasDoQuadro(curriculos, status), [{ id: '10', nome: 'Ana', funcao: 'Ajudante' }, { id: '11', nome: 'Bruno' }]);
   assert.deepEqual(pessoasDoQuadro([item(12, 'Caio', { valores: { 5: 'Operador de munck' } })], { id: 5, tipo: 'texto' }), [{ id: '12', nome: 'Caio', funcao: 'Operador de munck' }]);
+  // Ligado a um funcionário: leva o UID; sem ligação, só o item.
+  assert.deepEqual(pessoasDoQuadro([item(20, 'Bia'), item(21, 'Caio')], null, new Map([['20', 'BIA_UID']])), [
+    { id: '20', nome: 'Bia', uid: 'BIA_UID' }, { id: '21', nome: 'Caio' },
+  ]);
 });
 
 test('coluna "Função Desejada" pelo título, sem acento nem maiúsculas', () => {
@@ -43,9 +47,10 @@ test('só quem vê a área logistica, ou adm2, ativos; devolve os dois quadros',
     async getEmployee(uid) { return funcionarios[uid]; },
     async itensDoQuadro(id) { pedidos.push(id); return id === QUADRO_FUNCIONARIOS ? [item(1, 'Ederson')] : [item(2, 'Ana', { valores: { 9: 'Auxiliar' } })]; },
     async colunasDoQuadro(id) { assert.equal(id, QUADRO_CURRICULOS); return [{ id: 9, titulo: 'Função Desejada', tipo: 'texto' }]; },
+    async ligacoes() { return new Map([['1', 'EDERSON_UID'], ['2', 'NAO_VALE_PARA_AUXILIAR']]); },
   });
   for (const uid of ['log', 'mec', 'adm']) {
-    assert.deepEqual(await service(uid), { motoristas: [{ id: '1', nome: 'Ederson' }], auxiliares: [{ id: '2', nome: 'Ana', funcao: 'Auxiliar' }] });
+    assert.deepEqual(await service(uid), { motoristas: [{ id: '1', nome: 'Ederson', uid: 'EDERSON_UID' }], auxiliares: [{ id: '2', nome: 'Ana', funcao: 'Auxiliar' }] });
   }
   assert.deepEqual([...new Set(pedidos)].sort(), [QUADRO_CURRICULOS, QUADRO_FUNCIONARIOS].sort());
   await assert.rejects(service(undefined), (e) => e.code === 'unauthenticated');

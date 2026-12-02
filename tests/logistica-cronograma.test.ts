@@ -21,6 +21,7 @@ import { coordenadaCurta, linkDoMapa, textoLocal } from '../src/features/cronogr
 import { detalheDoVeiculo, itensUsados, partesDaCopia } from '../src/features/cronograma-logistica/domain/preencher';
 import { feriadoEm, feriadosDoAno, fimDeSemana, pascoa } from '../src/features/cronograma-logistica/domain/feriados';
 import { buscaDaMarca, marcarTexto, paraEditar, partesDoTexto, textoComNomes } from '../src/features/cronograma-logistica/domain/mencoes';
+import { comMotoristaLigado, ehItemDoFriday, motoristaGravado, opcoesDeMotorista } from '../src/features/cronograma-logistica/domain/motoristas';
 
 const programacao = (id: string, extra: Partial<Programacao> = {}): Programacao => ({
   id, cod: null, codAntigo: null, semanaId: '2026-W45', item: `Item ${id}`, status: '', inicio: null, fim: null,
@@ -488,4 +489,34 @@ test('observações: o "@termo" antes do cursor abre a lista; e-mail e texto sem
   assert.deepEqual(buscaDaMarca('@', 1), { termo: '', inicio: 0 });
   assert.equal(buscaDaMarca('mail ana@ledur', 14), null);
   assert.equal(buscaDaMarca('Falar com @Ana Paula', 20), null);
+});
+
+test('motorista: o quadro pelo UID quando ligado, os de funcionarios fora do quadro no fim; grava uid ou item', () => {
+  const quadro = [{ id: '1793804498138482', nome: 'Cristiano', uid: 'CRISTIANO_D.B' }, { id: '1795004208272175', nome: 'Iury' }];
+  const funcionarios = [{ uid: 'CRISTIANO_D.B', nome: 'Cristiano D.' }, { uid: 'WILL', nome: 'Will' }, { uid: 'ANTONIO', nome: 'Antonio' }];
+  assert.deepEqual(opcoesDeMotorista(quadro, funcionarios), [
+    { id: 'CRISTIANO_D.B', nome: 'Cristiano' }, { id: '1795004208272175', nome: 'Iury' }, { id: 'ANTONIO', nome: 'Antonio' }, { id: 'WILL', nome: 'Will' },
+  ]);
+  assert.equal(ehItemDoFriday('1795004208272175'), true);
+  assert.equal(ehItemDoFriday('LumPPCzXgWYBxBixos5FopBwnJK2'), false);
+  assert.deepEqual(motoristaGravado({ id: 'CRISTIANO_D.B', nome: 'Cristiano' }), { uid: 'CRISTIANO_D.B', nome: 'Cristiano' });
+  assert.deepEqual(motoristaGravado({ id: '1795004208272175', nome: 'Iury' }), { id: '1795004208272175', nome: 'Iury' });
+  assert.equal(motoristaGravado(null), null);
+});
+
+test('motorista gravado pelo item já ligado vale pelo UID, inclusive nos conflitos ignorados', () => {
+  const uidDoItem = new Map([['111', 'ANA_UID']]);
+  const antiga = programacao('a', { motorista: { id: '111', nome: 'Ana' }, conflitosIgnorados: ['p:111|b', 'v:carro|c', 'feriado|2026-11-20', 'p:222|d'] });
+  const lida = comMotoristaLigado(antiga, uidDoItem);
+  assert.deepEqual(lida.motorista, { id: 'ANA_UID', nome: 'Ana' });
+  assert.deepEqual(lida.conflitosIgnorados, ['p:ANA_UID|b', 'v:carro|c', 'feriado|2026-11-20', 'p:222|d']);
+  const semLigacao = programacao('b', { motorista: { id: '222', nome: 'Iury' } });
+  assert.equal(comMotoristaLigado(semLigacao, uidDoItem), semLigacao);
+  // A mesma pessoa pelo item e pelo UID cai numa linha só do calendário.
+  const nomes = { nomePessoa: (_id: string, retrato: string) => retrato, nomeVeiculo: (_id: string, retrato: string) => retrato };
+  const linhas = linhasDoCalendario([
+    comMotoristaLigado(programacao('c', { inicio: '2026-11-03', motorista: { id: '111', nome: 'Ana' } }), uidDoItem),
+    programacao('d', { inicio: '2026-11-04', motorista: { id: 'ANA_UID', nome: 'Ana' } }),
+  ], diasDoCalendario('2026-11-04'), 'motorista', nomes);
+  assert.deepEqual(linhas.map((linha) => [linha.nome, linha.programacoes.map((p) => p.id)]), [['Ana', ['c', 'd']]]);
 });

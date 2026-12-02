@@ -22,7 +22,7 @@ export interface Programacao {
   status: string;
   inicio: CivilDate | null;
   fim: CivilDate | null;
-  /** Item do quadro FUNCIONARIOS do Friday (id do item); as linhas de antes guardam o UID de funcionarios no mesmo `id`. */
+  /** UID de funcionarios ou, sem ligação, o item do quadro FUNCIONARIOS do Friday (domain/motoristas.ts), no `id`. */
   motorista: RefCadastro | null;
   /** Item do Banco de Currículos do Friday; as linhas de antes, o UID de funcionarios. */
   auxiliar: RefCadastro | null;
@@ -70,7 +70,10 @@ export const MAX_NOTAS = 10;
 
 export const MAX_VEICULOS = 4;
 
-/** Motorista/auxiliar gravado: `{id, nome}` (item do Friday) ou, nas linhas de antes, `{uid, nome}` (funcionarios). */
+/**
+ * Motorista/auxiliar gravado: o motorista, `{uid, nome}` (funcionarios) ou `{id, nome}` (item do quadro FUNCIONARIOS do
+ * Friday sem ligação); o auxiliar, `{id, nome}` (Banco de Currículos) ou, nas linhas de antes, `{uid, nome}`.
+ */
 export function pessoaDoDocumento(value: unknown): RefCadastro | null {
   const ref = value as { id?: unknown; uid?: unknown; nome?: unknown } | null | undefined;
   const id = typeof ref?.id === 'string' && ref.id ? ref.id : typeof ref?.uid === 'string' && ref.uid ? ref.uid : null;

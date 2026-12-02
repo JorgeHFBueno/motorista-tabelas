@@ -28,6 +28,7 @@ import { semCodigoEmOrdem } from './domain/codigo';
 import { ETIQUETAS_PADRAO, statusAoSalvarEtiquetas, statusEncerrado, type EtiquetaStatus } from './domain/status';
 import { chaveConflito, conflitosAtivos, conflitosPorProgramacao } from './domain/conflitos';
 import { linkDoMapa } from './domain/local';
+import { comMotoristaLigado, opcoesDeMotorista } from './domain/motoristas';
 import { posicaoEntre } from './domain/ordem';
 import { detalheDoVeiculo, itensUsados, LISTA_ITENS, partesDaCopia } from './domain/preencher';
 import type { Observacao, Programacao, RefPessoa, Semana } from './domain/models';
@@ -167,18 +168,22 @@ export default function LogisticaCronogramaPage() {
     const pessoas = cadastrosBrutos?.pessoas ?? [];
     const veiculos = cadastrosBrutos?.veiculos ?? [];
     const obras = cadastrosBrutos?.obras ?? [];
-    const motoristas = pessoasFriday?.motoristas ?? [];
+    // Motorista: o quadro FUNCIONARIOS do Friday, pelo UID quando ligado, e os motoristas de funcionarios fora do
+    // quadro (domain/motoristas.ts); auxiliar: Banco de Currículos.
+    const quadro = pessoasFriday?.motoristas ?? [];
+    const motoristas = opcoesDeMotorista(quadro, pessoas.filter((pessoa) => temPerfil(pessoa, 'motorista')));
     const auxiliares = pessoasFriday?.auxiliares ?? [];
-    // Friday primeiro; funcionarios para as linhas de antes (UID) e os autores das observações.
+    // funcionarios (linhas de antes e autores das observações); o quadro pelo item e, quando ligado, pelo UID.
     const nomePessoa = new Map<string, string>([
       ...pessoas.map((pessoa) => [pessoa.uid, pessoa.nome] as const),
+      ...quadro.map((pessoa) => [pessoa.id, pessoa.nome] as const),
       ...motoristas.map((pessoa) => [pessoa.id, pessoa.nome] as const),
       ...auxiliares.map((pessoa) => [pessoa.id, pessoa.nome] as const),
     ]);
     const nomeVeiculo = new Map(veiculos.map((veiculo) => [veiculo.id, itemFrotaLabel(veiculo)]));
     const nomeObra = new Map(obras.map((obra) => [obra.id, obraLabel(obra)]));
     return {
-      motoristas: motoristas.map((pessoa) => ({ id: pessoa.id, nome: pessoa.nome })),
+      motoristas,
       auxiliares: auxiliares.map((pessoa) => ({ id: pessoa.id, nome: pessoa.nome, ...(pessoa.funcao ? { detalhe: pessoa.funcao } : {}) })),
       // Embaixo do nome, na lista: empresa, carga líquida e munck (veiculos-v2), como a função do auxiliar.
       veiculos: veiculos.filter((veiculo) => veiculo.ativo).map((veiculo) => {
@@ -194,7 +199,9 @@ export default function LogisticaCronogramaPage() {
   }, [cadastrosBrutos, pessoasFriday, etiquetas]);
 
   const lotesPorObra = useMemo(() => new Map((cadastrosBrutos?.obras ?? []).map((obra) => [obra.id, obra.lotes])), [cadastrosBrutos]);
-  const lista = useMemo(() => programacoes ?? [], [programacoes]);
+  // Motorista gravado pelo item que já tem ligação vale pelo UID (domain/motoristas.ts).
+  const uidDoItem = useMemo(() => new Map((pessoasFriday?.motoristas ?? []).flatMap((pessoa) => (pessoa.uid ? [[pessoa.id, pessoa.uid] as const] : []))), [pessoasFriday]);
+  const lista = useMemo(() => (programacoes ?? []).map((programacao) => comMotoristaLigado(programacao, uidDoItem)), [programacoes, uidDoItem]);
   // Coluna Item: os textos já escritos viram sugestões (o mais usado primeiro), para escrever igual.
   const itens = useMemo(() => itensUsados(lista), [lista]);
   // Quem pode estar em cada papel do Atribuir: ADMINISTRATIVO, quem tem a área Logística; ENGENHARIA, a Engenharia (adm2 nos dois).

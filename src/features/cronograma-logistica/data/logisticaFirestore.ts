@@ -10,6 +10,7 @@ import {
   type RefPessoa, type Semana,
 } from '../domain/models';
 import { codigoConvertido, codigoDaProgramacao } from '../domain/codigo';
+import { motoristaGravado } from '../domain/motoristas';
 import { semanaDoId, semanaIdValido } from '../domain/semanas';
 import { ETIQUETAS_PADRAO, type EtiquetaStatus } from '../domain/status';
 
@@ -163,10 +164,11 @@ export function observarObservacoes(onData: (observacoes: Observacao[]) => void,
   }, onError);
 }
 
-export interface PessoaFriday { id: string; nome: string; funcao?: string }
+/** `uid`: o funcionário ligado ao item do quadro FUNCIONARIOS (só nos motoristas). */
+export interface PessoaFriday { id: string; nome: string; funcao?: string; uid?: string }
 export interface PessoasFriday { motoristas: PessoaFriday[]; auxiliares: PessoaFriday[] }
 
-/** Motoristas (quadro FUNCIONARIOS) e auxiliares (Banco de Currículos) do Friday, só nome e função (Function). */
+/** Motoristas (quadro FUNCIONARIOS, com o UID do funcionário ligado) e auxiliares (Banco de Currículos, com a função) do Friday (Function). */
 export async function pessoasDoFriday(): Promise<PessoasFriday> {
   const resultado = await httpsCallable<void, PessoasFriday>(functions, 'logisticaPessoasFriday')();
   return { motoristas: resultado.data?.motoristas ?? [], auxiliares: resultado.data?.auxiliares ?? [] };
@@ -305,7 +307,9 @@ export async function converterCodigo(programacao: Pick<Programacao, 'id' | 'cod
 export async function atualizarProgramacao(id: string, alteracao: Partial<ProgramacaoEditavel>, eu: RefPessoa): Promise<void> {
   // Gravar a lista de veículos aposenta o campo antigo `veiculo` do documento.
   const extra = 'veiculos' in alteracao ? { veiculo: deleteField() } : {};
-  await updateDoc(doc(db, PROGRAMACOES, id), { ...alteracao, ...extra, ...assinatura(eu) });
+  // Motorista: `{uid, nome}` do funcionário ou `{id, nome}` do item do Friday sem ligação (domain/motoristas.ts).
+  const motorista = 'motorista' in alteracao ? { motorista: motoristaGravado(alteracao.motorista ?? null) } : {};
+  await updateDoc(doc(db, PROGRAMACOES, id), { ...alteracao, ...extra, ...motorista, ...assinatura(eu) });
 }
 
 /**
