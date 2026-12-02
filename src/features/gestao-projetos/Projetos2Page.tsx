@@ -14,6 +14,7 @@ import {
   CORES_SITUACAO, FILTROS_VAZIOS, ROTULO_SITUACAO, STATUS_CONCLUIDO, chavePessoa, ehData, filtrarProjetos, nomesDe, objetivosDe, responsaveis,
   situacaoEtapa, situacaoProjeto, type Etapa, type Filtros, type Pessoa, type Projeto,
 } from './projetosDominio';
+import { SumarioObjetivos } from './SumarioObjetivos';
 import { useProjetos } from './useProjetos';
 import '../cronograma-logistica/logistica.css';
 import { CalendarioProjetos2 } from './CalendarioProjetos2';
@@ -51,6 +52,8 @@ export default function Projetos2Page() {
   const objetivos = useMemo(() => objetivosDe(todos), [todos]);
   const nomes = useMemo(() => responsaveis(todos), [todos]);
   const filtrados = useMemo(() => filtrarProjetos(todos, filtros, hoje), [todos, filtros, hoje]);
+  // Sumário: só os Objetivos que têm etapa nos filtros.
+  const objetivosNaTela = useMemo(() => objetivos.filter((o) => filtrados.some((p) => p.objetivo === o.numero)), [objetivos, filtrados]);
   // Quem escolher: as pessoas ativas e, para não sumirem da lista, as que já estão nas etapas (inclusive as só com o nome).
   const opcoesPessoas = useMemo<Opcao[]>(() => {
     const mapa = new Map<string, Opcao>(pessoas.map((p) => [p.uid, { id: p.uid, nome: p.nome }]));
@@ -111,11 +114,12 @@ export default function Projetos2Page() {
       {projetos === null && !erro && <p className="lg-vazio">Carregando os projetos…</p>}
       {projetos !== null && !projetos.length && <p className="lg-vazio">Nenhum projeto cadastrado.</p>}
       {aba === 'calendario' && projetos !== null && <CalendarioProjetos2 projetos={filtrados} objetivos={objetivos} hoje={hoje} etiquetas={etiquetas} pessoas={nomes} onAbrirProjeto={abrirProjeto} />}
+      {aba === 'quadro' && <SumarioObjetivos objetivos={objetivosNaTela} prefixo="gp2-objetivo-" />}
       {aba === 'quadro' && objetivos.map((objetivo) => {
         const lista = filtrados.filter((p) => p.objetivo === objetivo.numero);
         if (!lista.length) return null;
         return (
-          <section key={objetivo.numero} className="gp2-objetivo">
+          <section key={objetivo.numero} className="gp2-objetivo" id={`gp2-objetivo-${objetivo.numero}`}>
             <h2 className="gp2-objetivo-titulo"><span>Objetivo {objetivo.numero}</span>{objetivo.titulo}</h2>
             {lista.map((projeto) => {
               const completo = todos.find((p) => p.docId === projeto.docId) ?? projeto;

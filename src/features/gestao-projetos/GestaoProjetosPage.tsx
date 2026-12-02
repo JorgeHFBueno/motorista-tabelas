@@ -17,6 +17,7 @@ import {
   ehData, filtrarProjetos, intervaloCalendario, nomesDe, objetivosDe, periodoProjeto, responsaveis, situacaoEtapa, situacaoProjeto, textoData,
   type Etapa, type Filtros, type Objetivo, type Pessoa, type Projeto, type Situacao,
 } from "./projetosDominio";
+import { SumarioObjetivos } from "./SumarioObjetivos";
 import { useProjetos } from "./useProjetos";
 import "../cronograma-obras/styles/cronograma-obras.css";
 import "../cronograma-obras/styles/tema.css";
@@ -236,7 +237,7 @@ function TabelaObjetivo({ objetivo, projetos, hoje, intervalo, opcoes }: { objet
   });
 
   return (
-    <section className="gp-objetivo">
+    <section className="gp-objetivo" id={`gp-objetivo-${objetivo.numero}`}>
       <header className="co-section-heading">
         <h2><span className="gp-objetivo-numero">Objetivo {objetivo.numero}</span>{objetivo.titulo}</h2>
         <span className="gp-objetivo-total">{plural(projetos.length, "projeto", "projetos")} · {plural(totalEtapas, "etapa", "etapas")}</span>
@@ -276,7 +277,7 @@ function Lista({ projetos, objetivos: todosObjetivos, etiquetas }: { projetos: P
   return (
     <div className="gp-lista">
       {objetivos.map(({ objetivo, lista }) => (
-        <section key={objetivo.numero} className="gp-lista-objetivo">
+        <section key={objetivo.numero} className="gp-lista-objetivo" id={`gp-lista-${objetivo.numero}`}>
           <h2><span className="gp-objetivo-numero">Objetivo {objetivo.numero}</span>{objetivo.titulo}</h2>
           <div className="gp-tabela-rolagem">
             <table className="gp-tabela">
@@ -325,6 +326,8 @@ export default function GestaoProjetosPage() {
   const projetos = useMemo(() => filtrarProjetos(todos, filtros, hoje), [todos, filtros, hoje]);
   const conferir = useMemo(() => todos.flatMap((p) => p.etapas.flatMap((e, i) => alertasEtapa(p, i).map((alerta) => ({ chave: `${p.id}.${i + 1}`, texto: `${p.id}.${i + 1} ${e.etapa}: ${alerta}` })))), [todos]);
   const emUso = filtrosEmUso(filtros);
+  // Sumário: só os Objetivos que têm etapa nos filtros.
+  const objetivosNaTela = useMemo(() => objetivos.filter((o) => projetos.some((p) => p.objetivo === o.numero)), [objetivos, projetos]);
 
   return (
     <main className="co-page co-tema-mkii gp">
@@ -343,6 +346,7 @@ export default function GestaoProjetosPage() {
         <p className="qp-aviso" role="status"><WarningAmberRounded fontSize="small" /><strong>Datas a conferir:</strong> {conferir.map((c, i) => <span key={c.chave + i}>{i > 0 && " · "}{c.texto}</span>)}</p>
       )}
       {mostrarFiltros && <CartaoFiltros filtros={filtros} contagem={contagem} objetivos={objetivos} lista={nomes} onChange={setFiltros} />}
+      <SumarioObjetivos objetivos={objetivosNaTela} prefixo={aba === "cronograma" ? "gp-objetivo-" : "gp-lista-"} />
       {aba === "cronograma"
         ? <Cronograma projetos={projetos} todos={todos} objetivos={objetivos} etiquetas={etiquetas} hoje={hoje} intervalo={intervalo} />
         : <Lista projetos={projetos} objetivos={objetivos} etiquetas={etiquetas} />}
