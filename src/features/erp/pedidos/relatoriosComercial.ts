@@ -10,6 +10,7 @@ import {
 import { naturezaExemplo } from '../notas/notasExemplo';
 import { emCarga, EXPEDICOES_EXEMPLO } from './expedicoesDados';
 import { AVISO_EXPEDICOES, totaisDaExpedicao } from './expedicoesExemplo';
+import { AVISO_NOTAS_SAIDA, linkNota as linkNotaRel, relacaoCanhotos, TODAS_NOTAS } from '../notas/notasSaidaExemplo';
 
 // Relatórios de Pedidos do ERP (2026-12-02): as definições do ERP do Samuel (server/src/erp/relatorios/comercial.ts: pedidos, a
 // RL_Pedidos do Elevor, e carteira_entregar, só do ERP) com os mesmos filtros e colunas, na tela de relatório do ERP
@@ -261,5 +262,46 @@ const RELATORIO_EXPEDICOES: RelatorioDef = {
   gerar: relatorioExpedicoes,
 };
 
-export const RELATORIOS_COMERCIAL: RelatorioDef[] = [RELATORIO_PEDIDOS, CARTEIRA_ENTREGAR, RELATORIO_EXPEDICOES];
+// ---------------- Relação de Canhotos (2026-12-02) ----------------
+
+const canhotos = (f: Valores) => f.tipo_impressao !== 'etiquetas';
+const RELACAO_CANHOTOS: RelatorioDef = {
+  id: 'relacao-canhotos', titulo: 'Relação de Canhotos', elevor: 'RL_RelacaoCanhotos.aspx', aviso: AVISO_NOTAS_SAIDA,
+  ajuda: 'Notas não canceladas do período, para imprimir e colher a data e a assinatura de quem recebeu (Canhotos) ou para etiquetar (Etiquetas Endereços). '
+    + 'Transportador e Vendedor vêm da expedição e do pedido ligados à nota. Compras/Vendas restringem pela natureza; sem nenhuma marcada, entram todas.',
+  filtros: [
+    { ...EMPRESA, largura: 300 },
+    { nome: 'cliente', rotulo: 'Cliente/Form', tipo: 'opcoes', largura: 448, opcoes: lista([...new Set(TODAS_NOTAS.map((n) => n.pessoa))].sort()) },
+    { nome: 'transportador', rotulo: 'Transportador', tipo: 'opcoes', largura: 541,
+      opcoes: PESSOAS.filter((p) => p.papeis.includes('transportador')).map((p) => ({ valor: String(p.codigo), rotulo: p.nome })) },
+    { nome: 'vendedor', rotulo: 'Vendedor', tipo: 'opcoes', largura: 448, opcoes: lista(VENDEDORES.map((v) => v.nome)) },
+    { nome: 'numero', rotulo: 'Numero Nota', tipo: 'texto', largura: 100, ajuda: 'Um número ou vários, separados por vírgula.' },
+    { nome: 'de', rotulo: 'Período', tipo: 'data', par: 'ate' },
+    { nome: 'ate', rotulo: 'à', tipo: 'data' },
+    { nome: 'tipo_impressao', rotulo: 'Tipo Impressão', tipo: 'opcoes', padrao: 'canhotos', obrigatorio: true, opcoes: ops(['canhotos', 'Canhotos'], ['etiquetas', 'Etiquetas Endereços']) },
+    { nome: 'agrupar', rotulo: 'Agrupar por Transportador', tipo: 'caixa', padrao: 'true' },
+    { nome: 'natureza', rotulo: 'Naturezas', tipo: 'opcoes', largura: 448, par: 'compras', opcoes: NATUREZAS_PEDIDO.map((n) => ({ valor: String(n.codigo), rotulo: n.descricao })) },
+    { nome: 'compras', rotulo: 'Compras', tipo: 'caixa', par: 'vendas' },
+    { nome: 'vendas', rotulo: 'Vendas', tipo: 'caixa' },
+  ],
+  quebra: (f) => (f.agrupar === 'true' ? 'grupo_transportador' : undefined),
+  colunas: [
+    { nome: 'grupo_transportador', rotulo: 'Transportador', soSe: (f) => f.agrupar === 'true' },
+    { nome: 'numero', rotulo: 'Nota', tipo: 'inteiro', link: (l) => linkNotaRel(Number(l.id)) },
+    { nome: 'serie', rotulo: 'Série', soSe: canhotos },
+    { nome: 'emissao', rotulo: 'Emissão', tipo: 'data', soSe: canhotos },
+    { nome: 'pessoa', rotulo: 'Cliente/Fornecedor' },
+    { nome: 'endereco', rotulo: 'Endereço', soSe: (f) => !canhotos(f) },
+    { nome: 'bairro', rotulo: 'Bairro', soSe: (f) => !canhotos(f) },
+    { nome: 'cidade', rotulo: 'Cidade' },
+    { nome: 'cep', rotulo: 'CEP', soSe: (f) => !canhotos(f) },
+    { nome: 'transportador', rotulo: 'Transportador', soSe: (f) => f.agrupar !== 'true' },
+    { nome: 'valor', rotulo: 'Valor', tipo: 'moeda', total: true, soSe: canhotos },
+    { nome: 'recebimento', rotulo: 'Data Recebimento', soSe: canhotos },
+    { nome: 'assinatura', rotulo: 'Identificação e Assinatura do Recebedor', soSe: canhotos },
+  ],
+  gerar: (f) => relacaoCanhotos(f),
+};
+
+export const RELATORIOS_COMERCIAL: RelatorioDef[] = [RELATORIO_PEDIDOS, CARTEIRA_ENTREGAR, RELATORIO_EXPEDICOES, RELACAO_CANHOTOS];
 export const relatorioComercial = (id: string | undefined) => RELATORIOS_COMERCIAL.find((r) => r.id === id) ?? null;

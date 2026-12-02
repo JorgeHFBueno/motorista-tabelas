@@ -671,6 +671,21 @@
 .erp-elevor .ficha-expedicao .secao-titulo { margin-top: 24px; }
 .erp-elevor .ficha-expedicao .campo.area { height: auto; padding: 8px 12px; resize: vertical; }
 .erp-elevor .botoes.esquerda { justify-content: flex-start; }
+/* Notas de saída (2026-12-02): Emissão de Nota Fiscal, Controle de Entregas e Notas em Trânsito. */
+.erp-elevor .emissao-abas { display: flex; gap: 4px; border-bottom: 1px solid var(--aba-linha); margin: 6px 0 12px; flex-wrap: wrap; }
+.erp-elevor .ficha-elevor.emissao-form { max-width: 900px; margin: 8px 0 0; }
+.erp-elevor .ficha-elevor.emissao-form .form-linha { grid-template-columns: 200px minmax(0, 1fr); }
+.erp-elevor .ficha-elevor.emissao-form .form-linha.dupla { grid-template-columns: 200px minmax(0, 1fr) 200px minmax(0, 1fr); }
+.erp-elevor .emissao-form .campo.area { height: auto; padding: 8px 12px; resize: vertical; }
+.erp-elevor .emissao-cliente { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.erp-elevor .campo.emissao-cod { width: 80px; flex: none; }
+.erp-elevor .emissao-numero { font-size: 18px; font-weight: 700; color: var(--texto-forte); }
+.erp-elevor .emissao-estoque { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 12px; font-size: 13px; }
+.erp-elevor .emissao-estoque .link-botao svg { width: 24px; height: 24px; }
+.erp-elevor .grade.emissao-totais { width: 360px; margin: 14px 0 6px auto; }
+.erp-elevor .ficha-elevor.entregas-filtros, .erp-elevor .ficha-elevor.transito-filtros { max-width: 900px; margin: 8px auto 14px; }
+.erp-elevor .entregas-filtros .etiqueta { display: inline-flex; align-items: center; gap: 4px; }
+.erp-elevor .entregas-situacao { white-space: nowrap; }
 /* As linhas duplas da parte de baixo têm as larguras do Elevor a 1600px; em tela menor, quebram em vez de passar da página. */
 @media (max-width: 1399px) {
   .erp-elevor .pedido-baixo .pb-linha.pb-dupla, .erp-elevor .pedido-baixo .pb-frete .pb-linha.pb-dupla { display: flex; flex-wrap: wrap; align-items: center; }
@@ -702,4 +717,5 @@
   .erp-elevor .pedido-baixo .pb-total { margin-left: 0; }
   .erp-elevor .pedido-saldo { column-gap: 40px; }
   .erp-elevor .ficha-elevor.expedicoes-filtros .form-linha.dupla, .erp-elevor .ficha-expedicao .form-linha.dupla { grid-template-columns: 1fr; gap: 4px; }
+  .erp-elevor .ficha-elevor.emissao-form .form-linha, .erp-elevor .ficha-elevor.emissao-form .form-linha.dupla { grid-template-columns: 1fr; gap: 4px; }
 }

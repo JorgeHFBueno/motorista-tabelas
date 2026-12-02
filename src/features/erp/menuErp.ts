@@ -78,10 +78,12 @@ export const MENU_ERP: ModuloErp[] = [
   {
     rotulo: 'Comercial', icone: HandshakeOutlined, filhos: [
       { rotulo: 'Notas', icone: DescriptionOutlined, filhos: [
-        { rotulo: 'Emissão de Nota Fiscal' },
+        { rotulo: 'Emissão de Nota Fiscal', para: '/erp/notas/emissao' },
         { rotulo: 'Entrada de Fornecedor', para: '/erp/notas/entrada' },
         { rotulo: 'Consulta de Notas', para: '/erp/notas' },
-        ...em('Controle de Entregas', 'Notas em Trânsito', 'Relação de Canhotos'),
+        { rotulo: 'Controle de Entregas', para: '/erp/notas/entregas' },
+        { rotulo: 'Notas em Trânsito', para: '/erp/notas/transito' },
+        { rotulo: 'Relação de Canhotos', para: '/erp/comercial/relatorios/relacao-canhotos' },
       ] },
       { rotulo: 'Pedidos', icone: AssignmentOutlined, filhos: [
         { rotulo: 'Novo Pedido', para: '/erp/pedidos/novo' },

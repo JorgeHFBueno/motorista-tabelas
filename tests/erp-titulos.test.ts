@@ -48,6 +48,10 @@ import {
 import { carteiraEntregar, relatorioComercial, relatorioExpedicoes, relatorioPedidos } from '../src/features/erp/pedidos/relatoriosComercial';
 import { EXPEDICOES_EXEMPLO } from '../src/features/erp/pedidos/expedicoesDados';
 import {
+  calcularNota, conferirConfirmacao, conferirNota, controleEntregas, FILTRO_ENTREGAS, itensDoPedido, notasEmTransito, NOTAS_SAIDA, notaSaida, proximoNumeroNota,
+  relacaoCanhotos, TODAS_NOTAS, type FormNota,
+} from '../src/features/erp/notas/notasSaidaExemplo';
+import {
   carteiraParaCarga, conferirChegada, conferirExpedicao, FILTRO_EXPEDICOES, filtrarExpedicoes, pendentesParaCarga, totaisDaExpedicao,
 } from '../src/features/erp/pedidos/expedicoesExemplo';
 import { PRODUTOS_EXEMPLO as PRODUTOS_PEDIDOS } from '../src/features/erp/estoques/estoquesExemplo';
@@ -717,7 +721,7 @@ test('Consulta de Expedições: opens on Aberto; finished, transporter, order st
   assert.deepEqual(filtrarExpedicoes({ ...todas, statusPedido: '5' }).map((x) => x.numero), [102, 101]);
   assert.deepEqual(filtrarExpedicoes({ ...todas, produto: 'laje' }).map((x) => x.numero), [106, 105, 104]);
   assert.deepEqual(filtrarExpedicoes({ ...todas, identificacao: 'def-2g' }).map((x) => x.numero), [105, 103]);
-  assert.deepEqual(filtrarExpedicoes({ ...todas, documento: '4512' }).map((x) => x.numero), [102, 101]);
+  assert.deepEqual(filtrarExpedicoes({ ...todas, documento: '4525' }).map((x) => x.numero), [102, 101]);
   assert.deepEqual(filtrarExpedicoes({ ...todas, periodo: 'saida', de: '2026-11-26', ate: '2026-11-30' }).map((x) => x.numero), [105]);
   const t = totaisDaExpedicao(EXPEDICOES_EXEMPLO.find((x) => x.numero === 106)!);
   assert.deepEqual([t.quantidade, t.peso, t.pedidos], [6, 4 * 3300 + 2 * 1350, [1215, 1226]]);
@@ -747,4 +751,61 @@ test('Lançamento de Expedição: the portfolio leaves out what is loaded elsewh
   assert.deepEqual(rel.map((l) => [l.numero, l.pedidos, l.quantidade]), [[103, '1215', 10], [104, '1215', 6], [105, '1215', 6]]);
   assert.equal(rel[1].peso_kg, 6 * 3300);
   assert.ok(relatorioComercial('expedicoes'));
+});
+
+test('Notas de saída: 4525 bills order 1201 at its value; numbers follow the series; the consulta lists the emitted notes', () => {
+  const n = notaSaida(4525)!;
+  const calc = calcularNota(n);
+  assert.ok(typeof calc !== 'string');
+  if (typeof calc === 'string') return;
+  assert.equal(calc.totais.total, valorPedido(PEDIDOS_EXEMPLO.find((p) => p.numero === 1201)!));
+  assert.equal(calc.itens[0].cfop, '5101');
+  assert.equal(calc.totais.icms, 0, 'the sample companies have no UF in the register, so no ICMS table row');
+  assert.equal(n.pags.reduce((s, p) => s + Number(p.valor.replace(',', '.')), 0), calc.totais.total);
+  assert.equal(proximoNumeroNota('1', '1'), 4527);
+  assert.deepEqual(TODAS_NOTAS.slice(0, 3).map((x) => x.numero), [4526, 4525, 4524]);
+  for (const x of NOTAS_SAIDA) assert.equal(conferirNota(x, x.numero), '', String(x.numero));
+  assert.equal(new Set(TODAS_NOTAS.map((x) => x.numero)).size, TODAS_NOTAS.length);
+});
+
+test('Emissão de Nota Fiscal: Gravar checks like the ERP; the order load brings what is left to bill', () => {
+  const base: FormNota = { cab: { ...notaSaida(4526)!.cab }, itens: [...notaSaida(4526)!.itens], pags: [] };
+  assert.equal(conferirNota(base), '');
+  assert.equal(conferirNota({ ...base, itens: [] }), 'Inclua pelo menos um produto (aba Produtos).');
+  assert.equal(conferirNota({ ...base, cab: { ...base.cab, cliente: '' } }), 'Escolha o cliente.');
+  assert.equal(conferirNota({ ...base, cab: { ...base.cab, horaSaida: '25:00' } }), 'Hora Saída: use HH:MM.');
+  assert.equal(conferirNota({ ...base, cab: { ...base.cab, natureza: '1' } }), 'Escolha uma natureza de operação de saída.');
+  assert.equal(conferirNota({ ...base, itens: [{ ...base.itens[0], desconto: '5000' }] }), 'Item 1: desconto maior que o valor do item.');
+  assert.equal(conferirNota({ ...base, cab: { ...base.cab, descontoPct: '120' } }), 'Desconto (%): no máximo 100.');
+  assert.equal(conferirNota({ ...base, pags: [{ forma: 'dinheiro', banco: '', vencimento: '2026-11-28', valor: '958,5' }] }),
+    'Forma de pagamento 1: escolha o Banco/Caixa onde entra o dinheiro (baixa à vista).');
+  assert.equal(conferirNota({ ...base, pags: [{ forma: 'boleto', banco: '2', vencimento: '2026-12-28', valor: '900' }] }), 'As formas de pagamento somam 900,00, mas a nota é de 958,50.');
+  assert.equal(conferirNota({ ...base, cab: { ...base.cab, plano: '' }, pags: [{ forma: 'boleto', banco: '2', vencimento: '2026-12-28', valor: '958,5' }] }),
+    'Escolha o Plano de Contas (aba Nota) para os títulos a receber.');
+  assert.equal(itensDoPedido('1201'), 'O pedido 1201 não tem saldo a faturar.');
+  assert.equal(itensDoPedido('1219'), 'O pedido 1219 está cancelado.');
+  const r = itensDoPedido('1215');
+  assert.ok(typeof r !== 'string');
+  if (typeof r !== 'string') assert.deepEqual(r.itens.map((i) => [i.pedidoItem, i.quantidade]), [[1, '12'], [2, '6'], [3, '20']]);
+  const comPedido: FormNota = { cab: { ...base.cab, pedido: '1201' }, itens: [{ ...notaSaida(4525)!.itens[0] }], pags: [] };
+  assert.equal(conferirNota(comPedido), 'Item 1 (PILAR 30X30 - 6M): a quantidade passa o saldo a faturar do pedido (0).');
+  assert.equal(conferirNota(comPedido, 4525), '');
+});
+
+test('Controle de Entregas, Notas em Trânsito and Relação de Canhotos follow the orders, loads and confirmations', () => {
+  const nao = controleEntregas(FILTRO_ENTREGAS);
+  assert.deepEqual(nao.map((l) => l.numero), [4526, 4524, 4523]);
+  const sim = controleEntregas({ ...FILTRO_ENTREGAS, tipo: 'entregues' });
+  assert.ok(sim.some((l) => l.numero === 4525 && !l.entrega && l.entregueDoc), 'billed order fully delivered');
+  assert.equal(sim.find((l) => l.numero === 4511)!.entrega!.recebedor, 'Engenheiro da obra');
+  assert.deepEqual(controleEntregas({ ...FILTRO_ENTREGAS, documento: 'pedido' }).map((l) => [l.numero, l.saldo]), [[1226, 2], [1222, 6], [1215, 16]]);
+  assert.deepEqual(controleEntregas({ ...FILTRO_ENTREGAS, documento: 'pedido', tipo: 'entregues' }).map((l) => [l.numero, l.notas]), [[1201, '4525']]);
+  assert.deepEqual(controleEntregas({ ...FILTRO_ENTREGAS, tipo: 'entregues', transportador: '1102' }).map((l) => l.numero), [4525]);
+  assert.equal(conferirConfirmacao(4511, '', '2026-12-02T10:00'), 'A entrega desta nota já foi confirmada.');
+  assert.equal(conferirConfirmacao(4526, '2026-12-03T10:00', '2026-12-02T10:00'), 'A data da entrega não pode ser no futuro.');
+  assert.equal(conferirConfirmacao(4526, '2026-12-01T10:00', '2026-12-02T10:00'), '');
+  assert.deepEqual(notasEmTransito('', '2026-12-02').map((l) => [l.expedicao, l.nota, l.pedidos, l.dias]), [[105, null, '1215', 6]]);
+  const canhotos = relacaoCanhotos({ agrupar: 'true', vendas: 'true', tipo_impressao: 'canhotos' });
+  assert.deepEqual(canhotos.map((l) => [l.numero, l.grupo_transportador]), [[4525, 'Transportes Demonstração Ltda'], [4526, '(sem transportador)']]);
+  assert.equal(relacaoCanhotos({ numero: '4501, 4525' }).length, 2);
 });

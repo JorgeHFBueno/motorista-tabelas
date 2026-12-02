@@ -61,6 +61,9 @@ const ErpProdutoFichaPage = lazy(() => import('./features/erp/produtos/ErpProdut
 const ErpNotasPage = lazy(() => import('./features/erp/notas/ErpNotasPage'));
 const ErpNotaPage = lazy(() => import('./features/erp/notas/ErpNotaPage'));
 const ErpEntradaFornecedorPage = lazy(() => import('./features/erp/notas/ErpEntradaFornecedorPage'));
+const ErpEmissaoNotaPage = lazy(() => import('./features/erp/notas/ErpEmissaoNotaPage'));
+const ErpEntregasPage = lazy(() => import('./features/erp/notas/ErpEntregasPage'));
+const ErpNotasTransitoPage = lazy(() => import('./features/erp/notas/ErpNotasTransitoPage'));
 const ErpTitulosPage = lazy(() => import('./features/erp/financeiro/ErpTitulosPage'));
 const ErpTituloPage = lazy(() => import('./features/erp/financeiro/ErpTituloPage'));
 const ErpBaixaPage = lazy(() => import('./features/erp/financeiro/ErpBaixaPage'));
@@ -236,6 +239,10 @@ export default function App() {
                 <Route path="erp/estoques/relatorios/:relatorio" element={<ErpRelatorioEstoquePage />} />
                 <Route path="erp/notas" element={<ErpNotasPage />} />
                 <Route path="erp/notas/entrada" element={<ErpEntradaFornecedorPage />} />
+                <Route path="erp/notas/emissao" element={<ErpEmissaoNotaPage />} />
+                <Route path="erp/notas/emissao/:numero" element={<ErpEmissaoNotaPage />} />
+                <Route path="erp/notas/entregas" element={<ErpEntregasPage />} />
+                <Route path="erp/notas/transito" element={<ErpNotasTransitoPage />} />
                 <Route path="erp/notas/:numero" element={<ErpNotaPage />} />
                 <Route path="erp/titulos" element={<ErpTitulosPage />} />
                 <Route path="erp/titulos/:id" element={<ErpTituloPage />} />

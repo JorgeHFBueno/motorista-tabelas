@@ -119,7 +119,7 @@ const CONTA_MOVIMENTO_1 = 2;
 export const PEDIDOS_EXEMPLO: PedidoExemplo[] = [
   montar({
     numero: 1201, tipo: 'V', status: 5, data: '2026-09-15', dataEntrega: '2026-10-10', cliente: CONSTRUTORA, vendedor: 'Ana Exemplo', natureza: VENDA,
-    centro: OBRAS, obra: OBRA_CENTRO, numeroOrigem: 'OC-2026-097', notas: [4512],
+    centro: OBRAS, obra: OBRA_CENTRO, numeroOrigem: 'OC-2026-097', notas: [4525],
     linhas: [item(PILAR, 10, 10, 'V', { fases: [fase('TÉRREO', 'ESTRUTURA', 'PILARES', 10, 10)] }), item(VIGA, 4, 4, 'V', { fases: [fase('TÉRREO', 'ESTRUTURA', 'VIGAS', 4, 4)] })],
     parcelas: { forma: 'boleto', banco: CONTA_MOVIMENTO_1, vezes: 2 }, transportador: TRANSPORTES, modalidadeFrete: '0', placa: 'ABC1D23', ufPlaca: 'RS',
     volumesQuantidade: '14', volumesEspecie: 'PEÇAS', observacoes: 'Entrega em duas cargas, com o caminhão munck da obra.',

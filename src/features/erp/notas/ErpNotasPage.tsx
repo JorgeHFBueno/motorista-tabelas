@@ -9,10 +9,12 @@ import '../erpElevor.css';
 import Paginacao from '../Paginacao';
 import { Opcoes } from '../estoques/campos';
 import { data, EMPRESAS, moeda, produtoExemplo } from '../estoques/estoquesExemplo';
-import { AVISO_NOTAS, CENTROS_CUSTO, NATUREZAS, naturezaExemplo, NOTAS_EXEMPLO, type NotaExemplo } from './notasExemplo';
+import { AVISO_NOTAS, CENTROS_CUSTO, NATUREZAS, naturezaExemplo, type NotaExemplo } from './notasExemplo';
+import { linkNota, TODAS_NOTAS } from './notasSaidaExemplo';
 
 // /erp/notas: Consulta de Notas (CL_Notas do Elevor), como a do ERP do Samuel (web/src/erp/fiscal/Notas.tsx): filtros
-// na disposição do Elevor e a grade das notas. Demonstração: filtra as notas de exemplo (notasExemplo.ts) no navegador.
+// na disposição do Elevor e a grade das notas. Demonstração: filtra as notas de exemplo (notasExemplo.ts) e as emitidas no ERP
+// (notasSaidaExemplo.ts, desde 2026-12-02, que abrem na Emissão de Nota Fiscal) no navegador.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const PADRAO = {
@@ -24,7 +26,7 @@ const contem = (texto: string, busca: string) => texto.normalize('NFD').replace(
   .includes(busca.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim());
 
 function filtrar(f: Filtro): NotaExemplo[] {
-  return NOTAS_EXEMPLO.filter((n) => {
+  return TODAS_NOTAS.filter((n) => {
     const nat = naturezaExemplo(n.natureza)!;
     const dia = n.emissao;
     return (!f.empresa || n.empresa === Number(f.empresa)) && (!f.pessoa || contem(n.pessoa, f.pessoa))
@@ -119,8 +121,8 @@ export default function ErpNotasPage() {
         <tbody>
           {visiveis.map((n) => (
             <tr key={n.numero} title={`${n.tipo === 'E' ? 'Entrada' : 'Saída'} · ${EMPRESAS.find((e) => e.id === n.empresa)?.nome} · entrada em ${data(n.entrada)} · ${n.itens.length} itens`}>
-              <td><Link className="linha-link" to={`/erp/notas/${n.numero}`}>{n.numero}</Link></td><td>{data(n.emissao)}</td><td>{n.serie}</td>
-              <td>{n.pessoaCodigo ?? ''}</td><td><Link className="linha-link" to={`/erp/notas/${n.numero}`}>{n.pessoa}</Link></td>
+              <td><Link className="linha-link" to={linkNota(n.numero)}>{n.numero}</Link></td><td>{data(n.emissao)}</td><td>{n.serie}</td>
+              <td>{n.pessoaCodigo ?? ''}</td><td><Link className="linha-link" to={linkNota(n.numero)}>{n.pessoa}</Link></td>
               <td className="natureza">{naturezaExemplo(n.natureza)?.descricao}</td><td className="num">{moeda(n.totais.total)}</td>
               <td><span className={`selo-situacao${n.situacao === 'cancelada' ? ' cancelado' : ''}`}>{n.situacao === 'cancelada' ? 'Cancelada' : 'Normal'}</span></td>
               <td className="icone-nota"><MailOutlineIcon /></td><td /><td className="icone-nota">{n.tipo === 'E' && <CodeIcon />}</td><td />
