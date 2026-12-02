@@ -8,12 +8,12 @@ import {
 import { codigoConvertido, codigoDaProgramacao, semCodigoEmOrdem, textoCodigo } from '../src/features/cronograma-logistica/domain/codigo';
 import { COLUNAS, colunasVisiveis, ordenarPor, prefsLimpas, rotuloOrdem } from '../src/features/cronograma-logistica/domain/colunas';
 import {
-  diasDoCalendario, inicioDaSemanaId, organizarSemanas, proximaSemanaParaAbrir, rotuloSemana, semanaIdDe, semanaIdValido, vindasDeAntes,
+  diasDoCalendario, inicioDaSemanaId, semanasEntre, organizarSemanas, proximaSemanaParaAbrir, rotuloSemana, semanaIdDe, semanaIdValido, vindasDeAntes,
 } from '../src/features/cronograma-logistica/domain/semanas';
 import {
   conflitosAtivos, conflitosIgnorados, conflitosPorProgramacao, periodoDe, textoConflito,
 } from '../src/features/cronograma-logistica/domain/conflitos';
-import { barrasDaLinha, dicaDaBarra, linhasDoCalendario } from '../src/features/cronograma-logistica/domain/calendario';
+import { barrasDaLinha, dicaDaBarra, linhasDoCalendario, primeiraSemana } from '../src/features/cronograma-logistica/domain/calendario';
 import { perguntarAdiamento, textoAdiamento } from '../src/features/cronograma-logistica/domain/adiamento';
 import { REGRAS, automacaoDaColuna, regraAtiva, statusPorAutomacao, textoDosTrechos } from '../src/features/cronograma-logistica/domain/automacoes';
 import { linkDoQuadro, ORIGENS } from '../src/features/cronograma-logistica/domain/origens';
@@ -65,6 +65,18 @@ test('calendário cobre a semana anterior, a atual e as duas seguintes', () => {
   assert.equal(dias.length, 28);
   assert.equal(dias[0], '2026-10-26');
   assert.equal(dias.at(-1), '2026-11-22');
+});
+
+test('calendário desde o primeiro registro: começa na segunda da semana escolhida e termina no mesmo domingo', () => {
+  const dias = diasDoCalendario('2026-11-04', '2026-09-17');
+  assert.equal(dias[0], '2026-09-14');
+  assert.equal(dias.at(-1), '2026-11-22');
+  assert.equal(dias.length % 7, 0);
+  assert.equal(diasDoCalendario('2026-11-04', '2026-11-30').length, 7);
+  assert.deepEqual(semanasEntre('2026-W52', '2027-W02'), ['2026-W52', '2026-W53', '2027-W01', '2027-W02']);
+  assert.deepEqual(semanasEntre('2026-W46', '2026-W45'), []);
+  assert.equal(primeiraSemana([{ inicio: '2026-11-04', fim: null }, { inicio: null, fim: '2026-09-17' }, { inicio: null, fim: null }]), '2026-W38');
+  assert.equal(primeiraSemana([{ inicio: null, fim: null }]), null);
 });
 
 test('período: um só lado vale como um dia; sem datas não há período', () => {

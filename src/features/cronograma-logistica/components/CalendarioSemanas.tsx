@@ -1,11 +1,11 @@
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import Popover from '@mui/material/Popover';
 import { useMemo, useState, type CSSProperties } from 'react';
-import { barrasDaLinha, dicaDaBarra, linhasDoCalendario, type LinhasPor } from '../domain/calendario';
+import { barrasDaLinha, dicaDaBarra, linhasDoCalendario, primeiraSemana, type LinhasPor } from '../domain/calendario';
 import { textoConflito } from '../domain/conflitos';
 import { feriadoEm, fimDeSemana } from '../domain/feriados';
 import type { CivilDate, Programacao } from '../domain/models';
-import { ddmm, diasDoCalendario, semanaDoId, semanaIdDe } from '../domain/semanas';
+import { ddmm, deslocarSemana, diasDoCalendario, inicioDaSemanaId, rotuloSemana, semanaDoId, semanaIdDe, semanasEntre } from '../domain/semanas';
 import { COR_SEM_STATUS, statusExibido, textoEscuro } from '../domain/status';
 import type { AcoesLogistica, CadastrosLogistica, ConflitosLogistica } from './contexto';
 
@@ -25,17 +25,41 @@ export function CalendarioSemanas({ programacoes, hoje, cadastros, conflitos, ac
   const [por, setPor] = useState<LinhasPor>('motorista');
   /** Clique direito na barra: a dica aberta e maior, ainda no calendário. */
   const [zoom, setZoom] = useState<{ ancora: HTMLElement; dica: string[]; avisos: string[] } | null>(null);
-  const dias = useMemo(() => diasDoCalendario(hoje), [hoje]);
-  const linhas = useMemo(() => linhasDoCalendario(programacoes, dias, por, cadastros), [programacoes, dias, por, cadastros]);
-  const semanas = [0, 7, 14, 21].map((indice) => semanaDoId(semanaIdDe(dias[indice])));
+  /** Alcance: as 4 semanas de sempre ou desde o primeiro registro, começando na semana escolhida em "De". */
+  const [historico, setHistorico] = useState(false);
+  const [deEscolhida, setDeEscolhida] = useState<string | null>(null);
   const semanaAtual = semanaIdDe(hoje);
-  const grade = { '--lg-dias': dias.length } as CSSProperties;
+  const primeira = useMemo(() => primeiraSemana(programacoes), [programacoes]);
+  const opcoesDe = useMemo(() => {
+    const anterior = deslocarSemana(semanaAtual, -1);
+    return semanasEntre(primeira && primeira < anterior ? primeira : anterior, semanaAtual);
+  }, [primeira, semanaAtual]);
+  const de = deEscolhida && opcoesDe.includes(deEscolhida) ? deEscolhida : opcoesDe[0];
+  const dias = useMemo(() => diasDoCalendario(hoje, historico ? inicioDaSemanaId(de) : undefined), [hoje, historico, de]);
+  const linhas = useMemo(() => linhasDoCalendario(programacoes, dias, por, cadastros), [programacoes, dias, por, cadastros]);
+  const semanas = dias.filter((_, indice) => indice % 7 === 0).map((dia) => semanaDoId(semanaIdDe(dia)));
+  const grade = { '--lg-dias': dias.length, '--lg-semanas': semanas.length } as CSSProperties;
 
   return (
     <div className="lg-calendario">
       <div className="lg-cal-barra">
         <span className="lg-cal-alcance">{ddmm(dias[0])} a {ddmm(dias.at(-1)!)}</span>
         <span className="lg-espaco" />
+        <div className="lg-cal-controles">
+          <span className="lg-cal-rotulo">Alcance</span>
+          <div className="lg-alternador" role="group" aria-label="Alcance">
+            <button type="button" className={historico ? '' : 'is-active'} aria-pressed={!historico} onClick={() => setHistorico(false)}>4 semanas</button>
+            <button type="button" className={historico ? 'is-active' : ''} aria-pressed={historico} onClick={() => setHistorico(true)}>Desde o primeiro registro</button>
+          </div>
+          {historico && (
+            <label className="lg-cal-rotulo lg-cal-de">
+              De
+              <select value={de} onChange={(event) => setDeEscolhida(event.target.value)}>
+                {opcoesDe.map((id) => <option key={id} value={id}>{`${rotuloSemana(id)}/${semanaDoId(id).fim.slice(2, 4)}`}</option>)}
+              </select>
+            </label>
+          )}
+        </div>
         <div className="lg-cal-controles">
           <span className="lg-cal-rotulo">Linhas por</span>
           <div className="lg-alternador" role="group" aria-label="Linhas por">
@@ -68,7 +92,7 @@ export function CalendarioSemanas({ programacoes, hoje, cadastros, conflitos, ac
               })}
             </div>
           </div>
-          {linhas.length === 0 && <div className="lg-vazio">Nenhuma programação com data nestas 4 semanas.</div>}
+          {linhas.length === 0 && <div className="lg-vazio">Nenhuma programação com data {historico ? 'neste período' : 'nestas 4 semanas'}.</div>}
           {linhas.map((linha) => {
             const { barras, faixas } = barrasDaLinha(linha.programacoes, dias);
             return (

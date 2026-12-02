@@ -99,8 +99,19 @@ export function vindasDeAntes<T extends { id: string; semanaId: string; fim: Civ
     .sort((a, b) => a.semanaId.localeCompare(b.semanaId) || a.posicao - b.posicao || a.id.localeCompare(b.id));
 }
 
-/** Os 28 dias do calendário: da segunda da semana anterior ao domingo de daqui a duas semanas. */
-export function diasDoCalendario(hoje: CivilDate): CivilDate[] {
-  const inicio = somarDias(segundaDaSemana(hoje), -7);
-  return Array.from({ length: 28 }, (_, index) => somarDias(inicio, index));
+/**
+ * Dias do calendário até o domingo de daqui a duas semanas. Começam na segunda da semana anterior (28 dias) ou, com
+ * `de` (o alcance "Desde o primeiro registro"), na segunda da semana de `de`; ao menos uma semana.
+ */
+export function diasDoCalendario(hoje: CivilDate, de?: CivilDate): CivilDate[] {
+  const inicio = segundaDaSemana(de ?? somarDias(hoje, -7));
+  const fim = somarDias(segundaDaSemana(hoje), 7 * SEMANAS_A_FRENTE + 6);
+  return Array.from({ length: Math.max(7, diferencaDias(inicio, fim) + 1) }, (_, index) => somarDias(inicio, index));
+}
+
+/** Semanas de `de` a `ate`, em ordem (vazia quando `de` vem depois de `ate`). */
+export function semanasEntre(de: string, ate: string): string[] {
+  const semanas: string[] = [];
+  for (let id = de; id <= ate; id = deslocarSemana(id, 1)) semanas.push(id);
+  return semanas;
 }

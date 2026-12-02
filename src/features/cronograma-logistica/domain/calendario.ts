@@ -1,6 +1,6 @@
 import type { CivilDate, Programacao } from './models';
 import { periodoDe } from './conflitos';
-import { diferencaDias } from './semanas';
+import { diferencaDias, semanaIdDe } from './semanas';
 import { textoCodigo } from './codigo';
 
 export interface Barra {
@@ -33,6 +33,16 @@ export function barrasDaLinha(programacoes: readonly Programacao[], dias: readon
     return { programacao, de, ate, faixa, cortadaAntes: periodo.inicio < primeiro, cortadaDepois: periodo.fim > ultimo };
   });
   return { barras, faixas: Math.max(1, fimDasFaixas.length) };
+}
+
+/** Semana do primeiro registro do calendário: a do início mais antigo entre as programações com data (null sem nenhuma). */
+export function primeiraSemana(programacoes: readonly Pick<Programacao, 'inicio' | 'fim'>[]): string | null {
+  let primeiro: CivilDate | null = null;
+  for (const programacao of programacoes) {
+    const periodo = periodoDe(programacao);
+    if (periodo && (primeiro === null || periodo.inicio < primeiro)) primeiro = periodo.inicio;
+  }
+  return primeiro && semanaIdDe(primeiro);
 }
 
 export type LinhasPor = 'cod' | 'motorista' | 'veiculo';

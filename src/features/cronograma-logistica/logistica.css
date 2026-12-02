@@ -268,7 +268,9 @@
 .lg-cal-cab { display: grid; grid-template-columns: 200px 1fr; grid-template-rows: 30px 38px; position: sticky; top: 0; z-index: 3; background: var(--lg-superficie); border-bottom: 1px solid var(--lg-borda); }
 .lg-cal-nome { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; padding: 0 12px; background: var(--lg-superficie); border-right: 1px solid var(--lg-borda); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
 .lg-cal-canto { grid-row: 1 / span 2; color: var(--lg-texto-2); font-weight: 400; font-size: 13px; }
-.lg-cal-semanas { display: grid; grid-template-columns: repeat(4, calc(7 * var(--lg-dia))); }
+.lg-cal-semanas { display: grid; grid-template-columns: repeat(var(--lg-semanas), calc(7 * var(--lg-dia))); }
+.lg-cal-de { display: inline-flex; align-items: center; gap: 6px; }
+.lg-cal-de select { min-height: 32px; padding: 4px 8px; border: 1px solid light-dark(#d4dde3, #2a3642); border-radius: 6px; background: var(--lg-superficie); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .lg-cal-semanas div { display: flex; align-items: center; justify-content: center; border-left: 2px solid var(--lg-borda); color: var(--lg-texto-2); font-size: 13px; font-weight: 600; }
 .lg-cal-semanas div.is-atual { color: var(--lg-primaria); background: var(--lg-primaria-clara); }
 .lg-cal-dias { display: grid; grid-template-columns: repeat(var(--lg-dias), var(--lg-dia)); grid-column: 2; }
