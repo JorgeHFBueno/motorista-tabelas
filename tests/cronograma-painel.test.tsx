@@ -7,6 +7,9 @@ import { MemoryRouter } from "react-router-dom";
 import { MestreDetalhe } from "../src/features/cronograma-obras/components/MestreDetalhe";
 import type { ContratoCronograma, ObraCronograma } from "../src/features/cronograma-obras/domain/models";
 import { LinkContrato } from "../src/features/cronograma-obras/quadro/LinkContrato";
+import { lotesParaMostrar } from "../src/features/cronograma-obras/domain/mostrarLotes";
+import type { LoteComPreFabricados } from "../src/features/obras/ListaLotes";
+import type { PreFabricado } from "../src/features/obras/preFabricados";
 
 const lote = (id: string, mestres: Array<{ localId: string; nome: string; inicio: string; dias: number; apoio?: boolean }>) => ({
   id, nomeObra: `LOTE ${id}`, status: "Em andamento", contratoId: "c-1", empresa: "LEDUR", inicioPlanejado: "2026-11-02", tempoPlanejado: 30,
@@ -61,4 +64,22 @@ test("LOTE panel tabs in the order LOTEs | Planejamento | Mestres | Saldo | Obra
   const pagina = readFileSync(resolve(raiz, "src/features/cronograma-obras/CronogramaObrasPage.tsx"), "utf8");
   assert.equal((pagina.match(/abrirPainel\(obra\.id, "lotes"\)/g) ?? []).length, 4);
   assert.equal(/abrirPainel\(obra\.id, "obra"\)/.test(pagina), false);
+});
+
+test("LOTEs tab, Mostrar: Este (the clicked LOTE), Geral (the contract added up), Corrido (every LOTE) or one LOTE", () => {
+  const peca = (nome: string) => ({ nome }) as unknown as PreFabricado;
+  const lotes = [
+    { chave: "l1", nome: "LOTE 1", status: "", coordenada: null, itens: [peca("a"), peca("b")] },
+    { chave: "l2", nome: "LOTE 2", status: "", coordenada: null, itens: null, aviso: "Pedido 894 sem obra no Plannix" },
+    { chave: "l3", nome: "LOTE 3", status: "", coordenada: null, itens: [peca("c")] },
+  ] as LoteComPreFabricados[];
+  const chaves = (lista: LoteComPreFabricados[]) => lista.map((lote) => lote.chave);
+  assert.deepEqual(chaves(lotesParaMostrar(lotes, "este", "l3", "PASSA SETE")), ["l3"]);
+  assert.deepEqual(chaves(lotesParaMostrar(lotes, "corrido", "l3", "PASSA SETE")), ["l1", "l2", "l3"]);
+  assert.deepEqual(chaves(lotesParaMostrar(lotes, "lote:l2", "l3", "PASSA SETE")), ["l2"]);
+  const [geral] = lotesParaMostrar(lotes, "geral", "l3", "PASSA SETE");
+  assert.equal(geral.nome, "PASSA SETE");
+  assert.equal(geral.itens?.length, 3);
+  // A row that is not a LOTE (Analisar Contrato) shows every LOTE.
+  assert.deepEqual(chaves(lotesParaMostrar(lotes, "este", "contrato:x", "PASSA SETE")), ["l1", "l2", "l3"]);
 });

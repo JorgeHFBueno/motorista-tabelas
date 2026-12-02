@@ -1,6 +1,8 @@
+import { MenuItem, TextField } from "@mui/material";
 import { useEffect, useState } from "react";
 import type { LoteComPreFabricados } from "../../obras/ListaLotes";
 import ProgressoLotes from "../../obras/ProgressoLotes";
+import { lotesParaMostrar, type MostrarLotes } from "../domain/mostrarLotes";
 import { carregarObra, carregarPreFabricados } from "../../obras/obrasData";
 import type { ObraDetalhe } from "../../obras/obrasDomain";
 
@@ -26,10 +28,11 @@ function carregar(contratoId: string): Promise<Dados> {
 }
 
 /**
- * LOTEs tab of the LOTE panel (2026-12-02): the "Todos" of the work page (/engenharia/obras/:id → LOTEs), every LOTE of
- * the contract with its production progress from the Plannix and the "Porcentagem" filter (ProgressoLotes).
+ * LOTEs tab of the LOTE panel (2026-12-02): the production progress from the Plannix of the contract's LOTEs, with
+ * "Mostrar" (Este | Geral | Corrido | each LOTE) and the "Porcentagem" filter (ProgressoLotes).
  */
-export function LotesDoContrato({ contratoId }: { contratoId: string }) {
+export function LotesDoContrato({ contratoId, loteAtual }: { contratoId: string; loteAtual: string }) {
+  const [mostrar, setMostrar] = useState<MostrarLotes>("este");
   const [estado, setEstado] = useState<{ status: "carregando" } | { status: "erro" } | { status: "ok"; dados: Dados }>({ status: "carregando" });
   useEffect(() => {
     let ativo = true;
@@ -49,5 +52,13 @@ export function LotesDoContrato({ contratoId }: { contratoId: string }) {
     const doLote = preFabricados[lote.chave];
     return doLote && "itens" in doLote ? { ...lote, itens: doLote.itens, origem: doLote.origem } : { ...lote, itens: null, aviso: doLote?.aviso };
   });
-  return <ProgressoLotes lotes={lotes} />;
+  const filtro = (
+    <TextField select size="small" label="Mostrar" value={mostrar} onChange={(event) => setMostrar(event.target.value as MostrarLotes)} sx={{ minWidth: 200, maxWidth: 260 }}>
+      <MenuItem value="este">Este</MenuItem>
+      <MenuItem value="geral">Geral</MenuItem>
+      <MenuItem value="corrido">Corrido</MenuItem>
+      {obra.lotes.map((lote) => <MenuItem key={lote.chave} value={`lote:${lote.chave}`} title={lote.nome} sx={{ whiteSpace: "normal" }}>{lote.nome}</MenuItem>)}
+    </TextField>
+  );
+  return <ProgressoLotes lotes={lotesParaMostrar(lotes, mostrar, loteAtual, obra.nomeObra)} filtro={filtro} />;
 }

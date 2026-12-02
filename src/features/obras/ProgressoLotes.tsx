@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Box, LinearProgress, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import type { LoteComPreFabricados } from './ListaLotes';
 import { agruparPorTipo, ETAPAS_PLANNIX, pecasAteEtapa, progressoDasPecas, resumoEtapas, semProjeto, type PreFabricado } from './preFabricados';
@@ -39,21 +39,25 @@ function Barra({ nome, itens, etapa, destaque = false }: { nome: string; itens: 
   );
 }
 
-export default function ProgressoLotes({ lotes }: { lotes: LoteComPreFabricados[] }) {
+/** `filtro`: um controle à esquerda do Porcentagem (a aba LOTEs do painel do CronoObra escolhe ali o que mostrar). */
+export default function ProgressoLotes({ lotes, filtro }: { lotes: LoteComPreFabricados[]; filtro?: ReactNode }) {
   const [etapa, setEtapa] = useState(GERAL);
+  const porcentagem = (
+    <TextField
+      select
+      size="small"
+      label="Porcentagem"
+      value={etapa}
+      onChange={(event) => setEtapa(event.target.value)}
+      sx={{ alignSelf: 'flex-end', minWidth: 240 }}
+    >
+      <MenuItem value={GERAL}>Geral</MenuItem>
+      {ETAPAS_PLANNIX.map((item) => <MenuItem key={item.nome} value={item.nome}>{item.rotulo}</MenuItem>)}
+    </TextField>
+  );
   return (
     <Stack spacing={2}>
-      <TextField
-        select
-        size="small"
-        label="Porcentagem"
-        value={etapa}
-        onChange={(event) => setEtapa(event.target.value)}
-        sx={{ alignSelf: 'flex-end', minWidth: 240 }}
-      >
-        <MenuItem value={GERAL}>Geral</MenuItem>
-        {ETAPAS_PLANNIX.map((item) => <MenuItem key={item.nome} value={item.nome}>{item.rotulo}</MenuItem>)}
-      </TextField>
+      {filtro ? <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between', alignItems: 'center' }}>{filtro}{porcentagem}</Box> : porcentagem}
       {lotes.map((lote) => (
         <Box key={lote.chave} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 2 }}>
           {lote.itens === null ? (

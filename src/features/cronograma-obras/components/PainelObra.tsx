@@ -82,7 +82,7 @@ export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, re
             onSelecionarMestre={(key) => onChange({ ...estado, mestreKey: key, localId: null })}
             onSalvarNaoTrabalhados={onSalvarNaoTrabalhados} onJuntar={onJuntar} />
         )}
-        {aba === "lotes" && (obra.contratoId ? <LotesDoContrato contratoId={obra.contratoId} /> : <p className="co-muted">LOTE sem contrato.</p>)}
+        {aba === "lotes" && (obra.contratoId ? <LotesDoContrato contratoId={obra.contratoId} loteAtual={obra.id} /> : <p className="co-muted">LOTE sem contrato.</p>)}
         {aba === "saldo" && (contrato ? <div className="co-painel-saldo"><SaldoContrato idObra={contrato.idObra} subcentroErp={contrato.subcentroErp} /></div> : <p className="co-muted">LOTE sem contrato.</p>)}
       </div>
     </Drawer>
