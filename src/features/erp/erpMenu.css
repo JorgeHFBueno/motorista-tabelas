@@ -26,6 +26,12 @@
 .erp-menu-busca::placeholder { color: rgb(255 255 255 / 0.55); }
 .erp-menu-busca:focus { border-color: rgb(255 255 255 / 0.5); }
 .erp-menu-arvore { flex: 1; overflow-y: auto; padding: 4px 10px 20px; }
+/* Barra de rolagem fina e translúcida sobre o azul-marinho, como a do menu lateral do painel (MenuLateral.tsx). */
+.erp-menu-arvore { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.25) transparent; }
+.erp-menu-arvore::-webkit-scrollbar { width: 8px; }
+.erp-menu-arvore::-webkit-scrollbar-track { background: transparent; }
+.erp-menu-arvore::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.25); border-radius: 4px; }
+.erp-menu-arvore::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / 0.4); }
 
 /* Itens: módulo (forte, com ícone), grupo (com ícone e seta) e tela (folha). */
 .erp-menu-no { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-radius: 8px; background: transparent;

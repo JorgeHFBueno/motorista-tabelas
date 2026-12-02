@@ -58,3 +58,7 @@ test('Restaurar ordem padrão: aparece na Home e no menu lateral só com a ordem
 test('menu lateral: barra de rolagem fina e translúcida, no tema azul-marinho', () => {
   assert.match(source('src/components/MenuLateral.tsx'), /scrollbarWidth: 'thin', scrollbarColor: 'rgb\(255 255 255 \/ 0\.25\) transparent'/);
 });
+
+test('menu do ERP: a mesma barra de rolagem fina e translúcida', () => {
+  assert.match(source('src/features/erp/erpMenu.css'), /\.erp-menu-arvore \{ scrollbar-width: thin; scrollbar-color: rgb\(255 255 255 \/ 0\.25\) transparent; \}/);
+});
