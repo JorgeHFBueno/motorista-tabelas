@@ -1,6 +1,7 @@
 import type { Conflito } from '../domain/conflitos';
 import type { NotaProgramacao, Programacao, ProgramacaoEditavel, RefCadastro } from '../domain/models';
 import type { EtiquetaStatus } from '../domain/status';
+import type { CSSProperties } from 'react';
 import type { Opcao } from './campos';
 
 /** Cadastros oficiais já carregados, como opções, e o nome atual de cada referência (cai no retrato gravado). */
@@ -45,6 +46,9 @@ export interface AcoesLogistica {
 
 /** Conflitos por programação (domain/conflitos.ts). */
 export type ConflitosLogistica = ReadonlyMap<string, Conflito[]>;
+
+/** Etiqueta translúcida: fundo quase do tom da tela, texto e filete à esquerda na cor do status (logistica.css). */
+export const corDoStatus = (cor: string) => ({ '--lg-cor': cor }) as CSSProperties;
 
 export const opcaoPessoa = (ref: RefCadastro | null, cadastros: CadastrosLogistica): Opcao | null =>
   ref ? { id: ref.id, nome: cadastros.nomePessoa(ref.id, ref.nome) } : null;

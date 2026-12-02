@@ -6,7 +6,8 @@ import { Link } from 'react-router-dom';
 import type { PapeisAvisos } from '../data/logisticaFirestore';
 import { REGRAS, regraAtiva, type Trecho } from '../domain/automacoes';
 import { linkDoQuadro, ORIGENS, PREENCHIDAS_NA_CELULA } from '../domain/origens';
-import { COR_SEM_STATUS, mesmoNome, textoEscuro, type EtiquetaStatus } from '../domain/status';
+import { COR_SEM_STATUS, mesmoNome, type EtiquetaStatus } from '../domain/status';
+import { corDoStatus } from './contexto';
 
 type Aba = 'regras' | 'colunas';
 
@@ -16,7 +17,7 @@ function TrechoRegra({ trecho, etiquetas }: { trecho: Trecho; etiquetas: readonl
   if ('coluna' in trecho) return <span className="lg-regra-coluna">{trecho.coluna}</span>;
   if ('aviso' in trecho) return <em className="lg-regra-aviso">"{trecho.aviso}"</em>;
   const cor = etiquetas.find((etiqueta) => mesmoNome(etiqueta.nome, trecho.status))?.cor ?? COR_SEM_STATUS;
-  return <span className={`lg-regra-status${textoEscuro(cor) ? ' is-texto-escuro' : ''}`} style={{ background: cor }}>{trecho.status}</span>;
+  return <span className="lg-regra-status" style={corDoStatus(cor)}>{trecho.status}</span>;
 }
 
 const Trechos = ({ trechos, etiquetas }: { trechos: readonly Trecho[]; etiquetas: readonly EtiquetaStatus[] }) => (

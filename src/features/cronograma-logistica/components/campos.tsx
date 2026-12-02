@@ -18,9 +18,10 @@ import { ddmm } from '../domain/semanas';
 import { linkDoMapa, textoLocal } from '../domain/local';
 import { MAX_NOTAS, type CivilDate, type LocalProgramacao, type NotaProgramacao } from '../domain/models';
 import {
-  COR_SEM_STATUS, CORES_ETIQUETA, MAX_ETIQUETAS, etiquetasLimpas, novoIdEtiqueta, statusExibido, textoEscuro,
+  COR_SEM_STATUS, CORES_ETIQUETA, MAX_ETIQUETAS, etiquetasLimpas, novoIdEtiqueta, statusExibido,
   type EtiquetaStatus,
 } from '../domain/status';
+import { corDoStatus } from './contexto';
 
 export interface Opcao { id: string; nome: string; /** Texto menor ao lado do nome na lista (ex.: a função desejada). */ detalhe?: string }
 
@@ -468,8 +469,8 @@ export function CampoStatus({ valor, etiquetas, onSalvar, onSalvarEtiquetas, gra
     <>
       <button
         type="button"
-        className={`lg-status${grande ? ' lg-status-grande' : ''}${textoEscuro(atual.cor) ? ' is-escuro' : ''}`}
-        style={{ background: atual.cor }}
+        className={`lg-status${grande ? ' lg-status-grande' : ''}`}
+        style={corDoStatus(atual.cor)}
         onClick={(event) => setAncora(event.currentTarget)}
         aria-label={`Status: ${atual.nome || 'sem status'}`}
         aria-haspopup="dialog"
@@ -495,8 +496,8 @@ export function CampoStatus({ valor, etiquetas, onSalvar, onSalvarEtiquetas, gra
                   type="button"
                   role="option"
                   aria-selected={etiqueta.id === atual.etiqueta?.id}
-                  className={`lg-status${textoEscuro(etiqueta.cor) ? ' is-escuro' : ''}${etiqueta.id === atual.etiqueta?.id ? ' is-atual' : ''}`}
-                  style={{ background: etiqueta.cor }}
+                  className={`lg-status${etiqueta.id === atual.etiqueta?.id ? ' is-atual' : ''}`}
+                  style={corDoStatus(etiqueta.cor)}
                   onClick={() => escolher(etiqueta.id)}
                 >
                   {etiqueta.nome}
@@ -507,7 +508,7 @@ export function CampoStatus({ valor, etiquetas, onSalvar, onSalvarEtiquetas, gra
                 role="option"
                 aria-selected={valor === ''}
                 className={`lg-status${valor === '' ? ' is-atual' : ''}`}
-                style={{ background: COR_SEM_STATUS }}
+                style={corDoStatus(COR_SEM_STATUS)}
                 onClick={() => escolher('')}
                 aria-label="Sem status"
                 title="Sem status"

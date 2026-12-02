@@ -159,13 +159,20 @@
 
 /* status (etiquetas do quadro logístico) */
 .lg-col-status { padding: 0 !important; }
-.lg-status { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 37px; padding: 0 6px; border: 0; background: #797e93; color: #fff !important; font: inherit; font-size: 13px; text-align: center; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.lg-status.is-escuro { color: #323338 !important; }
-.lg-status:hover { filter: brightness(1.06); }
-.lg-status-grande { min-height: 36px; border-radius: 4px; }
+.lg-status { display: flex; align-items: center; justify-content: center; width: calc(100% - 8px); height: calc(100% - 8px); min-height: 29px; margin: 4px; padding: 0 6px; border-radius: 5px; font: inherit; font-size: 13px; text-align: center; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Etiqueta translúcida (2026-12-02): fundo quase do tom da tela, texto e filete à esquerda na cor do status (--lg-cor). */
+button.lg-status, .lg-regra-status {
+  background: color-mix(in srgb, var(--lg-cor) 26%, var(--lg-superficie));
+  color: light-dark(color-mix(in srgb, var(--lg-cor) 62%, #000), color-mix(in srgb, var(--lg-cor) 72%, #fff)) !important;
+  border: 1px solid color-mix(in srgb, var(--lg-cor) 40%, transparent);
+  border-left: 3px solid var(--lg-cor);
+  font-weight: 600;
+}
+.lg-status:hover { background: color-mix(in srgb, var(--lg-cor) 36%, var(--lg-superficie)); }
+.lg-status-grande { width: 100%; min-height: 36px; margin: 0; }
 .lg-status-menu { padding: 12px; }
 .lg-status-grade { display: grid; grid-template-columns: repeat(3, 150px); gap: 8px; }
-.lg-status-grade .lg-status { min-height: 32px; border-radius: 3px; display: block; line-height: 32px; }
+.lg-status-grade .lg-status { width: 100%; min-height: 32px; margin: 0; display: block; line-height: 30px; }
 .lg-status-grade .lg-status.is-atual { box-shadow: 0 0 0 2px light-dark(#fff, #161e26), 0 0 0 4px light-dark(#323338, #e6ecf1); }
 
 /* opção com detalhe (auxiliar: função desejada), na lista do Autocomplete (fora de .lg-pagina) */
@@ -321,8 +328,7 @@
 .lg-regras-abas button.on { color: light-dark(#323338, #e6ecf1); border-bottom-color: light-dark(#2f6fde, #5c97c9); }
 /* Destaques das regras: coluna sublinhada, status com a cor da etiqueta, aviso em itálico. */
 .lg-regra-coluna { text-decoration: underline; text-underline-offset: 2px; }
-.lg-regra-status { display: inline-block; padding: 0 6px; border-radius: 4px; color: #ffffff; font-weight: 600; line-height: 1.5; }
-.lg-regra-status.is-texto-escuro { color: #323338; }
+.lg-regra-status { display: inline-block; padding: 0 6px; border-radius: 4px; line-height: 1.5; }
 .lg-regra-aviso { font-style: italic; }
 .lg-origens li { display: grid !important; grid-template-columns: 110px 1fr; gap: 8px !important; }
 .lg-origens li > span:first-child { font-weight: 600; }

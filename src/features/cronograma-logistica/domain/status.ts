@@ -5,30 +5,32 @@
  */
 export interface EtiquetaStatus { id: string; nome: string; cor: string }
 
-/** As do quadro logístico do Monday, enquanto ninguém salvou outra lista. */
+/** As do quadro logístico do Monday (nas cores suaves de 2026-12-02), enquanto ninguém salvou outra lista. */
 export const ETIQUETAS_PADRAO: readonly EtiquetaStatus[] = [
-  { id: '1', nome: 'Em viagem', cor: '#fdbc64' },
-  { id: '2', nome: 'Ag. NF', cor: '#ff7bd0' },
-  { id: '3', nome: 'Carregar', cor: '#2b76e5' },
-  { id: '4', nome: 'Finalizado', cor: '#33d391' },
-  { id: '5', nome: 'Trabalhando', cor: '#cab641' },
-  { id: '6', nome: 'Ag. Conf. Acesso', cor: '#ff8b8b' },
-  { id: '7', nome: 'Parado', cor: '#e2445c' },
-  { id: '8', nome: 'Lançar item ERP', cor: '#ff7f50' },
-  { id: '9', nome: 'AG. Produção', cor: '#175a63' },
-  { id: '10', nome: 'CANCELADO', cor: '#c4587a' },
-  { id: '11', nome: 'Ag. Conf. Cliente', cor: '#ffcb00' },
-  { id: '12', nome: 'Carregando', cor: '#2d9fd6' },
-  { id: '13', nome: 'Em Manutenção', cor: '#5c5c5c' },
-  { id: '14', nome: 'Ag. Lista de Materiais', cor: '#a25ddc' },
-  { id: '15', nome: 'AJUSTE ADM', cor: '#b8a3f5' },
+  { id: '1', nome: 'Em viagem', cor: '#c99d5e' },
+  { id: '2', nome: 'Ag. NF', cor: '#cc7e5c' },
+  { id: '3', nome: 'Carregar', cor: '#658cc3' },
+  { id: '4', nome: 'Finalizado', cor: '#69bf88' },
+  { id: '5', nome: 'Trabalhando', cor: '#a8bd6b' },
+  { id: '6', nome: 'Ag. Conf. Acesso', cor: '#c16782' },
+  { id: '7', nome: 'Parado', cor: '#c9625e' },
+  { id: '8', nome: 'Lançar item ERP', cor: '#c57363' },
+  { id: '9', nome: 'AG. Produção', cor: '#6fb8a6' },
+  { id: '10', nome: 'CANCELADO', cor: '#bd6b94' },
+  { id: '11', nome: 'Ag. Conf. Cliente', cor: '#c9b85e' },
+  { id: '12', nome: 'Carregando', cor: '#67b9c1' },
+  { id: '13', nome: 'Em Manutenção', cor: '#8191a7' },
+  { id: '14', nome: 'Ag. Lista de Materiais', cor: '#916dba' },
+  { id: '15', nome: 'AJUSTE ADM', cor: '#ab72b6' },
 ];
 
 export const MAX_ETIQUETAS = 40;
 export const COR_SEM_STATUS = '#797e93';
 
-/** Cores para escolher no editor: as do Monday e as do Friday. */
+/** Cores para escolher no editor: as suaves (2026-12-02, as das etiquetas em uso), depois as do Monday e as do Friday. */
 export const CORES_ETIQUETA = [
+  '#658cc3', '#67b9c1', '#c99d5e', '#69bf88', '#cc7e5c', '#c16782', '#c9b85e', '#916dba', '#69a2bf', '#6fb8a6',
+  '#a8bd6b', '#c57363', '#ab72b6', '#c9625e', '#bd6b94', '#8191a7', '#89b474',
   '#fdbc64', '#ff7bd0', '#2b76e5', '#33d391', '#cab641', '#ff8b8b', '#e2445c', '#ff7f50', '#175a63', '#c4587a',
   '#ffcb00', '#2d9fd6', '#5c5c5c', '#a25ddc', '#b8a3f5', '#00a36c', '#fdab3d', '#579bfc', '#037f4c', '#9cd326',
   '#0086c0', '#66ccff', '#bb3354', '#ff158a', '#784bd1', '#7f5347', '#c4c4c4', '#333333',
