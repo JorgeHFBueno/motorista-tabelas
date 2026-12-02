@@ -26,7 +26,8 @@ export default function MenuLateral({ open, onClose }: { open: boolean; onClose:
     <>
       {/* Same look as the client portal's menu: logo only, active item in the technical blue. */}
       <Drawer anchor="left" open={open} onClose={onClose} slotProps={{ paper: { sx: { width: 256, maxWidth: '85vw', bgcolor: 'var(--ledur-cabecalho)', color: '#fff', borderRadius: 0 } } }}>
-        <Box component="nav" aria-label="Menu principal" sx={{ height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+        {/* Barra de rolagem no tema do menu: fina e translúcida sobre o azul-marinho (antes, a clara padrão do navegador). */}
+        <Box component="nav" aria-label="Menu principal" sx={{ height: '100%', overflowY: 'auto', display: 'flex', flexDirection: 'column', scrollbarWidth: 'thin', scrollbarColor: 'rgb(255 255 255 / 0.25) transparent', '&::-webkit-scrollbar': { width: 8 }, '&::-webkit-scrollbar-track': { background: 'transparent' }, '&::-webkit-scrollbar-thumb': { background: 'rgb(255 255 255 / 0.25)', borderRadius: 4 }, '&::-webkit-scrollbar-thumb:hover': { background: 'rgb(255 255 255 / 0.4)' } }}>
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ p: 3, borderBottom: '1px solid rgb(255 255 255 / 0.10)' }}>
             <Box component={Link} to="/" onClick={onClose} aria-label="Início" sx={{ display: 'inline-flex' }}>
               <Box component="img" src="/logo-ledur-branco.png" alt="Ledur Pré-Fabricados" sx={{ height: 40, width: 'auto' }} />

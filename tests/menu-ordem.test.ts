@@ -54,3 +54,7 @@ test('Restaurar ordem padrão: aparece na Home e no menu lateral só com a ordem
   assert.match(ordem, /localStorage\.removeItem\(CHAVE\)/);
   assert.match(ordem, /setOrdem\(PADRAO\)/);
 });
+
+test('menu lateral: barra de rolagem fina e translúcida, no tema azul-marinho', () => {
+  assert.match(source('src/components/MenuLateral.tsx'), /scrollbarWidth: 'thin', scrollbarColor: 'rgb\(255 255 255 \/ 0\.25\) transparent'/);
+});
