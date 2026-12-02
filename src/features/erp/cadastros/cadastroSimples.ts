@@ -7,7 +7,8 @@ import { ehLista, type Campo, type Item } from '../camposFicha';
 // que é o que a ficha mostra. Demonstração: Gravar confere e só avisa. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export type Valores = Record<string, string>;
-export type Registro = { id: number; valores: Valores };
+/** `listas`: as linhas de cada lista da ficha, pela chave `inicial` da lista (como o Status Anterior/Posterior do Configurador de Status). */
+export type Registro = { id: number; valores: Valores; listas?: Record<string, string[][]> };
 export type OpcaoFiltro = { valor: string; rotulo: string };
 /** Filtro da consulta sobre um campo: igual (rádio ou lista) ou contém (texto). */
 export type FiltroDef = { rotulo: string; campo: string; tipo: 'radio' | 'opcoes' | 'texto'; opcoes?: OpcaoFiltro[]; padrao?: string; largura?: number };
@@ -23,8 +24,8 @@ export type DefCadastro = {
   filtros?: FiltroDef[];
   /** Os filtros na mesma linha e os botões embaixo (Cidades, Máquinas). */
   emLinha?: true;
-  /** Situação pelo campo Ativo (Todos, Ativos, Inativos). */
-  situacao?: { padrao: '' | 'sim' | 'nao' };
+  /** Situação pelo campo Ativo (Todos, Ativos, Inativos); `campo`/`ativo`: outro campo e o valor que é ativo (a Situação do Configurador de Status). */
+  situacao?: { padrao: '' | 'sim' | 'nao'; campo?: string; ativo?: string };
   colunas: ColunaDef[];
   negrito?: true;
   campos?: Item[];
@@ -67,7 +68,7 @@ export function filtrarCadastro(def: DefCadastro, f: FiltroAplicado) {
       if (!v) return true;
       return fl.tipo === 'texto' ? semAcento(r.valores[fl.campo] ?? '').includes(semAcento(v)) : (r.valores[fl.campo] ?? '') === v;
     })
-    && (!f.situacao || ativo(r) === (f.situacao === 'sim'))).sort(def.ordem);
+    && (!f.situacao || (def.situacao?.campo ? r.valores[def.situacao.campo] === def.situacao.ativo : ativo(r)) === (f.situacao === 'sim'))).sort(def.ordem);
 }
 
 /** Conferência do Gravar, como o motor do ERP: obrigatórios, tamanhos e faixas numéricas ("1.234,5" ou "1234.5"). */

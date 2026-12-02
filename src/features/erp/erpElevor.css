@@ -147,6 +147,7 @@
 .erp-elevor .ficha-cad.negrito .fc-rotulo { font-weight: 700; text-align: right; max-width: none; }
 .erp-elevor .ficha-cad.negrito .fc-rotulo.par { white-space: nowrap; }
 .erp-elevor .ficha-cad.negrito .fc-controle > .opcao { font-weight: 700; }
+.erp-elevor .ficha-cad .fc-aba .fc-controle > .opcao { white-space: normal; }
 .erp-elevor .ficha-cad.negrito .campo.cheio { width: auto; flex: 1 1 0; min-width: 0; }
 .erp-elevor .ficha-cad.negrito .campo.medio { width: 350px; flex: none; }
 .erp-elevor .ficha-cad.negrito .campo.codigo { width: 270px; flex: none; }
@@ -591,4 +592,98 @@
   .erp-elevor .ficha-cad .fc-rotulo, .erp-elevor .ficha-cad.negrito .fc-rotulo { text-align: left; padding-left: 0; }
   .erp-elevor .ficha-cad .campo.cheio, .erp-elevor .ficha-cad .campo.medio, .erp-elevor .ficha-cad.negrito .campo.medio { width: 100%; }
   .erp-elevor .grade { display: block; overflow-x: auto; }
+}
+
+/* Pedidos (2026-12-02): Consulta, Novo Pedido e Painel, medidas do ERP do Samuel (web/src/styles.css); o painel nas cores do painel. */
+.erp-elevor .consulta-pedidos { max-width: 1033px; }
+.erp-elevor .consulta-pedidos .form-linha { grid-template-columns: 160px minmax(0, 1fr); gap: 10px 8px; }
+.erp-elevor .consulta-pedidos .form-linha.dupla { grid-template-columns: 160px minmax(0, 1fr) 150px minmax(0, 1fr); }
+.erp-elevor .consulta-pedidos .form-rotulo { font-weight: 700; text-align: right; white-space: nowrap; }
+.erp-elevor .consulta-pedidos .campo.cp-curto { width: 211px; }
+.erp-elevor .consulta-pedidos .campo.cp-cliente { flex: none; width: 735px; max-width: 100%; }
+.erp-elevor .consulta-pedidos .campo.cp-transportador { flex: none; width: 779px; max-width: 100%; }
+.erp-elevor .consulta-pedidos .caixa-borda { border: 1px solid var(--campo-borda); border-radius: 4px; padding: 6px 10px; }
+.erp-elevor fieldset.sem-borda { border: 0; padding: 0; margin: 0; min-width: 0; }
+.erp-elevor .duas-colunas.ficha-pedido .form-linha { margin-bottom: 8px; }
+/* A coluna da esquerda com 744px (medida a 1600px) só em tela larga; abaixo disso, duas colunas iguais. */
+@media (min-width: 1400px) { .erp-elevor .duas-colunas.ficha-pedido { grid-template-columns: minmax(0, 744px) minmax(0, 1fr); } }
+.erp-elevor .ficha-pedido .campo.pedido-numero { width: 125px; }
+.erp-elevor .ficha-pedido .campo.pedido-natureza { flex: none; width: 548px; max-width: 100%; }
+.erp-elevor .ficha-pedido .campo.status-grande { width: 417px; max-width: 100%; height: 35px; font-size: 20px; }
+.erp-elevor .ficha-pedido .campo.pedido-centro { flex: none; width: 348px; max-width: 100%; }
+.erp-elevor .campo.destaque { color: var(--texto-forte); font-weight: 700; }
+.erp-elevor .rotulo-inline { margin: 0 4px 0 10px; color: var(--texto); white-space: nowrap; }
+.erp-elevor .pedido-cliente { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.erp-elevor .campo.pedido-cliente-cod { width: 80px; flex: none; }
+.erp-elevor .pedido-cliente a.btn-icone { text-decoration: none; }
+.erp-elevor .linha-entrada.com-rotulos { align-items: flex-end; flex-wrap: wrap; gap: 6px; }
+.erp-elevor .linha-entrada.com-rotulos label { display: flex; flex-direction: column; gap: 4px; }
+.erp-elevor .linha-entrada.com-rotulos label .campo { flex: none; }
+.erp-elevor .linha-entrada .entrada-produto { flex: 1; min-width: 280px; }
+.erp-elevor .rotulo-coluna { font-weight: 700; color: var(--texto-forte); font-size: 14px; display: block; }
+.erp-elevor .pedido-saldo { display: grid; grid-template-columns: max-content max-content; grid-template-rows: auto auto; grid-auto-flow: column;
+  column-gap: 320px; row-gap: 4px; margin: 6px 0 14px; font-size: 13px; }
+.erp-elevor .pedido-saldo span { color: var(--texto); font-weight: 700; }
+.erp-elevor .pedido-saldo b { font-weight: 400; color: var(--texto-forte); }
+.erp-elevor .btn-arvore { border: 0; background: transparent; color: var(--link); cursor: pointer; padding: 0 4px 0 0; vertical-align: middle; display: inline-flex; }
+.erp-elevor .btn-arvore svg { width: 18px; height: 18px; }
+.erp-elevor .grade.fases { margin: 4px 0 8px; max-width: 760px; }
+.erp-elevor .pedido-rolagem { overflow-x: auto; }
+.erp-elevor .itens-pedido td .campo { height: 30px; }
+.erp-elevor .valor-grande { font-size: 22px; color: var(--texto-forte); }
+.erp-elevor .pedido-baixo { margin: 22px 0 14px; max-width: 1180px; }
+.erp-elevor .pedido-baixo .pb-linha { display: grid; grid-template-columns: 175px max-content; gap: 8px 10px; align-items: center; margin-bottom: 8px; }
+.erp-elevor .pedido-baixo .pb-linha.pb-dupla { grid-template-columns: 175px 230px 190px max-content max-content; }
+.erp-elevor .pedido-baixo .pb-linha.pb-area { align-items: start; }
+.erp-elevor .pedido-baixo .pb-rotulo { color: var(--texto); white-space: nowrap; }
+.erp-elevor .pedido-baixo .campo.pb-valor { width: 100px; }
+.erp-elevor .pedido-baixo .campo.pb-obs { width: 600px; max-width: 100%; height: 90px; resize: vertical; padding: 8px 12px; }
+.erp-elevor .pedido-baixo .pb-total { margin-left: 30px; white-space: nowrap; color: var(--texto); }
+.erp-elevor .pedido-baixo .pb-secao { display: flex; margin: 14px 0 10px; }
+.erp-elevor .pedido-baixo .pb-pagamento > .opcoes { margin: 0 0 10px; }
+.erp-elevor .pedido-baixo .campo.pb-forma { width: 160px; }
+.erp-elevor .pedido-baixo .campo.pb-banco { width: 298px; max-width: 100%; }
+.erp-elevor .pedido-baixo .campo.pb-valor-pag { width: 178px; }
+.erp-elevor .pedido-baixo .pb-pags { width: 600px; max-width: 100%; margin: 0 0 10px; }
+.erp-elevor .pedido-baixo .pb-frete .pb-linha.pb-dupla { grid-template-columns: 175px 460px 130px max-content; }
+.erp-elevor .pedido-baixo .campo.pb-transportador { width: 448px; max-width: 100%; }
+.erp-elevor .pedido-baixo .campo.pb-frete-conta { width: 417px; max-width: 100%; }
+.erp-elevor .pedido-baixo .campo.pb-curto, .erp-elevor .pedido-baixo .campo.pb-data { width: 130px; }
+.erp-elevor .pedido-baixo .campo.pb-mini, .erp-elevor .pedido-baixo .campo.pb-uf { width: 64px; padding-left: 4px; padding-right: 4px; }
+.erp-elevor .pedido-baixo .pb-saida { display: flex; align-items: center; gap: 10px; }
+.erp-elevor .pedido-baixo .campo.pb-hora { width: 100px; }
+.erp-elevor .pedido-baixo .pb-arquivos { margin: 0 0 10px 4px; }
+.erp-elevor .pedido-baixo .pb-botao { margin: 4px 0 12px; }
+.erp-elevor .pedido-baixo .pb-email { margin-top: 6px; font-weight: 700; }
+.erp-elevor .pedido-botoes { justify-content: center; align-items: center; }
+/* As linhas duplas da parte de baixo têm as larguras do Elevor a 1600px; em tela menor, quebram em vez de passar da página. */
+@media (max-width: 1399px) {
+  .erp-elevor .pedido-baixo .pb-linha.pb-dupla, .erp-elevor .pedido-baixo .pb-frete .pb-linha.pb-dupla { display: flex; flex-wrap: wrap; align-items: center; }
+  .erp-elevor .pedido-baixo .pb-linha.pb-dupla > .pb-rotulo:first-child { width: 175px; }
+  .erp-elevor .pedido-baixo .pb-saida { flex-wrap: wrap; }
+  .erp-elevor .pedido-saldo { column-gap: 120px; }
+}
+.erp-elevor .pedido-botoes .campo.pedido-modelo { width: 140px; }
+.erp-elevor .painel-barra { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 12px; }
+.erp-elevor .painel-rotulo { font-weight: 700; }
+.erp-elevor .campo.painel-ccusto { width: 300px; max-width: 100%; }
+.erp-elevor .kanban { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; align-items: flex-start; }
+.erp-elevor .kanban-coluna { flex: 0 0 250px; display: flex; flex-direction: column; max-height: calc(100vh - 260px); }
+.erp-elevor .kanban-cabecalho { background: var(--grade-hover); color: var(--texto-forte); border: 1px solid var(--divisoria); border-bottom: 0; font-weight: 700;
+  padding: 9px 12px; border-radius: 3px 3px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.erp-elevor .kanban-cartoes { background: var(--grade-hover); border: 1px solid var(--divisoria); padding: 8px; display: flex; flex-direction: column; gap: 8px;
+  overflow-y: auto; min-height: 60px; border-radius: 0 0 3px 3px; }
+.erp-elevor .kanban-cartao { display: block; background: var(--secundario); color: var(--texto); border-left: 5px solid var(--ledur-secondary); border-radius: 3px;
+  padding: 8px 10px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); text-decoration: none; }
+.erp-elevor .kanban-cartao:hover { color: var(--texto-forte); box-shadow: 0 0 0 2px var(--foco); }
+.erp-elevor .kanban-cartao .kc-titulo { font-weight: 700; font-size: 13px; margin-bottom: 2px; color: var(--texto-forte); }
+.erp-elevor .kanban-cartao .kc-rodape { display: flex; justify-content: space-between; margin-top: 4px; color: var(--texto-2); }
+.erp-elevor .kanban-cartao .kc-rodape b { color: var(--link); }
+.erp-elevor .kanban-vazio { color: var(--texto-2); text-align: center; padding: 8px; }
+@media (max-width: 760px) {
+  .erp-elevor .consulta-pedidos .form-linha, .erp-elevor .consulta-pedidos .form-linha.dupla { grid-template-columns: 1fr; gap: 4px; }
+  .erp-elevor .consulta-pedidos .form-rotulo { text-align: left; }
+  .erp-elevor .pedido-baixo .pb-linha, .erp-elevor .pedido-baixo .pb-linha.pb-dupla, .erp-elevor .pedido-baixo .pb-frete .pb-linha.pb-dupla { grid-template-columns: minmax(0, 1fr); }
+  .erp-elevor .pedido-baixo .pb-total { margin-left: 0; }
+  .erp-elevor .pedido-saldo { column-gap: 40px; }
 }

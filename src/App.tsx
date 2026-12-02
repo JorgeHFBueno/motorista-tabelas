@@ -91,6 +91,9 @@ const ErpObrasPage = lazy(() => import('./features/erp/obras/ErpObrasPage'));
 const ErpObraPage = lazy(() => import('./features/erp/obras/ErpObraPage'));
 const ErpFasesObraPage = lazy(() => import('./features/erp/obras/ErpFasesObraPage'));
 const ErpFaseObraPage = lazy(() => import('./features/erp/obras/ErpFaseObraPage'));
+const ErpPedidosPage = lazy(() => import('./features/erp/pedidos/ErpPedidosPage'));
+const ErpPedidoPage = lazy(() => import('./features/erp/pedidos/ErpPedidoPage'));
+const ErpPainelPedidosPage = lazy(() => import('./features/erp/pedidos/ErpPainelPedidosPage'));
 const ErpCadastroConsultaPage = lazy(() => import('./features/erp/cadastros/ErpCadastroConsultaPage'));
 const ErpCadastroFichaPage = lazy(() => import('./features/erp/cadastros/ErpCadastroFichaPage'));
 const ErpProjecoesPage = lazy(() => import('./features/erp/financeiro/ErpProjecoesPage'));
@@ -265,6 +268,10 @@ export default function App() {
                 <Route path="erp/cad/:cadastro" element={<ErpCadastroConsultaPage />} />
                 <Route path="erp/cad/:cadastro/:id" element={<ErpCadastroFichaPage />} />
                 <Route path="erp/financeiro/relatorios/:relatorio" element={<ErpRelatorioEstoquePage modulo="financeiro" />} />
+                <Route path="erp/pedidos" element={<ErpPedidosPage />} />
+                <Route path="erp/pedidos/painel" element={<ErpPainelPedidosPage />} />
+                <Route path="erp/pedidos/:numero" element={<ErpPedidoPage />} />
+                <Route path="erp/comercial/relatorios/:relatorio" element={<ErpRelatorioEstoquePage modulo="comercial" />} />
                 <Route path="erp/financeiro/projecoes" element={<ErpProjecoesPage />} />
                 <Route path="erp/financeiro/orcamento" element={<ErpOrcamentoPage />} />
                 <Route path="erp/bancos" element={<ErpBancosPage />} />

@@ -79,7 +79,7 @@ export function LinhaFicha({ linha, valores, especiais, rotulos = {} }: {
 export function ListaFicha({ lista, inicial }: { lista: Lista; inicial?: string[][] }) {
   return (
     <>
-      <div className="fc-secao">{lista.lista}</div>
+      {!lista.semCabecalho && <div className="fc-secao">{lista.lista}</div>}
       <div className="fc-lista">
         <ListaItens colunas={lista.colunas} estreita={lista.estreita} botao={lista.botao} inicial={inicial} />
       </div>

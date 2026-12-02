@@ -44,7 +44,7 @@ function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | nu
         {abas.map(([nome, itens]) => (
           <div key={nome || 'campos'} className="fc-aba" hidden={aba !== nome} role={def.abas ? 'tabpanel' : undefined}>
             {montar(itens).map((linha, n) => (ehLista(linha)
-              ? <ListaFicha key={linha.lista} lista={linha} />
+              ? <ListaFicha key={linha.lista} lista={linha} inicial={linha.inicial ? r?.listas?.[linha.inicial] : undefined} />
               : <LinhaFicha key={linha[0][0].rotulo + n} linha={linha} valores={valores} especiais={{}} />))}
           </div>
         ))}

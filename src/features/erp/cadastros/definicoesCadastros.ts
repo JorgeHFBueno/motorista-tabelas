@@ -7,6 +7,7 @@ import { SITUACOES_TITULO_EXEMPLO } from '../financeiro/situacoesTituloExemplo';
 import { rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO } from '../financeiro/tiposDocumentoExemplo';
 import { NATUREZAS } from '../notas/notasExemplo';
 import { PESSOAS_EXEMPLO, UFS } from '../pessoas/pessoasExemplo';
+import { MARCAS_STATUS, STATUS_PEDIDO } from '../pedidos/pedidosExemplo';
 import type { DefCadastro, Registro, Valores } from './cadastroSimples';
 
 // As definições dos cadastros simples do ERP em demonstração (2026-11-30), copiadas dos cadastros do ERP do Samuel (server/src/erp/
@@ -270,5 +271,45 @@ const mensagens: DefCadastro = {
   ordem: (a, b) => b.id - a.id, obrigatorios: ['Descrição', 'Finalidade'], tamanhos: { Descrição: 2000 },
 };
 
-export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens];
+// ---------------- Configurador de Status de Pedidos (2026-12-02) ----------------
+// O status_pedido do ERP do Samuel (cadastros/comercial.ts; CL_PedidosStatus do Elevor): Descrição, Texto, Situação e Mensagem Pedidos no
+// alto e as abas Configurações Gerais, Financeiro, Validações e Controle de Status, com os status de exemplo dos pedidos.
+const TIPOS_CONTROLE = ['Status Cadastrado', 'Comando SQL'];
+const pares = (rotulos: string[]) => rotulos.map((r, i) => cx(r, i % 2 ? { junto: true } : {}));
+const listaStatus = (rotulo: string, inicial: string) => ({
+  lista: rotulo, inicial, botao: 'Incluir', semCabecalho: true as const, colunas: [{ rotulo: 'Código' }, { rotulo: 'Status', opcoes: STATUS_PEDIDO.map((s) => s.descricao) }],
+});
+const SQL_GUARDADO = 'Só vale com o tipo "Comando SQL". O ERP guarda o comando, mas ainda não o executa.';
+const linhasStatus = (ids: number[]) => ids.map((i) => [String(i), STATUS_PEDIDO.find((s) => s.id === i)?.descricao ?? '']);
+const statusPedido: DefCadastro = {
+  id: 'status-pedido', titulo: 'Configurador Status de Pedidos', tituloFicha: 'Configurador Status de Pedidos', singular: 'status', elevor: 'CL_PedidosStatus',
+  negrito: true, aviso: AVISO('os status são os dos pedidos de exemplo'),
+  ajuda: 'A ordem dos status segue a descrição: comece com número (01-, 02-...) para o painel ficar na ordem do processo.',
+  pesquisa: { rotulo: 'Pesquisar:', campos: ['Descrição', 'Texto'], largura: 642 }, situacao: { padrao: 'sim', campo: 'Situação', ativo: 'Ativo' },
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }, { rotulo: 'Texto', valor: v('Texto') }],
+  topo: [t('Descrição', 'cheio'), { rotulo: 'Texto', tipo: 'longo' }, rd('Situação', ['Ativo', 'Inativo']), { rotulo: 'Mensagem Pedidos', tipo: 'longo' }],
+  abas: [
+    ['Configurações Gerais', pares(MARCAS_STATUS.gerais)],
+    ['Financeiro', MARCAS_STATUS.financeiro.map((r) => cx(r))],
+    ['Validações', MARCAS_STATUS.validacoes.map((r) => cx(r))],
+    ['Controle de Status', [
+      rd('Tipo do Status Anterior', TIPOS_CONTROLE, { secao: 'Status Anterior' }), listaStatus('Status Anterior', 'anteriores'),
+      { rotulo: 'Comando SQL do Status Anterior', tipo: 'longo', ajuda: SQL_GUARDADO },
+      rd('Tipo do Status Posterior', TIPOS_CONTROLE, { secao: 'Status Posterior' }), listaStatus('Status Posterior', 'posteriores'),
+      { rotulo: 'Comando SQL do Status Posterior', tipo: 'longo', ajuda: SQL_GUARDADO },
+    ]],
+  ],
+  novo: { Situação: 'Ativo', 'Tipo do Status Anterior': TIPOS_CONTROLE[0], 'Tipo do Status Posterior': TIPOS_CONTROLE[0] },
+  registros: STATUS_PEDIDO.map((s) => ({
+    id: s.id, listas: { anteriores: linhasStatus(s.anteriores), posteriores: linhasStatus(s.posteriores) },
+    valores: {
+      Descrição: s.descricao, Texto: s.texto, Situação: s.ativo ? 'Ativo' : 'Inativo', 'Mensagem Pedidos': s.mensagem,
+      'Tipo do Status Anterior': TIPOS_CONTROLE[0], 'Tipo do Status Posterior': TIPOS_CONTROLE[0], ...Object.fromEntries(s.marcas.map((m) => [m, 'Sim'])),
+    },
+  })),
+  ordem: porId, obrigatorios: ['Descrição', 'Tipo do Status Anterior', 'Tipo do Status Posterior'],
+  tamanhos: { Descrição: 60, Texto: 1000, 'Mensagem Pedidos': 2000, 'Comando SQL do Status Anterior': 4000, 'Comando SQL do Status Posterior': 4000 },
+};
+
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido];
 export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;
