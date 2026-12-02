@@ -16,8 +16,8 @@ export type AbaPainelObra = "obra" | "planejamento" | "mestres" | "lotes" | "sal
 export type PainelObraEstado = { obraId: string; aba: AbaPainelObra; mestreKey: string | null; localId: string | null };
 
 /**
- * CronoObra: the LOTE panel (2026-12-02), one drawer with the tabs that used to be three panels. **Obra** (click on the
- * LOTE: details and Editar), **Planejamento** (the Mestres column: the mestres' periods, editing) and **Mestres** (a
+ * CronoObra: the LOTE panel (2026-12-02), one drawer with the tabs that used to be three panels. **Obra** (details and
+ * Editar; the click on the LOTE opens **LOTEs** since 2026-12-02), **Planejamento** (the Mestres column: the mestres' periods, editing) and **Mestres** (a
  * mestre bar: periods, NT, Juntar and where else the mestre is). The contract name above the LOTE opens its page.
  * Since 2026-12-02 also **LOTEs** (the "Todos" of the work page: every LOTE of the contract with the Plannix progress
  * and "Porcentagem") and **Saldo** (the old $ of the hover menu; `verSaldo`, for now adm2 only). Tab order (2026-12-02):

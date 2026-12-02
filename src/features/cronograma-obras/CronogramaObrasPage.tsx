@@ -1691,7 +1691,7 @@ export function CronogramaObrasView({
                 void movePrioridade(lista, movedId, targetIndex)
               : undefined}
               onSelect={(obra) => {
-                abrirPainel(obra.id, "obra");
+                abrirPainel(obra.id, "lotes");
               }}
               onSelectMasters={(obra) => {
                 abrirPainel(obra.id, "planejamento");
@@ -1723,7 +1723,7 @@ export function CronogramaObrasView({
             contratos={contractMap}
             onOpenContract={setContractDetails}
             onSelect={(obra) => {
-              abrirPainel(obra.id, "obra");
+              abrirPainel(obra.id, "lotes");
             }}
             onSelectMasters={(obra) => {
               setPainel(null);
@@ -1749,7 +1749,7 @@ export function CronogramaObrasView({
               contratos={contractMap}
               onOpenContract={setContractDetails}
               onSelect={(obra) => {
-                abrirPainel(obra.id, "obra");
+                abrirPainel(obra.id, "lotes");
               }}
               onSelectMasters={(obra) => {
                 abrirPainel(obra.id, "planejamento");
@@ -1782,7 +1782,7 @@ export function CronogramaObrasView({
           focusDate={focusDate}
           onFocusDate={setFocusDate}
           onSelect={(obra) => {
-            abrirPainel(obra.id, "obra");
+            abrirPainel(obra.id, "lotes");
           }}
           onSelectMasters={(obra) => {
             abrirPainel(obra.id, "planejamento");

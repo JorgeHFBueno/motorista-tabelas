@@ -57,4 +57,8 @@ test("LOTE panel tabs in the order LOTEs | Planejamento | Mestres | Saldo | Obra
   assert.match(quadro, /params\.get\('destaque'\)/);
   assert.match(quadro, /scrollIntoView\(\{ block: 'center'/);
   assert.match(readFileSync(resolve(raiz, "src/features/friday-gestao-interna/quadro/Tabela.tsx"), "utf8"), /<tr key=\{i\.id\} data-item-id=\{i\.id\}/);
+  // The click on the LOTE opens the panel on LOTEs (never on Obra).
+  const pagina = readFileSync(resolve(raiz, "src/features/cronograma-obras/CronogramaObrasPage.tsx"), "utf8");
+  assert.equal((pagina.match(/abrirPainel\(obra\.id, "lotes"\)/g) ?? []).length, 4);
+  assert.equal(/abrirPainel\(obra\.id, "obra"\)/.test(pagina), false);
 });
