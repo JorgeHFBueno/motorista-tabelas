@@ -42,6 +42,7 @@ const AtendimentoPortalPage = lazy(() => import('./features/portal-cliente/Atend
 const NoticiasPortalPage = lazy(() => import('./features/portal-cliente/NoticiasPortalPage'));
 const ObrasPage = lazy(() => import('./features/obras/ObrasPage'));
 const ComercialPainelPage = lazy(() => import('./features/comercial/ComercialPainelPage'));
+const GestaoProjetosPage = lazy(() => import('./features/gestao-projetos/GestaoProjetosPage'));
 const NegociosPage = lazy(() => import('./features/comercial/NegociosPage'));
 const ContatosPage = lazy(() => import('./features/comercial/ContatosPage'));
 const ObraDetalhesPage = lazy(() => import('./features/obras/ObraDetalhesPage'));
@@ -197,6 +198,10 @@ export default function App() {
               <Route path="comercial" element={<ComercialPainelPage />} />
               <Route path="comercial/negocios" element={<NegociosPage />} />
               <Route path="comercial/contatos" element={<ContatosPage />} />
+            </Route>
+            {/* Gestão (2026-12-02): Projetos estratégicos, protótipo com o Plano de Ação do Excel (sem gravação). The Manuscript, 18_GESTAO_DE_PROJETOS.md. */}
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'gestao')} />}>
+              <Route path="gestao/projetos" element={<GestaoProjetosPage />} />
             </Route>
             {/* /testes: provas de conceito e de interface com dados fictícios (nada grava no Firestore). O MKIII foi para a
                 produção (/engenharia/cronograma) em 2026-11-17. O MKI é o mock do detalhe da obra com os LOTEs em lista

@@ -1,0 +1,22 @@
+/*
+ * Gestão de Projetos (/gestao/projetos): o que muda em relação às grades do CronoObra (quadro/quadro.css, sob .co-tema-mkii).
+ */
+.gp.co-page { align-content: start; }
+.gp .gp-aviso { background: light-dark(#eef4f8, #16222c); border-color: light-dark(#b9cfe0, #2f4a60); color: light-dark(#12293b, #cfe0ee); }
+.gp-filtros { margin-bottom: 14px; }
+.gp-barra-filtros.co-filters { border: 0; border-top: 1px solid var(--k-borda-suave); border-radius: 0; margin: 0; max-width: none; padding: 12px 0 0; }
+.gp-barra-filtros select { max-width: 340px; }
+.gp .co-section-heading .gp-empurra { margin-left: auto; }
+.gp-titulo { cursor: inherit; }
+.gp-titulo:hover { color: inherit; text-decoration: none; }
+.gp-sub { cursor: inherit; font-size: 11.5px; }
+.gp-sub:hover { color: light-dark(#64748b, #a6b0b8); text-decoration: none; }
+.gp-esq-etapa .qp-posicao { flex: 0 0 30px; }
+.gp-grade .qg-rolagem { max-height: calc(100vh - 330px); }
+.gp .qg-linha--filho .qg-obra { padding-left: 26px; }
+.gp-barra { cursor: help; }
+.gp-barra.is-atrasada { box-shadow: inset 4px 0 0 rgba(0, 0, 0, .22), 0 0 0 2px rgba(192, 0, 0, .28); }
+/* Etapa só com o prazo: marco de 1 dia, em losango. */
+.gp-barra.is-marco { border-radius: 2px; min-width: 12px; padding: 0; transform: rotate(45deg) scale(.7); }
+.gp-legenda-marco { background: #797E93; border-radius: 2px !important; height: 9px !important; transform: rotate(45deg); width: 9px !important; }
+.gp-legenda-alerta { color: #d97706; }

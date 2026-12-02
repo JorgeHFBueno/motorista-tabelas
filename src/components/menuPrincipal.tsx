@@ -25,6 +25,7 @@ import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
 import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import ViewKanbanOutlinedIcon from '@mui/icons-material/ViewKanbanOutlined';
 import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
+import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined';
 import IconeDev from '../features/dev-toys/IconeDev';
 import IconeErp from '../features/erp/IconeErp';
 import IconeFriday from '../features/friday-gestao-interna/IconeFriday';
@@ -109,6 +110,17 @@ export const menuPrincipal: MenuPrincipalItem[] = [
       { label: 'Painel', to: '/comercial', icon: <InsightsOutlinedIcon />, descricao: 'Funil, conversão, ganhos e perdas por origem e responsável' },
       { label: 'Negócios', to: '/comercial/negocios', icon: <ViewKanbanOutlinedIcon />, descricao: 'Funil de vendas privado e público, com proposta, arquivos e histórico' },
       { label: 'Contatos', to: '/comercial/contatos', icon: <ContactsOutlinedIcon />, descricao: 'Clientes, leads, parceiros e fornecedores' },
+    ],
+  },
+  {
+    // Gestão (2026-12-02; The Manuscript, 18_GESTAO_DE_PROJETOS.md): Projetos estratégicos, protótipo sem gravação.
+    label: 'Gestão',
+    icon: <FlagOutlinedIcon fontSize="large" />,
+    color: '#EDF5F4',
+    accent: '#2A7F7A',
+    acesso: ['gestao'],
+    children: [
+      { label: 'Projetos', to: '/gestao/projetos', icon: <FlagOutlinedIcon />, descricao: 'Projetos e ações estratégicas: etapas, responsáveis e prazos' },
     ],
   },
   {
