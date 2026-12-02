@@ -26,6 +26,7 @@ import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import ScienceRounded from '@mui/icons-material/ScienceRounded';
 import CampoEditavel from '../../obras/CampoEditavelObra';
 import ListaLotes, { type AcoesPdf, type AcoesSincronizar, type LoteComPreFabricados } from '../../obras/ListaLotes';
+import ProgressoLotes from '../../obras/ProgressoLotes';
 import type { SincronizacaoPlannix, StatusSincronizacao } from '../../obras/sincronizacaoPlannix';
 import { ehPdfDeGrupo, maisRecente, parteDoPdf, SEM_PEDIDO, type PdfPreFabricado, type PreFabricado } from '../../obras/preFabricados';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -390,7 +391,8 @@ export default function TesteMkiPage() {
 
           {aba && (
             <Box sx={{ mt: 2.5 }}>
-              {aba === 'lotes' && <ListaLotes lotes={lotes.filter((lote) => subitem === 'todos' || lote.chave === subitem)} acoesPdf={acoesPdf} sincronizar={sincronizar} />}
+              {aba === 'lotes' && subitem === 'todos' && <ProgressoLotes lotes={lotes} />}
+              {aba === 'lotes' && subitem !== 'todos' && <ListaLotes lotes={lotes.filter((lote) => lote.chave === subitem)} acoesPdf={acoesPdf} sincronizar={sincronizar} />}
               {aba === 'atividade' && subitem === 'cadastros' && <Cadastros itens={itens} servicos={servicos} pacotes={pacotes} nomeDoLote={nomeDoLote} onSalvar={salvarCadastro} onExcluir={excluirCadastro} />}
               {aba === 'atividade' && (subitem === 'servicos' || subitem === 'pacotes') && (
                 <Montador

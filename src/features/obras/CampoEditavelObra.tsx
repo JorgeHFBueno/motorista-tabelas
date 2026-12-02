@@ -78,8 +78,9 @@ export default function CampoEditavel({ campo, valor, vazio, destaque, salvando,
   const cancelarComEsc = (event: React.KeyboardEvent) => { if (event.key === 'Escape') setEditado(null); };
   const salvar = async () => { if (await onSalvar(editado)) setEditado(null); };
 
+  // Largura mínima na edição: ao lado do nome da obra, o campo ficava espremido (2026-12-02).
   return (
-    <Stack spacing={1}>
+    <Stack spacing={1} sx={{ flexGrow: 1, minWidth: { sm: 480 } }}>
       <Stack
         component="form"
         direction={{ xs: 'column', sm: 'row' }}
@@ -92,6 +93,7 @@ export default function CampoEditavel({ campo, valor, vazio, destaque, salvando,
           <Autocomplete
             freeSolo
             fullWidth
+            sx={{ minWidth: { sm: 300 } }}
             options={LOCAIS_SUGERIDOS}
             filterOptions={(opcoes, { inputValue }) => filtrarLocais(opcoes, inputValue)}
             inputValue={editado}

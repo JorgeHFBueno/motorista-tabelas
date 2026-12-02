@@ -67,6 +67,25 @@ export function resumoEtapas(itens: PreFabricado[]) {
   return [...contagem.values()].sort((a, b) => a.ordem - b.ordem || a.rotulo.localeCompare(b.rotulo));
 }
 
+/**
+ * Progresso de produção (pedido do responsável, 2026-12-02: LOTEs → Todos, uma barra por LOTE e por tipo): cada peça vale
+ * a sua etapa, de 0 (Não Projetado, ou item sem projeto, que conta a quantidade prevista) a 100% (Montada); o progresso
+ * é a média. Etapa desconhecida conta 0.
+ */
+export function progressoDasPecas(itens: PreFabricado[]): { pecas: number; percentual: number } {
+  let pecas = 0;
+  let soma = 0;
+  for (const item of itens) {
+    if (!item.pecas.length) { pecas += item.quantidade; continue; }
+    for (const peca of item.pecas) {
+      pecas += 1;
+      const { ordem } = etapaPlannix(peca.etapa);
+      if (ordem >= 0 && ordem < ETAPAS_PLANNIX.length) soma += (ordem + 1) / ETAPAS_PLANNIX.length;
+    }
+  }
+  return { pecas, percentual: pecas ? Math.round((soma / pecas) * 100) : 0 };
+}
+
 /** Peças previstas sem código ainda (projeto não cadastrado no Plannix). */
 export const semProjeto = (itens: PreFabricado[]) => itens.reduce((total, item) => total + (item.pecas.length ? 0 : item.quantidade), 0);
 

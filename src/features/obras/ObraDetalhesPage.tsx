@@ -46,7 +46,8 @@ import {
   locaisDosLotes,
 } from './obrasData';
 import CampoEditavel from './CampoEditavelObra';
-import ListaLotes, { type AcoesPdf, type AcoesSincronizar } from './ListaLotes';
+import ListaLotes, { type AcoesPdf, type AcoesSincronizar, type LoteComPreFabricados } from './ListaLotes';
+import ProgressoLotes from './ProgressoLotes';
 import { STATUS_DA_SINCRONIZACAO, type SincronizacaoPlannix } from './sincronizacaoPlannix';
 import { comPdfsGravados, ehPdfDeGrupo, maisRecente, parteDoPdf, pdfsDosGrupos, type PdfGravado, type PreFabricadosDoLote } from './preFabricados';
 import { useAuth } from '../../contexts/AuthContext';
@@ -338,23 +339,19 @@ export default function ObraDetalhesPage() {
     ? [{ valor: 'todos', rotulo: 'Todos' }, ...obra.lotes.map((lote) => ({ valor: lote.chave, rotulo: nomeCurtoDoLote(lote.nome), titulo: lote.nome }))]
     : aba ? SUBITENS[aba] : [];
 
-  const lotes = (
-    obra.lotes.length ? (
-      // Pré-fabricados de cada LOTE, do Plannix pelo Nº Pedido do LOTE no Friday (carregarPreFabricados).
-      <ListaLotes
-        lotes={obra.lotes.filter((lote) => subitem === 'todos' || lote.chave === subitem).map((lote) => {
-          if (preFabricados.status === 'carregando') return { ...lote, itens: null, aviso: 'Carregando os pré-fabricados do Plannix…' };
-          if (preFabricados.status === 'erro') return { ...lote, itens: null, aviso: 'Não foi possível ler o Plannix. Recarregue a página para tentar de novo.' };
-          const doLote = preFabricados.data[lote.chave];
-          return doLote && 'itens' in doLote
-            ? { ...lote, itens: comPdfsGravados(lote.chave, doLote.itens, pdfs), pdfsDosGrupos: pdfsDosGrupos(lote.chave, pdfs), origem: doLote.origem, sincronizacao: sincronizacoes[lote.chave] }
-            : { ...lote, itens: null, aviso: doLote?.aviso };
-        })}
-        acoesPdf={acoesPdf}
-        sincronizar={sincronizar}
-      />
-    ) : <Vazio>Sem LOTEs cadastrados.</Vazio>
-  );
+  // Pré-fabricados de cada LOTE, do Plannix pelo Nº Pedido do LOTE no Friday (carregarPreFabricados).
+  const lotesComPreFabricados: LoteComPreFabricados[] = obra.lotes.filter((lote) => subitem === 'todos' || lote.chave === subitem).map((lote) => {
+    if (preFabricados.status === 'carregando') return { ...lote, itens: null, aviso: 'Carregando os pré-fabricados do Plannix…' };
+    if (preFabricados.status === 'erro') return { ...lote, itens: null, aviso: 'Não foi possível ler o Plannix. Recarregue a página para tentar de novo.' };
+    const doLote = preFabricados.data[lote.chave];
+    return doLote && 'itens' in doLote
+      ? { ...lote, itens: comPdfsGravados(lote.chave, doLote.itens, pdfs), pdfsDosGrupos: pdfsDosGrupos(lote.chave, pdfs), origem: doLote.origem, sincronizacao: sincronizacoes[lote.chave] }
+      : { ...lote, itens: null, aviso: doLote?.aviso };
+  });
+  // Em "Todos", só o progresso de cada LOTE e tipo (2026-12-02); a lista completa fica na aba de cada LOTE.
+  const lotes = !obra.lotes.length ? <Vazio>Sem LOTEs cadastrados.</Vazio>
+    : subitem === 'todos' ? <ProgressoLotes lotes={lotesComPreFabricados} />
+    : <ListaLotes lotes={lotesComPreFabricados} acoesPdf={acoesPdf} sincronizar={sincronizar} />;
 
   const secaoMestres = (
     <Secao estado={mestres} erro="Não foi possível carregar as alocações do CronoObra.">
