@@ -93,7 +93,11 @@ export const MENU_ERP: ModuloErp[] = [
       ] },
       { rotulo: 'Preços', icone: AttachMoneyOutlined, filhos: em('Tabelas de Preços') },
       { rotulo: 'Comissões', icone: PeopleOutline, filhos: em('Relatório de Comissões', 'Vendedores (percentual)') },
-      { rotulo: 'Expedição', icone: LocalShippingOutlined, filhos: em('Expedições', 'Nova Expedição', 'Relatório de Expedições') },
+      { rotulo: 'Expedição', icone: LocalShippingOutlined, filhos: [
+        { rotulo: 'Expedições', para: '/erp/expedicoes' },
+        { rotulo: 'Nova Expedição', para: '/erp/expedicoes/nova' },
+        { rotulo: 'Relatório de Expedições', para: '/erp/comercial/relatorios/expedicoes' },
+      ] },
     ],
   },
   {

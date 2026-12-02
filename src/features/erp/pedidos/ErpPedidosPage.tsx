@@ -7,17 +7,17 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { Linha, Opcoes } from '../estoques/campos';
 import { data, moeda } from '../estoques/estoquesExemplo';
+import { expedicoesDoPedido } from './expedicoesDados';
 import {
   AVISO_PEDIDOS, CENTROS_PEDIDO, EMPRESAS_PEDIDO, FILTRO_PEDIDOS, filtrarPedidos, GRUPOS_PEDIDO, NATUREZAS_PEDIDO, obraDoPedido, pessoaDoPedido,
   STATUS_PEDIDO, statusPedido, TRANSPORTADORES, UFS_CLIENTES, valorPedido, VENDEDORES, type FiltroPedidos,
 } from './pedidosExemplo';
 
 // /erp/pedidos: Consulta de Pedidos (CL_Pedidos do Elevor), como a do ERP do Samuel (web/src/erp/pedidos/ConsultaPedidos.tsx): os
-// filtros na ordem do Elevor, "Mais Opções" com os escondidos, Pesquisar | Novo e a grade (o ícone e o número abrem o pedido).
+// filtros na ordem do Elevor (Transportador e Expedição pelas expedições do pedido), "Mais Opções" com os escondidos, Pesquisar | Novo e a grade (o ícone e o número abrem o pedido).
 // Abre em Venda, Normal e Pendentes. Demonstração: filtra os pedidos de exemplo (pedidosExemplo.ts).
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-const SEM_EXPEDICAO = 'Vem das expedições do pedido, que ainda não existem na demonstração; o filtro não é usado.';
 const SEM_DADO = 'Na demonstração os clientes não têm rota nem região; o filtro não é usado.';
 
 export default function ErpPedidosPage() {
@@ -61,8 +61,8 @@ export default function ErpPedidosPage() {
           </select>
         </Linha>
         <Linha rotulo="Transportador:">
-          <select className="campo cp-transportador" aria-label="Transportador" disabled title={SEM_EXPEDICAO}>
-            <option value="" />{TRANSPORTADORES.map((t) => <option key={t.codigo}>{t.nome}</option>)}
+          <select className="campo cp-transportador" aria-label="Transportador" title="O transportador das expedições do pedido" value={f.transportador} onChange={(e) => escolher('transportador')(e.target.value)}>
+            <option value="" />{TRANSPORTADORES.map((t) => <option key={t.codigo} value={t.codigo}>{t.nome}</option>)}
           </select>
         </Linha>
         <div className="form-linha dupla">
@@ -85,7 +85,7 @@ export default function ErpPedidosPage() {
             <option value="">Todos</option>{STATUS_PEDIDO.map((s) => <option key={s.id} value={s.id}>{s.descricao}</option>)}
           </select>
         </Linha>
-        <Linha rotulo="Expedição:"><input className="campo cp-curto" aria-label="Expedição" inputMode="numeric" disabled title={SEM_EXPEDICAO} /></Linha>
+        <Linha rotulo="Expedição:">{campo('expedicao', 'Expedição', 'campo cp-curto')}</Linha>
         <Linha rotulo="Rota:"><select className="campo cheio" aria-label="Rota" disabled title={SEM_DADO}><option value="" /></select></Linha>
         <Linha rotulo="">
           <button type="button" className="btn" aria-expanded={mais} onClick={() => setMais((m) => !m)}>Mais Opções {mais ? <ExpandLessIcon /> : <ExpandMoreIcon />}</button>
@@ -159,7 +159,7 @@ export default function ErpPedidosPage() {
                 <td>{p.situacao === 'cancelado' ? <span className="selo-situacao cancelado">Cancelado</span> : <span className="selo-situacao">Normal</span>}</td>
                 <td>{obraDoPedido(p)?.nome ?? ''}</td>
                 <td className="num" />
-                <td />
+                <td>{expedicoesDoPedido(p.numero).map((x) => x.numero).join(', ')}</td>
                 <td className="num">{moeda(valorPedido(p))}</td>
               </tr>
             );

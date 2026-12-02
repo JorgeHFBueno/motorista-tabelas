@@ -45,7 +45,11 @@ import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
 import {
   conferirPedido, faturado, FILTRO_PEDIDOS, filtrarPedidos, painelPedidos, PEDIDOS_EXEMPLO, pendente, saldoParaPedido, STATUS_PEDIDO, valorPedido,
 } from '../src/features/erp/pedidos/pedidosExemplo';
-import { carteiraEntregar, relatorioComercial, relatorioPedidos } from '../src/features/erp/pedidos/relatoriosComercial';
+import { carteiraEntregar, relatorioComercial, relatorioExpedicoes, relatorioPedidos } from '../src/features/erp/pedidos/relatoriosComercial';
+import { EXPEDICOES_EXEMPLO } from '../src/features/erp/pedidos/expedicoesDados';
+import {
+  carteiraParaCarga, conferirChegada, conferirExpedicao, FILTRO_EXPEDICOES, filtrarExpedicoes, pendentesParaCarga, totaisDaExpedicao,
+} from '../src/features/erp/pedidos/expedicoesExemplo';
 import { PRODUTOS_EXEMPLO as PRODUTOS_PEDIDOS } from '../src/features/erp/estoques/estoquesExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
@@ -688,4 +692,59 @@ test('Configurador de Status: every order status is registered, active by defaul
   assert.equal(conferirCadastro(def, { ...def.novo, Descrição: '' }), 'Informe Descrição.');
   assert.equal(conferirCadastro(def, { ...def.novo, Descrição: '06-Entregue' }), '');
   assert.equal(new Set(camposDe(def).map((c) => c.rotulo)).size, camposDe(def).length);
+});
+
+test('Expedições: the finished loads add up to what each order item and fase delivered; the open load is "Em carga" in the Carteira', () => {
+  for (const p of PEDIDOS_EXEMPLO) {
+    for (const i of p.itens) {
+      const carregado = (fase: number | null) => EXPEDICOES_EXEMPLO.filter((x) => x.status === 'finalizada').flatMap((x) => x.itens)
+        .filter((l) => l.pedido === p.numero && l.item === i.item && l.fase === fase).reduce((s, l) => s + l.quantidade, 0);
+      if (p.tipo === 'C') continue;
+      if (i.fases.length) i.fases.forEach((f, k) => assert.equal(carregado(k), f.entregue, `${p.numero}/${i.item}/${k}`));
+      else assert.equal(carregado(null), i.entregue, `${p.numero}/${i.item}`);
+    }
+  }
+  const carteira = carteiraEntregar({});
+  assert.equal(carteira.reduce((s, l) => s + Number(l.em_carga), 0), 6);
+  assert.equal(carteira.find((l) => l.numero === 1215 && String(l.produto).startsWith('2003'))!.em_carga, 4);
+  assert.ok(carteiraParaCarga().every((l) => l.pendente >= 0));
+});
+
+test('Consulta de Expedições: opens on Aberto; finished, transporter, order status, product, plate and document filters', () => {
+  assert.deepEqual(filtrarExpedicoes(FILTRO_EXPEDICOES).map((x) => x.numero), [106]);
+  const todas = { ...FILTRO_EXPEDICOES, status: '' };
+  assert.deepEqual(filtrarExpedicoes({ ...todas, status: 'finalizada' }).map((x) => x.numero), [105, 104, 103, 102, 101]);
+  assert.deepEqual(filtrarExpedicoes({ ...todas, statusPedido: '5' }).map((x) => x.numero), [102, 101]);
+  assert.deepEqual(filtrarExpedicoes({ ...todas, produto: 'laje' }).map((x) => x.numero), [106, 105, 104]);
+  assert.deepEqual(filtrarExpedicoes({ ...todas, identificacao: 'def-2g' }).map((x) => x.numero), [105, 103]);
+  assert.deepEqual(filtrarExpedicoes({ ...todas, documento: '4512' }).map((x) => x.numero), [102, 101]);
+  assert.deepEqual(filtrarExpedicoes({ ...todas, periodo: 'saida', de: '2026-11-26', ate: '2026-11-30' }).map((x) => x.numero), [105]);
+  const t = totaisDaExpedicao(EXPEDICOES_EXEMPLO.find((x) => x.numero === 106)!);
+  assert.deepEqual([t.quantidade, t.peso, t.pedidos], [6, 4 * 3300 + 2 * 1350, [1215, 1226]]);
+  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, expedicao: '106' }).map((p) => p.numero), [1226, 1215]);
+  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, tipo: '', opcao: '', transportador: '1102' }).map((p) => p.numero), [1226, 1215, 1201]);
+});
+
+test('Lançamento de Expedição: the portfolio leaves out what is loaded elsewhere; Gravar checks like the ERP', () => {
+  const fora = pendentesParaCarga({ pedido: '1215', cliente: '', obra: '' });
+  assert.deepEqual(fora.map((l) => [l.item, l.faseNome, l.pendente]), [[1, 'ESTRUTURA', 6], [2, 'ESTRUTURA', 2], [3, 'ESTRUTURA', 4]]);
+  const dentro = pendentesParaCarga({ pedido: '1215', cliente: '', obra: '' }, 106);
+  assert.equal(dentro.find((l) => l.item === 3)!.pendente, 8);
+  assert.deepEqual(pendentesParaCarga({ pedido: '', cliente: 'residencial', obra: '' }).map((l) => l.pedido), [1222, 1222]);
+  const linha = { pedido: 1222, item: 1, fase: 0, quantidade: '2' };
+  assert.equal(conferirExpedicao('1', [linha]), '');
+  assert.equal(conferirExpedicao('', [linha]), 'Escolha a empresa.');
+  assert.equal(conferirExpedicao('1', []), 'A expedição precisa de pelo menos um item.');
+  assert.equal(conferirExpedicao('1', [{ ...linha, quantidade: '' }]), 'Preencha Linha 1: quantidade.');
+  assert.equal(conferirExpedicao('1', [{ ...linha, quantidade: '3' }]), 'Pedido 1222, item 1: a carga (3) passa do que falta entregar (2).');
+  assert.equal(conferirExpedicao('2', [linha]), 'O pedido 1222 é de outra empresa.');
+  assert.equal(conferirExpedicao('1', [{ pedido: 1201, item: 1, fase: 0, quantidade: '1' }]), 'Um dos itens não tem saldo a entregar (ou o pedido está cancelado).');
+  assert.equal(conferirExpedicao('1', [{ pedido: 1215, item: 3, fase: 1, quantidade: '8' }], 106), '');
+  assert.equal(conferirExpedicao('1', [{ pedido: 1215, item: 3, fase: 1, quantidade: '8' }]), 'Pedido 1215, item 3: a carga (8) passa do que falta entregar (4).');
+  assert.equal(conferirChegada('2026-11-26', '2026-11-25'), 'A data de chegada não pode ser antes da saída.');
+  assert.equal(conferirChegada('2026-11-26', '2026-11-27'), '');
+  const rel = relatorioExpedicoes({ de: '2026-11-01', ate: '2026-11-30' });
+  assert.deepEqual(rel.map((l) => [l.numero, l.pedidos, l.quantidade]), [[103, '1215', 10], [104, '1215', 6], [105, '1215', 6]]);
+  assert.equal(rel[1].peso_kg, 6 * 3300);
+  assert.ok(relatorioComercial('expedicoes'));
 });

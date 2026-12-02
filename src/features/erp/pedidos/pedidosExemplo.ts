@@ -3,14 +3,16 @@ import { CENTROS_EXEMPLO } from '../financeiro/centrosCustoExemplo';
 import { NATUREZAS, naturezaExemplo } from '../notas/notasExemplo';
 import { FASES_EXEMPLO, OBRAS_EXEMPLO } from '../obras/obrasExemplo';
 import { PESSOAS_EXEMPLO, VENDEDORES_EXEMPLO } from '../pessoas/pessoasExemplo';
+import { expedicoesDoPedido } from './expedicoesDados';
 
 // Pedidos do ERP em demonstração (2026-12-02): Novo Pedido (CD_Pedidos), Consulta de Pedidos (CL_Pedidos), Painel de Pedidos
 // (CL_PedidosPainel), Configurador de Status (CL_PedidosStatus) e os relatórios de Pedidos e Carteira a Entregar, copiados do ERP
 // do Samuel (web/src/erp/pedidos/*.tsx, server/src/erp/rotas_1a.ts e rotas_pedidos.ts, cadastros/comercial.ts e
 // relatorios/comercial.ts). Os pedidos abaixo são exemplos feitos para bater com as outras telas: clientes, fornecedores e
 // vendedores das Pessoas, produtos e preços da TABELA OBRAS, obras e fases das Obras, naturezas das notas, centros de custo, e o
-// "a entregar" das peças (e o "a receber" do cimento e do aditivo) na ficha do produto é o saldo destes pedidos. Não há OP,
-// expedição nem nota de saída na demonstração: o entregue e as notas faturadas vêm prontos no exemplo.
+// "a entregar" das peças (e o "a receber" do cimento e do aditivo) na ficha do produto é o saldo destes pedidos. O entregue é a soma
+// das expedições finalizadas de exemplo (expedicoesDados.ts); não há OP nem nota de saída na demonstração, e as notas faturadas vêm
+// prontas no exemplo.
 // Demonstração: Gravar confere como o ERP e só avisa. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export const AVISO_PEDIDOS = 'Demonstração: os pedidos são exemplos e nada é gravado. Os dados reais virão do Elevor.';
@@ -176,6 +178,8 @@ export const obraDoPedido = (p: Pick<PedidoExemplo, 'obra'>) => OBRAS_EXEMPLO.fi
 export const FILTRO_PEDIDOS = {
   empresa: '', numero: '', numeroOrigem: '', cliente: '', vendedor: '', status: '', de: '', ate: '', periodo: 'data', tipo: 'V', situacao: 'normal',
   opcao: 'pendentes', uf: '', cidade: '', observacao: '', grupo: '', produto: '', centro: '', natureza: '', compras: '', vendas: '',
+  /** Pelas expedições do pedido: o número da carga e o transportador dela. */
+  expedicao: '', transportador: '',
 };
 export type FiltroPedidos = typeof FILTRO_PEDIDOS;
 
@@ -199,7 +203,9 @@ export function filtrarPedidos(f: FiltroPedidos) {
       && (!f.produto.trim() || produtos.some((x) => String(x.codigo) === f.produto.trim() || contem(x.descricao, f.produto)))
       && (!f.centro || p.centro === Number(f.centro)) && (!f.natureza || p.natureza === Number(f.natureza))
       && (!(f.compras && !f.vendas) || !!n?.compra) && (!(f.vendas && !f.compras) || !!n?.venda)
-      && (!f.de || (!!data && data >= f.de)) && (!f.ate || (!!data && data <= f.ate));
+      && (!f.de || (!!data && data >= f.de)) && (!f.ate || (!!data && data <= f.ate))
+      && (!f.expedicao.trim() || expedicoesDoPedido(p.numero).some((x) => String(x.numero) === f.expedicao.trim()))
+      && (!f.transportador || expedicoesDoPedido(p.numero).some((x) => x.transportador === Number(f.transportador)));
   }).sort((a, b) => b.numero - a.numero);
 }
 

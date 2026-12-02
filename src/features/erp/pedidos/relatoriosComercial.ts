@@ -8,6 +8,8 @@ import {
   STATUS_PEDIDO, totalItem, valorPedido, VENDEDORES, type ItemPedido, type PedidoExemplo,
 } from './pedidosExemplo';
 import { naturezaExemplo } from '../notas/notasExemplo';
+import { emCarga, EXPEDICOES_EXEMPLO } from './expedicoesDados';
+import { AVISO_EXPEDICOES, totaisDaExpedicao } from './expedicoesExemplo';
 
 // Relatórios de Pedidos do ERP (2026-12-02): as definições do ERP do Samuel (server/src/erp/relatorios/comercial.ts: pedidos, a
 // RL_Pedidos do Elevor, e carteira_entregar, só do ERP) com os mesmos filtros e colunas, na tela de relatório do ERP
@@ -187,14 +189,14 @@ export function carteiraEntregar(f: Valores): LinhaRel[] {
       const entrega = entregaDo(p, i);
       if (f.ate && (!entrega || entrega > f.ate)) continue;
       const pr = produtoExemplo(i.produto)!;
-      const partes = i.fases.length ? i.fases.map((x) => ({ fase: fase(x.fase), quantidade: x.quantidade, entregue: x.entregue }))
-        : [{ fase: '—', quantidade: i.quantidade, entregue: i.entregue }];
+      const partes = i.fases.length ? i.fases.map((x, k) => ({ fase: fase(x.fase), quantidade: x.quantidade, entregue: x.entregue, carga: emCarga(p.numero, i.item, k) }))
+        : [{ fase: '—', quantidade: i.quantidade, entregue: i.entregue, carga: emCarga(p.numero, i.item, null) }];
       for (const x of partes) {
         const falta = x.quantidade - x.entregue;
         if (falta <= 0) continue;
         linhas.push({
           obra, fase: x.fase, pedido_id: p.numero, numero: p.numero, entrega, produto: nomeProduto(pr.codigo), quantidade: x.quantidade, entregue: x.entregue,
-          em_carga: 0, falta, peso_kg: Math.round(falta * (pr.pesoBruto ?? 0) * 10) / 10, item: i.item,
+          em_carga: x.carga, falta, peso_kg: Math.round(falta * (pr.pesoBruto ?? 0) * 10) / 10, item: i.item,
         });
       }
     }
@@ -205,7 +207,7 @@ export function carteiraEntregar(f: Valores): LinhaRel[] {
 
 const CARTEIRA_ENTREGAR: RelatorioDef = {
   id: 'carteira-entregar', titulo: 'Carteira a Entregar (por obra e fase)', elevor: '(só do ERP)', aviso: AVISO_PEDIDOS,
-  ajuda: 'O que ainda falta entregar dos pedidos de venda, por obra e fase da obra, com o que já está em carga (expedição aberta; na demonstração ainda não há expedições).',
+  ajuda: 'O que ainda falta entregar dos pedidos de venda, por obra e fase da obra, com o que já está em carga (expedição aberta).',
   filtros: [
     { ...EMPRESA, largura: 448 },
     { nome: 'obra', rotulo: 'Obra', tipo: 'opcoes', opcoes: OPCOES_OBRAS, largura: 448 },
@@ -222,5 +224,42 @@ const CARTEIRA_ENTREGAR: RelatorioDef = {
   gerar: carteiraEntregar,
 };
 
-export const RELATORIOS_COMERCIAL: RelatorioDef[] = [RELATORIO_PEDIDOS, CARTEIRA_ENTREGAR];
+// ---------------- Relatório de Expedições (2026-12-02) ----------------
+
+/** As cargas do período (pela data da expedição), com pedidos, obras, quantidade e peso estimado (peso bruto do produto). */
+export function relatorioExpedicoes(f: Valores): LinhaRel[] {
+  return EXPEDICOES_EXEMPLO.filter((x) => (!f.empresa || x.empresa === Number(f.empresa)) && (!f.de || x.data >= f.de) && (!f.ate || x.data <= f.ate)
+    && (!f.status || x.status === f.status) && (!f.transportador || x.transportador === Number(f.transportador)))
+    .sort((a, b) => a.data.localeCompare(b.data) || a.numero - b.numero)
+    .map((x) => {
+      const t = totaisDaExpedicao(x);
+      return {
+        id: x.numero, numero: x.numero, data: x.data, saida: x.dataSaida, status: x.status === 'aberta' ? 'Aberto' : 'Finalizado',
+        transportador: PESSOAS.find((p) => p.codigo === x.transportador)?.nome ?? '', placa: x.placa, pedidos: t.pedidos.join(', '), obras: t.obras.join(', '),
+        quantidade: t.quantidade, peso_kg: Math.round(t.peso * 10) / 10,
+      };
+    });
+}
+
+const RELATORIO_EXPEDICOES: RelatorioDef = {
+  id: 'expedicoes', titulo: 'Relatório de Expedições', elevor: 'CL_Expedicao.aspx', aviso: AVISO_EXPEDICOES,
+  ajuda: 'Cargas do período com quantidade e peso estimado (peso bruto do cadastro do produto).',
+  filtros: [
+    { ...EMPRESA, largura: 448 },
+    { nome: 'de', rotulo: 'Período', tipo: 'data', padrao: 'inicio_mes', par: 'ate' },
+    { nome: 'ate', rotulo: 'a', tipo: 'data', padrao: 'fim_mes' },
+    { nome: 'status', rotulo: 'Status', tipo: 'opcoes', opcoes: ops(['aberta', 'Aberto'], ['finalizada', 'Finalizado']) },
+    { nome: 'transportador', rotulo: 'Transportador', tipo: 'opcoes', largura: 448,
+      opcoes: PESSOAS.filter((p) => p.papeis.includes('transportador')).map((p) => ({ valor: String(p.codigo), rotulo: p.nome })) },
+  ],
+  colunas: [
+    { nome: 'numero', rotulo: 'Nº', tipo: 'inteiro', link: (l) => `/erp/expedicoes/${l.id}` }, { nome: 'data', rotulo: 'Data', tipo: 'data' },
+    { nome: 'saida', rotulo: 'Saída', tipo: 'data' }, { nome: 'status', rotulo: 'Status' }, { nome: 'transportador', rotulo: 'Transportador' },
+    { nome: 'placa', rotulo: 'Placa' }, { nome: 'pedidos', rotulo: 'Pedidos' }, { nome: 'obras', rotulo: 'Obras' },
+    { nome: 'quantidade', rotulo: 'Quantidade', tipo: 'decimal', total: true }, { nome: 'peso_kg', rotulo: 'Peso (kg)', tipo: 'decimal', total: true },
+  ],
+  gerar: relatorioExpedicoes,
+};
+
+export const RELATORIOS_COMERCIAL: RelatorioDef[] = [RELATORIO_PEDIDOS, CARTEIRA_ENTREGAR, RELATORIO_EXPEDICOES];
 export const relatorioComercial = (id: string | undefined) => RELATORIOS_COMERCIAL.find((r) => r.id === id) ?? null;

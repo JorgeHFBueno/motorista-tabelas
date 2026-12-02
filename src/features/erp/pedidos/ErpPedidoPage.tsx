@@ -10,6 +10,7 @@ import '../erpElevor.css';
 import { data, hoje, moeda, num, produtoExemplo } from '../estoques/estoquesExemplo';
 import { CONTAS_BANCARIAS_EXEMPLO } from '../financeiro/contasBancariasExemplo';
 import { FASES_EXEMPLO } from '../obras/obrasExemplo';
+import { expedicoesDoPedido } from './expedicoesDados';
 import { UFS } from '../pessoas/pessoasExemplo';
 import {
   AVISO_PEDIDOS, CENTROS_PEDIDO, CLIENTES_PEDIDO, conferirPedido, EMPRESAS_PEDIDO, FORMAS_PAGAMENTO, FORNECEDORES_PEDIDO, lerValor, MODALIDADES_FRETE,
@@ -21,7 +22,7 @@ import {
 // Samuel (web/src/erp/pedidos/Pedido.tsx): cabeçalho em duas colunas, linha de inclusão de produto com Estoque/Disponível, a grade
 // dos itens com as fases da obra, a parte de baixo (descontos, observações, Mais Opções, Forma de Pagamento, Frete e Transportador,
 // Arquivos) e os botões na ordem do Elevor. Demonstração: Gravar confere como o ERP (conferirPedido) e só avisa; Copiar abre um
-// Novo já preenchido; OP, expedição e títulos do pedido ainda não existem aqui. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// Novo já preenchido; as expedições do pedido vêm das cargas de exemplo; OP e títulos do pedido ainda não existem aqui. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 type FaseForm = { pavimento: string; fase: string; subfase: string; quantidade: string; entregue: number };
 type ItemForm = {
@@ -534,7 +535,24 @@ function Ficha({ pedido: p, copiaDe }: { pedido: PedidoExemplo | null; copiaDe: 
           <div className="secao-titulo">Ordens de produção</div>
           <p className="muted">Nenhuma OP ligada a este pedido. A Produção (MRP) ainda não está na demonstração.</p>
           <div className="secao-titulo">Expedições</div>
-          <p className="muted">Nenhuma expedição deste pedido. A Expedição ainda não está na demonstração.</p>
+          {expedicoesDoPedido(p.numero).length === 0 ? <p className="muted">Nenhuma expedição deste pedido.</p> : (
+            <table className="grade compacta">
+              <thead><tr><th className="num">Número</th><th>Data</th><th>Status</th><th>Transportador</th><th>Placa</th><th className="num">Itens</th><th className="num">Quantidade</th></tr></thead>
+              <tbody>
+                {expedicoesDoPedido(p.numero).map((x) => {
+                  const doPedido = x.itens.filter((i) => i.pedido === p.numero);
+                  return (
+                    <tr key={x.numero}>
+                      <td className="num"><Link className="linha-link" to={`/erp/expedicoes/${x.numero}`}>{x.numero}</Link></td>
+                      <td>{data(x.data)}</td><td>{x.status === 'aberta' ? 'Aberto' : 'Finalizado'}</td>
+                      <td>{TRANSPORTADORES.find((t) => t.codigo === x.transportador)?.nome ?? ''}</td><td>{x.placa}</td>
+                      <td className="num">{doPedido.length}</td><td className="num">{num(doPedido.reduce((s, i) => s + i.quantidade, 0))}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
           {p.notas.length > 0 && <p className="muted">Notas ligadas ao pedido: {p.notas.join(', ')}.</p>}
           <div className="secao-titulo">Financeiro do pedido</div>
           <p className="muted">

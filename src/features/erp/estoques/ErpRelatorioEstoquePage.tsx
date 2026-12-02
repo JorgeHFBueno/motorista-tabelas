@@ -16,7 +16,7 @@ import { opcoesDoFiltro, padraoDoFiltro, relatorioEstoque, type ColunaRel, type 
 
 // /erp/estoques/relatorios/:relatorio: os relatórios de Estoques (Relação de Acertos, Posição de Estoque, Giro, Produtos sem
 // Giro, Curva ABC e Relação de Notas) e, em /erp/financeiro/relatorios/:relatorio (2026-11-27), os de Contas a Pagar/Receber
-// (relatoriosFinanceiro.ts) e, em /erp/comercial/relatorios/:relatorio (2026-12-02), os de Pedidos (relatoriosComercial.ts) na tela de relatório do ERP do Samuel (web/src/erp/relatorios/Relatorio.tsx): filtros na disposição do
+// (relatoriosFinanceiro.ts) e, em /erp/comercial/relatorios/:relatorio (2026-12-02), os de Pedidos e o de Expedições (relatoriosComercial.ts) na tela de relatório do ERP do Samuel (web/src/erp/relatorios/Relatorio.tsx): filtros na disposição do
 // Elevor, "Mais Opções" com os escondidos, "Gerar" com a setinha para Exportar CSV e Imprimir, e a grade com subtotal por
 // quebra e o total. Demonstração: a conta roda sobre os dados de exemplo (relatoriosEstoque.ts).
 

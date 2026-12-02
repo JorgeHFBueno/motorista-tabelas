@@ -656,6 +656,21 @@
 .erp-elevor .pedido-baixo .pb-botao { margin: 4px 0 12px; }
 .erp-elevor .pedido-baixo .pb-email { margin-top: 6px; font-weight: 700; }
 .erp-elevor .pedido-botoes { justify-content: center; align-items: center; }
+/* Expedição (2026-12-02): Consulta e Lançamento, medidas do ERP do Samuel. */
+.erp-elevor .ficha-elevor.expedicoes-filtros { max-width: 720px; margin: 8px auto 14px; }
+.erp-elevor .ficha-elevor.expedicoes-filtros .form-linha.dupla { grid-template-columns: 145px 160px 170px minmax(0, 1fr); }
+.erp-elevor .expedicoes-filtros .campo.exp-largo { flex: none; width: 450px; max-width: 100%; }
+.erp-elevor .expedicoes-filtros .campo.exp-448 { flex: none; width: 448px; max-width: 100%; }
+.erp-elevor .expedicoes-filtros .campo.status-expedicao { width: 130px; }
+.erp-elevor .expedicoes-filtros .mais-opcoes { margin: 2px 0 4px; }
+.erp-elevor .grade.expedicoes-elevor td, .erp-elevor .grade.expedicoes-elevor th { padding: 7px 8px; vertical-align: middle; }
+.erp-elevor .grade.expedicoes-elevor .seta { width: 24px; }
+.erp-elevor .grade.expedicoes-elevor .seta .link-botao { color: var(--texto); font-size: 11px; }
+.erp-elevor .ficha-elevor.ficha-expedicao { max-width: 900px; margin: 8px 0 0; }
+.erp-elevor .ficha-expedicao .form-linha.dupla { grid-template-columns: 145px 300px 140px minmax(0, 1fr); }
+.erp-elevor .ficha-expedicao .secao-titulo { margin-top: 24px; }
+.erp-elevor .ficha-expedicao .campo.area { height: auto; padding: 8px 12px; resize: vertical; }
+.erp-elevor .botoes.esquerda { justify-content: flex-start; }
 /* As linhas duplas da parte de baixo têm as larguras do Elevor a 1600px; em tela menor, quebram em vez de passar da página. */
 @media (max-width: 1399px) {
   .erp-elevor .pedido-baixo .pb-linha.pb-dupla, .erp-elevor .pedido-baixo .pb-frete .pb-linha.pb-dupla { display: flex; flex-wrap: wrap; align-items: center; }
@@ -686,4 +701,5 @@
   .erp-elevor .pedido-baixo .pb-linha, .erp-elevor .pedido-baixo .pb-linha.pb-dupla, .erp-elevor .pedido-baixo .pb-frete .pb-linha.pb-dupla { grid-template-columns: minmax(0, 1fr); }
   .erp-elevor .pedido-baixo .pb-total { margin-left: 0; }
   .erp-elevor .pedido-saldo { column-gap: 40px; }
+  .erp-elevor .ficha-elevor.expedicoes-filtros .form-linha.dupla, .erp-elevor .ficha-expedicao .form-linha.dupla { grid-template-columns: 1fr; gap: 4px; }
 }
