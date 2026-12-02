@@ -26,6 +26,8 @@ import TrendingUpOutlinedIcon from '@mui/icons-material/TrendingUpOutlined';
 import ViewKanbanOutlinedIcon from '@mui/icons-material/ViewKanbanOutlined';
 import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
+import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
 import IconeDev from '../features/dev-toys/IconeDev';
 import IconeErp from '../features/erp/IconeErp';
 import IconeFriday from '../features/friday-gestao-interna/IconeFriday';
@@ -122,6 +124,17 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     children: [
       { label: 'Projetos', to: '/gestao/projetos', icon: <FlagOutlinedIcon />, descricao: 'Projetos e ações estratégicas: etapas, responsáveis e prazos' },
       { label: 'Projetos 2', to: '/gestao/projetos2', icon: <FlagOutlinedIcon />, descricao: 'Os mesmos projetos no jeito do CronoLog: quadro editável e calendário' },
+    ],
+  },
+  {
+    // Almoxarifado (2026-12-02; The Manuscript, 19_ALMOXARIFADO.md): por enquanto, só as Manutenções dos itens.
+    label: 'Almoxarifado',
+    icon: <Inventory2OutlinedIcon fontSize="large" />,
+    color: '#F4F1EA',
+    accent: '#7A5C2E',
+    acesso: ['almoxarifado'],
+    children: [
+      { label: 'Manutenções', to: '/almoxarifado/manutencoes', icon: <HandymanOutlinedIcon />, descricao: 'O que foi feito em cada item do almoxarifado, e quando' },
     ],
   },
   {

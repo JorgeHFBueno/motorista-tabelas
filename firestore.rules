@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     // WEB areas (Manuscript funcionarios.md, 2026-11-16): funcionarios/{uid}.areas = { area: 'ver' | 'editar' }.
-    // Areas: logistica, mecanica, engenharia, comercial, gestao, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
+    // Areas: logistica, mecanica, engenharia, comercial, gestao, almoxarifado, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
     // A missing area (or a document without `areas`) = no access; adm2 edits every area. One read of the profile;
     // '' = no access.
     function nivelArea(a) {
@@ -2075,6 +2075,30 @@ service cloud.firestore {
         && request.resource.data.atualizadoPorUid == request.auth.uid
         && request.resource.data.atualizadoEm == request.time;
       allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- Almoxarifado (2026-12-02)
+    // Manutenções dos itens (Manuscript 01_FIRESTORE/COLECOES/almoxarifado-manutencoes.md): um documento por manutenção,
+    // digitado à mão. Área almoxarifado: 'ver' lê, 'editar' cria, corrige e apaga. Quem grava assina com o próprio uid
+    // (comercialPessoa); quem criou e quando não mudam.
+    function almoxManutencao(d) {
+      return d.keys().hasOnly(['schemaVersion', 'numeroItem', 'nomeItem', 'descricao', 'data',
+          'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+        && d.schemaVersion == 1
+        && d.numeroItem is string && d.numeroItem.size() > 0 && d.numeroItem.size() <= 40
+        && d.nomeItem is string && d.nomeItem.size() > 0 && d.nomeItem.size() <= 200
+        && d.descricao is string && d.descricao.size() > 0 && d.descricao.size() <= 2000
+        && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
+    }
+
+    match /almoxarifado-manutencoes/{manutencaoId} {
+      allow read: if veArea('almoxarifado');
+      allow create: if editaArea('almoxarifado') && almoxManutencao(request.resource.data)
+        && comercialPessoa(request.resource.data.criadoPor) && request.resource.data.registradoEm == request.time;
+      allow update: if editaArea('almoxarifado') && almoxManutencao(request.resource.data)
+        && didNotChange(['criadoPor', 'registradoEm']);
+      allow delete: if editaArea('almoxarifado');
     }
 
 
