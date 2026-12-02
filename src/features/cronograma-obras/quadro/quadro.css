@@ -267,3 +267,7 @@ body.qg-apoiando, body.qg-apoiando * { cursor: copy !important; user-select: non
 .co-painel-mestres { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .co-painel-mestre { background: none; border: 2px solid; border-radius: 999px; color: inherit; cursor: pointer; font: inherit; font-size: 12px; font-weight: 800; padding: 3px 12px; }
 .co-painel-mestre:not(.is-ativo):hover { background: light-dark(#E8EEF3, #232c34); }
+/* Saldo tab: the balance summary without the borders of the drawer sections. */
+.co-painel-saldo .co-balance-summary section { border-top: 0; padding: 0; }
+.co-painel-saldo .co-balance-summary section + section { border-top: 1px solid light-dark(#d5e0e6, #2e3944); padding-top: 18px; }
+.co-painel-saldo .co-balance-modal-status { margin-top: 12px; }

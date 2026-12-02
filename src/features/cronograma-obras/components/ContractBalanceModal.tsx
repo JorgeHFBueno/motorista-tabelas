@@ -21,24 +21,36 @@ function BalanceValue({ label, value }: { label: string; value: number | null })
 
 const measurementsSummary = (snapshot: MondaySerpSnapshot | null): WorkBalanceSummary => ({ ...EMPTY_BALANCE, medicoes: snapshot?.valor_bruto_servico ?? null });
 
-export function ContractBalanceModal({ contractName, idObra, subcentroErp, onClose }: { contractName: string; idObra: string; subcentroErp: string | null; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
+/**
+ * The contract balance: the last ERP snapshot at once, then the fresh one (syncMondaySerpMeasurements). Used by the
+ * modal of the $ (/testes/mki) and by the Saldo tab of the LOTE panel (2026-12-02, adm2 only).
+ */
+export function SaldoContrato({ idObra, subcentroErp, variant = "modal" }: { idObra: string; subcentroErp: string | null; variant?: "preview" | "modal" }) {
   const [snapshot, setSnapshot] = useState<MondaySerpSnapshot | null>(null);
   const [updating, setUpdating] = useState(Boolean(subcentroErp));
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); }; document.addEventListener("keydown", onKeyDown); closeRef.current?.focus(); return () => document.removeEventListener("keydown", onKeyDown); }, [onClose]);
   useEffect(() => {
     let active = true;
+    setError(null);
     if (!subcentroErp) { setSnapshot(null); setUpdating(false); return () => { active = false; }; }
+    setUpdating(true);
     void loadMondaySerpSnapshot(idObra).then((known) => { if (active && known) setSnapshot(known); }).catch(() => { /* A remote refresh can still recover this snapshot. */ });
     void syncMondaySerpMeasurements({ idObra, subcentroErp }).then((fresh) => { if (active && fresh) setSnapshot(fresh); if (active) setUpdating(false); }).catch(() => { if (active) { setUpdating(false); setError("Não foi possível atualizar as medições."); } });
     return () => { active = false; };
   }, [idObra, subcentroErp]);
+  return <>
+    <BalanceSummary summary={measurementsSummary(snapshot)} variant={variant} />
+    <p className="co-balance-modal-status" role="status">{!subcentroErp ? "Não há Subcentro ERP vinculado." : updating ? "Atualizando..." : error}</p>
+  </>;
+}
+
+export function ContractBalanceModal({ contractName, idObra, subcentroErp, onClose }: { contractName: string; idObra: string; subcentroErp: string | null; onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); }; document.addEventListener("keydown", onKeyDown); closeRef.current?.focus(); return () => document.removeEventListener("keydown", onKeyDown); }, [onClose]);
   return createPortal(<div className="co-balance-modal-backdrop" role="presentation" onMouseDown={onClose}>
     <section className="co-balance-modal" role="dialog" aria-modal="true" aria-labelledby="co-balance-modal-title" onMouseDown={(event) => event.stopPropagation()}>
       <header><div><p>SALDO DO CONTRATO</p><h2 id="co-balance-modal-title">{contractName}</h2></div><button ref={closeRef} type="button" aria-label="Fechar saldo do contrato" title="Fechar" onClick={onClose}><CloseRounded /></button></header>
-      <BalanceSummary summary={measurementsSummary(snapshot)} variant="modal" />
-      <p className="co-balance-modal-status" role="status">{!subcentroErp ? "Não há Subcentro ERP vinculado." : updating ? "Atualizando..." : error}</p>
+      <SaldoContrato idObra={idObra} subcentroErp={subcentroErp} />
     </section>
   </div>, document.body);
 }

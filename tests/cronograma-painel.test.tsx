@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
@@ -34,4 +36,13 @@ test("Mestres tab: the clicked mestre, or the first one, chosen in the chips; ap
   assert.match(jefe, /10\/11\/26 → 14\/11\/26/);
   assert.match(html(<MestreDetalhe {...props} masterKey={"tiago"} />), /Apoio/);
   assert.match(html(<MestreDetalhe {...props} obra={lote("b", [])} masterKey={null} />), /Sem mestre planejado/);
+});
+
+test("the production grids have no hover menu (⋮ $): the balance is the Saldo tab of the LOTE panel", () => {
+  const fonte = (arquivo: string) => readFileSync(resolve(process.cwd(), "src/features/cronograma-obras", arquivo), "utf8");
+  for (const arquivo of ["quadro/QuadroGantt.tsx", "quadro/QuadroLista.tsx"]) assert.equal(/WorkHover/.test(fonte(arquivo)), false, arquivo);
+  const painel = fonte("components/PainelObra.tsx");
+  assert.match(painel, /verSaldo && <Tab value="saldo"/);
+  assert.match(painel, /<Tab value="lotes" label="LOTEs" \/>/);
+  assert.match(fonte("CronogramaObrasPage.tsx"), /verSaldo=\{temCredencial\(authorizationProfile, "adm2"\)\}/);
 });

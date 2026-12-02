@@ -4,7 +4,6 @@ import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import type { GanttGridProps } from "../components/GanttGrid";
 import { LoteStatusControl } from "../components/LoteStatusControl";
-import { WorkHoverActions, WorkHoverTrigger } from "../components/WorkHoverActions";
 import { buildStartedFlatWorkStages, groupContractGroupsByWorkType, groupObrasByContract, type ContractGroup } from "../domain/contractGroups";
 import { masterSelectionForPeriod, recentStartedMaster } from "../domain/masterPlanningDetails";
 import { isEditableTarget } from "../domain/undoStack";
@@ -47,7 +46,7 @@ const COLUNAS: readonly Coluna[] = [
 const GRUPO_NOME: Record<string, string> = { "OBRAS PÚBLICAS": "Obras públicas", "OBRAS PRIVADAS": "Obras privadas", "PRÓXIMA A INICIAR": "Próxima a iniciar" };
 
 export function QuadroGantt(props: GanttGridProps) {
-  const { obras, contratos, zoom, viewMode = "flat", draggingMaster, selectedId, centerRequest, display, onSelect, onSelectMasters, onSelectMaster, onOpenContract, onDropMaster, onResizeMasterPreview, onResizeMasterCommit, onResizeMasterCancel, onAplicarPlanoNT, onCriarApoio, apoiosPrestados, onStatusConfirmed, onMovePrioridade, onApagarSelecao } = props;
+  const { obras, contratos, zoom, viewMode = "flat", draggingMaster, selectedId, centerRequest, display, onSelect, onSelectMasters, onSelectMaster, onDropMaster, onResizeMasterPreview, onResizeMasterCommit, onResizeMasterCancel, onAplicarPlanoNT, onCriarApoio, apoiosPrestados, onStatusConfirmed, onMovePrioridade, onApagarSelecao } = props;
   const { zoom: zoomCal, hoje, dias, dw, geo, rolagem, fundo, largura: larguraCalendario } = useCalendario(zoom, centerRequest);
   const [sort, setSort] = useState<TableSort>({ column: null, direction: null });
   const [completo, setCompleto] = useState(true);
@@ -186,10 +185,6 @@ export function QuadroGantt(props: GanttGridProps) {
   );
   const dataDoPonteiro = (clientX: number, el: HTMLElement) => dias[Math.min(dias.length - 1, Math.max(0, Math.floor((clientX - el.getBoundingClientRect().left) / dw)))];
 
-  /** Hover menu on the name (⋮ contract details, $ balance), as in the previous grid. */
-  const comMenu = (id: string, contrato: ContratoCronograma | undefined, conteudo: ReactNode) => (contrato
-    ? <WorkHoverTrigger id={id} contractId={contrato.id} idObra={contrato.idObra} contractName={contrato.nome} subcentroErp={contrato.subcentroErp} onMore={() => onOpenContract(contrato)}>{conteudo}</WorkHoverTrigger>
-    : conteudo);
 
   const chipsMestres = (lista: readonly MestrePlanejado[]) => {
     // Apoio ("ajuda por fora") is not a mestre of this obra.
@@ -203,7 +198,7 @@ export function QuadroGantt(props: GanttGridProps) {
         <div key="obra" className="qg-obra">
           {alca}
           <div className="qg-obra-textos">
-            <span className="qg-lote" title={obra.nomeObra}>{comMenu(obra.id, contrato, obra.nomeObra)}</span>
+            <span className="qg-lote" title={obra.nomeObra}>{obra.nomeObra}</span>
             <LinkContrato contrato={contrato} />
           </div>
         </div>
@@ -293,7 +288,7 @@ export function QuadroGantt(props: GanttGridProps) {
                 <div key="obra" className="qg-obra">
                   <ExpandMoreRounded className={`qg-seta ${aberto ? "" : "is-fechada"}`} fontSize="small" />
                   <div className="qg-obra-textos">
-                    {comMenu(grupo.id, contrato, <LinkContrato contrato={contrato} titulo rotulo={grupo.name} />)}
+                    <LinkContrato contrato={contrato} titulo rotulo={grupo.name} />
                     <span className="qg-lote">{grupo.obras.length} {grupo.obras.length === 1 ? "LOTE" : "LOTEs"}</span>
                   </div>
                 </div>
@@ -341,7 +336,7 @@ export function QuadroGantt(props: GanttGridProps) {
     ]);
 
   return (
-    <WorkHoverActions closeKey={`${viewMode}.${sort.column ?? ""}.${sort.direction ?? ""}.${completo}.${[...abertos].join(",")}`}><section ref={secao} className={`qg qg--${zoom} ${comBase ? "qg--base" : ""}`} aria-label="Cronograma de obras iniciadas" style={estiloGrade}>
+    <section ref={secao} className={`qg qg--${zoom} ${comBase ? "qg--base" : ""}`} aria-label="Cronograma de obras iniciadas" style={estiloGrade}>
       {laco && <div className="qg-laco" style={{ left: laco.x, top: laco.y, width: laco.w, height: laco.h }} aria-hidden="true" />}
       <div className="qg-rolagem" ref={rolagem}>
         <div className="qg-cab">
@@ -366,7 +361,7 @@ export function QuadroGantt(props: GanttGridProps) {
         </div>
         {linhas.length ? linhas : <p className="qg-vazio">Nenhuma obra iniciada com estes filtros.</p>}
       </div>
-    </section></WorkHoverActions>
+    </section>
   );
 }
 
