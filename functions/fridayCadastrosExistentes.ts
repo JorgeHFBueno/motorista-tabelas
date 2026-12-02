@@ -405,6 +405,29 @@ export function itemDoRegistro(itens: AnyRecord[], chaves: Set<string>, sub: str
   return { erro: achados.length ? 'Mais de um item do Friday ligado a este registro.' : 'Este registro não está ligado a um item do Friday.' };
 }
 
+/**
+ * Chave de conciliação para comparar (2026-12-02): sem diferença de maiúsculas, acentos e espaços, para "Passa Sete
+ * 059/2025" e "PASSA SETE  059/2025" serem o mesmo contrato.
+ */
+export const chaveComparavel = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+
+/**
+ * Registro que já usa a chave (outro documento, menos `exceto`): um registro por chave (o nome do contrato, a placa).
+ * Recebe os documentos da coleção (id e valor no caminho da chave). Chave vazia não conflita.
+ */
+export function registroComMesmaChave(docs: { id: string; valor: unknown }[], valor: unknown, exceto?: string): { id: string; valor: string } | null {
+  const alvo = chaveComparavel(valor);
+  if (!alvo) return null;
+  const achado = docs.find(d => d.id !== exceto && chaveComparavel(d.valor) === alvo);
+  return achado ? { id: achado.id, valor: String(achado.valor) } : null;
+}
+
+/** Mensagem da recusa por chave repetida (a tela acrescenta o que fez com o item). */
+export function mensagemChaveRepetida(cadastro: CadastroExistente, caminho: string, existente: string) {
+  const titulo = cadastro.campos.find(c => c.caminho === caminho)?.titulo ?? caminho;
+  return `Já existe em ${cadastro.nome} um registro com ${titulo} “${existente}”.`;
+}
+
 /** Valor da célula a partir do texto do rótulo (o id do rótulo no Friday). Só campos de rótulo. */
 export function valorPeloTexto(campo: CampoExistente | undefined, texto: unknown): { valor: string } | { erro: string } {
   if (!campo || campo.situacao !== 'ativo' || campo.secundario) return { erro: 'Este campo não é um campo oficial ativo.' };

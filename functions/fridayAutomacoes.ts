@@ -9,6 +9,7 @@
 // Contrato: The Manuscript, 03_APLICACAO_WEB/13_FRIDAY_GESTAO_INTERNA.md e 01_FIRESTORE/COLECOES/friday.md.
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { HttpsError } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { db } from './firebaseAdmin.js';
@@ -118,7 +119,11 @@ export async function vincularSeOficial(quadroId: number, itemId: number, uid: s
     const s = (await db.collection('friday-cadastros').doc(String(principal.cadastro)).get()).data()?.subitens;
     if (s?.situacao !== 'ativo' || Number(s.quadro_id) !== quadroId) return;
   }
-  await gravarNoCadastro(uid, itemId, 'vincular', null, null);
+  // Chave que já existe (ex.: obra com o nome de outra): o item recém-criado não fica no quadro sem registro.
+  try { await gravarNoCadastro(uid, itemId, 'vincular', null, null); } catch (e) {
+    if (e instanceof HttpsError && e.code === 'already-exists') await colecao('itens').doc(String(itemId)).delete();
+    throw e;
+  }
 }
 
 const COLUNAS_SUBITENS: [string, string, AnyRecord, number][] = [

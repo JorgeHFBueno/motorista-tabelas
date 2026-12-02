@@ -6,8 +6,8 @@ import { exigirAdm2 } from './fridayMondayImport.js';
 import { editaArea, temCredencial, veArea } from './credenciais.js';
 import { dataLocal, novoId, quadroLiberado } from './fridayMondayConverter.js';
 import {
-  cadastroExistente, caminhoDaMarca, campoComRotuloNovo, gravarCaminho, itemDoRegistro, lerCaminho, novoRegistro, valorDesativado, valorParaContrato, valorParaGravarExistente,
-  valorPeloTexto, type CampoExistente, type ChaveConciliacao, type ItemConciliavel,
+  cadastroExistente, caminhoDaMarca, campoComRotuloNovo, gravarCaminho, itemDoRegistro, lerCaminho, mensagemChaveRepetida, novoRegistro, registroComMesmaChave, valorDesativado,
+  valorParaContrato, valorParaGravarExistente, valorPeloTexto, type CadastroExistente, type CampoExistente, type ChaveConciliacao, type ItemConciliavel,
 } from './fridayCadastrosExistentes.js';
 import {
   acrescentarRotulos, camposDoItem, CHAVES_RESERVADAS, chaveValida, conflitoDeChave, dataDoFriday, entradaSubitem, indicePessoas, montarCampos, sincronizarRotulos, situacaoDoItem, valorDoOficial,
@@ -300,6 +300,11 @@ async function gravarExistente(uid: string, item: AnyRecord, e: Escopo, op: Oper
     if (!caminho) return { ok: true };
     const nome = String(item.nome ?? '').trim();
     if (!nome) throw new HttpsError('invalid-argument', 'O nome do item é gravado no cadastro e não pode ficar vazio.');
+    // Nome que é a chave (obras-v2: nomeObra): renomear para o nome de outro registro é recusado, como na criação; a tela
+    // volta o nome do item.
+    if (!e.sub && cadastro && caminho === (e.registro.conciliacao as ChaveConciliacao | undefined)?.caminho) {
+      await exigirChaveUnica(cadastro, String(e.registro.colecao), caminho, nome, String(item.vinculo.id));
+    }
     await ref.update(caminhoNoDoc(caminho), nome);
     return { ok: true };
   }
@@ -374,6 +379,17 @@ function entradaDeSubitem(subitem: AnyRecord, sub: { nome_caminho?: string; orde
  * `friday.ok`, como o registro criado pela conciliação. Subitens dele ainda soltos entram no mapa do registro (ex.: LOTEs).
  * A situação e o status vêm logo depois, pelo gatilho da fórmula (fridayObrasSituacaoItem), quando o vínculo é gravado.
  */
+/**
+ * Recusa (already-exists) a chave de conciliação que outro registro da coleção já usa, sem diferença de maiúsculas,
+ * acentos e espaços (2026-12-02). Lê o campo da chave de todos os documentos (obras-v2: um por contrato).
+ */
+async function exigirChaveUnica(cadastro: CadastroExistente, colecao: string, caminho: string, valor: unknown, exceto?: string) {
+  if (valor == null || String(valor).trim() === '') return;
+  const docs = (await db.collection(colecao).select(caminho).get()).docs.map(d => ({ id: d.id, valor: lerCaminho(d.data(), caminho) }));
+  const achado = registroComMesmaChave(docs, valor, exceto);
+  if (achado) throw new HttpsError('already-exists', mensagemChaveRepetida(cadastro, caminho, achado.valor));
+}
+
 async function criarRegistroDoItem(item: AnyRecord, e: Escopo) {
   if (item.vinculo?.cadastro === e.chave) return { id: item.vinculo.id };
   if (item.vinculo) throw new HttpsError('failed-precondition', 'O item já está vinculado a outro cadastro.');
@@ -382,11 +398,9 @@ async function criarRegistroDoItem(item: AnyRecord, e: Escopo) {
   const chave = e.registro.conciliacao as ChaveConciliacao;
   const novo = novoRegistro(cadastro, ativos, item as ItemConciliavel, chave);
   if (novo.erros.length) throw new HttpsError('invalid-argument', novo.erros.join(' '));
-  // Um registro por chave (ex.: a placa): item duplicado ou repetido não cria outro.
-  const valorChave = lerCaminho(novo.doc, chave.caminho);
-  if (valorChave != null && valorChave !== '' && !(await db.collection(String(e.registro.colecao)).where(chave.caminho, '==', valorChave).limit(1).get()).empty) {
-    throw new HttpsError('already-exists', `Já existe um registro com ${chave.caminho} = "${String(valorChave)}"; o item ficou sem vínculo.`);
-  }
+  // Um registro por chave (ex.: o nome do contrato, a placa): item duplicado ou repetido não cria outro. Quem criou o
+  // item o apaga ao receber a recusa (tela, fridayApi, automações: vincularSeOficial).
+  await exigirChaveUnica(cadastro, String(e.registro.colecao), chave.caminho, lerCaminho(novo.doc, chave.caminho));
   gravarCaminho(novo.doc, caminhoDaMarca(cadastro), true);
   // Subitens do item ainda soltos (ex.: criados antes de o item virar registro).
   const s = e.registro.subitens as AnyRecord | undefined;

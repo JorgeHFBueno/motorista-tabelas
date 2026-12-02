@@ -401,8 +401,8 @@ async function criarItemPeloPedido(e: Escrita, quadroId: number, corpo: AnyRecor
   const valores = await valoresDoPedido(colunas.filter(c => !c.excluido_em), corpo.valores);
   if (corpo.simular === true) return { simulado: true, quadro: quadroId, grupo: grupo.nome, nome, valores: Object.fromEntries(valores.map(v => [v.coluna.titulo, v.valor ?? null])) };
   const item = await criarItem({ quadro_id: quadroId, grupo_id: Number(grupo.id), nome, criado_por: e.pessoa.uid });
-  await registrar(e, { quadro_id: quadroId, item_id: item.id, item_nome: nome, acao: 'criou' });
   await vincularSeOficial(quadroId, item.id, e.pessoa.uid);
+  await registrar(e, { quadro_id: quadroId, item_id: item.id, item_nome: nome, acao: 'criou' });
   const gravado = await gravarValores(e, item.id, colunas.filter(c => !c.excluido_em), valores);
   return { item: item.id, nome, grupo: grupo.nome, gravado };
 }
@@ -431,8 +431,8 @@ async function criarSubitemPeloPedido(e: Escrita, paiId: number, corpo: AnyRecor
   const colunas = (await colunasPara(e.pessoa, subId)).filter(c => !c.excluido_em);
   const valores = await valoresDoPedido(colunas, corpo.valores);
   const novo = await criarItem({ quadro_id: subId, grupo_id: grupoId, item_pai_id: paiId, nome, criado_por: e.pessoa.uid });
-  await registrar(e, { quadro_id: subId, item_id: novo.id, item_nome: nome, acao: 'criou' });
   await vincularSeOficial(subId, novo.id, e.pessoa.uid);
+  await registrar(e, { quadro_id: subId, item_id: novo.id, item_nome: nome, acao: 'criou' });
   const gravado = await gravarValores(e, novo.id, colunas, valores);
   return { subitem: novo.id, nome, item: paiId, gravado };
 }

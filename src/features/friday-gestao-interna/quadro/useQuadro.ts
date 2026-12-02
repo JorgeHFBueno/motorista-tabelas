@@ -314,7 +314,11 @@ export function useQuadro(quadroId: number) {
       await gravar(Promise.all(ids.map(id => mudarEstado('itens', id, 'arquivar'))));
     },
     duplicarItens: async (ids: number[]) => {
-      const novos = (await Promise.all(ids.map(id => duplicarItem(id)))) as Item[];
+      // A cópia recusada pelo cadastro (ex.: nome de outra obra) não é criada: aparece no aviso, e as demais seguem.
+      const feitos = await Promise.allSettled(ids.map(id => duplicarItem(id)));
+      const recusa = feitos.find((f): f is PromiseRejectedResult => f.status === 'rejected');
+      if (recusa) avisar(`Não foi possível salvar: ${(recusa.reason as Error).message}`);
+      const novos = feitos.flatMap(f => (f.status === 'fulfilled' ? [f.value as Item] : []));
       mudar(d => ({
         ...d,
         itens: acrescentarItens(d.itens, novos.filter(n => !n.item_pai_id)),

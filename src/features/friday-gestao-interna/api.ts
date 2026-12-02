@@ -438,8 +438,12 @@ export const restringirColuna = emPortugues(async function restringirColuna(colu
 
 const chamarGravacaoOficial = httpsCallable<{ itemId: number; op: string; colunaId?: number; valor?: unknown }, unknown>(functions, 'fridayCadastroGravar');
 async function gravarOficial(itemId: number, op: 'valor' | 'nome' | 'situacao' | 'vincular' | 'grupo', extra: { colunaId?: number; valor?: unknown } = {}) {
-  try { await chamarGravacaoOficial({ itemId, op, ...extra }); } catch (e) { throw new Error(`Cadastro oficial: ${(e as Error).message}`); }
+  try { await chamarGravacaoOficial({ itemId, op, ...extra }); } catch (e) {
+    throw Object.assign(new Error(`Cadastro oficial: ${(e as Error).message}`), { codigo: (e as { code?: string }).code });
+  }
 }
+/** Recusa por chave que outro registro já usa (ex.: obra com o nome de outra): fridayCadastroGravar, already-exists. */
+const chaveRepetida = (e: unknown) => (e as { codigo?: string }).codigo === 'functions/already-exists';
 async function quadroCadastro(quadroId: unknown) { return (await buscar('quadros', quadroId))?.cadastro as string | undefined; }
 
 /**
@@ -900,7 +904,12 @@ export const duplicarItem = emPortugues(async function duplicarItem(id: number) 
   // A cópia de um item vinculado também vira registro: num cadastro existente, a Function decide (obras-v2 cria o contrato
   // na hora; os demais deixam o item sem vínculo até a conciliação); a cópia de um subitem vira uma entrada nova no
   // registro do item pai (ex.: LOTE de obras-v2).
-  if (item.vinculo) await gravarOficial(novo.id, 'vincular');
+  if (item.vinculo) {
+    await gravarOficial(novo.id, 'vincular').catch(async err => {
+      if (chaveRepetida(err)) { await deleteDoc(ref('itens', novo.id)); throw new Error(`${(err as Error).message} A cópia não foi criada.`); }
+      throw err;
+    });
+  }
   await registrar({ quadro_id: item.quadro_id, item_id: novo.id, item_nome: nome, acao: 'duplicou' });
   return novo;
 });
@@ -1429,7 +1438,16 @@ export const criar = emPortugues(async function criar(r: Recurso, corpo: unknown
   // Item (ou subitem, quando os subitens são oficiais) criado num quadro oficial: vincula ao cadastro.
   // Num cadastro existente, a Function decide: obras-v2 cria o contrato na hora; os demais deixam o item sem vínculo até a
   // próxima conciliação. O subitem novo vira uma entrada no registro do item pai, se o pai estiver vinculado (ex.: LOTE).
-  if (r === 'itens') { const e = await escopoOficial(row.quadro_id); if (e) await gravarOficial(row.id, 'vincular'); }
+  // Chave que já existe (ex.: obra com o nome de outra): o item não fica no quadro sem registro; sai daqui e a tela avisa.
+  if (r === 'itens') {
+    const e = await escopoOficial(row.quadro_id);
+    if (e) {
+      await gravarOficial(row.id, 'vincular').catch(async err => {
+        if (chaveRepetida(err)) { await deleteDoc(ref('itens', row.id)); throw new Error(`${(err as Error).message} O item não foi criado.`); }
+        throw err;
+      });
+    }
+  }
   if (r === 'itens') await registrar({ quadro_id: row.quadro_id, item_id: row.id, item_nome: row.nome, acao: 'criou' });
   // O aviso não impede a publicação: se falhar, a atualização fica gravada.
   if (r === 'atualizacoes') await avisarMencoes(row).catch(e => console.warn('[friday] aviso de menção não gravado', e));
@@ -1470,7 +1488,14 @@ export const atualizar = emPortugues(async function atualizar(r: Recurso, id: nu
   }
   if (r === 'itens' && mudou.includes('nome')) campos.busca = prefixosBusca(dados.nome);
   await updateDoc(ref(r, id), campos as DocumentData);
-  if (r === 'itens' && antes.vinculo && mudou.includes('nome')) await gravarOficial(id, 'nome');
+  // Nome que é a chave do cadastro (obras-v2): o de outro registro é recusado e o item volta ao nome que tinha.
+  if (r === 'itens' && antes.vinculo && mudou.includes('nome')) {
+    await gravarOficial(id, 'nome').catch(async err => {
+      if (!chaveRepetida(err)) throw err;
+      await updateDoc(ref('itens', id), { nome: antes.nome, busca: prefixosBusca(antes.nome), atualizado_em: agora() });
+      throw new Error(`${(err as Error).message} O nome voltou para “${antes.nome}”.`);
+    });
+  }
   // Grupo oficial: item movido de grupo ou grupo renomeado — o documento oficial acompanha o nome do grupo.
   if (r === 'itens' && antes.vinculo && antes.vinculo.sub == null && mudou.includes('grupo_id')
     && (await registroDe(antes.vinculo.cadastro))?.grupo?.situacao === 'ativo') await gravarOficial(id, 'grupo');

@@ -275,3 +275,14 @@ test('gravação pelo registro: o texto do rótulo vira o id do rótulo no Frida
   assert.match(m.valorPeloTexto({ ...status, tipo: 'texto' }, 'Finalizado').erro, /não é um campo de rótulo/);
   assert.match(m.valorPeloTexto(undefined, 'Finalizado').erro, /não é um campo oficial ativo/);
 });
+
+test('chave repetida: o nome de outro contrato é recusado sem diferença de maiúsculas, acentos e espaços', () => {
+  const docs = [{ id: 'a', valor: 'PASSA SETE 059/2025' }, { id: 'b', valor: 'São Vendelino 64/2026' }, { id: 'c', valor: '' }];
+  assert.deepEqual(m.registroComMesmaChave(docs, 'Passa  Sete 059/2025 '), { id: 'a', valor: 'PASSA SETE 059/2025' });
+  assert.deepEqual(m.registroComMesmaChave(docs, 'SAO VENDELINO 64/2026'), { id: 'b', valor: 'São Vendelino 64/2026' });
+  assert.equal(m.registroComMesmaChave(docs, 'PASSA SETE 059/2025', 'a'), null); // o próprio contrato (renomear)
+  assert.equal(m.registroComMesmaChave(docs, 'PASSA SETE 060/2025'), null);
+  assert.equal(m.registroComMesmaChave(docs, '  '), null); // chave vazia não conflita
+  const obras = m.cadastroExistente('obras-v2');
+  assert.equal(m.mensagemChaveRepetida(obras, 'nomeObra', 'PASSA SETE 059/2025'), 'Já existe em Obras (contratos) um registro com Nome do contrato “PASSA SETE 059/2025”.');
+});
