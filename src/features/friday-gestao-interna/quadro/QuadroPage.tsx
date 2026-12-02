@@ -78,6 +78,22 @@ export default function QuadroPage() {
     if (id && aba) n.set('aba', aba); else n.delete('aba');
     return n;
   }), [setParams]);
+  // ?destaque=<item> (botão Friday do CronoObra, 2026-12-02): centraliza a linha do item e a destaca por alguns
+  // segundos. Se a linha não está na tela (grupo recolhido, filtro, além do "mostrar mais"), abre o item.
+  const destaque = Number(params.get('destaque')) || null;
+  const temDados = !!dados;
+  useEffect(() => {
+    if (!destaque || !temDados) return;
+    const espera = setTimeout(() => {
+      const linha = document.querySelector<HTMLElement>(`.friday-root tr[data-item-id="${destaque}"]`);
+      setParams(p => { const n = new URLSearchParams(p); n.delete('destaque'); if (!linha) n.set('item', String(destaque)); return n; }, { replace: true });
+      if (!linha) return;
+      linha.scrollIntoView({ block: 'center', inline: 'nearest' });
+      linha.classList.add('destaque-link');
+      setTimeout(() => linha.classList.remove('destaque-link'), 4000);
+    }, 300);
+    return () => clearTimeout(espera);
+  }, [destaque, temDados, setParams]);
   const escolherVisao = (id: number) => setParams(p => { const n = new URLSearchParams(p); n.set('visao', String(id)); return n; });
 
   const colunas = useMemo(() => dados?.colunas ?? [], [dados?.colunas]);

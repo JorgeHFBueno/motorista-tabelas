@@ -46,3 +46,15 @@ test("the production grids have no hover menu (⋮ $): the balance is the Saldo 
   assert.match(painel, /<Tab value="lotes" label="LOTEs" \/>/);
   assert.match(fonte("CronogramaObrasPage.tsx"), /verSaldo=\{temCredencial\(authorizationProfile, "adm2"\)\}/);
 });
+
+test("LOTE panel tabs in the order LOTEs | Planejamento | Mestres | Saldo | Obra; Friday centers the contract row", () => {
+  const raiz = process.cwd();
+  const painel = readFileSync(resolve(raiz, "src/features/cronograma-obras/components/PainelObra.tsx"), "utf8");
+  assert.deepEqual([...painel.matchAll(/<Tab value="(\w+)"/g)].map((m) => m[1]), ["lotes", "planejamento", "mestres", "saldo", "obra"]);
+  const link = readFileSync(resolve(raiz, "src/features/cronograma-obras/data/itemNoFriday.ts"), "utf8");
+  assert.match(link, /\?destaque=\$\{itemId\}/);
+  const quadro = readFileSync(resolve(raiz, "src/features/friday-gestao-interna/quadro/QuadroPage.tsx"), "utf8");
+  assert.match(quadro, /params\.get\('destaque'\)/);
+  assert.match(quadro, /scrollIntoView\(\{ block: 'center'/);
+  assert.match(readFileSync(resolve(raiz, "src/features/friday-gestao-interna/quadro/Tabela.tsx"), "utf8"), /<tr key=\{i\.id\} data-item-id=\{i\.id\}/);
+});

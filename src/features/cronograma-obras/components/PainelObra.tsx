@@ -1,6 +1,8 @@
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import { Drawer, IconButton, Tab, Tabs } from "@mui/material";
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { itemDoContratoNoFriday, linkDoContratoNoFriday } from "../data/itemNoFriday";
 import type { ContratoCronograma, ObraCronograma } from "../domain/models";
 import type { NaoTrabalhado } from "../domain/naoTrabalhados";
 import { SaldoContrato } from "./ContractBalanceModal";
@@ -18,9 +20,11 @@ export type PainelObraEstado = { obraId: string; aba: AbaPainelObra; mestreKey: 
  * LOTE: details and Editar), **Planejamento** (the Mestres column: the mestres' periods, editing) and **Mestres** (a
  * mestre bar: periods, NT, Juntar and where else the mestre is). The contract name above the LOTE opens its page.
  * Since 2026-12-02 also **LOTEs** (the "Todos" of the work page: every LOTE of the contract with the Plannix progress
- * and "Porcentagem") and **Saldo** (the old $ of the hover menu; `verSaldo`, for now adm2 only).
+ * and "Porcentagem") and **Saldo** (the old $ of the hover menu; `verSaldo`, for now adm2 only). Tab order (2026-12-02):
+ * LOTEs | Planejamento | Mestres | Saldo | Obra. The Obra tab has **Friday** (`veFriday`): the contract row in the
+ * GESTÃO DE OBRAS board, centered and highlighted.
  */
-export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, readOnly, verSaldo, onChange, onClose, onSave, onSalvarNaoTrabalhados, onJuntar }: {
+export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, readOnly, verSaldo, veFriday, onChange, onClose, onSave, onSalvarNaoTrabalhados, onJuntar }: {
   estado: PainelObraEstado | null;
   obra: ObraCronograma | null;
   contrato?: ContratoCronograma;
@@ -30,13 +34,25 @@ export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, re
   readOnly: boolean;
   /** Saldo tab (contract balance): adm2 only, for now. */
   verSaldo: boolean;
+  /** Friday button (the user enters the Friday). */
+  veFriday: boolean;
   onChange: (estado: PainelObraEstado) => void;
   onClose: () => void;
   onSave: (obra: ObraCronograma) => void;
   onSalvarNaoTrabalhados?: (localId: string, naoTrabalhados: NaoTrabalhado[] | undefined) => void;
   onJuntar?: (primeiroId: string, segundoId: string) => void;
 }) {
+  const navigate = useNavigate();
+  const [abrindoFriday, setAbrindoFriday] = useState(false);
   if (!estado || !obra) return null;
+  const contratoId = obra.contratoId;
+  const abrirNoFriday = contratoId && veFriday ? () => {
+    setAbrindoFriday(true);
+    void itemDoContratoNoFriday(contratoId)
+      .catch((err) => { console.error("Erro ao procurar o contrato no Friday", err); return null; })
+      .then((itemId) => navigate(linkDoContratoNoFriday(itemId)))
+      .finally(() => setAbrindoFriday(false));
+  } : undefined;
   // Read-only: no Planejamento tab (the Obra tab lists the periods); without the credential, no Saldo tab.
   const aba = (readOnly && estado.aba === "planejamento") || (!verSaldo && estado.aba === "saldo") ? "obra" : estado.aba;
   return (
@@ -52,14 +68,14 @@ export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, re
         <IconButton onClick={onClose} aria-label="Fechar detalhes"><CloseRounded /></IconButton>
       </div>
       <Tabs className="co-painel-abas" value={aba} onChange={(_, valor: AbaPainelObra) => onChange({ ...estado, aba: valor })} variant="fullWidth">
-        <Tab value="obra" label="Obra" />
+        <Tab value="lotes" label="LOTEs" />
         {!readOnly && <Tab value="planejamento" label="Planejamento" />}
         <Tab value="mestres" label="Mestres" />
-        <Tab value="lotes" label="LOTEs" />
         {verSaldo && <Tab value="saldo" label="Saldo" />}
+        <Tab value="obra" label="Obra" />
       </Tabs>
       <div className="co-drawer-body">
-        {aba === "obra" && <ObraDetalhe key="obra" obra={obra} masters={masters} readOnly={readOnly} onClose={onClose} onSave={onSave} />}
+        {aba === "obra" && <ObraDetalhe key="obra" obra={obra} masters={masters} readOnly={readOnly} onClose={onClose} onSave={onSave} onFriday={abrirNoFriday} abrindoFriday={abrindoFriday} />}
         {aba === "planejamento" && <ObraDetalhe key="planejamento" obra={obra} masters={masters} mastersOnly onClose={onClose} onSave={onSave} />}
         {aba === "mestres" && (
           <MestreDetalhe obra={obra} obras={obras} masterKey={estado.mestreKey} selectedLocalId={estado.localId} allKeys={allKeys}

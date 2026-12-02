@@ -317,7 +317,7 @@ export function Tabela({ grupos: gruposReais, colunas: colunasVisiveis, todasCol
                 </thead>
                 <tbody onMouseOver={dicaTextoCortado}>
                   {lista.slice(0, limiteDe(g.id)).map(i => [
-                    <tr key={i.id}
+                    <tr key={i.id} data-item-id={i.id}
                       className={`${selecionados.has(i.id) ? 'sel' : ''}${alvo?.grupoId === g.id && alvo.antesDe === i.id ? ' alvo-antes' : ''}${arrastando === i.id ? ' arrastando' : ''}`}
                       onDragOver={e => { if (arrastando != null) { e.preventDefault(); setAlvo({ grupoId: g.id, antesDe: i.id }); } }}
                       onDrop={() => soltarItem(g.id, i.id)}>

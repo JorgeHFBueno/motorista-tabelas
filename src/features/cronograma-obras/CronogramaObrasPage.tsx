@@ -74,6 +74,7 @@ import { calculatedEnd, janelaCalendario, todayCivil } from "./domain/temporal";
 import { separarObrasPorSituacao } from "./domain/contractStatus";
 import { useAuth } from "../../contexts/AuthContext";
 import { editaArea, temCredencial } from "../../services/credenciais";
+import { entraNoFriday } from "../friday-gestao-interna/acesso";
 import {
   beginCronogramaPerf,
   collectCronogramaDom,
@@ -1823,6 +1824,7 @@ export function CronogramaObrasView({
         allKeys={masters.map(normalizeMestreKey)}
         readOnly={!podeEditar}
         verSaldo={temCredencial(authorizationProfile, "adm2")}
+        veFriday={entraNoFriday(authorizationProfile)}
         onChange={setPainel}
         onClose={() => setPainel(null)}
         onSave={save}
