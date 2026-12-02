@@ -12,6 +12,7 @@ import type { ContratoCronograma, ObraCronograma } from "../domain/models";
 import { nextTableSort, sortContractGroups, sortObras, type ColumnId, type TableSort } from "../domain/tableSort";
 import { formatDateShort, inclusiveCivilDays, todayCivil } from "../domain/temporal";
 import { PilulaStatus } from "./PilulaStatus";
+import { LinkContrato } from "./LinkContrato";
 
 /**
  * CronoObra: listas de Obra não iniciada e Obra finalizada no mesmo padrão da grade de Obra iniciada (sem calendário).
@@ -57,7 +58,7 @@ export function QuadroLista({ obras, contratos, viewMode = "contracts", onOpenCo
     return iniciados.length ? iniciados.map(([chave, nome]) => { const cor = getMestreColor(chave); return <span key={chave} className="qg-mestre" style={{ background: cor.background, color: cor.text }}>{nome}</span>; }) : <span className="qg-sem-mestre">Sem mestre</span>;
   };
   const botaoContrato = (contrato: ContratoCronograma | undefined, titulo = false) => (
-    <button type="button" className={`qg-contrato ${titulo ? "qg-contrato--titulo" : ""}`} title={contrato?.nome} onClick={(e) => { e.stopPropagation(); if (contrato) onOpenContract(contrato); }}>{contrato?.nome ?? "—"}</button>
+    <LinkContrato contrato={contrato} titulo={titulo} />
   );
   /** Hover menu on the name (⋮ contract details, $ balance), as in the previous tables. */
   const comMenu = (id: string, contrato: ContratoCronograma | undefined, conteudo: ReactNode) => (contrato

@@ -19,6 +19,7 @@ import { addDays, formatDateShort, inclusiveCivilDays } from "../domain/temporal
 import { CabecalhoCalendario, useCalendario, type Geometria } from "./calendario";
 import { useColunasOcultas } from "./colunasVisiveis";
 import { PilulaStatus } from "./PilulaStatus";
+import { LinkContrato } from "./LinkContrato";
 import { periodoCurto, type ApoioPrestado } from "../domain/apoio";
 
 /**
@@ -203,7 +204,7 @@ export function QuadroGantt(props: GanttGridProps) {
           {alca}
           <div className="qg-obra-textos">
             <span className="qg-lote" title={obra.nomeObra}>{comMenu(obra.id, contrato, obra.nomeObra)}</span>
-            <button type="button" className="qg-contrato" title={contrato?.nome} onClick={(e) => { e.stopPropagation(); if (contrato) onOpenContract(contrato); }}>{contrato?.nome ?? "—"}</button>
+            <LinkContrato contrato={contrato} />
           </div>
         </div>
       );
@@ -292,7 +293,7 @@ export function QuadroGantt(props: GanttGridProps) {
                 <div key="obra" className="qg-obra">
                   <ExpandMoreRounded className={`qg-seta ${aberto ? "" : "is-fechada"}`} fontSize="small" />
                   <div className="qg-obra-textos">
-                    {comMenu(grupo.id, contrato, <button type="button" className="qg-contrato qg-contrato--titulo" title={contrato?.nome} onClick={(e) => { e.stopPropagation(); if (contrato) onOpenContract(contrato); }}>{contrato?.nome ?? grupo.name}</button>)}
+                    {comMenu(grupo.id, contrato, <LinkContrato contrato={contrato} titulo rotulo={grupo.name} />)}
                     <span className="qg-lote">{grupo.obras.length} {grupo.obras.length === 1 ? "LOTE" : "LOTEs"}</span>
                   </div>
                 </div>

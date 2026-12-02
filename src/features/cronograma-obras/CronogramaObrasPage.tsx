@@ -12,8 +12,7 @@ import { GanttGrid, type GanttGridProps, type SelecaoCalendario } from "./compon
 import { ContractTextTable, type ContractTextTableProps } from "./components/ContractTextTable";
 import { ContractDetailsDrawer } from "./components/ContractDetailsDrawer";
 import { MasterPalette } from "./components/MasterPalette";
-import { ObraDrawer } from "./components/ObraDrawer";
-import { MasterDetailsDrawer } from "./components/MasterDetailsDrawer";
+import { PainelObra, type AbaPainelObra, type PainelObraEstado } from "./components/PainelObra";
 import { WorkloadPanel } from "./components/WorkloadPanel";
 import type { AlocacaoFirestore } from "./data/cronogramaFirestore";
 import {
@@ -413,14 +412,10 @@ export function CronogramaObrasView({
   const [error, setError] = useState<string | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
   const [mestres, setMestres] = useState<MestreFirestore[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mastersPanelId, setMastersPanelId] = useState<string | null>(null);
-  const [masterPanel, setMasterPanel] = useState<{
-    obraId: string;
-    key: string;
-    /** The clicked period: the allocation Del removes. */
-    localId: string;
-  } | null>(null);
+  // The LOTE panel (tabs Obra | Planejamento | Mestres); on Mestres, localId is the clicked period, the one Del removes.
+  const [painel, setPainel] = useState<PainelObraEstado | null>(null);
+  const abrirPainel = (obraId: string, aba: AbaPainelObra) => setPainel({ obraId, aba, mestreKey: null, localId: null });
+  const selectedId = painel?.obraId ?? null;
   const [draggingMaster, setDraggingMaster] = useState<string | null>(null);
   const [addingMaster, setMasterDialog] = useState(false);
   const [newMasterName, setNewMasterName] = useState("");
@@ -655,8 +650,6 @@ export function CronogramaObrasView({
     timelineYears.current = next;
     return next;
   }, [obras]);
-  const selected =
-    obras.find((obra) => obra.id === (mastersPanelId ?? selectedId)) ?? null;
 
   const isViewTransitioning = viewTransition !== null;
   useEffect(() => {
@@ -1079,7 +1072,7 @@ export function CronogramaObrasView({
     ];
     if (!entries.length) return;
     setWriteError(null);
-    setMasterPanel(null);
+    setPainel((atual) => (atual?.aba === "mestres" ? null : atual));
     const entry: UndoEntry = entries.length === 1 ? entries[0] : { kind: "group", mestreNome: [...new Set(entries.map((item) => item.mestreNome))].join(", "), entries };
     undoStack.current = pushUndo(undoStack.current, entry);
     void (async () => {
@@ -1098,7 +1091,7 @@ export function CronogramaObrasView({
     const alocacao = alocacoesRef.current.find((item) => item.id === localId);
     if (!alocacao) return;
     setWriteError(null);
-    setMasterPanel(null);
+    setPainel((atual) => (atual?.aba === "mestres" ? null : atual));
     undoStack.current = pushUndo(undoStack.current, {
       kind: "delete",
       mestreNome:
@@ -1266,7 +1259,7 @@ export function CronogramaObrasView({
     const junto = juntarSeguidos(a, b);
     const mestreNome = mestres.find((mestre) => mestre.id === a.mestreId)?.nome ?? "mestre";
     setWriteError(null);
-    setMasterPanel(null);
+    setPainel((atual) => (atual?.aba === "mestres" ? null : atual));
     const entry: UndoEntry = {
       kind: "group",
       mestreNome,
@@ -1338,16 +1331,15 @@ export function CronogramaObrasView({
       if (
         view !== "obras" ||
         isEditableTarget(event.target) ||
-        selectedId ||
-        mastersPanelId ||
+        (painel && painel.aba !== "mestres") ||
         contractDetails ||
         addingMaster
       )
         return;
       if (!podeEditar) return;
-      if (event.key === "Delete" && masterPanel) {
+      if (event.key === "Delete" && painel?.aba === "mestres" && painel.localId) {
         event.preventDefault();
-        deleteAlocacao(masterPanel.localId);
+        deleteAlocacao(painel.localId);
         return;
       }
       if (
@@ -1698,19 +1690,13 @@ export function CronogramaObrasView({
                 void movePrioridade(lista, movedId, targetIndex)
               : undefined}
               onSelect={(obra) => {
-                setMasterPanel(null);
-                setMastersPanelId(null);
-                setSelectedId(obra.id);
+                abrirPainel(obra.id, "obra");
               }}
               onSelectMasters={(obra) => {
-                setMasterPanel(null);
-                setSelectedId(null);
-                setMastersPanelId(obra.id);
+                abrirPainel(obra.id, "planejamento");
               }}
               onSelectMaster={({ obraId, mestreKey, localId }) => {
-                setSelectedId(null);
-                setMastersPanelId(null);
-                setMasterPanel({ obraId, key: mestreKey, localId });
+                setPainel({ obraId, aba: "mestres", mestreKey, localId });
               }}
               onOpenContract={setContractDetails}
               onApagarSelecao={podeEditar ? apagarSelecao : undefined}
@@ -1736,14 +1722,10 @@ export function CronogramaObrasView({
             contratos={contractMap}
             onOpenContract={setContractDetails}
             onSelect={(obra) => {
-              setMasterPanel(null);
-              setMastersPanelId(null);
-              setSelectedId(obra.id);
+              abrirPainel(obra.id, "obra");
             }}
             onSelectMasters={(obra) => {
-              setMasterPanel(null);
-              setSelectedId(null);
-              setMastersPanelId(null);
+              setPainel(null);
             }}
             onStatusConfirmed={applyConfirmedLoteStatus}
           /></CronogramaProfiler>
@@ -1766,14 +1748,10 @@ export function CronogramaObrasView({
               contratos={contractMap}
               onOpenContract={setContractDetails}
               onSelect={(obra) => {
-                setMasterPanel(null);
-                setMastersPanelId(null);
-                setSelectedId(obra.id);
+                abrirPainel(obra.id, "obra");
               }}
               onSelectMasters={(obra) => {
-                setMasterPanel(null);
-                setSelectedId(null);
-                setMastersPanelId(obra.id);
+                abrirPainel(obra.id, "planejamento");
               }}
               onStatusConfirmed={applyConfirmedLoteStatus}
             /></CronogramaProfiler>
@@ -1803,19 +1781,13 @@ export function CronogramaObrasView({
           focusDate={focusDate}
           onFocusDate={setFocusDate}
           onSelect={(obra) => {
-            setMasterPanel(null);
-            setMastersPanelId(null);
-            setSelectedId(obra.id);
+            abrirPainel(obra.id, "obra");
           }}
           onSelectMasters={(obra) => {
-            setMasterPanel(null);
-            setSelectedId(null);
-            setMastersPanelId(obra.id);
+            abrirPainel(obra.id, "planejamento");
           }}
           onSelectMaster={({ obraId, mestreKey, localId }) => {
-            setSelectedId(null);
-            setMastersPanelId(null);
-            setMasterPanel({ obraId, key: mestreKey, localId });
+            setPainel({ obraId, aba: "mestres", mestreKey, localId });
           }}
           onOpenContract={setContractDetails}
           onDropMaster={podeEditar ? dropMaster : () => undefined}
@@ -1842,26 +1814,19 @@ export function CronogramaObrasView({
         </div>
       )}
       </div>
-      <ObraDrawer
-        obra={selected}
-        masters={masters}
-        mastersOnly={Boolean(mastersPanelId)}
-        readOnly={!podeEditar}
-        onClose={() => {
-          setSelectedId(null);
-          setMastersPanelId(null);
-        }}
-        onSave={save}
-      />
-      <MasterDetailsDrawer
-        obra={obras.find((obra) => obra.id === masterPanel?.obraId) ?? null}
+      <PainelObra
+        estado={painel}
+        obra={obras.find((obra) => obra.id === painel?.obraId) ?? null}
+        contrato={contractMap.get(obras.find((obra) => obra.id === painel?.obraId)?.contratoId ?? "")}
         obras={obras}
-        masterKey={masterPanel?.key ?? null}
-        selectedLocalId={masterPanel?.localId ?? null}
+        masters={masters}
+        allKeys={masters.map(normalizeMestreKey)}
+        readOnly={!podeEditar}
+        onChange={setPainel}
+        onClose={() => setPainel(null)}
+        onSave={save}
         onSalvarNaoTrabalhados={podeEditar ? salvarNaoTrabalhados : undefined}
         onJuntar={podeEditar ? juntarAlocacoes : undefined}
-        allKeys={masters.map(normalizeMestreKey)}
-        onClose={() => setMasterPanel(null)}
       />
       <ContractDetailsDrawer
         contrato={contractDetails}

@@ -66,6 +66,7 @@
 .qg-obra-textos { display: flex; flex-direction: column; min-width: 0; }
 .qg-contrato { background: none; border: 0; color: light-dark(#64748b, #a6b0b8); cursor: pointer; font: inherit; font-size: 12px; font-weight: 500; overflow: hidden; padding: 0; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .qg-contrato:hover { color: light-dark(#2F6B98, #8cbfe9); text-decoration: underline; }
+a.qg-contrato { display: block; text-decoration: none; }
 .qg-lote { color: light-dark(#0f172a, #e3edf5); font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qg-status .co-monday-status-control { min-width: 0; }
 .qg-status .co-monday-status-trigger { border-radius: 999px; font-size: 11px; font-weight: 700; height: 22px; max-width: 100%; overflow: hidden; padding: 0 9px; text-overflow: ellipsis; white-space: nowrap; width: auto; }
@@ -255,3 +256,14 @@ body.qg-laceando, body.qg-laceando * { cursor: crosshair !important; user-select
 .qg-apoio-marca { align-items: center; background: rgba(255, 255, 255, .85); border-radius: 3px; bottom: 2px; color: #12293b; display: flex; font-size: 10px; font-weight: 900; justify-content: center; position: absolute; top: 2px; z-index: 2; }
 .qg-trilho.is-alvo-apoio::after { background: rgba(47, 107, 152, .16); bottom: 0; content: ''; left: var(--qg-alvo-esq, -9999px); outline: 2px dashed light-dark(#2f6b98, #5d99c8); pointer-events: none; position: absolute; top: 0; width: var(--qg-alvo-larg, 0); }
 body.qg-apoiando, body.qg-apoiando * { cursor: copy !important; user-select: none !important; }
+
+/* LOTE panel (PainelObra, 2026-12-02): the contract link on top, the tabs Obra | Planejamento | Mestres and the mestre chips. */
+.co-painel-contrato { text-decoration: none; }
+.co-painel-contrato:hover { color: #fff !important; text-decoration: underline; }
+.co-painel-abas { border-bottom: 1px solid light-dark(#dce4e9, #2b3641); min-height: 44px; }
+.co-painel-abas .MuiTab-root { font-weight: 800; min-height: 44px; text-transform: none; }
+.co-painel-abas .MuiTab-root.Mui-selected { color: light-dark(#2F6B98, #8cbfe9); }
+.co-painel-abas .MuiTabs-indicator { background: light-dark(#2F6B98, #8cbfe9); height: 3px; }
+.co-painel-mestres { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.co-painel-mestre { background: none; border: 2px solid; border-radius: 999px; color: inherit; cursor: pointer; font: inherit; font-size: 12px; font-weight: 800; padding: 3px 12px; }
+.co-painel-mestre:not(.is-ativo):hover { background: light-dark(#E8EEF3, #232c34); }

@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { MestreDetalhe } from "../src/features/cronograma-obras/components/MestreDetalhe";
+import type { ContratoCronograma, ObraCronograma } from "../src/features/cronograma-obras/domain/models";
+import { LinkContrato } from "../src/features/cronograma-obras/quadro/LinkContrato";
+
+const lote = (id: string, mestres: Array<{ localId: string; nome: string; inicio: string; dias: number; apoio?: boolean }>) => ({
+  id, nomeObra: `LOTE ${id}`, status: "Em andamento", contratoId: "c-1", empresa: "LEDUR", inicioPlanejado: "2026-11-02", tempoPlanejado: 30,
+  mestresPlanejados: mestres.map((m) => ({ localId: m.localId, nome: m.nome, inicio: m.inicio, tempoPlanejado: m.dias, ...(m.apoio ? { apoio: { alocacaoId: "x", contratoId: "c-2" } } : {}) })),
+}) as unknown as ObraCronograma;
+const html = (node: React.ReactNode) => renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);
+
+test("the contract name links to the work page /engenharia/obras/:id", () => {
+  const contrato = { id: "c 1/A", nome: "SINIMBU 029/2025" } as ContratoCronograma;
+  const markup = html(<LinkContrato contrato={contrato} />);
+  assert.match(markup, /<a [^>]*href="\/engenharia\/obras\/c%201%2FA"/);
+  assert.match(markup, />SINIMBU 029\/2025<\/a>/);
+  assert.equal(html(<LinkContrato contrato={undefined} rotulo="Sem contrato" />).includes("<a "), false);
+});
+
+test("Mestres tab: the clicked mestre, or the first one, chosen in the chips; apoios listed with the mestre", () => {
+  const obra = lote("a", [
+    { localId: "d1", nome: "DINE", inicio: "2026-11-02", dias: 5 },
+    { localId: "j1", nome: "JEFE", inicio: "2026-11-10", dias: 5 },
+    { localId: "t1", nome: "TIAGO", inicio: "2026-11-20", dias: 2, apoio: true },
+  ]);
+  const props = { obra, obras: [obra], selectedLocalId: null, allKeys: [], onSelecionarMestre: () => undefined };
+  const chips = (markup: string) => [...markup.matchAll(/class="co-painel-mestre[^"]*"[^>]*aria-pressed="(true|false)"[^>]*>([^<]+)</g)].map((m) => `${m[2]}:${m[1]}`);
+  assert.deepEqual(chips(html(<MestreDetalhe {...props} masterKey={null} />)), ["DINE:true", "JEFE:false", "TIAGO:false"]);
+  const jefe = html(<MestreDetalhe {...props} masterKey={"jefe"} />);
+  assert.deepEqual(chips(jefe), ["DINE:false", "JEFE:true", "TIAGO:false"]);
+  assert.match(jefe, /10\/11\/26 → 14\/11\/26/);
+  assert.match(html(<MestreDetalhe {...props} masterKey={"tiago"} />), /Apoio/);
+  assert.match(html(<MestreDetalhe {...props} obra={lote("b", [])} masterKey={null} />), /Sem mestre planejado/);
+});
