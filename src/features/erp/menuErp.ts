@@ -93,8 +93,11 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Configurador de Status', para: '/erp/cad/status-pedido' },
         { rotulo: 'Carteira a Entregar', para: '/erp/comercial/relatorios/carteira-entregar' },
       ] },
-      { rotulo: 'Preços', icone: AttachMoneyOutlined, filhos: em('Tabelas de Preços') },
-      { rotulo: 'Comissões', icone: PeopleOutline, filhos: em('Relatório de Comissões', 'Vendedores (percentual)') },
+      { rotulo: 'Preços', icone: AttachMoneyOutlined, filhos: [{ rotulo: 'Tabelas de Preços', para: '/erp/cad/tabelas-preco' }] },
+      { rotulo: 'Comissões', icone: PeopleOutline, filhos: [
+        { rotulo: 'Relatório de Comissões', para: '/erp/comercial/relatorios/comissoes' },
+        { rotulo: 'Vendedores (percentual)', para: '/erp/vendedores' },
+      ] },
       { rotulo: 'Expedição', icone: LocalShippingOutlined, filhos: [
         { rotulo: 'Expedições', para: '/erp/expedicoes' },
         { rotulo: 'Nova Expedição', para: '/erp/expedicoes/nova' },

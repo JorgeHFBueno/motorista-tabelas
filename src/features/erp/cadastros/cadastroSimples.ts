@@ -39,8 +39,8 @@ export type DefCadastro = {
   obrigatorios: string[];
   /** Tamanho máximo (letras) por campo. */
   tamanhos?: Record<string, number>;
-  /** Faixa por campo numérico ([mínimo, máximo]). */
-  faixas?: Record<string, [number, number]>;
+  /** Faixa por campo numérico ([mínimo, máximo]; sem máximo, só o mínimo, como o Percentual das Tabelas de Preços). */
+  faixas?: Record<string, [number, number] | [number]>;
 };
 
 export const SITUACOES_CADASTRO = [{ valor: '', rotulo: 'Todos' }, { valor: 'sim', rotulo: 'Ativos' }, { valor: 'nao', rotulo: 'Inativos' }] as const;
@@ -79,6 +79,11 @@ export function conferirCadastro(def: DefCadastro, v: Valores): string {
     const s = (v[c] ?? '').trim();
     if (!s) continue;
     const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+    if (max === undefined) {
+      if (!Number.isFinite(n)) return `${c}: informe um número.`;
+      if (n < min) return `${c}: no mínimo ${min.toLocaleString('pt-BR')}.`;
+      continue;
+    }
     if (!Number.isFinite(n) || n < min || n > max) return `${c}: um número de ${min.toLocaleString('pt-BR')} a ${max.toLocaleString('pt-BR')}.`;
   }
   return '';

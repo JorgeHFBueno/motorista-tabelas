@@ -1,5 +1,5 @@
 import { cols, type Campo, type Item } from '../camposFicha';
-import { EMPRESAS, GRUPOS, MOTIVOS_ACERTO, PRODUTOS_EXEMPLO, UNIDADES } from '../estoques/estoquesExemplo';
+import { EMPRESAS, GRUPOS, MOTIVOS_ACERTO, PRODUTOS_EXEMPLO, TABELAS_PRECO, UNIDADES } from '../estoques/estoquesExemplo';
 import { BANCOS, CENTROS_CUSTO } from '../financeiro/titulosExemplo';
 import { HISTORICOS_PADRAO } from '../financeiro/fluxoExemplo';
 import { PLANO_CONTAS_EXEMPLO } from '../financeiro/planoContasExemplo';
@@ -271,6 +271,29 @@ const mensagens: DefCadastro = {
   ordem: (a, b) => b.id - a.id, obrigatorios: ['Descrição', 'Finalidade'], tamanhos: { Descrição: 2000 },
 };
 
+// ---------------- Tabelas de Preços (2026-12-02) ----------------
+// O tabelas_preco do ERP do Samuel (cadastros/comercial.ts; CD_ProdutosPrecosTipos do Elevor), com as tabelas de preço de exemplo dos
+// produtos (o preço de cada produto é o custo mais o percentual da tabela, lançado na aba Preços do Cadastro de Produtos).
+const PRECO_BASE = ['Preço Venda', '[Custo]', '[Custo Médio]', '[Custo Reposição]'];
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const tabelasPreco: DefCadastro = {
+  id: 'tabelas-preco', titulo: 'Tabelas de Preços', tituloFicha: 'Tabelas de Preços', singular: 'tabela de preço', feminino: true, elevor: 'CD_ProdutosPrecosTipos', negrito: true,
+  aviso: AVISO('as tabelas são as dos preços dos produtos de exemplo'), ajuda: 'O preço de cada produto em cada tabela é lançado na aba Preços do Cadastro de Produtos.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Descrição'], largura: 817 }, situacao: { padrao: '' },
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }],
+  campos: [
+    cx('Ativo'), t('Descrição', 'cheio'), op('Empresa', EMPRESAS.map((e) => e.nome), 'cheio'), rd('Origem', ['Custo', 'Custo Médio']),
+    pc('Percentual'), pc('Desconto Máximo (%)', { junto: true }),
+    t('Prazo Máx. (Dias)', 'curto', { tipo: 'numero' }), t('Prazo Máx. (Data)', 'curto', { tipo: 'data', junto: true }),
+    op('Preço Mínimo', PRECO_BASE, 200), op('Preço Máximo', PRECO_BASE, 200, { junto: true }), op('Mês Referência', MESES, 200),
+    cx('Tabela Exclusiva para Clientes Vinculados - APP'), cx('Utilizar Preço Corrigido', { junto: true }),
+  ],
+  novo: { Ativo: 'Sim' },
+  registros: TABELAS_PRECO.map((tb) => reg(tb.codigo, { Ativo: 'Sim', Descrição: tb.descricao, Origem: 'Custo', Percentual: String(tb.percentual) })),
+  ordem: porId, obrigatorios: ['Descrição'], tamanhos: { Descrição: 60 },
+  faixas: { Percentual: [-100], 'Desconto Máximo (%)': [0, 100], 'Prazo Máx. (Dias)': [0, 3650] },
+};
+
 // ---------------- Configurador de Status de Pedidos (2026-12-02) ----------------
 // O status_pedido do ERP do Samuel (cadastros/comercial.ts; CL_PedidosStatus do Elevor): Descrição, Texto, Situação e Mensagem Pedidos no
 // alto e as abas Configurações Gerais, Financeiro, Validações e Controle de Status, com os status de exemplo dos pedidos.
@@ -311,5 +334,5 @@ const statusPedido: DefCadastro = {
   tamanhos: { Descrição: 60, Texto: 1000, 'Mensagem Pedidos': 2000, 'Comando SQL do Status Anterior': 4000, 'Comando SQL do Status Posterior': 4000 },
 };
 
-export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido];
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco];
 export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;

@@ -2,15 +2,15 @@ import { produtoExemplo } from '../estoques/estoquesExemplo';
 import type { FiltroRel, LinhaRel, RelatorioDef, Valores } from '../estoques/relatoriosEstoque';
 import { CONTAS_BANCARIAS_EXEMPLO } from '../financeiro/contasBancariasExemplo';
 import { FASES_EXEMPLO, OBRAS_EXEMPLO } from '../obras/obrasExemplo';
-import { UFS } from '../pessoas/pessoasExemplo';
+import { PESSOAS_EXEMPLO as PESSOAS_EXEMPLO_REL, UFS, VENDEDORES_EXEMPLO } from '../pessoas/pessoasExemplo';
 import {
   AVISO_PEDIDOS, CENTROS_PEDIDO, FORNECEDORES_PEDIDO, CLIENTES_PEDIDO, MODALIDADES_FRETE, NATUREZAS_PEDIDO, obraDoPedido, PEDIDOS_EXEMPLO, pessoaDoPedido,
-  STATUS_PEDIDO, totalItem, valorPedido, VENDEDORES, type ItemPedido, type PedidoExemplo,
+  pedidoExemplo, STATUS_PEDIDO, totalItem, valorPedido, VENDEDORES, type ItemPedido, type PedidoExemplo,
 } from './pedidosExemplo';
 import { naturezaExemplo } from '../notas/notasExemplo';
 import { emCarga, EXPEDICOES_EXEMPLO } from './expedicoesDados';
 import { AVISO_EXPEDICOES, totaisDaExpedicao } from './expedicoesExemplo';
-import { AVISO_NOTAS_SAIDA, linkNota as linkNotaRel, relacaoCanhotos, TODAS_NOTAS } from '../notas/notasSaidaExemplo';
+import { AVISO_NOTAS_SAIDA, linkNota as linkNotaRel, relacaoCanhotos, TITULOS_DOS_PEDIDOS, TODAS_NOTAS } from '../notas/notasSaidaExemplo';
 
 // Relatórios de Pedidos do ERP (2026-12-02): as definições do ERP do Samuel (server/src/erp/relatorios/comercial.ts: pedidos, a
 // RL_Pedidos do Elevor, e carteira_entregar, só do ERP) com os mesmos filtros e colunas, na tela de relatório do ERP
@@ -303,5 +303,90 @@ const RELACAO_CANHOTOS: RelatorioDef = {
   gerar: (f) => relacaoCanhotos(f),
 };
 
-export const RELATORIOS_COMERCIAL: RelatorioDef[] = [RELATORIO_PEDIDOS, CARTEIRA_ENTREGAR, RELATORIO_EXPEDICOES, RELACAO_CANHOTOS];
+// ---------------- Relatório de Comissões (2026-12-02) ----------------
+
+const percentualDo = (vendedor: string) => { const v = VENDEDORES_EXEMPLO.find(([n]) => n === vendedor); return v ? Number(v[2].replace(',', '.')) || 0 : 0; };
+const sintetica = (f: Valores) => f.analise === 'sintetica';
+/** Liberada = baixas no período dos títulos gerados por pedidos (comissão pelo recebido); Pendente = o saldo em aberto desses títulos,
+ *  pelo vencimento. O percentual é o do vendedor do pedido (cadastro de Vendedores). */
+export function relatorioComissoes(f: Valores): LinhaRel[] {
+  const docs = [...new Set((f.documento ?? '').split(/[,;]+/).map((x) => x.trim()).filter(Boolean))];
+  const base = TITULOS_DOS_PEDIDOS.flatMap((t) => {
+    const p = pedidoExemplo(t.pedido)!;
+    const pe = PESSOAS_EXEMPLO_REL.find((x) => x.codigo === t.cliente);
+    const pct = percentualDo(p.vendedor);
+    if ((f.vendedor && p.vendedor !== f.vendedor) || (f.sem_comissao === 'true' && !(pct > 0)) || (f.cliente && String(t.cliente) !== f.cliente)
+      || (docs.length && !docs.includes(t.numero)) || (f.empresa && t.empresa !== Number(f.empresa))) return [];
+    const comum = {
+      vendedor: p.vendedor || '(sem vendedor)', pedido_id: p.numero, pedido: p.numero, cliente: pe?.nome ?? '', cidade: pe ? `${pe.cidade} - ${pe.uf}` : '',
+      titulo: `${t.numero}/${t.sequencia}`, venda: valorPedido(p), percentual: pct,
+      produtos: f.produtos === 'true' ? [...new Set(p.itens.map((i) => nomeProduto(i.produto)))].join(', ') : null,
+    };
+    if (f.tipo === 'pendente') {
+      if (!(t.saldo > 0) || (f.de && t.vencimento < f.de) || (f.ate && t.vencimento > f.ate)) return [];
+      return [{ ...comum, data: t.vencimento, recebido: t.saldo, comissao: r2((t.saldo * pct) / 100) }];
+    }
+    return t.baixas.filter((b) => (!f.de || b.data >= f.de) && (!f.ate || b.data <= f.ate))
+      .map((b) => ({ ...comum, data: b.data, recebido: b.valor, comissao: r2((b.valor * pct) / 100) }));
+  });
+  const porTipo = f.agrupamento === 'tipo';
+  if (sintetica(f)) {
+    const grupos = new Map<string, LinhaRel>();
+    for (const l of base) {
+      const g = grupos.get(l.vendedor) ?? { vendedor: porTipo ? 'Principal' : null, vendedor_nome: l.vendedor, recebido: 0, percentual: l.percentual, comissao: 0 };
+      g.recebido = r2(Number(g.recebido) + l.recebido); g.comissao = r2(Number(g.comissao) + l.comissao);
+      grupos.set(l.vendedor, g);
+    }
+    return [...grupos.values()].sort((a, b) => String(a.vendedor_nome).localeCompare(String(b.vendedor_nome), 'pt-BR'));
+  }
+  return base.map((l) => ({ ...l, vendedor: porTipo ? 'Principal' : l.vendedor, vendedor_linha: l.vendedor }))
+    .sort((a, b) => String(a.vendedor).localeCompare(String(b.vendedor), 'pt-BR') || a.vendedor_linha.localeCompare(b.vendedor_linha, 'pt-BR') || a.data.localeCompare(b.data));
+}
+
+const RELATORIO_COMISSOES: RelatorioDef = {
+  id: 'comissoes', titulo: 'Relatório de Comissões', elevor: 'RL_Comissoes.aspx', aviso: AVISO_NOTAS_SAIDA,
+  ajuda: 'Liberada = baixas no período de títulos gerados a partir de pedidos (comissão pelo recebido). Pendente = o que ainda está em aberto nesses títulos, pelo vencimento. '
+    + 'O percentual é o do vendedor do pedido (cadastro de Vendedores). Na demonstração os títulos de pedido são os das notas de saída de exemplo, ainda não recebidos: '
+    + 'a Liberada fica vazia e a Pendente mostra o que está em aberto.',
+  filtros: [
+    { ...EMPRESA, largura: 448 },
+    { nome: 'analise_vendedores', rotulo: 'Tipo de Análise dos Vendedores', tipo: 'opcoes', padrao: 'todos', obrigatorio: true, desabilitado: true,
+      ajuda: 'No ERP o pedido só tem o vendedor principal (não há vendedor gerente). Todos os vendedores que aparecem são o principal; por isso a opção fica parada em Todos.',
+      opcoes: ops(['principal', 'Principal'], ['todos', 'Todos'], ['gerente', 'Gerente']) },
+    { nome: 'vendedor', rotulo: 'Vendedor', tipo: 'opcoes', opcoes: lista(VENDEDORES.map((v) => v.nome)), largura: 448 },
+    { nome: 'de', rotulo: 'Período', tipo: 'data', padrao: 'inicio_mes', par: 'ate' },
+    { nome: 'ate', rotulo: 'a', tipo: 'data', padrao: 'fim_mes' },
+    { nome: 'tipo', rotulo: 'Tipo', tipo: 'opcoes', padrao: 'liberada', obrigatorio: true, opcoes: ops(['liberada', 'Liberada'], ['pendente', 'Pendente']) },
+    { nome: 'analise', rotulo: 'Tipo Análise', tipo: 'opcoes', padrao: 'analitica', obrigatorio: true, opcoes: ops(['analitica', 'Analítica'], ['sintetica', 'Sintética']) },
+    { nome: 'agrupamento', rotulo: 'Tipo de Agrupamento dos Vendedores', tipo: 'opcoes', padrao: 'vendedor', obrigatorio: true,
+      opcoes: ops(['vendedor', 'Vendedor'], ['tipo', 'Tipo de Vendedor (Gerente/Principal)']) },
+    { nome: 'produtos', rotulo: 'Mostrar Produtos', tipo: 'caixa' },
+    { nome: 'cidade', rotulo: 'Mostrar Cidade Cliente', tipo: 'caixa' },
+    { nome: 'sem_comissao', rotulo: 'Não Mostrar Vendas Sem Comissão', tipo: 'caixa' },
+    { nome: 'total_venda', rotulo: 'Mostrar Percentual e Valor Total Venda Comissionada', tipo: 'caixa' },
+    // "Mais Opções:" do Elevor
+    { nome: 'setor', rotulo: 'Setor', tipo: 'opcoes', opcoes: [], largura: 322, mais: true, desabilitado: true, ajuda: 'O ERP não guarda o setor do vendedor; este filtro não é usado.' },
+    { nome: 'documento', rotulo: 'Documento', tipo: 'texto', largura: 178, mais: true, ajuda: 'Número do título (documento) gerado pelo pedido. Vários: separe por vírgula.' },
+    { nome: 'cliente', rotulo: 'Cliente', tipo: 'opcoes', largura: 268, mais: true, opcoes: CLIENTES_PEDIDO.map((p) => ({ valor: String(p.codigo), rotulo: `${p.nome} (${p.codigo})` })) },
+  ],
+  quebra: (f) => (sintetica(f) && f.agrupamento !== 'tipo' ? undefined : 'vendedor'),
+  colunas: [
+    { nome: 'vendedor', rotulo: 'Vendedor' },
+    { nome: 'vendedor_nome', rotulo: 'Vendedor', soSe: sintetica },
+    { nome: 'vendedor_linha', rotulo: 'Vendedor', soSe: (f) => !sintetica(f) && f.agrupamento === 'tipo' },
+    { nome: 'data', rotulo: 'Data', tipo: 'data', soSe: (f) => !sintetica(f) },
+    { nome: 'pedido', rotulo: 'Pedido', tipo: 'inteiro', link: (l) => `/erp/pedidos/${l.pedido_id}`, soSe: (f) => !sintetica(f) },
+    { nome: 'cliente', rotulo: 'Cliente', soSe: (f) => !sintetica(f) },
+    { nome: 'cidade', rotulo: 'Cidade', soSe: (f) => !sintetica(f) && f.cidade === 'true' },
+    { nome: 'produtos', rotulo: 'Produtos', soSe: (f) => !sintetica(f) && f.produtos === 'true' },
+    { nome: 'titulo', rotulo: 'Título', soSe: (f) => !sintetica(f) },
+    { nome: 'venda', rotulo: 'Total Venda', tipo: 'moeda', soSe: (f) => !sintetica(f) && f.total_venda === 'true' },
+    { nome: 'recebido', rotulo: 'Valor Base', tipo: 'moeda', total: true },
+    { nome: 'percentual', rotulo: 'Comissão %', tipo: 'percentual' },
+    { nome: 'comissao', rotulo: 'Comissão', tipo: 'moeda', total: true },
+  ],
+  gerar: relatorioComissoes,
+};
+
+export const RELATORIOS_COMERCIAL: RelatorioDef[] = [RELATORIO_PEDIDOS, CARTEIRA_ENTREGAR, RELATORIO_EXPEDICOES, RELACAO_CANHOTOS, RELATORIO_COMISSOES];
 export const relatorioComercial = (id: string | undefined) => RELATORIOS_COMERCIAL.find((r) => r.id === id) ?? null;

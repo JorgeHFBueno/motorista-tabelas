@@ -39,13 +39,13 @@ import {
 import { PESSOAS_EXEMPLO } from '../src/features/erp/pessoas/pessoasExemplo';
 import { camposDe, conferirCadastro, filtrarCadastro, filtroInicial } from '../src/features/erp/cadastros/cadastroSimples';
 import { CADASTROS_SIMPLES, cadastroSimples } from '../src/features/erp/cadastros/definicoesCadastros';
-import { GRUPOS, MOTIVOS_ACERTO, UNIDADES } from '../src/features/erp/estoques/estoquesExemplo';
+import { GRUPOS, MOTIVOS_ACERTO, TABELAS_PRECO, UNIDADES } from '../src/features/erp/estoques/estoquesExemplo';
 import { NATUREZAS } from '../src/features/erp/notas/notasExemplo';
 import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
 import {
   conferirPedido, faturado, FILTRO_PEDIDOS, filtrarPedidos, painelPedidos, PEDIDOS_EXEMPLO, pendente, saldoParaPedido, STATUS_PEDIDO, valorPedido,
 } from '../src/features/erp/pedidos/pedidosExemplo';
-import { carteiraEntregar, relatorioComercial, relatorioExpedicoes, relatorioPedidos } from '../src/features/erp/pedidos/relatoriosComercial';
+import { carteiraEntregar, relatorioComercial, relatorioComissoes, relatorioExpedicoes, relatorioPedidos } from '../src/features/erp/pedidos/relatoriosComercial';
 import { EXPEDICOES_EXEMPLO } from '../src/features/erp/pedidos/expedicoesDados';
 import {
   calcularNota, conferirConfirmacao, conferirNota, controleEntregas, FILTRO_ENTREGAS, itensDoPedido, notasEmTransito, NOTAS_SAIDA, notaSaida, proximoNumeroNota,
@@ -575,7 +575,7 @@ test('Fases da Obra: type order, filters and Gravar', () => {
 });
 
 test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
-  assert.equal(CADASTROS_SIMPLES.length, 10);
+  assert.equal(CADASTROS_SIMPLES.length, 11);
   for (const def of CADASTROS_SIMPLES) {
     const rotulos = camposDe(def).map((c) => c.rotulo);
     assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);
@@ -808,4 +808,26 @@ test('Controle de Entregas, Notas em Trânsito and Relação de Canhotos follow 
   const canhotos = relacaoCanhotos({ agrupar: 'true', vendas: 'true', tipo_impressao: 'canhotos' });
   assert.deepEqual(canhotos.map((l) => [l.numero, l.grupo_transportador]), [[4525, 'Transportes Demonstração Ltda'], [4526, '(sem transportador)']]);
   assert.equal(relacaoCanhotos({ numero: '4501, 4525' }).length, 2);
+});
+
+test('Tabelas de Preços: the product price tables are registered; Percentual only has a minimum; Gravar checks like the ERP', () => {
+  const def = cadastroSimples('tabelas-preco')!;
+  assert.deepEqual(def.registros.map((r) => [r.id, r.valores.Descrição, r.valores.Percentual]), TABELAS_PRECO.map((t) => [t.codigo, t.descricao, String(t.percentual)]));
+  assert.equal(filtrarCadastro(def, { ...filtroInicial(def), texto: 'balcao' }).length, 1);
+  assert.equal(conferirCadastro(def, { Descrição: 'TABELA REVENDA', Percentual: '-120' }), 'Percentual: no mínimo -100.');
+  assert.equal(conferirCadastro(def, { Descrição: 'TABELA REVENDA', Percentual: '500' }), '');
+  assert.equal(conferirCadastro(def, { Descrição: 'TABELA REVENDA', 'Desconto Máximo (%)': '120' }), 'Desconto Máximo (%): um número de 0 a 100.');
+  assert.equal(conferirCadastro(def, { Descrição: '' }), 'Informe Descrição.');
+});
+
+test('Relatório de Comissões: pending = open order títulos by due date at the seller percentage; released = received (none yet)', () => {
+  const base = { tipo: 'pendente', analise: 'analitica', agrupamento: 'vendedor', de: '2026-12-01', ate: '2027-01-31' };
+  const pend = relatorioComissoes(base);
+  assert.deepEqual(pend.map((l) => [l.titulo, l.vendedor, l.recebido, l.percentual, l.comissao]), [['NF 4525/1', 'Ana Exemplo', 21667.5, 2.5, 541.69], ['NF 4525/2', 'Ana Exemplo', 21667.5, 2.5, 541.69]]);
+  assert.equal(relatorioComissoes({ ...base, ate: '2026-12-31' }).length, 1);
+  assert.deepEqual(relatorioComissoes({ ...base, analise: 'sintetica' }).map((l) => [l.vendedor_nome, l.recebido, l.comissao]), [['Ana Exemplo', 43335, 1083.38]]);
+  assert.equal(relatorioComissoes({ ...base, vendedor: 'Carlos Modelo' }).length, 0);
+  assert.equal(relatorioComissoes({ ...base, documento: 'NF 4526' }).length, 0, 'the avulsa note has no order');
+  assert.equal(relatorioComissoes({ ...base, tipo: 'liberada' }).length, 0);
+  assert.ok(relatorioComercial('comissoes'));
 });

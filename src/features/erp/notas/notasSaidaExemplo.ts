@@ -396,6 +396,19 @@ export function relacaoCanhotos(f: Record<string, string>) {
   });
 }
 
+// ---------------- títulos dos pedidos (para o Relatório de Comissões) ----------------
+
+export type TituloDoPedido = {
+  numero: string; sequencia: number; pedido: number; empresa: number; cliente: number; vencimento: string; valor: number; saldo: number;
+  baixas: Array<{ data: string; valor: number }>;
+};
+/** Os títulos a receber que as notas de saída de pedido geram (uma parcela por forma de pagamento, "NF 4525"). Na demonstração ainda
+ *  não foram recebidos: o saldo é o valor e não há baixa. */
+export const TITULOS_DOS_PEDIDOS: TituloDoPedido[] = NOTAS_SAIDA.filter((n) => n.cab.pedido).flatMap((n) => n.pags.map((g, k) => ({
+  numero: `NF ${n.numero}`, sequencia: k + 1, pedido: Number(n.cab.pedido), empresa: Number(n.cab.empresa), cliente: Number(n.cab.cliente), vencimento: g.vencimento,
+  valor: n0(g.valor), saldo: n0(g.valor), baixas: [],
+})));
+
 /** Totais por item para a grade da Emissão (o total bruto de cada item). */
 export const totalBrutoItem = (i: ItemNotaForm) => totalItem({ quantidade: n0(i.quantidade), valorUnitario: n0(i.valorUnitario), desconto: 0 });
 /** Vencimento padrão da forma: boleto e a prazo em 30 dias; as outras, na emissão. */
