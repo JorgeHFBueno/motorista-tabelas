@@ -423,15 +423,7 @@ export default function ObraDetalhesPage() {
 
   return (
     <Container sx={{ py: 4 }}>
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="flex-end" alignItems="center">
-        <Stack direction="row" spacing={2}>
-          <Button variant="contained" onClick={gerarRelatorio} disabled={carregandoPartes || gerando}>
-            {carregandoPartes ? 'Carregando dados...' : 'Gerar Relatório'}
-          </Button>
-        </Stack>
-      </Stack>
-
-      <Paper variant="outlined" sx={{ mt: 3, p: { xs: 2, sm: 3 } }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 1.5, md: 4 }} alignItems={{ md: 'center' }}>
           <Typography sx={{ fontSize: { xs: 24, sm: 30 }, fontWeight: 700 }}>{obra.nomeObra}</Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1.5, sm: 4 }} sx={{ flex: 1, minWidth: 0 }}>
@@ -453,6 +445,10 @@ export default function ObraDetalhesPage() {
               onSalvar={(valor) => salvarCampo('siglaObra', valor)}
             />
           </Stack>
+          {/* Dentro do quadro, à direita do nome (2026-12-02): antes ficava sozinho acima dele. */}
+          <Button variant="contained" onClick={gerarRelatorio} disabled={carregandoPartes || gerando} sx={{ alignSelf: { xs: 'flex-start', md: 'center' }, flexShrink: 0 }}>
+            {carregandoPartes ? 'Carregando dados...' : 'Gerar Relatório'}
+          </Button>
         </Stack>
 
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>

@@ -86,6 +86,25 @@ export function progressoDasPecas(itens: PreFabricado[]): { pecas: number; perce
   return { pecas, percentual: pecas ? Math.round((soma / pecas) * 100) : 0 };
 }
 
+/**
+ * Progresso até uma etapa (`etapa`: o nome em ETAPAS_PLANNIX; pedido do responsável, 2026-12-02): as peças que já
+ * chegaram a ela (estão nela ou numa etapa depois) sobre todas; item sem projeto conta a quantidade prevista, sem chegar.
+ */
+export function pecasAteEtapa(itens: PreFabricado[], etapa: string): { pecas: number; chegaram: number; percentual: number } {
+  const alvo = ETAPAS_PLANNIX.findIndex((item) => item.nome === etapa);
+  let pecas = 0;
+  let chegaram = 0;
+  for (const item of itens) {
+    if (!item.pecas.length) { pecas += item.quantidade; continue; }
+    for (const peca of item.pecas) {
+      pecas += 1;
+      const { ordem } = etapaPlannix(peca.etapa);
+      if (alvo >= 0 && ordem >= alvo && ordem < ETAPAS_PLANNIX.length) chegaram += 1;
+    }
+  }
+  return { pecas, chegaram, percentual: pecas ? Math.round((chegaram / pecas) * 100) : 0 };
+}
+
 /** Peças previstas sem código ainda (projeto não cadastrado no Plannix). */
 export const semProjeto = (itens: PreFabricado[]) => itens.reduce((total, item) => total + (item.pecas.length ? 0 : item.quantidade), 0);
 

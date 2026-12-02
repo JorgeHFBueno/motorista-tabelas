@@ -17,7 +17,7 @@ import {
 } from '../src/features/obras/obrasDomain';
 import { createObraRelatorioPdf, nomeArquivoRelatorioObra } from '../src/features/obras/obraRelatorioPdf';
 import { LOCAIS_SUGERIDOS } from '../src/features/obras/locaisSugeridos';
-import { agruparPorTipo, comPdf, comPdfsGravados, daParte, ehPdfDeGrupo, etapaPlannix, opcoesAoSoltar, parteDoPdf, partesDoItem, progressoDasPecas, proximaParte, pdfsDosGrupos, preFabricadosDoPlannix, resumoEtapas, revisoes, semProjeto, totalPdfs, type PdfGravado, type PreFabricado } from '../src/features/obras/preFabricados';
+import { agruparPorTipo, comPdf, comPdfsGravados, daParte, ehPdfDeGrupo, etapaPlannix, opcoesAoSoltar, parteDoPdf, partesDoItem, pecasAteEtapa, progressoDasPecas, proximaParte, pdfsDosGrupos, preFabricadosDoPlannix, resumoEtapas, revisoes, semProjeto, totalPdfs, type PdfGravado, type PreFabricado } from '../src/features/obras/preFabricados';
 import { coordenadaDoLote, lotesDaObra, obraFromV2 } from '../src/utils/cadastrosV2';
 import { idDaSincronizacao, minutosSemNoticia, podeCancelar, podeDestravar, podePedir, sincronizacaoDoDocumento } from '../src/features/obras/sincronizacaoPlannix';
 import { avisoDasPecas as avisoDasPecasDaObra, gruposDaCategoria as gruposDaBiblioteca, itensCalculados, listaDeMateriais, obrasDoModelo, tirarItemDosModelos, tirarModelo, type Pacote as PacoteMkii, type ServicoDaObra, type ServicoModelo } from '../src/features/testes/mkii/composicoes';
@@ -249,6 +249,14 @@ test('pré-fabricados: progresso de produção é a média das etapas (Não Proj
   assert.deepEqual(progressoDasPecas([preFabricado('P02', 'PILAR', ['PROJETADA', '', 'NOVA ETAPA']), preFabricado('LF', 'VIGA', [], 0, 2)]), { pecas: 5, percentual: 2 });
   assert.deepEqual(progressoDasPecas([]), { pecas: 0, percentual: 0 });
 });
+test('pré-fabricados: progresso até uma etapa conta as peças que chegaram a ela (nela ou depois)', () => {
+  const itens = [preFabricado('P01', 'PILAR', ['PROJETADA', 'ACABADA', 'EXPEDIDA', 'MONTADA', '', 'NOVA ETAPA']), preFabricado('LF', 'VIGA', [], 0, 4)];
+  assert.deepEqual(pecasAteEtapa(itens, 'ACABADA'), { pecas: 10, chegaram: 3, percentual: 30 });
+  assert.deepEqual(pecasAteEtapa(itens, 'PROJETADA'), { pecas: 10, chegaram: 4, percentual: 40 });
+  assert.deepEqual(pecasAteEtapa(itens, 'MONTADA'), { pecas: 10, chegaram: 1, percentual: 10 });
+  assert.deepEqual(pecasAteEtapa(itens, 'NAO EXISTE'), { pecas: 10, chegaram: 0, percentual: 0 });
+});
+
 
 test('pré-fabricados: peça sem etapa é "Não Projetado", em vermelho e antes das etapas', () => {
   assert.deepEqual(etapaPlannix('  '), { rotulo: 'Não Projetado', cor: 'error', ordem: -1 });

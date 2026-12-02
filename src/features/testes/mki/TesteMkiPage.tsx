@@ -329,17 +329,14 @@ export default function TesteMkiPage() {
       </div>
 
       <Container sx={{ py: 4 }}>
-        <Stack direction="row" justifyContent="flex-end">
-          <Button variant="contained" onClick={() => setAviso('No teste o relatório não é gerado.')}>Gerar Relatório</Button>
-        </Stack>
-
-        <Paper variant="outlined" sx={{ mt: 3, p: { xs: 2, sm: 3 } }}>
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 1.5, md: 4 }} alignItems={{ md: 'center' }}>
             <Typography sx={{ fontSize: { xs: 24, sm: 30 }, fontWeight: 700 }}>{OBRA.nomeObra}</Typography>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 1.5, sm: 4 }} sx={{ flex: 1, minWidth: 0 }}>
               <CampoEditavel campo="local" valor={local} vazio={local ? null : { texto: 'Local a corrigir', botao: 'Cadastrar local' }} salvando={false} onSalvar={salvar(setLocal)} />
               <CampoEditavel campo="siglaObra" valor={sigla} vazio={sigla ? null : { texto: 'Sem sinônimo', botao: 'Cadastrar sinônimo' }} salvando={false} onSalvar={salvar(setSigla)} />
             </Stack>
+            <Button variant="contained" onClick={() => setAviso('No teste o relatório não é gerado.')} sx={{ alignSelf: { xs: 'flex-start', md: 'center' }, flexShrink: 0 }}>Gerar Relatório</Button>
           </Stack>
 
           <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
