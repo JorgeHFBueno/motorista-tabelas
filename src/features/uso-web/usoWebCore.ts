@@ -59,6 +59,7 @@ export const TELAS: readonly Tela[] = [
   { rota: 'comercial/negocios', rotulo: 'Negócios', grupo: 'comercial' },
   { rota: 'comercial/contatos', rotulo: 'Contatos', grupo: 'comercial' },
   { rota: 'gestao/projetos', rotulo: 'Projetos estratégicos', grupo: 'gestao' },
+  { rota: 'gestao/projetos2', rotulo: 'Projetos estratégicos 2 (CronoLog)', grupo: 'gestao' },
   { rota: 'erp', rotulo: 'ERP (início)', grupo: 'erp' },
   { rota: 'erp/pessoas', rotulo: 'Clientes e Fornecedores', grupo: 'erp' },
   { rota: 'erp/pessoas/:codigo', rotulo: 'Cliente/Fornecedor: ficha', grupo: 'erp' },
@@ -145,7 +146,6 @@ export const TELAS: readonly Tela[] = [
   { rota: 'the-manuscript/mapa', rotulo: 'Mapa do Manuscript', grupo: 'manuscript' },
   { rota: 'the-manuscript/*', rotulo: 'Leitor do Manuscript', grupo: 'manuscript' },
   { rota: 'testes/mki', rotulo: 'Teste MKI', grupo: 'outros' },
-  { rota: 'testes/mkii', rotulo: 'Teste MKII', grupo: 'outros' },
   { rota: 'dev', rotulo: 'DEV', grupo: 'outros' },
 ];
 

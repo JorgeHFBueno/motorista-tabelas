@@ -20,3 +20,31 @@
 .gp-barra.is-marco { border-radius: 2px; min-width: 12px; padding: 0; transform: rotate(45deg) scale(.7); }
 .gp-legenda-marco { background: #797E93; border-radius: 2px !important; height: 9px !important; transform: rotate(45deg); width: 9px !important; }
 .gp-legenda-alerta { color: #d97706; }
+
+/* Botão Filtros, à direita das abas: os filtros começam recolhidos; o número diz quantos estão em uso. */
+.gp .gp-abas .gp-botao-filtros { align-items: center; display: inline-flex; gap: 6px; margin-left: auto; }
+.gp .gp-abas .gp-botao-filtros.is-aberto { background: light-dark(#E8EEF3, #29323b); color: var(--k-texto); }
+.gp-filtros-numero { background: var(--k-destaque); border-radius: 999px; color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; min-width: 18px; padding: 0 5px; text-align: center; }
+
+/* Cronograma: uma tabela por Objetivo */
+.gp-cronograma { display: grid; gap: 18px; }
+.gp-cronograma > .gp-controles { margin-bottom: -6px; }
+.gp-objetivo .co-section-heading h2 { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.gp-objetivo-numero { color: light-dark(#2F6B98, #8cbfe9); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.gp-objetivo-total { color: var(--k-texto-2); font-size: 13px; font-weight: 600; margin-left: auto; white-space: nowrap; }
+.gp-objetivo .gp-grade .qg-rolagem { max-height: none; }
+
+/* Aba Lista: o plano em texto, como o PDF */
+.gp-lista { display: grid; gap: 18px; }
+.gp-lista-objetivo { background: var(--k-cartao); border-radius: 12px; box-shadow: 0 1px 3px rgba(15, 23, 42, .08); padding: 14px; }
+.gp-lista-objetivo h2 { align-items: baseline; color: var(--k-texto); display: flex; flex-wrap: wrap; font-size: 16px; gap: 4px 10px; margin: 0 0 12px; }
+.gp-tabela-rolagem { overflow-x: auto; }
+.gp-tabela { border-collapse: collapse; color: var(--k-texto); font-size: 13px; min-width: 980px; table-layout: fixed; width: 100%; }
+.gp-tabela th { background: var(--k-cab); color: var(--k-cab-texto); font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 8px 10px; text-align: left; text-transform: uppercase; }
+.gp-tabela td { border-bottom: 1px solid var(--k-borda-suave); line-height: 1.35; padding: 7px 10px; vertical-align: top; }
+.gp-tabela tr.is-primeira td { border-top: 2px solid var(--k-borda); }
+.gp-tabela td[rowspan] { background: light-dark(#f8fafc, #1b242c); border-right: 1px solid var(--k-borda-suave); }
+.gp-tabela-id { color: var(--k-texto-2); font-variant-numeric: tabular-nums; font-weight: 800; text-align: center; }
+.gp-tabela-projeto { font-weight: 700; }
+.gp-tabela-como { color: var(--k-texto-2); }
+.gp-tabela-data { font-variant-numeric: tabular-nums; white-space: nowrap; }

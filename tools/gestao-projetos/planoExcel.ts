@@ -1,9 +1,13 @@
 // Plano de Ação dos Projetos e Ações Estratégicas da LEDUR (Excel "Projetos e Ações Estratégicas - LEDUR - Desdobramento 23-11",
 // aba "Plano de Ação"), transcrito como está: datas em AAAA-MM-DD, "A validar" onde o Excel diz isso e null onde a célula
-// está vazia. É a base da demonstração de /gestao/projetos (sem gravação). The Manuscript, 03_APLICACAO_WEB/18_GESTAO_DE_PROJETOS.md.
-import type { Objetivo, Projeto } from "./projetosDominio";
+// está vazia. É a fonte da carga inicial de gestao-projetos (carregar.ts); fica fora de src/ para não ir ao site público.
+// The Manuscript, 01_FIRESTORE/COLECOES/gestao-projetos.md.
+export type ObjetivoExcel = { numero: number; titulo: string };
+/** Etapa como está no Excel: responsáveis pelo primeiro nome e o Status pelo texto. */
+export type EtapaExcel = { etapa: string; comoFazer: string; responsaveis: readonly string[]; inicio: string | null; prazo: string | null; status: string };
+export type ProjetoExcel = { id: number; objetivo: number; nome: string; etapas: readonly EtapaExcel[] };
 
-export const OBJETIVOS: readonly Objetivo[] = [
+export const OBJETIVOS: readonly ObjetivoExcel[] = [
   { numero: 1, titulo: 'Ampliar a receita com expansão para novas praças e segmentos de mercado' },
   { numero: 2, titulo: 'Aumentar a rentabilidade por obra com gestão de custos e precificação' },
   { numero: 3, titulo: 'Expandir a presença em novas praças' },
@@ -18,7 +22,7 @@ export const OBJETIVOS: readonly Objetivo[] = [
   { numero: 12, titulo: 'Garantir um modelo de gestão e governança que proporcione crescimento e expansão da empresa' },
 ];
 
-export const PROJETOS: readonly Projeto[] = [
+export const PROJETOS: readonly ProjetoExcel[] = [
   {
     id: 1, objetivo: 1, nome: 'Análise e estruturação da holding',
     etapas: [

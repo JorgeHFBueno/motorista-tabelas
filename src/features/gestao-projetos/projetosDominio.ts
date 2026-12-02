@@ -1,14 +1,38 @@
+import type { EtiquetaStatus } from "../cronograma-logistica/domain/status";
 import { addDays, inclusiveCivilDays } from "../cronograma-obras/domain/temporal";
 
 /**
- * Gestão de Projetos (/gestao/projetos): o plano de ação estratégico em Objetivo → Projeto → Etapa, no lugar de
- * Contrato → LOTE do CronoObra. Contas puras (situação, período, alertas de data, filtros e faixas), sem React nem Firebase.
+ * Gestão de Projetos (/gestao/projetos e /gestao/projetos2): o plano de ação estratégico em Objetivo → Projeto → Etapa,
+ * no lugar de Contrato → LOTE do CronoObra. Contas puras (situação, período, alertas de data e filtros) e a leitura do
+ * documento de gestao-projetos, sem React nem Firebase. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/gestao-projetos.md.
  */
 export type Objetivo = { numero: number; titulo: string };
-/** Data do Excel: AAAA-MM-DD, "A validar" (como está no Excel) ou null (célula vazia). */
+/** Data da etapa: AAAA-MM-DD, "A validar" (como veio do Excel) ou null (vazia). */
 export type DataPlano = string | null;
-export type Etapa = { etapa: string; comoFazer: string; responsaveis: readonly string[]; inicio: DataPlano; prazo: DataPlano; status: string };
-export type Projeto = { id: number; objetivo: number; nome: string; etapas: readonly Etapa[] };
+/**
+ * Responsável: o UID em funcionarios e o nome gravado junto (a tela não depende de a pessoa continuar ativa). uid null:
+ * só o nome, para quem não tem cadastro (decisão do responsável, 2026-12-02: Mariana, até ganhar o UID, e a Planacon).
+ */
+export type Pessoa = { uid: string | null; nome: string };
+/** Chave da pessoa nos filtros e nas listas: o UID ou, sem ele, o nome. */
+export const chavePessoa = (p: Pessoa) => p.uid ?? `nome:${p.nome}`;
+/** Etapa: `id` é a chave no mapa etapas; `status` é o id de uma etiqueta (gestao-projetos-config/status). */
+export type Etapa = {
+  id: string; etapa: string; comoFazer: string; responsaveis: readonly Pessoa[]; inicio: DataPlano; prazo: DataPlano;
+  status: string; ordem: number; adiamento: string;
+};
+/** Projeto: `docId` é o id do documento; `id` é o número do projeto no plano (o "ID" do Excel). */
+export type Projeto = { docId: string; id: number; objetivo: number; objetivoTitulo: string; nome: string; etapas: readonly Etapa[] };
+
+/** Ids das etiquetas que a situação lê; as três do Excel são a lista inicial, que se edita como no CronoLog. */
+export const STATUS_NAO_INICIADO = "nao-iniciado";
+export const STATUS_ANDAMENTO = "em-andamento";
+export const STATUS_CONCLUIDO = "concluido";
+export const ETIQUETAS_PADRAO: readonly EtiquetaStatus[] = [
+  { id: STATUS_NAO_INICIADO, nome: "Não iniciado", cor: "#8191a7" },
+  { id: STATUS_ANDAMENTO, nome: "Em andamento", cor: "#c99d5e" },
+  { id: STATUS_CONCLUIDO, nome: "Concluído", cor: "#69bf88" },
+];
 
 /** Situação da etapa no dia: o Status do Excel, mais o que as datas dizem (prazo vencido, início vencido). */
 export type Situacao = "concluida" | "atrasada" | "inicio-vencido" | "andamento" | "nao-iniciada";
@@ -35,9 +59,9 @@ export const ehData = (valor: DataPlano): valor is string => typeof valor === "s
 export const textoData = (valor: DataPlano) => (ehData(valor) ? `${valor.slice(8)}/${valor.slice(5, 7)}/${valor.slice(2, 4)}` : valor || "—");
 
 export function situacaoEtapa(etapa: Etapa, hoje: string): Situacao {
-  if (etapa.status === "Concluído") return "concluida";
+  if (etapa.status === STATUS_CONCLUIDO) return "concluida";
   if (ehData(etapa.prazo) && etapa.prazo < hoje) return "atrasada";
-  if (etapa.status === "Em andamento") return "andamento";
+  if (etapa.status === STATUS_ANDAMENTO) return "andamento";
   if (ehData(etapa.inicio) && etapa.inicio <= hoje) return "inicio-vencido";
   return "nao-iniciada";
 }
@@ -82,12 +106,25 @@ export function situacaoProjeto(projeto: Projeto, hoje: string): Situacao {
 }
 
 /** Responsáveis em ordem de quantidade de etapas (e de nome no empate). */
-export function responsaveis(projetos: readonly Projeto[]): string[] {
-  const contagem = new Map<string, number>();
-  projetos.forEach((p) => p.etapas.forEach((e) => e.responsaveis.forEach((r) => contagem.set(r, (contagem.get(r) ?? 0) + 1))));
-  return [...contagem.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR")).map(([nome]) => nome);
+export function responsaveis(projetos: readonly Projeto[]): Pessoa[] {
+  const contagem = new Map<string, { pessoa: Pessoa; etapas: number }>();
+  projetos.forEach((p) => p.etapas.forEach((e) => e.responsaveis.forEach((r) => {
+    const atual = contagem.get(chavePessoa(r));
+    contagem.set(chavePessoa(r), { pessoa: atual?.pessoa ?? r, etapas: (atual?.etapas ?? 0) + 1 });
+  })));
+  return [...contagem.values()].sort((a, b) => b.etapas - a.etapas || a.pessoa.nome.localeCompare(b.pessoa.nome, "pt-BR")).map((c) => c.pessoa);
 }
 
+export const nomesDe = (pessoas: readonly Pessoa[]) => pessoas.map((p) => p.nome).join(" + ");
+
+/** Objetivos dos projetos, em ordem de número. */
+export function objetivosDe(projetos: readonly Projeto[]): Objetivo[] {
+  const mapa = new Map<number, string>();
+  projetos.forEach((p) => { if (!mapa.has(p.objetivo)) mapa.set(p.objetivo, p.objetivoTitulo); });
+  return [...mapa.entries()].sort((a, b) => a[0] - b[0]).map(([numero, titulo]) => ({ numero, titulo }));
+}
+
+/** `responsavel` é a chave da pessoa (chavePessoa). */
 export type Filtros = { busca: string; objetivo: number | null; responsavel: string; situacoes: readonly Situacao[] };
 export const FILTROS_VAZIOS: Filtros = { busca: "", objetivo: null, responsavel: "", situacoes: [] };
 const normalizar = (texto: string) => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("pt-BR");
@@ -102,9 +139,9 @@ export function filtrarProjetos(projetos: readonly Projeto[], filtros: Filtros, 
     if (filtros.objetivo !== null && projeto.objetivo !== filtros.objetivo) return [];
     const projetoCasa = !busca || normalizar(`${projeto.id} ${projeto.nome}`).includes(busca);
     const indices = projeto.etapas.flatMap((etapa, i) => {
-      if (filtros.responsavel && !etapa.responsaveis.includes(filtros.responsavel)) return [];
+      if (filtros.responsavel && !etapa.responsaveis.some((r) => chavePessoa(r) === filtros.responsavel)) return [];
       if (filtros.situacoes.length && !filtros.situacoes.includes(situacaoEtapa(etapa, hoje))) return [];
-      if (!projetoCasa && !normalizar(`${etapa.etapa} ${etapa.comoFazer} ${etapa.responsaveis.join(" ")}`).includes(busca)) return [];
+      if (!projetoCasa && !normalizar(`${etapa.etapa} ${etapa.comoFazer} ${nomesDe(etapa.responsaveis)}`).includes(busca)) return [];
       return [i];
     });
     return indices.length ? [{ ...projeto, etapas: indices.map((i) => projeto.etapas[i]), indices }] : [];
@@ -127,13 +164,39 @@ export function intervaloCalendario(projetos: readonly Projeto[], hoje: string):
   return { inicio: `${datas[0].slice(0, 7)}-01`, fim: addDays(mes === 12 ? `${ano + 1}-01-01` : `${ano}-${String(mes + 1).padStart(2, "0")}-01`, -1) };
 }
 
-/** Faixas para barras que se sobrepõem (aba Responsáveis): cada barra vai para a primeira faixa livre. */
-export function faixas<T extends { inicio: string; fim: string }>(itens: readonly T[]): Array<T & { faixa: number }> {
-  const fimDaFaixa: string[] = [];
-  return [...itens].sort((a, b) => a.inicio.localeCompare(b.inicio) || a.fim.localeCompare(b.fim)).map((item) => {
-    let faixa = fimDaFaixa.findIndex((fim) => fim < item.inicio);
-    if (faixa < 0) faixa = fimDaFaixa.length;
-    fimDaFaixa[faixa] = item.fim;
-    return { ...item, faixa };
-  });
+const texto = (v: unknown) => (typeof v === "string" ? v : "");
+const inteiro = (v: unknown, padrao: number) => (typeof v === "number" && Number.isInteger(v) ? v : padrao);
+const dataPlano = (v: unknown): DataPlano => (typeof v === "string" && (ehData(v) || v === "A validar") ? v : null);
+const pessoas = (v: unknown): Pessoa[] => (Array.isArray(v)
+  ? v.flatMap((p) => {
+    if (!p || typeof p !== "object") return [];
+    const uid = typeof p.uid === "string" && p.uid ? p.uid : null;
+    const nome = texto(p.nome) || uid;
+    return nome ? [{ uid, nome }] : [];
+  })
+  : []);
+
+/** Documento de gestao-projetos → Projeto, com as etapas na ordem (`ordem`, depois o id). */
+export function projetoDoDocumento(docId: string, d: Record<string, unknown>): Projeto {
+  const objetivo = (d.objetivo ?? {}) as Record<string, unknown>;
+  const etapas = Object.entries((d.etapas ?? {}) as Record<string, Record<string, unknown> | null>)
+    .flatMap(([id, e]) => (e && typeof e === "object" ? [{
+      id,
+      etapa: texto(e.nome),
+      comoFazer: texto(e.comoFazer),
+      responsaveis: pessoas(e.responsaveis),
+      inicio: dataPlano(e.inicio),
+      prazo: dataPlano(e.prazo),
+      status: texto(e.status),
+      ordem: inteiro(e.ordem, 0),
+      adiamento: texto(e.adiamento),
+    }] : []))
+    .sort((a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id));
+  return { docId, id: inteiro(d.numero, 0), objetivo: inteiro(objetivo.numero, 0), objetivoTitulo: texto(objetivo.titulo), nome: texto(d.nome), etapas };
 }
+
+/** Projetos em ordem de objetivo e de número. */
+export const ordenarProjetos = (projetos: readonly Projeto[]) => [...projetos].sort((a, b) => a.objetivo - b.objetivo || a.id - b.id);
+
+/** Ordem da etapa nova: depois da última. */
+export const proximaOrdem = (projeto: Projeto) => projeto.etapas.reduce((max, e) => Math.max(max, e.ordem + 1), 0);

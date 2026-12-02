@@ -1,47 +1,91 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OBJETIVOS, PROJETOS } from '../src/features/gestao-projetos/planoEstrategico';
+import { documentosDoPlano, nomesSemPar, RESPONSAVEIS } from '../tools/gestao-projetos/documentos';
+import { OBJETIVOS, PROJETOS as PLANO } from '../tools/gestao-projetos/planoExcel';
 import {
-  alertasEtapa, contarSituacoes, diasEtapa, faixas, filtrarProjetos, FILTROS_VAZIOS, intervaloCalendario, periodoProjeto, responsaveis,
-  situacaoEtapa, situacaoProjeto, textoData, type Etapa, type Projeto,
+  alertasEtapa, chavePessoa, contarSituacoes, diasEtapa, filtrarProjetos, FILTROS_VAZIOS, intervaloCalendario, objetivosDe, periodoProjeto,
+  projetoDoDocumento, proximaOrdem, responsaveis, situacaoEtapa, situacaoProjeto, textoData, type Etapa, type Projeto,
 } from '../src/features/gestao-projetos/projetosDominio';
 
-// Gestão de Projetos (/gestao/projetos, 2026-12-02; The Manuscript, 03_APLICACAO_WEB/18_GESTAO_DE_PROJETOS.md).
-const etapa = (extra: Partial<Etapa> = {}): Etapa => ({ etapa: 'E', comoFazer: '', responsaveis: ['Willian'], inicio: '2026-12-01', prazo: '2026-12-10', status: 'Não iniciado', ...extra });
-const projeto = (etapas: Etapa[]): Projeto => ({ id: 99, objetivo: 1, nome: 'P', etapas });
+// Gestão de Projetos (/gestao/projetos e /gestao/projetos2, 2026-12-02; The Manuscript, 01_FIRESTORE/COLECOES/gestao-projetos.md
+// e 03_APLICACAO_WEB/18_GESTAO_DE_PROJETOS.md). Os projetos reais passam pela carga (documentosDoPlano) e pela leitura
+// (projetoDoDocumento), como no Firestore.
+const pessoa = (nome: string) => ({ uid: `uid-${nome}`, nome });
+const DOCUMENTOS = documentosDoPlano(OBJETIVOS, PLANO, pessoa, new Date('2026-12-02T12:00:00Z'));
+const PROJETOS = DOCUMENTOS.map((d) => projetoDoDocumento(d.id, d.dados as unknown as Record<string, unknown>));
+const etapa = (extra: Partial<Etapa> = {}): Etapa => ({
+  id: 'e1', etapa: 'E', comoFazer: '', responsaveis: [pessoa('Willian')], inicio: '2026-12-01', prazo: '2026-12-10', status: 'nao-iniciado', ordem: 0, adiamento: '', ...extra,
+});
+const projeto = (etapas: Etapa[]): Projeto => ({ docId: 'p', id: 99, objetivo: 1, objetivoTitulo: 'O', nome: 'P', etapas });
 
 test('plano: the Excel transcription keeps 12 objetivos, 35 projetos and 140 etapas, 4 per projeto', () => {
   assert.equal(OBJETIVOS.length, 12);
-  assert.equal(PROJETOS.length, 35);
-  assert.deepEqual([...new Set(PROJETOS.map((p) => p.etapas.length))], [4]);
-  assert.deepEqual(PROJETOS.map((p) => p.id), Array.from({ length: 35 }, (_, i) => i + 1));
-  assert.ok(PROJETOS.every((p) => OBJETIVOS.some((o) => o.numero === p.objetivo)));
-  const status = new Set(PROJETOS.flatMap((p) => p.etapas.map((e) => e.status)));
+  assert.equal(PLANO.length, 35);
+  assert.deepEqual([...new Set(PLANO.map((p) => p.etapas.length))], [4]);
+  assert.deepEqual(PLANO.map((p) => p.id), Array.from({ length: 35 }, (_, i) => i + 1));
+  assert.ok(PLANO.every((p) => OBJETIVOS.some((o) => o.numero === p.objetivo)));
+  const status = new Set(PLANO.flatMap((p) => p.etapas.map((e) => e.status)));
   assert.deepEqual([...status].sort(), ['Concluído', 'Em andamento', 'Não iniciado']);
-  const datas = PROJETOS.flatMap((p) => p.etapas.flatMap((e) => [e.inicio, e.prazo]));
+  const datas = PLANO.flatMap((p) => p.etapas.flatMap((e) => [e.inicio, e.prazo]));
   assert.ok(datas.every((d) => d === null || d === 'A validar' || /^\d{4}-\d{2}-\d{2}$/.test(d)));
 });
 
-test('situacao: Concluído wins; a past prazo is "atrasada"; a past início while Não iniciado is "inicio-vencido"', () => {
+test('carga: one document per projeto (pe-N), etapas e1…e4 in order, status ids, people by UID, nothing lost on reading', () => {
+  assert.equal(DOCUMENTOS.length, 35);
+  const d5 = DOCUMENTOS.find((d) => d.id === 'pe-5')!;
+  assert.deepEqual(Object.keys(d5.dados.etapas), ['e1', 'e2', 'e3', 'e4']);
+  assert.equal(d5.dados.objetivo.numero, 2);
+  assert.equal(d5.dados.etapaAlterada, null);
+  assert.deepEqual(new Set(DOCUMENTOS.flatMap((d) => Object.values(d.dados.etapas).map((e) => e.status))), new Set(['nao-iniciado', 'em-andamento', 'concluido']));
+  const p1 = PROJETOS.find((p) => p.id === 1)!;
+  assert.deepEqual(p1.etapas.map((e) => e.etapa), PLANO[0].etapas.map((e) => e.etapa));
+  assert.deepEqual(p1.etapas[0].responsaveis, [pessoa('Willian'), pessoa('Sérgio'), pessoa('Samuel')]);
+  assert.equal(p1.objetivoTitulo, OBJETIVOS[0].titulo);
+  assert.equal(PROJETOS.reduce((t, p) => t + p.etapas.length, 0), 140);
+  assert.deepEqual(objetivosDe(PROJETOS).map((o) => o.numero), Array.from({ length: 12 }, (_, i) => i + 1));
+  assert.equal(proximaOrdem(p1), 4);
+  // Every name in the plan is matched: a UID, or null for the ones kept by name only (Mariana and Planacon, 2026-12-02).
+  assert.deepEqual(nomesSemPar(PLANO), []);
+  assert.deepEqual(Object.entries(RESPONSAVEIS).filter(([, uid]) => !uid).map(([n]) => n), ['Mariana', 'Planacon']);
+});
+
+test('leitura: stages come in ordem; bad dates and people without uid nor name are dropped, "A validar" is kept', () => {
+  const p = projetoDoDocumento('x', {
+    numero: 7, nome: 'N', objetivo: { numero: 3, titulo: 'T' },
+    etapas: {
+      b: { nome: 'Segunda', ordem: 1, inicio: '01/02/2027', prazo: 'A validar', responsaveis: [{ uid: null, nome: 'Planacon' }, { uid: 'u1', nome: 'Ana' }, { uid: null, nome: '' }], status: 'concluido' },
+      a: { nome: 'Primeira', ordem: 0 },
+    },
+  });
+  assert.deepEqual(p.etapas.map((e) => e.etapa), ['Primeira', 'Segunda']);
+  assert.equal(p.etapas[1].inicio, null);
+  assert.equal(p.etapas[1].prazo, 'A validar');
+  assert.deepEqual(p.etapas[1].responsaveis, [{ uid: null, nome: 'Planacon' }, { uid: 'u1', nome: 'Ana' }]);
+  assert.equal(p.etapas[0].adiamento, '');
+});
+
+test('situacao: concluido wins; a past prazo is "atrasada"; a past início while not started is "inicio-vencido"', () => {
   const hoje = '2026-12-05';
-  assert.equal(situacaoEtapa(etapa({ status: 'Concluído', prazo: '2026-11-01' }), hoje), 'concluida');
-  assert.equal(situacaoEtapa(etapa({ status: 'Em andamento', prazo: '2026-12-04' }), hoje), 'atrasada');
-  assert.equal(situacaoEtapa(etapa({ status: 'Em andamento' }), hoje), 'andamento');
+  assert.equal(situacaoEtapa(etapa({ status: 'concluido', prazo: '2026-11-01' }), hoje), 'concluida');
+  assert.equal(situacaoEtapa(etapa({ status: 'em-andamento', prazo: '2026-12-04' }), hoje), 'atrasada');
+  assert.equal(situacaoEtapa(etapa({ status: 'em-andamento' }), hoje), 'andamento');
   assert.equal(situacaoEtapa(etapa(), hoje), 'inicio-vencido');
   assert.equal(situacaoEtapa(etapa({ inicio: '2026-12-06' }), hoje), 'nao-iniciada');
   assert.equal(situacaoEtapa(etapa({ inicio: 'A validar', prazo: 'A validar' }), hoje), 'nao-iniciada');
+  // An added label (not one of the three) counts as not started.
+  assert.equal(situacaoEtapa(etapa({ status: 'pausado', inicio: '2026-12-06' }), hoje), 'nao-iniciada');
 });
 
 test('projeto: period is min..max of the valid dates; situation is the most urgent stage', () => {
-  const p = projeto([etapa({ status: 'Concluído', inicio: '2026-11-01', prazo: '2026-11-10' }), etapa({ inicio: 'A validar', prazo: '2027-01-31' })]);
+  const p = projeto([etapa({ status: 'concluido', inicio: '2026-11-01', prazo: '2026-11-10' }), etapa({ id: 'e2', inicio: 'A validar', prazo: '2027-01-31' })]);
   assert.deepEqual(periodoProjeto(p), { inicio: '2026-11-01', fim: '2027-01-31' });
   assert.equal(situacaoProjeto(p, '2026-11-20'), 'andamento');
   assert.equal(situacaoProjeto(p, '2027-02-01'), 'atrasada');
-  assert.equal(situacaoProjeto(projeto([etapa({ status: 'Concluído' })]), '2026-11-20'), 'concluida');
+  assert.equal(situacaoProjeto(projeto([etapa({ status: 'concluido' })]), '2026-11-20'), 'concluida');
 });
 
 test('alertas: prazo before início and a stage starting before the previous one are flagged, nothing is corrected', () => {
-  const p = projeto([etapa({ inicio: '2027-07-01', prazo: '2027-08-16' }), etapa({ inicio: '2026-10-02', prazo: '2026-09-01' })]);
+  const p = projeto([etapa({ inicio: '2027-07-01', prazo: '2027-08-16' }), etapa({ id: 'e2', inicio: '2026-10-02', prazo: '2026-09-01' })]);
   assert.deepEqual(alertasEtapa(p, 0), []);
   assert.equal(alertasEtapa(p, 1).length, 2);
   assert.equal(diasEtapa(p.etapas[1]), null);
@@ -53,25 +97,30 @@ test('alertas: prazo before início and a stage starting before the previous one
   assert.match(alertasEtapa(p5, 2).join(' '), /Prazo \(11\/01\/26\) antes do início/);
 });
 
-test('filtros: search in the projeto keeps all stages; responsável and situação filter stages', () => {
+test('filtros: search in the projeto keeps all stages; responsável (by UID) and situação filter stages', () => {
   const hoje = '2026-12-02';
   assert.equal(filtrarProjetos(PROJETOS, { ...FILTROS_VAZIOS, busca: 'holding' }, hoje)[0].etapas.length, 4);
-  const jorge = filtrarProjetos(PROJETOS, { ...FILTROS_VAZIOS, responsavel: 'Jorge' }, hoje);
+  const jorge = filtrarProjetos(PROJETOS, { ...FILTROS_VAZIOS, responsavel: 'uid-Jorge' }, hoje);
   assert.deepEqual(jorge.map((p) => [p.id, p.indices]), [[24, [0, 1, 2, 3]]]);
   const concluidas = filtrarProjetos(PROJETOS, { ...FILTROS_VAZIOS, situacoes: ['concluida'] }, hoje);
-  assert.ok(concluidas.every((p) => p.etapas.every((e) => e.status === 'Concluído')));
+  assert.ok(concluidas.every((p) => p.etapas.every((e) => e.status === 'concluido')));
   const contagem = contarSituacoes(PROJETOS, hoje);
   assert.equal(Object.values(contagem).reduce((a, b) => a + b, 0), 140);
-  assert.equal(contagem.concluida, PROJETOS.flatMap((p) => p.etapas).filter((e) => e.status === 'Concluído').length);
-  assert.equal(responsaveis(PROJETOS)[0], 'Willian');
+  assert.equal(contagem.concluida, PROJETOS.flatMap((p) => p.etapas).filter((e) => e.status === 'concluido').length);
+  assert.deepEqual(responsaveis(PROJETOS)[0], pessoa('Willian'));
+  // Someone without a UID is filtered by name (chavePessoa).
+  const semCadastro = { uid: null, nome: 'Planacon' };
+  const pl = projeto([etapa({ responsaveis: [semCadastro] }), etapa({ id: 'e2' })]);
+  assert.deepEqual(filtrarProjetos([pl], { ...FILTROS_VAZIOS, responsavel: chavePessoa(semCadastro) }, hoje)[0].indices, [0]);
+  assert.equal(chavePessoa(semCadastro), 'nome:Planacon');
+  // The search also finds the responsible person by name.
+  assert.ok(filtrarProjetos(PROJETOS, { ...FILTROS_VAZIOS, busca: 'Ritter' }, hoje).length > 0);
 });
 
-test('calendario e faixas: month bounds around every date; overlapping bars go to separate lanes', () => {
+test('calendario: month bounds around every date; textoData keeps "A validar"', () => {
   // 5.3 (prazo 11/01/26 before its início) stays out; 3.3 (from 02/10/26) is in.
   assert.deepEqual(intervaloCalendario(PROJETOS, '2026-12-02'), { inicio: '2026-10-01', fim: '2028-02-29' });
   assert.deepEqual(periodoProjeto(PROJETOS.find((x) => x.id === 5)!), { inicio: '2026-11-30', fim: '2027-01-31' });
-  const f = faixas([{ inicio: '2026-12-01', fim: '2026-12-10' }, { inicio: '2026-12-05', fim: '2026-12-20' }, { inicio: '2026-12-11', fim: '2026-12-12' }]);
-  assert.deepEqual(f.map((x) => x.faixa), [0, 1, 0]);
   assert.equal(textoData('A validar'), 'A validar');
   assert.equal(textoData(null), '—');
   assert.equal(textoData('2026-12-02'), '02/12/26');
