@@ -1,0 +1,68 @@
+/* Gestão › Compras (2026-12-03): cores por empresa, por regime e de aumento/queda, e os gráficos. Paleta categórica validada
+   (dataviz, validate_palette.js) no claro (#FFFFFF) e no escuro (#161E26), a mesma do Faturamento: empresas nas 3 primeiras cores,
+   regimes nas 4; aumento e queda são o par divergente vermelho × azul. No claro, as cores claras ficam abaixo de 3:1 com o
+   fundo: cada gráfico tem rótulos e tabela. */
+.compras {
+  --cmp-1: #257de0; --cmp-2: #f47230; --cmp-3: #00b894; --cmp-4: #f2a600;
+  --cmp-up: #ec4647; --cmp-dn: #257de0;
+}
+[data-tema='dark'] .compras {
+  --cmp-1: #338ced; --cmp-2: #e76624; --cmp-3: #00a888; --cmp-4: #d28e05;
+  --cmp-up: #eb6263; --cmp-dn: #338ced;
+}
+
+.compras .cmp-cor { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.compras .cmp-grafico { position: relative; }
+.compras .cmp-grafico svg { display: block; overflow: visible; }
+.compras .cmp-eixo { fill: var(--ledur-muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
+.compras .cmp-valor { fill: var(--ledur-foreground); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.compras .cmp-grade { stroke: var(--ledur-border); stroke-width: 1; }
+.compras .cmp-coluna { transition: opacity 120ms; }
+.compras .cmp-coluna.apagada { opacity: 0.3; }
+.compras .cmp-dica {
+  position: absolute; top: 0; pointer-events: none; z-index: 2; min-width: 220px;
+  background: var(--ledur-card); color: var(--ledur-foreground); border: 1px solid var(--ledur-border); border-radius: 8px;
+  padding: 8px 12px; box-shadow: var(--ledur-shadow-md); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.compras .cmp-dica > div { display: flex; justify-content: space-between; gap: 16px; }
+.compras .cmp-dica span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* barras horizontais clicáveis (filtram a tela) */
+.compras .cmp-hbs { display: grid; gap: 2px; }
+.compras .cmp-hbs.rolagem { max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.compras .cmp-hb {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 38%) auto; align-items: center; gap: 8px; width: 100%;
+  border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; padding: 4px 6px; border-radius: 6px; cursor: pointer;
+}
+.compras .cmp-hb:hover { background: var(--ledur-muted); }
+.compras .cmp-hb[aria-pressed='true'] { background: var(--ledur-muted); font-weight: 700; }
+.compras .com-sel .cmp-hb[aria-pressed='false'] { opacity: 0.55; }
+.compras .cmp-hb-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compras .cmp-hb-t { height: 10px; border-radius: 4px; background: var(--ledur-muted); overflow: hidden; }
+.compras .cmp-hb-t > i { display: block; height: 100%; border-radius: 4px; }
+.compras .cmp-hb-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.compras .cmp-barra { display: inline-block; vertical-align: middle; width: 64px; height: 8px; margin-right: 8px; border-radius: 4px; background: var(--ledur-muted); overflow: hidden; }
+.compras .cmp-barra.larga { width: 100%; min-width: 80px; margin: 0; }
+.compras .cmp-barra > i { display: block; height: 100%; background: var(--cmp-1); border-radius: 4px; }
+.compras .cmp-dv { position: relative; display: inline-block; vertical-align: middle; width: 64px; height: 8px; margin-right: 8px; }
+.compras .cmp-dv::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ledur-border); }
+.compras .cmp-dv > i { position: absolute; top: 0; height: 100%; }
+.compras .cmp-dv > i.up { left: 50%; background: var(--cmp-up); border-radius: 0 4px 4px 0; }
+.compras .cmp-dv > i.dn { right: 50%; background: var(--cmp-dn); border-radius: 4px 0 0 4px; }
+
+.compras .cmp-segbar { display: flex; gap: 2px; height: 18px; margin: 8px 0 12px; }
+.compras .cmp-segbar > button { border: 0; padding: 0; cursor: pointer; min-width: 4px; }
+.compras .cmp-segbar > button:first-child { border-radius: 4px 0 0 4px; }
+.compras .cmp-segbar > button:last-child { border-radius: 0 4px 4px 0; }
+.compras .cmp-segbar.com-sel > button[aria-pressed='false'] { opacity: 0.35; }
+
+.compras td.num, .compras th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.compras tr.cmp-linha { cursor: pointer; }
+.compras tr.cmp-linha.sel > td { background: var(--ledur-muted); font-weight: 600; }
+.compras .cmp-mini { display: inline-block; vertical-align: middle; }
+.compras .cmp-mini rect, .compras .cmp-mini circle { fill: var(--cmp-1); }
+.compras .cmp-mini path { fill: none; stroke: var(--cmp-1); stroke-width: 1.5; }
+.compras .cmp-preco-linha { fill: none; stroke: var(--cmp-1); stroke-width: 2; }
+.compras .cmp-ponto { fill: var(--cmp-1); stroke: var(--ledur-card); stroke-width: 2; }
+.compras .cmp-ponto.atual { fill: var(--cmp-up); }

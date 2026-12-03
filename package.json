@@ -43,6 +43,7 @@
     "test:revisao": "esbuild tests/revisao.test.ts --bundle --platform=node --format=esm --outfile=.tmp-revisao.test.mjs && node --test .tmp-revisao.test.mjs",
     "test:gestao-projetos": "esbuild tests/gestao-projetos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-gestao-projetos.test.mjs && node --test .tmp-gestao-projetos.test.mjs",
     "test:faturamento": "esbuild tests/faturamento.test.ts --bundle --platform=node --format=esm --outfile=.tmp-faturamento.test.mjs && node --test .tmp-faturamento.test.mjs",
+    "test:compras": "esbuild tests/compras.test.ts --bundle --platform=node --format=esm --outfile=.tmp-compras.test.mjs && node --test .tmp-compras.test.mjs",
     "test:almoxarifado": "esbuild tests/almoxarifado.test.ts --bundle --platform=node --format=esm --outfile=.tmp-almoxarifado.test.mjs && node --test .tmp-almoxarifado.test.mjs",
     "test:comercial": "esbuild tests/comercial.test.ts --bundle --platform=node --format=esm --outfile=.tmp-comercial.test.mjs && node --test .tmp-comercial.test.mjs",
     "test:portal-cliente": "esbuild tests/portal-cliente.test.ts --bundle --platform=node --format=esm --outfile=.tmp-portal-cliente.test.mjs && node --test .tmp-portal-cliente.test.mjs",

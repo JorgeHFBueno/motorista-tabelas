@@ -57,9 +57,11 @@ const DESCRICAO: Record<ApiDeArea['id'], string> = {
   cronolog: 'Pedidos de nota do Cronograma Logístico (/logistica/cronograma), área Logística: a programação que passa para Ag. NF '
     + 'entra na fila do robô, que gera a nota no ERP pela Expedição e traz o PDF para a coluna Nota; se não conseguir, escreve o '
     + 'motivo nas Observações marcando o ADMINISTRATIVO.',
+  compras: 'Retrato das compras de material da tela Compras (/gestao/compras), área Compras: o robô do Financeiro envia todo dia o '
+    + 'retrato já somado (notas recebidas no SIEG, cruzadas com o ERP), que é conferido antes de substituir o anterior.',
 };
 
-const EXEMPLO: Record<ApiDeArea['id'], string> = { friday: '/buscar?q=coqueiros', cronoobra: '/cronograma', prefabricados: '/pedidos/953/pdfs', cronolog: '/pedidos-nota' };
+const EXEMPLO: Record<ApiDeArea['id'], string> = { friday: '/buscar?q=coqueiros', cronoobra: '/cronograma', prefabricados: '/pedidos/953/pdfs', cronolog: '/pedidos-nota', compras: '/retrato' };
 
 function ComoUsar({ api }: { api: ApiDeArea }) {
   const e = api.endereco;
@@ -112,6 +114,22 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
           </li>
         </Box>
         <Typography color="text.secondary">Para pedir de novo depois de um erro, tire a linha de Ag. NF e ponha de volta.</Typography>
+      </Stack>
+    );
+  }
+  if (api.id === 'compras') {
+    return (
+      <Stack spacing={1}>
+        <Typography color="text.secondary">Mande a chave no cabeçalho <Codigo>{api.cabecalho}</Codigo>. Consulta (GET):</Typography>
+        <Box component="ul" sx={{ m: 0, pl: 3, color: 'text.secondary', display: 'grid', gap: 0.5 }}>
+          <li><Codigo>{e}/eu</Codigo>: de quem é a chave e se ela grava.</li>
+          <li><Codigo>{e}/retrato</Codigo>: o que está guardado (quando foi enviado, por quem, gerado em, dados até e tamanho), sem os dados.</li>
+        </Box>
+        <Typography color="text.secondary">
+          Envio, só com chave de quem edita a área Compras: PUT <Codigo>{e}/retrato</Codigo>, com o retrato em JSON no corpo (formato 2, até 20 MB).
+          Ex.: <Codigo>curl -X PUT --data-binary @retrato.json -H "Content-Type: application/json" …</Codigo>. O retrato é conferido inteiro antes
+          de gravar: com algum problema, volta 400 com o motivo e a tela continua com o anterior. O anterior fica guardado como cópia.
+        </Typography>
       </Stack>
     );
   }
@@ -367,7 +385,7 @@ function NovaChave({ api, pessoas, criadoPor, onFechar, onCriada }: {
           <TextField
             id={`chave-${api.id}-descricao`}
             label="Descrição (para quem é, onde roda)"
-            placeholder={api.id === 'friday' ? 'Ex.: Robô de obras do Samuel' : api.id === 'prefabricados' ? 'Ex.: Robô do Plannix do Samuel' : api.id === 'cronolog' ? 'Ex.: Robô de notas do Samuel' : 'Ex.: Power BI do cronograma'}
+            placeholder={api.id === 'friday' ? 'Ex.: Robô de obras do Samuel' : api.id === 'prefabricados' ? 'Ex.: Robô do Plannix do Samuel' : api.id === 'cronolog' ? 'Ex.: Robô de notas do Samuel' : api.id === 'compras' ? 'Ex.: Robô do Financeiro (Samuel)' : 'Ex.: Power BI do cronograma'}
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
             inputProps={{ maxLength: 80 }}

@@ -142,3 +142,8 @@ test('Faturamento area (2026-12-03): ver and editar are kept', () => {
   assert.deepEqual(areasValidas({ faturamento: 'ver' }), { faturamento: 'ver' });
   assert.deepEqual(lerAreas({ faturamento: 'editar' }), { faturamento: 'editar' });
 });
+
+test('Compras area (2026-12-03): ver and editar are kept', () => {
+  assert.deepEqual(areasValidas({ compras: 'ver' }), { compras: 'ver' });
+  assert.deepEqual(lerAreas({ compras: 'editar' }), { compras: 'editar' });
+});

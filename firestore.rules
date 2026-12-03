@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     // WEB areas (Manuscript funcionarios.md, 2026-11-16): funcionarios/{uid}.areas = { area: 'ver' | 'editar' }.
-    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, almoxarifado, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
+    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, compras, almoxarifado, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
     // A missing area (or a document without `areas`) = no access; adm2 edits every area. One read of the profile;
     // '' = no access.
     function nivelArea(a) {
@@ -1418,6 +1418,24 @@ service cloud.firestore {
     // Chaves da API do CronoLog (Function cronoLogApi, área Logística; Manuscript cronolog-chaves-api.md, 2026-11-27): o
     // mesmo modelo das chaves dos Pré-Fabricados. A fila do robô (logistica-pedidos-nota) é só da Function: sem regra.
     match /cronolog-chaves-api/{hash} {
+      allow read: if isAdm2();
+      allow create: if isAdm2()
+        && hash.matches('^[0-9a-f]{64}$')
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'sufixo', 'criado_por', 'criado_em', 'revogada_em'])
+        && request.resource.data.uid is string && request.resource.data.uid.size() > 0
+        && request.resource.data.criado_por == request.auth.uid
+        && request.resource.data.revogada_em == null;
+      allow update: if isAdm2()
+        && resource.data.revogada_em == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revogada_em', 'revogada_por'])
+        && request.resource.data.revogada_em is string
+        && request.resource.data.revogada_por == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // Chaves da API de Compras (Function comprasApi, área Compras; Manuscript compras-chaves-api.md, 2026-12-03): o mesmo modelo
+    // das chaves do CronoLog. O retrato fica no Storage (compras/), só das Functions.
+    match /compras-chaves-api/{hash} {
       allow read: if isAdm2();
       allow create: if isAdm2()
         && hash.matches('^[0-9a-f]{64}$')

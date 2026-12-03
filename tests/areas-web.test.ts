@@ -83,3 +83,11 @@ test('areas: Faturamento (/gestao/faturamento) has ver and editar, apart from Ge
   assert.equal(veArea(perfil({ perfis: {}, areas: { gestao: 'editar' } }), 'faturamento'), false, 'a área gestao não abre o faturamento');
   assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'faturamento'), true);
 });
+
+test('areas: Compras (/gestao/compras) has ver and editar, apart from Gestão and Faturamento; adm2 always has it (2026-12-03)', () => {
+  assert.deepEqual(areasValidas({ compras: 'ver' }), { compras: 'ver' });
+  assert.equal(veArea(perfil({ perfis: {}, areas: { compras: 'ver' } }), 'compras'), true);
+  assert.equal(editaArea(perfil({ perfis: {}, areas: { compras: 'ver' } }), 'compras'), false);
+  assert.equal(veArea(perfil({ perfis: {}, areas: { faturamento: 'editar', gestao: 'editar' } }), 'compras'), false);
+  assert.equal(veArea(perfil({ perfis: { adm2: true }, areas: {} }), 'compras'), true);
+});
