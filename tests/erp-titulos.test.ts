@@ -21,6 +21,10 @@ import {
 } from '../src/features/erp/financeiro/orcamentoExemplo';
 import { conferirConta, filtrarPlano, PLANO_CONTAS_EXEMPLO } from '../src/features/erp/financeiro/planoContasExemplo';
 import {
+  AUDITORIA_EXEMPLO, FILTRO_AUDITORIA, filtrarAuditoria, PERFIS_EXEMPLO, permissaoDoUsuario, RECURSOS, simulacaoImportacao, USUARIOS_EXEMPLO,
+  usuariosAtivosDoPerfil,
+} from '../src/features/erp/configuracoes/configuracoesExemplo';
+import {
   conferirTipoDocumento, filtrarTiposDocumento, rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO, tipoDocumentoExemplo,
 } from '../src/features/erp/financeiro/tiposDocumentoExemplo';
 import { conferirSituacao, filtrarSituacoes, SITUACOES_TITULO_EXEMPLO } from '../src/features/erp/financeiro/situacoesTituloExemplo';
@@ -937,4 +941,32 @@ test('Lançamentos do Orçamento: one line per sample budget entry, newest year 
   assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '13', 'Plano de contas': 'X', 'Valor orçado': '10' }), 'Mês: um número de 1 a 12.');
   assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '1', 'Plano de contas': 'X', 'Valor orçado': '-1' }), 'Valor orçado: no mínimo 0.');
   assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '1', 'Plano de contas': '' , 'Valor orçado': '1' }), 'Informe Plano de contas.');
+});
+
+test('Configurações: the highest level among the profiles of a user wins, admins can do everything, sample data is consistent', () => {
+  const ids = new Set<string>(RECURSOS.map((r) => r.id));
+  assert.ok(PERFIS_EXEMPLO.every((p) => Object.keys(p.permissoes).every((r) => ids.has(r))));
+  assert.ok(USUARIOS_EXEMPLO.every((u) => u.perfis.every((id) => PERFIS_EXEMPLO.some((p) => p.id === id))));
+  const rita = USUARIOS_EXEMPLO.find((u) => u.nome === 'Rita Modelo')!; // Diretoria (ver) + Financeiro
+  assert.deepEqual(permissaoDoUsuario(rita, 'financeiro.titulos'), { nivel: 'excluir', de: ['Financeiro'] });
+  assert.deepEqual(permissaoDoUsuario(rita, 'comercial.pedidos'), { nivel: 'ver', de: ['Diretoria'] });
+  assert.deepEqual(permissaoDoUsuario(rita, 'financeiro.relatorios'), { nivel: 'ver', de: ['Financeiro', 'Diretoria'] });
+  assert.deepEqual(permissaoDoUsuario(rita, 'config.importacao'), { nivel: '', de: [] });
+  assert.equal(permissaoDoUsuario({ admin: true, perfis: [] }, 'config.historico').nivel, 'excluir');
+  assert.equal(usuariosAtivosDoPerfil(1), 2); // Fernanda e Rita (Tiago está inativo)
+  assert.equal(simulacaoImportacao().find((t) => t.tabela === 'produto')!.inseridos, 17);
+});
+
+test('Auditoria: filters like the ERP route (user, system, action, text, object and period), newest first', () => {
+  const todos = filtrarAuditoria(FILTRO_AUDITORIA);
+  assert.equal(todos.length, AUDITORIA_EXEMPLO.length);
+  assert.equal(todos[0].id, Math.max(...AUDITORIA_EXEMPLO.map((h) => h.id)));
+  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, usuario: 'sistema' }).map((h) => h.tabela), ['estoque_saldo']);
+  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, acao: 'sistema' }).map((h) => h.tabela), ['estoque_saldo']);
+  assert.equal(filtrarAuditoria({ ...FILTRO_AUDITORIA, acao: 'acesso' }).length, 0);
+  assert.equal(filtrarAuditoria({ ...FILTRO_AUDITORIA, acao: 'exclusao' }).length, 1);
+  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, texto: '1226' }).map((h) => h.id), [14, 4, 3]);
+  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, texto: 'Liberado' }).map((h) => h.id), [14]);
+  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, tabela: 'usuario', usuario: '1' }).map((h) => h.id), [12, 5]);
+  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, de: '2026-12-01', ate: '2026-12-01' }).map((h) => h.id), [14, 13, 12]);
 });

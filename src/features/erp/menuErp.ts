@@ -13,10 +13,13 @@ import CalculateOutlined from '@mui/icons-material/CalculateOutlined';
 import ChatOutlined from '@mui/icons-material/ChatOutlined';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import FactoryOutlined from '@mui/icons-material/FactoryOutlined';
+import HistoryOutlined from '@mui/icons-material/HistoryOutlined';
 import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined';
 import Inventory2Outlined from '@mui/icons-material/Inventory2Outlined';
+import KeyOutlined from '@mui/icons-material/KeyOutlined';
 import LocalOfferOutlined from '@mui/icons-material/LocalOfferOutlined';
 import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
+import LoginOutlined from '@mui/icons-material/LoginOutlined';
 import MonetizationOnOutlined from '@mui/icons-material/MonetizationOnOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
 import PeopleOutline from '@mui/icons-material/PeopleOutline';
@@ -24,14 +27,17 @@ import PersonOutline from '@mui/icons-material/PersonOutline';
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import RadioButtonCheckedOutlined from '@mui/icons-material/RadioButtonCheckedOutlined';
 import ReceiptOutlined from '@mui/icons-material/ReceiptOutlined';
+import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
+import StorageOutlined from '@mui/icons-material/StorageOutlined';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
+import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
 
 // Menu lateral do ERP (2026-11-25, pedido do responsável): a mesma árvore do menu do Elevor como o ERP do Samuel a montou
-// (web/src/layout/menu.ts: grupos, ordem, nomes e ícones do Elevor, só com o que o ERP dele tem). Saíram as Configurações
-// do ERP dele (usuários, perfis, auditoria e importação: no painel isso é dos Cadastros) e o "Kardex (consulta)", que
-// aqui é o próprio Kardex. Item com `para` abre a tela; sem `para` aparece "em breve".
+// (web/src/layout/menu.ts: grupos, ordem, nomes e ícones do Elevor, só com o que o ERP dele tem). Saiu o "Kardex (consulta)",
+// que aqui é o próprio Kardex. As Configurações dele (usuários, perfis, auditoria e importação) voltaram em 2026-12-03 como
+// demonstração em /erp/conf/*, para avaliar o que adaptar, com Alterar Senha e as telas de entrada, que lá ficam fora do menu. Item com `para` abre a tela; sem `para` aparece "em breve".
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export type ItemMenuErp = { rotulo: string; para?: string; icone?: SvgIconComponent; filhos?: ItemMenuErp[] };
@@ -175,6 +181,16 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Todos os relatórios', para: '/erp/relatorios' },
       ] },
       { rotulo: 'DRE Financeiro', icone: AssessmentOutlined, para: '/erp/financeiro/relatorios/dre' },
+    ],
+  },
+  {
+    rotulo: 'Configurações', icone: SettingsOutlined, filhos: [
+      { rotulo: 'Usuários', icone: PeopleOutline, para: '/erp/conf/usuarios' },
+      { rotulo: 'Perfis de Acesso', icone: VerifiedUserOutlined, para: '/erp/conf/perfis' },
+      { rotulo: 'Auditoria', icone: HistoryOutlined, para: '/erp/conf/auditoria' },
+      { rotulo: 'Importação do Elevor', icone: StorageOutlined, para: '/erp/conf/importacao' },
+      { rotulo: 'Alterar Senha', icone: KeyOutlined, para: '/erp/conf/minha-senha' },
+      { rotulo: 'Telas de Entrada', icone: LoginOutlined, para: '/erp/conf/entrada' },
     ],
   },
 ];

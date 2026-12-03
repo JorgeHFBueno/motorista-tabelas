@@ -784,3 +784,88 @@
   .erp-elevor .ficha-elevor.expedicoes-filtros .form-linha.dupla, .erp-elevor .ficha-expedicao .form-linha.dupla { grid-template-columns: 1fr; gap: 4px; }
   .erp-elevor .ficha-elevor.emissao-form .form-linha, .erp-elevor .ficha-elevor.emissao-form .form-linha.dupla { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* ---------------- Configurações (/erp/conf/*), do ERP do Samuel (web/src/styles.css: CF_Usuarios, auditoria, entrada) ---------------- */
+/* Usuários: coluna de ~300px à esquerda (botões largos, pesquisa, situação e a árvore com linhas-guia: grupos primeiro, depois
+   usuários) e a ficha com abas à direita */
+.erp-elevor .cfu { display: flex; gap: 28px; align-items: flex-start; }
+.erp-elevor .cfu-esquerda { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.erp-elevor .cfu-esquerda .btn.cfu-largo { width: 100%; justify-content: center; height: 38px; }
+.erp-elevor .cfu-esquerda .cfu-pesquisa { width: 100%; margin-top: 6px; }
+.erp-elevor .cfu-esquerda .opcoes { gap: 18px; margin: 4px 0 6px; }
+.erp-elevor ul.cfu-arvore { list-style: none; margin: 0; padding: 0 0 0 8px; }
+.erp-elevor ul.cfu-arvore li { position: relative; padding: 1px 0 1px 18px; }
+.erp-elevor ul.cfu-arvore li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px dotted var(--texto-2); }
+.erp-elevor ul.cfu-arvore li:last-child::before { bottom: auto; height: 15px; }
+.erp-elevor ul.cfu-arvore li::after { content: ''; position: absolute; left: 0; top: 15px; width: 14px; border-top: 1px dotted var(--texto-2); }
+.erp-elevor ul.cfu-arvore li.muted { padding: 6px 0 6px 18px; }
+.erp-elevor .cfu-no { border: 0; background: transparent; color: var(--texto); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 6px; border-radius: 3px; text-align: left; font: inherit; max-width: 100%; }
+.erp-elevor .cfu-no svg { flex-shrink: 0; width: 18px; height: 18px; color: var(--link); }
+.erp-elevor .cfu-no:hover { background: var(--grade-hover); }
+.erp-elevor .cfu-no.sel { background: var(--primario); color: #fff; }
+.erp-elevor .cfu-no.sel svg { color: #fff; }
+.erp-elevor .cfu-no.inativo { color: var(--texto-2); }
+.erp-elevor .cfu-direita { flex: 1; min-width: 0; }
+.erp-elevor .cfu-abas { display: flex; align-items: stretch; border-bottom: 1px solid var(--aba-linha); margin: 4px 0 8px; }
+.erp-elevor .cfu-abas .abas.cfu-faixa { flex: 1; min-width: 0; flex-wrap: nowrap; border-bottom: 0; margin: 0; overflow-x: auto; scrollbar-width: none; }
+.erp-elevor .cfu-abas .abas.cfu-faixa::-webkit-scrollbar { display: none; }
+.erp-elevor .cfu-abas .aba { font-size: 14px; padding: 10px 12px 8px; }
+.erp-elevor .cfu-seta { border: 0; background: transparent; color: var(--link); cursor: pointer; padding: 0 6px; display: inline-flex; align-items: center; }
+.erp-elevor .cfu-seta:hover { color: var(--link-hover); }
+.erp-elevor .ficha-cad.negrito.cfu-dados { width: 100%; max-width: 1180px; margin: 18px 0 0; grid-template-columns: 230px minmax(0, 1fr) max-content minmax(0, 1fr); }
+.erp-elevor .cfu-dados .campo:disabled { opacity: 0.5; cursor: not-allowed; }
+.erp-elevor .cfu-dados .fc-controle.cfu-senha { gap: 6px; }
+.erp-elevor .cfu-dados .caixa-link { flex: 1; }
+.erp-elevor .cfu-falta { text-align: center; color: var(--texto-2); margin: 48px auto 28px; max-width: 560px; }
+.erp-elevor .cfu-caixas { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 0 12px; }
+.erp-elevor .cfu-caixas p { margin: 8px 0 0; }
+.erp-elevor .cfu-direita .matriz-permissoes, .erp-elevor .cfu-membros { max-width: 900px; }
+.erp-elevor .cfu-direita > .botoes { justify-content: center; margin-top: 18px; }
+@media (max-width: 900px) { .erp-elevor .cfu { flex-direction: column; } .erp-elevor .cfu-esquerda { width: 100%; } }
+/* Perfis e matriz de permissões */
+.erp-elevor .matriz-permissoes { width: auto; }
+.erp-elevor .matriz-permissoes td, .erp-elevor .matriz-permissoes th { padding: 7px 10px; }
+.erp-elevor .matriz-permissoes .grupo td { font-weight: 700; color: var(--texto-2); padding-top: 14px; border-bottom: 0; }
+.erp-elevor .matriz-permissoes select.campo { height: 30px; width: 220px; }
+.erp-elevor .perfis-acesso > form { max-width: 900px; }
+.erp-elevor .perfis-acesso > form .botoes { margin: 14px 0 24px; }
+.erp-elevor .caixa-link { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.erp-elevor .caixa-link input { flex: 1; min-width: 240px; }
+/* Auditoria: filtros estreitos e centralizados como no Elevor */
+.erp-elevor .auditoria-filtros { max-width: 520px; margin: 0 auto 14px; }
+.erp-elevor .auditoria-filtros .form-linha { grid-template-columns: 80px minmax(0, 1fr); gap: 10px 8px; }
+.erp-elevor .auditoria-filtros .botoes { justify-content: center; }
+.erp-elevor .mudancas { margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.erp-elevor .mudancas li { padding: 1px 0; overflow-wrap: anywhere; }
+.erp-elevor .mudancas .antes { color: var(--ledur-destructive); text-decoration: line-through; }
+.erp-elevor .mudancas .depois { color: var(--ledur-success); }
+.erp-elevor .etiqueta.inclusao { border-color: var(--ledur-success); color: var(--ledur-success); }
+.erp-elevor .etiqueta.alteracao { border-color: var(--ledur-warning); color: #8a5a10; }
+.erp-elevor .etiqueta.exclusao { border-color: var(--ledur-destructive); color: var(--ledur-destructive); }
+/* Importação do Elevor e Alterar Senha */
+.erp-elevor.importacao-elevor > .form-linha, .erp-elevor .minha-senha .form-linha { grid-template-columns: 180px minmax(0, 1fr); max-width: 900px; }
+.erp-elevor.importacao-elevor > .botoes { margin: 6px 0 12px 210px; }
+.erp-elevor .importacao-resultado { text-align: left; }
+.erp-elevor .importacao-resultado .grade { margin-top: 10px; width: auto; }
+.erp-elevor .minha-senha { max-width: 640px; margin: 0 auto; }
+.erp-elevor .minha-senha .botoes { justify-content: center; }
+/* Telas de entrada: as três caixas lado a lado, no azul-marinho do cabeçalho */
+.erp-elevor .entradas-erp { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; }
+.erp-elevor .entrada-previa { width: 360px; max-width: 100%; }
+.erp-elevor .entrada-legenda { font-weight: 700; color: var(--texto-2); text-align: center; margin-bottom: 8px; }
+.erp-elevor .entrada-caixa { background: var(--ledur-cabecalho); color: #fff; border-radius: 6px; padding: 28px 28px 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
+.erp-elevor .entrada-logo { display: block; height: 46px; max-width: 100%; margin: 0 auto; }
+.erp-elevor .entrada-sistema { text-align: center; letter-spacing: 6px; color: rgba(255, 255, 255, 0.75); font-size: 13px; margin: 8px 0 18px; }
+.erp-elevor .entrada-titulo { font-size: 18px; font-weight: 400; text-align: center; margin: 0 0 12px; color: #fff; }
+.erp-elevor .entrada-texto { line-height: 1.5; margin: 0 0 14px; font-size: 13.5px; }
+.erp-elevor .entrada-nota { margin: 14px 0 0; color: rgba(255, 255, 255, 0.75); }
+.erp-elevor .entrada-campo { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.erp-elevor .entrada-campo span { font-weight: 700; font-size: 13px; }
+.erp-elevor .entrada-campo .campo { width: 100%; }
+.erp-elevor .entrada-botao { width: 100%; justify-content: center; margin-top: 6px; height: 38px; }
+.erp-elevor .entrada-caixa .link-botao { color: #9cc4e6; }
+.erp-elevor .entrada-ajuda { display: block; margin: 14px auto 0; }
+.erp-elevor .entrada-caixa .mensagem { color: var(--texto); }
+.erp-elevor .entrada-caixa .btn.primario { background: var(--ledur-secondary); border-color: var(--ledur-secondary); color: #fff; }
+.erp-elevor .entrada-caixa .btn.primario:hover { background: var(--ledur-secondary-hover); border-color: var(--ledur-secondary-hover); }

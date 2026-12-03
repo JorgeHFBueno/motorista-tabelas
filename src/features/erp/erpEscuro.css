@@ -54,6 +54,7 @@
 
   /* ---------------- etiquetas e selos (texto branco sobre a cor) ---------------- */
   [data-tema="dark"] .erp-elevor .etiqueta.insumo { color: var(--ledur-warning); }
+  [data-tema="dark"] .erp-elevor .etiqueta.alteracao { color: var(--ledur-warning); }
   [data-tema="dark"] .erp-elevor .selo-situacao { background: #2f6b98; }
   [data-tema="dark"] .erp-elevor .selo-situacao.cancelado { background: #b8413c; }
   [data-tema="dark"] .erp-elevor .prj-tipo.pagar,
