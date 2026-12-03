@@ -21,7 +21,8 @@ import { claroEscuro, fundoSuave, TEXTO_MARINHO } from '../../theme/cores';
 // Painel do topo da Home (2026-11-30): à esquerda, "Para você" (últimos avisos do sino e prazos próximos do Friday);
 // à direita, "Novidades" (patch notes tirados dos commits no build). The Manuscript, 01_ROTAS_E_NAVEGACAO.md (Home).
 // Desde 2026-12-03, a primeira coluna é "Meus projetos" para quem é responsável de alguma etapa dos Projetos
-// estratégicos (gestao-projetos); para os demais, continua "Avisos" (os avisos seguem no sino).
+// estratégicos (gestao-projetos); para os demais, continua "Avisos" (os avisos seguem no sino). A barra passou a se chamar
+// "Projetos, prazos e novidades" (pedido do responsável, 2026-12-03).
 
 const QUANTOS = 4;
 // Azul-marinho da Ledur, como o card do ERP e do Motorista (no modo noturno, o azul claro do tema, como lá).
@@ -224,7 +225,7 @@ export default function PainelInicio() {
         sx={{ height: { xs: 44, sm: 46 }, bgcolor: COR.fundo, borderTop: `3px solid ${COR.destaque}`, '&:hover': { bgcolor: COR.hover } }}>
         <Stack direction="row" alignItems="center" justifyContent="center" spacing={1} sx={{ height: '100%', color: TEXTO_MARINHO }}>
           <Box sx={{ display: 'flex', color: COR.destaque }}><DashboardOutlinedIcon fontSize="small" /></Box>
-          <Typography sx={{ fontWeight: 700, fontSize: { xs: 13, sm: 14 } }}>Avisos, prazos e novidades</Typography>
+          <Typography sx={{ fontWeight: 700, fontSize: { xs: 13, sm: 14 } }}>Projetos, prazos e novidades</Typography>
           {aberto ? <KeyboardArrowUpRoundedIcon fontSize="small" /> : <ChevronRightRoundedIcon fontSize="small" />}
         </Stack>
       </CardActionArea>
