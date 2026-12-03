@@ -11,10 +11,8 @@ import EngineeringIcon from '@mui/icons-material/Engineering';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import ConstructionIcon from '@mui/icons-material/Construction';
 import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
-import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
 import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
-import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined';
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import QueryStatsOutlinedIcon from '@mui/icons-material/QueryStatsOutlined';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
@@ -177,13 +175,11 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     color: '#EAF2F8',
     accent: '#2F6B98',
     acesso: ['cadastros'],
+    // 2026-12-03: saíram Novo usuário (o botão fica na tela de Usuários) e Meu perfil (fica no menu do usuário, no cabeçalho).
     children: [
       { label: 'Usuários', to: '/cadastros/editar/usuarios', icon: <PeopleAltOutlinedIcon />, descricao: 'Contas do sistema, credenciais e o QR/PIN do Kiosk' },
-      { label: 'Novo usuário', to: '/cadastros/usuarios/novo', icon: <PersonAddAltOutlinedIcon />, descricao: 'Cadastrar um funcionário com login', acesso: { editar: ['cadastros'] } },
       { label: 'APIs', to: '/cadastros/apis', icon: <KeyOutlinedIcon />, descricao: 'Chaves das APIs de cada área para robôs, planilhas e o Claude', acesso: { credencial: ['adm2'] } },
       { label: 'Uso do sistema', to: '/cadastros/uso', icon: <QueryStatsOutlinedIcon />, descricao: 'Quais telas da WEB são abertas, por quem e quando', acesso: { credencial: ['adm2'] } },
-      // Meu perfil é de qualquer credencial ou área: quem não vê Cadastros vê o grupo só com ele.
-      { label: 'Meu perfil', to: '/perfil', icon: <PersonOutlineRoundedIcon />, descricao: 'Seus dados, login e senha', acesso: 'qualquer' },
     ],
   },
   {
@@ -232,8 +228,8 @@ const temAcesso = (profile: AuthorizationProfile | null, acesso: Acesso) =>
         : 'credencial' in acesso ? temCredencial(profile, ...acesso.credencial) : editaArea(profile, ...acesso.editar);
 
 // Cada área aparece para quem a vê (areas); o adm2 vê tudo, salvo a DEV (retr0). Um grupo mostra só os subitens
-// que a pessoa pode abrir e some sem nenhum. Quem só tem credenciais do app vê Cadastros com o Meu perfil; o motorista
-// e o mecânico, no celular, também o cartão Motorista.
+// que a pessoa pode abrir e some sem nenhum. Quem só tem credenciais do app não vê área (o Meu perfil fica no menu do
+// usuário); o motorista e o mecânico, no celular, veem o cartão Motorista.
 export const ehCelular = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 export function filtrarMenuPrincipal(profile: AuthorizationProfile | null, celular = ehCelular()): MenuPrincipalItem[] {

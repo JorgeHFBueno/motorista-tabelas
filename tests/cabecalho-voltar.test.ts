@@ -56,7 +56,8 @@ test('menu e rotas de 2026-11-10: Cadastros e Combustível são grupos, sem /che
   const app = readFileSync('src/App.tsx', 'utf8');
   const titulos = readFileSync('src/components/cabecalhoPagina.tsx', 'utf8');
   assert.match(menu, /label: 'Usuários', to: '\/cadastros\/editar\/usuarios'/);
-  assert.match(menu, /label: 'Novo usuário', to: '\/cadastros\/usuarios\/novo'/);
+  // 2026-12-03: Novo usuário saiu do menu; o botão fica na tela de Usuários.
+  assert.doesNotMatch(menu, /label: 'Novo usuário'/);
   assert.match(menu, /label: 'Comb. Registros', to: '\/logistica\/combustivel\/registros'/);
   assert.match(menu, /label: 'Comb. Bombas', to: '\/logistica\/combustivel\/bombas'/);
   assert.doesNotMatch(menu, /to: '\/(cadastros|combustivel|logistica|mecanica|checklist)'/);
@@ -69,11 +70,13 @@ test('menu e rotas de 2026-11-10: Cadastros e Combustível são grupos, sem /che
 const perfil = (credenciais: Partial<AuthorizationProfile>): AuthorizationProfile => ({ ...emptyAuthorizationProfile(), exists: true, ativo: true, ...credenciais });
 const grupo = (p: AuthorizationProfile, label: string) => filtrarMenuPrincipal(p).find((item) => item.label === label)?.children?.map((c) => c.label);
 
-test('Meu perfil fica dentro de Cadastros e continua aberto a qualquer credencial (2026-11-10)', () => {
-  assert.deepEqual(grupo(perfil({ areas: { cadastros: 'editar' } }), 'Cadastros'), ['Usuários', 'Novo usuário', 'Meu perfil']);
-  assert.deepEqual(grupo(perfil({ areas: { cadastros: 'ver' } }), 'Cadastros'), ['Usuários', 'Meu perfil']);
-  assert.deepEqual(grupo(perfil({ motorista: true }), 'Cadastros'), ['Meu perfil']);
-  assert.deepEqual(filtrarMenuPrincipal(perfil({ motorista: true }), true).map((i) => i.label), ['Motorista', 'Cadastros']);
+test('Cadastros sem Novo usuário e Meu perfil (2026-12-03): ficam no botão de Usuários e no menu do usuário', () => {
+  assert.deepEqual(grupo(perfil({ areas: { cadastros: 'editar' } }), 'Cadastros'), ['Usuários']);
+  assert.deepEqual(grupo(perfil({ areas: { cadastros: 'ver' } }), 'Cadastros'), ['Usuários']);
+  assert.equal(grupo(perfil({ motorista: true }), 'Cadastros'), undefined);
+  assert.deepEqual(filtrarMenuPrincipal(perfil({ motorista: true }), true).map((i) => i.label), ['Motorista']);
+  assert.match(readFileSync('src/components/Header.tsx', 'utf8'), /<MenuItem component=\{Link\} to="\/perfil"/);
+  assert.match(readFileSync('src/pages/CadastroUsuariosEditarPage.tsx', 'utf8'), /to="\/cadastros\/usuarios\/novo"/);
   assert.equal(filtrarMenuPrincipal(perfil({ adm2: true })).some((i) => i.label === 'Meu perfil'), false);
   assert.deepEqual(filtrarMenuPrincipal(perfil({})), []);
 });
@@ -86,7 +89,8 @@ test('Saída e Chegada (2026-11-18) e Checklist (2026-11-19) no WEB: cartão Mot
     assert.equal(motorista(quem)?.children, undefined);
     assert.equal(motorista(quem, false), undefined);
   }
-  assert.deepEqual(filtrarMenuPrincipal(perfil({ motorista: true }), false).map((i) => i.label), ['Cadastros']);
+  // No computador, o motorista não vê área (até 2026-12-03, Cadastros só com o Meu perfil, que foi para o menu do usuário).
+  assert.deepEqual(filtrarMenuPrincipal(perfil({ motorista: true }), false).map((i) => i.label), []);
   for (const outro of [{ frentista: true }, { areas: { mecanica: 'editar' as const } }]) {
     assert.equal(motorista(perfil(outro)), undefined, JSON.stringify(outro));
   }
