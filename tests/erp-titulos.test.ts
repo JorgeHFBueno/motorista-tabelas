@@ -21,7 +21,7 @@ import {
 } from '../src/features/erp/financeiro/orcamentoExemplo';
 import { conferirConta, filtrarPlano, PLANO_CONTAS_EXEMPLO } from '../src/features/erp/financeiro/planoContasExemplo';
 import {
-  AUDITORIA_EXEMPLO, FILTRO_AUDITORIA, filtrarAuditoria, PERFIS_EXEMPLO, permissaoDoUsuario, RECURSOS, simulacaoImportacao, USUARIOS_EXEMPLO,
+  AUDITORIA_EXEMPLO, FILTRO_AUDITORIA, filtrarAuditoria, PERFIS_EXEMPLO, permissaoDoUsuario, RECURSOS, USUARIOS_EXEMPLO,
   usuariosAtivosDoPerfil,
 } from '../src/features/erp/configuracoes/configuracoesExemplo';
 import {
@@ -951,10 +951,9 @@ test('Configurações: the highest level among the profiles of a user wins, admi
   assert.deepEqual(permissaoDoUsuario(rita, 'financeiro.titulos'), { nivel: 'excluir', de: ['Financeiro'] });
   assert.deepEqual(permissaoDoUsuario(rita, 'comercial.pedidos'), { nivel: 'ver', de: ['Diretoria'] });
   assert.deepEqual(permissaoDoUsuario(rita, 'financeiro.relatorios'), { nivel: 'ver', de: ['Financeiro', 'Diretoria'] });
-  assert.deepEqual(permissaoDoUsuario(rita, 'config.importacao'), { nivel: '', de: [] });
+  assert.deepEqual(permissaoDoUsuario(rita, 'config.historico'), { nivel: '', de: [] });
   assert.equal(permissaoDoUsuario({ admin: true, perfis: [] }, 'config.historico').nivel, 'excluir');
   assert.equal(usuariosAtivosDoPerfil(1), 2); // Fernanda e Rita (Tiago está inativo)
-  assert.equal(simulacaoImportacao().find((t) => t.tabela === 'produto')!.inseridos, 17);
 });
 
 test('Auditoria: filters like the ERP route (user, system, action, text, object and period), newest first', () => {

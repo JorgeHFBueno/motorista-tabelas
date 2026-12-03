@@ -785,7 +785,7 @@
   .erp-elevor .ficha-elevor.emissao-form .form-linha, .erp-elevor .ficha-elevor.emissao-form .form-linha.dupla { grid-template-columns: 1fr; gap: 4px; }
 }
 
-/* ---------------- Configurações (/erp/conf/*), do ERP do Samuel (web/src/styles.css: CF_Usuarios, auditoria, entrada) ---------------- */
+/* ---------------- Configurações (/erp/conf/*), do ERP do Samuel (web/src/styles.css: CF_Usuarios e auditoria) ---------------- */
 /* Usuários: coluna de ~300px à esquerda (botões largos, pesquisa, situação e a árvore com linhas-guia: grupos primeiro, depois
    usuários) e a ficha com abas à direita */
 .erp-elevor .cfu { display: flex; gap: 28px; align-items: flex-start; }
@@ -843,29 +843,7 @@
 .erp-elevor .etiqueta.inclusao { border-color: var(--ledur-success); color: var(--ledur-success); }
 .erp-elevor .etiqueta.alteracao { border-color: var(--ledur-warning); color: #8a5a10; }
 .erp-elevor .etiqueta.exclusao { border-color: var(--ledur-destructive); color: var(--ledur-destructive); }
-/* Importação do Elevor e Alterar Senha */
-.erp-elevor.importacao-elevor > .form-linha, .erp-elevor .minha-senha .form-linha { grid-template-columns: 180px minmax(0, 1fr); max-width: 900px; }
-.erp-elevor.importacao-elevor > .botoes { margin: 6px 0 12px 210px; }
-.erp-elevor .importacao-resultado { text-align: left; }
-.erp-elevor .importacao-resultado .grade { margin-top: 10px; width: auto; }
+/* Alterar Senha */
+.erp-elevor .minha-senha .form-linha { grid-template-columns: 180px minmax(0, 1fr); max-width: 900px; }
 .erp-elevor .minha-senha { max-width: 640px; margin: 0 auto; }
 .erp-elevor .minha-senha .botoes { justify-content: center; }
-/* Telas de entrada: as três caixas lado a lado, no azul-marinho do cabeçalho */
-.erp-elevor .entradas-erp { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; align-items: flex-start; }
-.erp-elevor .entrada-previa { width: 360px; max-width: 100%; }
-.erp-elevor .entrada-legenda { font-weight: 700; color: var(--texto-2); text-align: center; margin-bottom: 8px; }
-.erp-elevor .entrada-caixa { background: var(--ledur-cabecalho); color: #fff; border-radius: 6px; padding: 28px 28px 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
-.erp-elevor .entrada-logo { display: block; height: 46px; max-width: 100%; margin: 0 auto; }
-.erp-elevor .entrada-sistema { text-align: center; letter-spacing: 6px; color: rgba(255, 255, 255, 0.75); font-size: 13px; margin: 8px 0 18px; }
-.erp-elevor .entrada-titulo { font-size: 18px; font-weight: 400; text-align: center; margin: 0 0 12px; color: #fff; }
-.erp-elevor .entrada-texto { line-height: 1.5; margin: 0 0 14px; font-size: 13.5px; }
-.erp-elevor .entrada-nota { margin: 14px 0 0; color: rgba(255, 255, 255, 0.75); }
-.erp-elevor .entrada-campo { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
-.erp-elevor .entrada-campo span { font-weight: 700; font-size: 13px; }
-.erp-elevor .entrada-campo .campo { width: 100%; }
-.erp-elevor .entrada-botao { width: 100%; justify-content: center; margin-top: 6px; height: 38px; }
-.erp-elevor .entrada-caixa .link-botao { color: #9cc4e6; }
-.erp-elevor .entrada-ajuda { display: block; margin: 14px auto 0; }
-.erp-elevor .entrada-caixa .mensagem { color: var(--texto); }
-.erp-elevor .entrada-caixa .btn.primario { background: var(--ledur-secondary); border-color: var(--ledur-secondary); color: #fff; }
-.erp-elevor .entrada-caixa .btn.primario:hover { background: var(--ledur-secondary-hover); border-color: var(--ledur-secondary-hover); }

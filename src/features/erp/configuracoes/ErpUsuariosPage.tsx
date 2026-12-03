@@ -84,7 +84,7 @@ export default function ErpUsuariosPage() {
     setMsg({ texto: `Demonstração: nada foi excluído. No ERP, o grupo "${fg.nome}" sairia${n ? ` e ${n} usuário(s) perderiam as permissões dele` : ''}.` });
   };
   const gerarLink = () => {
-    setLink(`${window.location.origin}/erp/conf/entrada?token=exemplo`);
+    setLink(`${window.location.origin}/convite?token=exemplo`);
     setMsg({ texto: `Demonstração: link de exemplo. No ERP, o link vale ${DIAS_CONVITE} dias e uma vez só (um link novo cancela o anterior); mande para a pessoa por WhatsApp ou e-mail.` });
   };
   const encerrar = () => setMsg({ texto: fu.id === EU ? 'Demonstração: no ERP, as sessões nos outros aparelhos seriam encerradas.'

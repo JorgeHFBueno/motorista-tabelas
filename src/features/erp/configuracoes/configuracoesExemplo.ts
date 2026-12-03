@@ -1,12 +1,6 @@
-import { GRUPOS, PRODUTOS_EXEMPLO } from '../estoques/estoquesExemplo';
-import { CENTROS_EXEMPLO } from '../financeiro/centrosCustoExemplo';
-import { NATUREZAS } from '../notas/notasExemplo';
-import { OBRAS_EXEMPLO } from '../obras/obrasExemplo';
-import { PESSOAS_EXEMPLO } from '../pessoas/pessoasExemplo';
-
 // Configurações do ERP do Samuel em demonstração (/erp/conf/*, 2026-12-03, pedido do responsável para avaliar o que adaptar e o
-// que descartar): Usuários, Perfis de Acesso, Auditoria, Importação do Elevor, Alterar Senha e as telas de entrada, como as dele
-// (web/src/erp/config/*.tsx, web/src/erp/Importacoes.tsx, web/src/acesso/Entrada.tsx, server/src/erp/acesso.ts e rotas_acesso.ts).
+// que descartar): Usuários, Perfis de Acesso, Auditoria e Alterar Senha, como as dele (web/src/erp/config/*.tsx, server/src/erp/acesso.ts
+// e rotas_acesso.ts). A Importação do Elevor e as telas de entrada foram descartadas no mesmo dia.
 // Usuários e perfis aqui são de exemplo: o acesso de verdade ao painel segue nas credenciais por área. Nada é gravado.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
@@ -35,7 +29,6 @@ export const RECURSOS = [
   { id: 'financeiro.relatorios', grupo: 'Financeiro', rotulo: 'Fluxo de caixa, DRE e relatórios' },
   { id: 'fiscal.notas', grupo: 'Fiscal', rotulo: 'Notas fiscais (emissão, entrada de fornecedor, consulta)' },
   { id: 'gerencial', grupo: 'Gerencial', rotulo: 'Painéis' },
-  { id: 'config.importacao', grupo: 'Configurações', rotulo: 'Importação do Elevor' },
   { id: 'config.historico', grupo: 'Configurações', rotulo: 'Histórico de Alterações' },
 ] as const;
 export type Recurso = (typeof RECURSOS)[number]['id'];
@@ -136,20 +129,3 @@ export function filtrarAuditoria(f: FiltroAuditoria, registros: RegistroAuditori
     .sort((a, b) => b.id - a.id);
 }
 export const nomeUsuario = (id: number | null) => (id === null ? '' : USUARIOS_EXEMPLO.find((u) => u.id === id)?.nome ?? '');
-
-// ---------------------------------------------------------------- importação do Elevor
-/** O que a primeira importação traria, por tabela: aqui, os cadastros de exemplo (sem backup do Elevor). */
-export function simulacaoImportacao() {
-  const formulados = PRODUTOS_EXEMPLO.filter((p) => p.componentes?.length);
-  const tabelas: Array<[string, number]> = [
-    ['pessoa', PESSOAS_EXEMPLO.length],
-    ['produto_grupo', GRUPOS.filter(Boolean).length],
-    ['produto', PRODUTOS_EXEMPLO.length],
-    ['formulacao', formulados.length],
-    ['formulacao_item', formulados.reduce((s, p) => s + (p.componentes?.length ?? 0), 0)],
-    ['obra', OBRAS_EXEMPLO.length],
-    ['centro_custo', CENTROS_EXEMPLO.length],
-    ['natureza_operacao', NATUREZAS.length],
-  ];
-  return tabelas.map(([tabela, n]) => ({ tabela, lidos: n, inseridos: n, atualizados: 0, ignorados: 0 }));
-}

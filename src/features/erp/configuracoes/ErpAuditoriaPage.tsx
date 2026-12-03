@@ -97,7 +97,7 @@ export default function ErpAuditoriaPage() {
               <td><Mudancas acao={h.acao} dados={h.dados} /></td>
             </tr>
           ))}
-          {!lista.length && <tr><td colSpan={6} className="vazio">Nenhuma alteração no filtro. A importação do Elevor não entra aqui (tem registro próprio em Importação do Elevor).</td></tr>}
+          {!lista.length && <tr><td colSpan={6} className="vazio">Nenhuma alteração no filtro.</td></tr>}
         </tbody>
       </table>
       <Paginacao total={lista.length} pagina={pagina} porPagina={porPagina} onPagina={setPagina} onPorPagina={(n) => { setPorPagina(n); setPagina(0); }} />

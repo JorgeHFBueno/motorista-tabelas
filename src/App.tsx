@@ -111,9 +111,7 @@ const ErpIndiceRelatoriosPage = lazy(() => import('./features/erp/gerencial/ErpI
 const ErpUsuariosPage = lazy(() => import('./features/erp/configuracoes/ErpUsuariosPage'));
 const ErpPerfisPage = lazy(() => import('./features/erp/configuracoes/ErpPerfisPage'));
 const ErpAuditoriaPage = lazy(() => import('./features/erp/configuracoes/ErpAuditoriaPage'));
-const ErpImportacaoPage = lazy(() => import('./features/erp/configuracoes/ErpImportacaoPage'));
 const ErpMinhaSenhaPage = lazy(() => import('./features/erp/configuracoes/ErpMinhaSenhaPage'));
-const ErpEntradaPage = lazy(() => import('./features/erp/configuracoes/ErpEntradaPage'));
 const ErpProducoesPage = lazy(() => import('./features/erp/producao/ErpProducoesPage'));
 const ErpProducaoPage = lazy(() => import('./features/erp/producao/ErpProducaoPage'));
 const ErpPainelProducoesPage = lazy(() => import('./features/erp/producao/ErpPainelProducoesPage'));
@@ -335,9 +333,7 @@ export default function App() {
                 <Route path="erp/conf/usuarios" element={<ErpUsuariosPage />} />
                 <Route path="erp/conf/perfis" element={<ErpPerfisPage />} />
                 <Route path="erp/conf/auditoria" element={<ErpAuditoriaPage />} />
-                <Route path="erp/conf/importacao" element={<ErpImportacaoPage />} />
                 <Route path="erp/conf/minha-senha" element={<ErpMinhaSenhaPage />} />
-                <Route path="erp/conf/entrada" element={<ErpEntradaPage />} />
                 <Route path="erp/producoes" element={<ErpProducoesPage />} />
                 <Route path="erp/producoes/painel" element={<ErpPainelProducoesPage />} />
                 <Route path="erp/producoes/:numero" element={<ErpProducaoPage />} />
