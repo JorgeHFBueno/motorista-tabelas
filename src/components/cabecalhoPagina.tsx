@@ -53,6 +53,7 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/gestao/faturamento', titulo: 'Faturamento' },
   { padrao: '/gestao/compras', titulo: 'Compras' },
   { padrao: '/gestao/resultado-obras', titulo: 'Resultado por obra' },
+  { padrao: '/gestao/dashboard-financeiro', titulo: 'Dashboard financeiro' },
   { padrao: '/almoxarifado/manutencoes', titulo: 'Manutenções do almoxarifado' },
   // Marca ERP Ledur (2026-11-27): ERP em traço e o círculo em degradê entrando na seta do L da Ledur.
   { padrao: '/erp', titulo: 'ERP', logo: '/logo-erp-ledur.svg' },

@@ -10,6 +10,7 @@ export { getVehicleErpCosts } from './vehicleReport.js';
 export { faturamentoNotas, faturamentoResumo } from './faturamento.js';
 export { comprasApi, comprasRetrato } from './compras.js';
 export { resultadoObras, resultadoObrasNotas } from './resultadoObras.js';
+export { dashboardFinanceiro, dashboardHistoricoObra, dashboardSql } from './dashboardFinanceiro.js';
 export { atualizarErpVeiculos, erpVeiculosDiario } from './erpVeiculos.js';
 export { frotaUltimaAtualizacaoAtividade, frotaUltimaAtualizacaoCombustivel } from './frotaUltimaAtualizacao.js';
 export { syncMondaySerpMeasurements } from './mondaySerpMeasurements.js';

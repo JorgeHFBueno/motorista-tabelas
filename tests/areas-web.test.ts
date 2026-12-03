@@ -99,3 +99,11 @@ test('areas: Resultado por obra (/gestao/resultado-obras) has ver and editar, ap
   assert.equal(veArea(perfil({ perfis: {}, areas: { faturamento: 'editar', compras: 'editar', gestao: 'editar' } }), 'resultado'), false);
   assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'resultado'), true);
 });
+
+test('areas: Dashboard financeiro (/gestao/dashboard-financeiro) has ver and editar, apart from the other Gestão areas; adm2 always has it (2026-12-03)', () => {
+  assert.deepEqual(areasValidas({ dashboard: 'ver' }), { dashboard: 'ver' });
+  assert.equal(veArea(perfil({ perfis: {}, areas: { dashboard: 'ver' } }), 'dashboard'), true);
+  assert.equal(editaArea(perfil({ perfis: {}, areas: { dashboard: 'ver' } }), 'dashboard'), false);
+  assert.equal(veArea(perfil({ perfis: {}, areas: { resultado: 'editar', faturamento: 'editar' } }), 'dashboard'), false);
+  assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'dashboard'), true);
+});

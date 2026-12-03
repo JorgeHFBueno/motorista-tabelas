@@ -63,6 +63,7 @@ export const TELAS: readonly Tela[] = [
   { rota: 'gestao/faturamento', rotulo: 'Faturamento', grupo: 'gestao' },
   { rota: 'gestao/compras', rotulo: 'Compras', grupo: 'gestao' },
   { rota: 'gestao/resultado-obras', rotulo: 'Resultado por obra', grupo: 'gestao' },
+  { rota: 'gestao/dashboard-financeiro', rotulo: 'Dashboard financeiro', grupo: 'gestao' },
   { rota: 'almoxarifado/manutencoes', rotulo: 'Manutenções do almoxarifado', grupo: 'almoxarifado' },
   { rota: 'erp', rotulo: 'ERP (início)', grupo: 'erp' },
   { rota: 'erp/pessoas', rotulo: 'Clientes e Fornecedores', grupo: 'erp' },

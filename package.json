@@ -45,6 +45,7 @@
     "test:faturamento": "esbuild tests/faturamento.test.ts --bundle --platform=node --format=esm --outfile=.tmp-faturamento.test.mjs && node --test .tmp-faturamento.test.mjs",
     "test:compras": "esbuild tests/compras.test.ts --bundle --platform=node --format=esm --outfile=.tmp-compras.test.mjs && node --test .tmp-compras.test.mjs",
     "test:resultado-obras": "esbuild tests/resultado-obras.test.ts --bundle --platform=node --format=esm --outfile=.tmp-resultado-obras.test.mjs && node --test .tmp-resultado-obras.test.mjs",
+    "test:dashboard-financeiro": "esbuild tests/dashboard-financeiro.test.ts --bundle --platform=node --format=esm --outfile=.tmp-dashboard-financeiro.test.mjs && node --test .tmp-dashboard-financeiro.test.mjs",
     "test:almoxarifado": "esbuild tests/almoxarifado.test.ts --bundle --platform=node --format=esm --outfile=.tmp-almoxarifado.test.mjs && node --test .tmp-almoxarifado.test.mjs",
     "test:comercial": "esbuild tests/comercial.test.ts --bundle --platform=node --format=esm --outfile=.tmp-comercial.test.mjs && node --test .tmp-comercial.test.mjs",
     "test:portal-cliente": "esbuild tests/portal-cliente.test.ts --bundle --platform=node --format=esm --outfile=.tmp-portal-cliente.test.mjs && node --test .tmp-portal-cliente.test.mjs",

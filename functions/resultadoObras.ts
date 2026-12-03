@@ -2,7 +2,8 @@
 // direto, contribuição e margem de cada obra, por competência e por caixa, lidos do ERP360 a cada consulta, sem gravar nada.
 // Query 3 = caixa por obra (01_caixa_por_obra.sql do ledur-dashboard-financeiro), 29 = competência por obra
 // (02_competencia_por_obra.sql) e 32 = notas de receita de uma obra e conta (05_notas_receita_por_obra.sql). Área resultado: 'ver'
-// recebe o painel; 'editar', também o plano de contas e as notas. O log guarda quem consultou e o recorte, nunca valores.
+// recebe o painel; 'editar', também o plano de contas e as notas. As notas também servem à "Origem da receita" do Dashboard
+// financeiro (área dashboard 'editar', 2026-12-03). O log guarda quem consultou e o recorte, nunca valores.
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import { editaArea, veArea } from './credenciais.js';
@@ -30,10 +31,10 @@ const contrato = <T>(f: () => T): T => {
 };
 
 export function createResultadoService(deps: ResultadoDeps) {
-  async function exigir(uid: string | undefined, nivel: 'ver' | 'editar') {
+  async function exigir(uid: string | undefined, nivel: 'ver' | 'editar', areas: Array<'resultado' | 'dashboard'> = ['resultado']) {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
     const funcionario = await deps.funcionario(uid);
-    if (!(nivel === 'ver' ? veArea : editaArea)(funcionario, 'resultado')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!(nivel === 'ver' ? veArea : editaArea)(funcionario, ...areas)) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     return funcionario;
   }
   return {
@@ -47,9 +48,9 @@ export function createResultadoService(deps: ResultadoDeps) {
       deps.registrar('RESULTADO_OBRAS', { uid, dataInicio: pedido.dataInicio, dataFim: pedido.dataFim, codEmpresa: pedido.codEmpresa, codObra: pedido.codObra, linhasCaixa: caixa.length, linhasCompetencia: competencia.length, comContas });
       return contrato(() => montarResultado({ caixa, competencia, dataInicio: pedido.dataInicio, dataFim: pedido.dataFim, codEmpresa: pedido.codEmpresa, codObra: pedido.codObra, comContas }));
     },
-    /** Notas de receita de uma obra e conta (até 31 dias, 200 notas): só 'editar'. */
+    /** Notas de receita de uma obra e conta (até 31 dias, 200 notas): só 'editar' em resultado ou dashboard. */
     async notas(uid: string | undefined, corpo: unknown) {
-      await exigir(uid, 'editar');
+      await exigir(uid, 'editar', ['resultado', 'dashboard']);
       const pedido = lerPedidoNotas(corpo);
       if (!pedido) throw new HttpsError('invalid-argument', 'Pedido inválido: obra, conta de receita e período de até 31 dias.');
       const linhas = await deps.consultar(QUERY_NOTAS, pedido.parametros);

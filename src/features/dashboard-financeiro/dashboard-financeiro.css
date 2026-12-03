@@ -1,0 +1,24 @@
+/* Gestão › Dashboard financeiro (2026-12-03): receita e custo nas duas primeiras cores da paleta categórica validada (claro e
+   escuro), as mesmas do Faturamento e do Resultado por obra. Valores negativos usam as cores de situação do tema, sempre com o
+   sinal e o número escritos; os gráficos têm tabela ou lista com os mesmos números. */
+.dashboard-financeiro { --dfi-receita: #257de0; --dfi-custo: #f47230; }
+[data-tema='dark'] .dashboard-financeiro { --dfi-receita: #338ced; --dfi-custo: #e76624; }
+.dashboard-financeiro .dfi-grafico svg { display: block; overflow: visible; }
+.dashboard-financeiro .dfi-eixo { fill: var(--ledur-muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
+.dashboard-financeiro .dfi-valor { fill: var(--ledur-foreground); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dashboard-financeiro .dfi-zero { stroke: var(--ledur-border); stroke-width: 1; }
+.dashboard-financeiro .dfi-barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dashboard-financeiro .dfi-barras li > * {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(60px, 1fr) auto 56px; align-items: center; gap: 10px; width: 100%;
+  border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; padding: 5px 8px; border-radius: 6px;
+}
+.dashboard-financeiro .dfi-barras button { cursor: pointer; }
+.dashboard-financeiro .dfi-barras button:hover { background: var(--ledur-muted); }
+.dashboard-financeiro .dfi-barras li.on > * { background: var(--ledur-muted); font-weight: 700; }
+.dashboard-financeiro .dfi-barras .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-financeiro .dfi-barras .t { height: 10px; border-radius: 4px; background: var(--ledur-muted); overflow: hidden; }
+.dashboard-financeiro .dfi-barras .t > i { display: block; height: 100%; border-radius: 4px; background: var(--dfi-custo); }
+.dashboard-financeiro .dfi-barras .v, .dashboard-financeiro .dfi-barras .p { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dashboard-financeiro .dfi-barras .p { color: var(--ledur-muted-foreground); }
+.dashboard-financeiro td.num, .dashboard-financeiro th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dashboard-financeiro .dfi-sql { margin: 0; padding: 12px; border-radius: 8px; background: var(--ledur-muted); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre; overflow: auto; max-height: 65vh; }

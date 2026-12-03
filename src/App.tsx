@@ -46,6 +46,7 @@ const GestaoProjetosPage = lazy(() => import('./features/gestao-projetos/GestaoP
 const FaturamentoPage = lazy(() => import('./features/faturamento/FaturamentoPage'));
 const ComprasPage = lazy(() => import('./features/compras/ComprasPage'));
 const ResultadoObrasPage = lazy(() => import('./features/resultado-obras/ResultadoObrasPage'));
+const DashboardFinanceiroPage = lazy(() => import('./features/dashboard-financeiro/DashboardFinanceiroPage'));
 const ManutencoesAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/ManutencoesAlmoxarifadoPage'));
 const NegociosPage = lazy(() => import('./features/comercial/NegociosPage'));
 const ContatosPage = lazy(() => import('./features/comercial/ContatosPage'));
@@ -221,6 +222,11 @@ export default function App() {
                 resultadoObrasNotas), com área própria; veio do Painel de Obras do ledur-dashboard-financeiro. The Manuscript, 22_RESULTADO_POR_OBRA.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'resultado')} />}>
               <Route path="gestao/resultado-obras" element={<ResultadoObrasPage />} />
+            </Route>
+            {/* Gestão › Dashboard financeiro (2026-12-03): as abas Dashboard e Auditoria do /MKI do ledur-dashboard-financeiro, lidas do
+                ERP360 (Functions dashboardFinanceiro, dashboardHistoricoObra e dashboardSql), com área própria. The Manuscript, 23_DASHBOARD_FINANCEIRO.md. */}
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'dashboard')} />}>
+              <Route path="gestao/dashboard-financeiro" element={<DashboardFinanceiroPage />} />
             </Route>
             {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão. The Manuscript, 19_ALMOXARIFADO.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>

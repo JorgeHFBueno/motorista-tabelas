@@ -152,3 +152,8 @@ test('Resultado area (2026-12-03): ver and editar are kept', () => {
   assert.deepEqual(areasValidas({ resultado: 'ver' }), { resultado: 'ver' });
   assert.deepEqual(lerAreas({ resultado: 'editar' }), { resultado: 'editar' });
 });
+
+test('Dashboard area (2026-12-03): ver and editar are kept', () => {
+  assert.deepEqual(areasValidas({ dashboard: 'ver' }), { dashboard: 'ver' });
+  assert.deepEqual(lerAreas({ dashboard: 'editar' }), { dashboard: 'editar' });
+});
