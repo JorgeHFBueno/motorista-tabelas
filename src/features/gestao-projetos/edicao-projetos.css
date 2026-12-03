@@ -1,0 +1,20 @@
+/* /gestao/projetos, aba Edição (EdicaoProjetos): o quadro do CronoLog (logistica.css) dentro da página do CronoObra, com o que muda para os Projetos. */
+
+/* Sem o fundo, a margem e a altura de página do CronoLog: a página é a do CronoObra. */
+.gp2-pagina.lg-pagina { background: transparent; min-height: 0; padding: 0; }
+.gp2-objetivo { margin-bottom: 12px; }
+.gp2-objetivo-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 18px 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--lg-borda-suave); color: var(--lg-texto); font-size: 20px; font-weight: 700; }
+.gp2-objetivo-titulo span { color: light-dark(#2F6B98, #8cbfe9); font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+/* A faixa do grupo fica na cor da situação do projeto; o nome, na cor do texto (o amarelo de "Em andamento" não se lê). */
+.gp2-pagina .lg-grupo { margin-bottom: 18px; }
+.gp2-pagina .lg-grupo-nome { color: var(--lg-texto); font-size: 16px; }
+.gp2-pagina .lg-grupo-cab svg { color: var(--lg-texto-2); }
+.gp2-pagina .lg-tabela td { vertical-align: middle; }
+.gp2-periodo { display: flex; align-items: center; gap: 4px; }
+.gp2-a-validar { flex: none; padding: 1px 6px; border-radius: 4px; background: light-dark(#fff4d6, #3a3220); color: light-dark(#7c5a0a, #f0cf86); font-size: 11px; font-weight: 700; white-space: nowrap; cursor: help; }
+.gp2-situacao { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--lg-texto-2); white-space: nowrap; }
+.gp2-situacao::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--gp2-cor); }
+/* Enquanto quem grava ainda carrega: o texto no lugar do campo. */
+.gp2-texto { display: block; padding: 4px 8px; color: var(--lg-texto); font-size: 13px; line-height: 1.35; white-space: pre-wrap; }
+.gp2-nova { display: flex; align-items: center; padding-left: 8px; color: var(--lg-texto-3); }
+

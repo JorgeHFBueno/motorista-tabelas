@@ -123,7 +123,6 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     acesso: ['gestao'],
     children: [
       { label: 'Projetos', to: '/gestao/projetos', icon: <FlagOutlinedIcon />, descricao: 'Projetos e ações estratégicas: etapas, responsáveis e prazos' },
-      { label: 'Projetos 2', to: '/gestao/projetos2', icon: <FlagOutlinedIcon />, descricao: 'Os mesmos projetos no jeito do CronoLog: quadro editável e calendário' },
     ],
   },
   {

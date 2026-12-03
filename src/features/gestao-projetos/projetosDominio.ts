@@ -2,7 +2,7 @@ import type { EtiquetaStatus } from "../cronograma-logistica/domain/status";
 import { addDays, inclusiveCivilDays } from "../cronograma-obras/domain/temporal";
 
 /**
- * Gestão de Projetos (/gestao/projetos e /gestao/projetos2): o plano de ação estratégico em Objetivo → Projeto → Etapa,
+ * Gestão de Projetos (/gestao/projetos): o plano de ação estratégico em Objetivo → Projeto → Etapa,
  * no lugar de Contrato → LOTE do CronoObra. Contas puras (situação, período, alertas de data e filtros) e a leitura do
  * documento de gestao-projetos, sem React nem Firebase. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/gestao-projetos.md.
  */

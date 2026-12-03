@@ -9,7 +9,7 @@ import { ouvirEtiquetas, ouvirProjetos } from './projetosDados';
 import type { Projeto } from './projetosDominio';
 
 /**
- * Projetos e etiquetas de gestao-projetos em tempo real, para /gestao/projetos e /gestao/projetos2, e se a pessoa edita a
+ * Projetos e etiquetas de gestao-projetos em tempo real, para /gestao/projetos (todas as abas), e se a pessoa edita a
  * área. As pessoas ativas de funcionarios (para escolher o responsável) só vêm para quem edita.
  */
 export function useProjetos() {

@@ -17,6 +17,7 @@ import {
   ehData, filtrarProjetos, intervaloCalendario, nomesDe, objetivosDe, periodoProjeto, responsaveis, situacaoEtapa, situacaoProjeto, textoData,
   type Etapa, type Filtros, type Objetivo, type Pessoa, type Projeto, type Situacao,
 } from "./projetosDominio";
+import { EdicaoProjetos } from "./EdicaoProjetos";
 import { SumarioObjetivos } from "./SumarioObjetivos";
 import { useProjetos } from "./useProjetos";
 import "../cronograma-obras/styles/cronograma-obras.css";
@@ -27,9 +28,13 @@ import "./gestao-projetos.css";
 /**
  * /gestao/projetos (2026-12-02): o Plano de Ação dos Projetos e Ações Estratégicas na linguagem do CronoObra.
  * Objetivo → Projeto → Etapa no lugar de Contrato → LOTE. Abas Cronograma (uma tabela com calendário por Objetivo) e
- * Lista (o plano em texto, como o PDF). Lê gestao-projetos (useProjetos); só leitura: as etapas se editam em /gestao/projetos2.
+ * Lista (o plano em texto, como o PDF), só leitura, e Edição (o quadro editável do CronoLog, EdicaoProjetos.tsx; pedido do
+ * responsável, 2026-12-03, a mescla com o /gestao/projetos2, que foi apagado), só para quem edita a área gestao. Lê
+ * gestao-projetos (useProjetos).
  */
-type Aba = "cronograma" | "lista";
+type Aba = "cronograma" | "lista" | "edicao";
+/** O id da seção de cada Objetivo, por aba (o sumário leva até ela). */
+const PREFIXO_OBJETIVO: Record<Aba, string> = { cronograma: "gp-objetivo-", lista: "gp-lista-", edicao: "gp2-objetivo-" };
 type ProjetoFiltrado = Projeto & { indices: number[] };
 type Coluna = { id: "projeto" | "responsavel" | "situacao" | "inicio" | "prazo" | "dias"; rotulo: string; largura: number; complementar?: boolean };
 const COLUNAS: readonly Coluna[] = [
@@ -310,7 +315,7 @@ function Lista({ projetos, objetivos: todosObjetivos, etiquetas }: { projetos: P
 }
 
 export default function GestaoProjetosPage() {
-  const { projetos: lidos, etiquetas, erro, setErro } = useProjetos();
+  const { projetos: lidos, etiquetas, pessoas, autor, podeEditar, erro, setErro } = useProjetos();
   const todos = useMemo(() => lidos ?? [], [lidos]);
   const [aba, setAba] = useState<Aba>("cronograma");
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
@@ -332,24 +337,30 @@ export default function GestaoProjetosPage() {
   return (
     <main className="co-page co-tema-mkii gp">
       <nav className="co-abas gp-abas" aria-label="Seções de Projetos">
-        {([["cronograma", "Cronograma"], ["lista", "Lista"]] as const).map(([valor, rotulo]) => (
+        {([["cronograma", "Cronograma"], ["lista", "Lista"], ...(podeEditar ? [["edicao", "Edição"]] as const : [])] as const).map(([valor, rotulo]) => (
           <button key={valor} type="button" className={aba === valor ? "is-active" : ""} aria-pressed={aba === valor} onClick={() => setAba(valor)}>{rotulo}</button>
         ))}
         <button type="button" className={`gp-botao-filtros${mostrarFiltros ? " is-aberto" : ""}`} aria-expanded={mostrarFiltros} aria-controls="gp-filtros" onClick={() => setMostrarFiltros((a) => !a)}>
           <FilterListRounded fontSize="small" />Filtros{emUso > 0 && <span className="gp-filtros-numero">{emUso}</span>}
         </button>
       </nav>
-      <p className="qp-aviso gp-aviso" role="note"><InfoOutlined fontSize="small" /><span>Só leitura: as etapas se editam em <strong>Projetos 2</strong>. A situação vem do Status de cada etapa e das datas de hoje.</span></p>
+      {aba !== "edicao" && (
+        <p className="qp-aviso gp-aviso" role="note"><InfoOutlined fontSize="small" />
+          <span>{podeEditar ? <>Só leitura: as etapas se editam na aba <strong>Edição</strong>.</> : "Só leitura."} A situação vem do Status de cada etapa e das datas de hoje.</span>
+        </p>
+      )}
       {erro && <Alert severity="error" onClose={() => setErro(null)}>{erro}</Alert>}
       {lidos === null && !erro && <p className="qp-aviso" role="status">Carregando os projetos…</p>}
       {conferir.length > 0 && (
         <p className="qp-aviso" role="status"><WarningAmberRounded fontSize="small" /><strong>Datas a conferir:</strong> {conferir.map((c, i) => <span key={c.chave + i}>{i > 0 && " · "}{c.texto}</span>)}</p>
       )}
       {mostrarFiltros && <CartaoFiltros filtros={filtros} contagem={contagem} objetivos={objetivos} lista={nomes} onChange={setFiltros} />}
-      <SumarioObjetivos objetivos={objetivosNaTela} prefixo={aba === "cronograma" ? "gp-objetivo-" : "gp-lista-"} />
-      {aba === "cronograma"
-        ? <Cronograma projetos={projetos} todos={todos} objetivos={objetivos} etiquetas={etiquetas} hoje={hoje} intervalo={intervalo} />
-        : <Lista projetos={projetos} objetivos={objetivos} etiquetas={etiquetas} />}
+      <SumarioObjetivos objetivos={objetivosNaTela} prefixo={PREFIXO_OBJETIVO[aba]} />
+      {aba === "cronograma" && <Cronograma projetos={projetos} todos={todos} objetivos={objetivos} etiquetas={etiquetas} hoje={hoje} intervalo={intervalo} />}
+      {aba === "lista" && <Lista projetos={projetos} objetivos={objetivos} etiquetas={etiquetas} />}
+      {aba === "edicao" && podeEditar && lidos !== null && (
+        <EdicaoProjetos projetos={projetos} todos={todos} objetivos={objetivos} etiquetas={etiquetas} pessoas={pessoas} autor={autor} hoje={hoje} onErro={setErro} />
+      )}
     </main>
   );
 }

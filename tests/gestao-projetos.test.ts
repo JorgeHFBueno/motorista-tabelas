@@ -7,7 +7,7 @@ import {
   projetoDoDocumento, proximaOrdem, responsaveis, situacaoEtapa, situacaoProjeto, textoData, type Etapa, type Projeto,
 } from '../src/features/gestao-projetos/projetosDominio';
 
-// Gestão de Projetos (/gestao/projetos e /gestao/projetos2, 2026-12-02; The Manuscript, 01_FIRESTORE/COLECOES/gestao-projetos.md
+// Gestão de Projetos (/gestao/projetos, 2026-12-02; The Manuscript, 01_FIRESTORE/COLECOES/gestao-projetos.md
 // e 03_APLICACAO_WEB/18_GESTAO_DE_PROJETOS.md). Os projetos reais passam pela carga (documentosDoPlano) e pela leitura
 // (projetoDoDocumento), como no Firestore.
 const pessoa = (nome: string) => ({ uid: `uid-${nome}`, nome });

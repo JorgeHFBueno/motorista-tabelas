@@ -1,31 +1,24 @@
 import AddRounded from '@mui/icons-material/AddRounded';
-import CalendarMonthRounded from '@mui/icons-material/CalendarMonthRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
-import TableRowsRounded from '@mui/icons-material/TableRowsRounded';
-import Alert from '@mui/material/Alert';
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { CampoEscolhaVarios, CampoPeriodo, CampoStatus, CampoTexto, type AlteracaoPeriodo, type Opcao } from '../cronograma-logistica/components/campos';
 import { statusExibido, type EtiquetaStatus } from '../cronograma-logistica/domain/status';
-import { todayCivil } from '../cronograma-obras/domain/temporal';
 import { criarEtapa, excluirEtapa, mudarEtapa, salvarEtiquetas, type CamposEtapa } from './projetosDados';
 import {
-  CORES_SITUACAO, FILTROS_VAZIOS, ROTULO_SITUACAO, STATUS_CONCLUIDO, chavePessoa, ehData, filtrarProjetos, nomesDe, objetivosDe, responsaveis,
-  situacaoEtapa, situacaoProjeto, type Etapa, type Filtros, type Pessoa, type Projeto,
+  CORES_SITUACAO, ROTULO_SITUACAO, STATUS_CONCLUIDO, chavePessoa, ehData, nomesDe, responsaveis, situacaoEtapa, situacaoProjeto,
+  type Etapa, type Objetivo, type Pessoa, type Projeto,
 } from './projetosDominio';
-import { SumarioObjetivos } from './SumarioObjetivos';
-import { useProjetos } from './useProjetos';
 import '../cronograma-logistica/logistica.css';
-import { CalendarioProjetos2 } from './CalendarioProjetos2';
-import './projetos2.css';
+import './edicao-projetos.css';
 
 /**
- * /gestao/projetos2 (pedido do responsável, 2026-12-02; nasceu no /testes/mkii): a segunda versão de /gestao/projetos, no
- * jeito do Cronograma Logístico (CronoLog): um grupo por projeto, com a faixa colorida, e as etapas numa tabela de campos
- * editáveis (os mesmos do CronoLog: texto, pessoas, período com o motivo ao mudar o prazo e status com etiquetas). Os
- * Objetivos agrupam os projetos. Lê e grava gestao-projetos (projetosDados.ts); quem só vê a área vê os campos como texto.
- * Abas Quadro e Calendário (CalendarioProjetos2.tsx).
+ * /gestao/projetos, aba Edição (pedido do responsável, 2026-12-03: a mescla das duas telas; o quadro veio do
+ * /gestao/projetos2, que foi apagado): o quadro do Cronograma Logístico (CronoLog), com um grupo por projeto, a faixa
+ * colorida e as etapas numa tabela de campos editáveis (os mesmos do CronoLog: texto, pessoas, período com o motivo ao
+ * mudar o prazo e status com etiquetas). Os Objetivos agrupam os projetos; os filtros e o sumário são os da página.
+ * Grava gestao-projetos (projetosDados.ts). A página só mostra a aba a quem edita a área gestao.
  */
 const COLUNAS = [
   { chave: 'etapa', rotulo: 'Etapa', largura: 300 },
@@ -43,39 +36,31 @@ const mensagem = (erro: unknown) => (erro instanceof Error ? erro.message : Stri
 /** Opção escolhida → responsável: a chave "nome:…" é quem não tem cadastro (uid null, só o nome). */
 const pessoaDaOpcao = (o: Opcao): Pessoa => (o.id.startsWith('nome:') ? { uid: null, nome: o.id.slice(5) } : { uid: o.id, nome: o.nome });
 
-export default function Projetos2Page() {
-  const { projetos, etiquetas, pessoas, autor, podeEditar, erro, setErro } = useProjetos();
-  const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
+export function EdicaoProjetos({ projetos, todos, objetivos, etiquetas, pessoas, autor, hoje, onErro }: {
+  /** Os projetos nos filtros da página. */
+  projetos: readonly Projeto[];
+  /** Os projetos inteiros (a gravação e o resumo do projeto usam todas as etapas, mesmo fora do filtro). */
+  todos: readonly Projeto[];
+  objetivos: readonly Objetivo[];
+  etiquetas: EtiquetaStatus[];
+  /** As pessoas ativas de funcionarios, para escolher os responsáveis. */
+  pessoas: readonly { uid: string; nome: string }[];
+  /** Quem grava; null enquanto carrega (os campos ficam como texto). */
+  autor: Pessoa | null;
+  hoje: string;
+  onErro: (texto: string) => void;
+}) {
   const [fechados, setFechados] = useState<ReadonlySet<number>>(() => new Set());
-  const hoje = todayCivil();
-  const todos = useMemo(() => projetos ?? [], [projetos]);
-  const objetivos = useMemo(() => objetivosDe(todos), [todos]);
   const nomes = useMemo(() => responsaveis(todos), [todos]);
-  const filtrados = useMemo(() => filtrarProjetos(todos, filtros, hoje), [todos, filtros, hoje]);
-  // Sumário: só os Objetivos que têm etapa nos filtros.
-  const objetivosNaTela = useMemo(() => objetivos.filter((o) => filtrados.some((p) => p.objetivo === o.numero)), [objetivos, filtrados]);
   // Quem escolher: as pessoas ativas e, para não sumirem da lista, as que já estão nas etapas (inclusive as só com o nome).
   const opcoesPessoas = useMemo<Opcao[]>(() => {
     const mapa = new Map<string, Opcao>(pessoas.map((p) => [p.uid, { id: p.uid, nome: p.nome }]));
     nomes.forEach((p) => { if (!mapa.has(chavePessoa(p))) mapa.set(chavePessoa(p), { id: chavePessoa(p), nome: p.uid ? p.nome : `${p.nome} (sem cadastro)` }); });
     return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }, [pessoas, nomes]);
-  const [aba, setAba] = useState<'quadro' | 'calendario'>('quadro');
-  // Clique numa barra do Calendário: abre o projeto no Quadro e rola até ele.
-  const [rolarPara, setRolarPara] = useState<number | null>(null);
-  useEffect(() => {
-    if (rolarPara === null || aba !== 'quadro') return;
-    document.getElementById(`gp2-projeto-${rolarPara}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setRolarPara(null);
-  }, [rolarPara, aba]);
-  const abrirProjeto = (id: number) => {
-    setFechados((atual) => { const novo = new Set(atual); novo.delete(id); return novo; });
-    setAba('quadro');
-    setRolarPara(id);
-  };
 
-  const gravar = (acao: string, promessa: Promise<unknown>) => { promessa.catch((e) => setErro(`Não foi possível ${acao}: ${mensagem(e)}`)); };
-  const acoes = autor && podeEditar ? {
+  const gravar = (acao: string, promessa: Promise<unknown>) => { promessa.catch((e) => onErro(`Não foi possível ${acao}: ${mensagem(e)}`)); };
+  const acoes = autor ? {
     mudar: (projeto: Projeto, etapaId: string, campos: Partial<CamposEtapa>) => gravar('salvar a etapa', mudarEtapa(projeto, etapaId, campos, autor)),
     criar: (projeto: Projeto, nome: string) => gravar('criar a etapa', criarEtapa(projeto, nome, autor)),
     excluir: (projeto: Projeto, etapa: Etapa) => {
@@ -87,36 +72,14 @@ export default function Projetos2Page() {
   const alternar = (id: number) => setFechados((atual) => { const novo = new Set(atual); if (novo.has(id)) novo.delete(id); else novo.add(id); return novo; });
 
   return (
-    <main className="lg-pagina gp2-pagina">
-      <header className="lg-cab">
-        <nav className="lg-abas" aria-label="Visões">
-          <button type="button" className={aba === 'quadro' ? 'on' : ''} onClick={() => setAba('quadro')}><TableRowsRounded fontSize="small" /> Quadro</button>
-          <button type="button" className={aba === 'calendario' ? 'on' : ''} onClick={() => setAba('calendario')}><CalendarMonthRounded fontSize="small" /> Calendário</button>
-        </nav>
-      </header>
-      {erro && <Alert severity="error" onClose={() => setErro(null)} className="lg-erro">{erro}</Alert>}
+    <div className="lg-pagina gp2-pagina">
       <div className="lg-barra">
-        <input className="gp2-busca" value={filtros.busca} onChange={(e) => setFiltros({ ...filtros, busca: e.target.value })} placeholder="Buscar projeto, etapa ou responsável" aria-label="Buscar" />
-        <select className="gp2-filtro" value={filtros.objetivo ?? ''} onChange={(e) => setFiltros({ ...filtros, objetivo: e.target.value ? Number(e.target.value) : null })} aria-label="Objetivo">
-          <option value="">Todos os objetivos</option>
-          {objetivos.map((o) => <option key={o.numero} value={o.numero}>{o.numero}. {o.titulo}</option>)}
-        </select>
-        <select className="gp2-filtro" value={filtros.responsavel} onChange={(e) => setFiltros({ ...filtros, responsavel: e.target.value })} aria-label="Responsável">
-          <option value="">Todos os responsáveis</option>
-          {nomes.map((p) => <option key={chavePessoa(p)} value={chavePessoa(p)}>{p.nome}</option>)}
-        </select>
         <span className="lg-espaco" />
-        {aba === 'quadro' && <>
-          <button type="button" className="lg-btn" onClick={() => setFechados(new Set())}>Abrir todos</button>
-          <button type="button" className="lg-btn" onClick={() => setFechados(new Set(todos.map((p) => p.id)))}>Recolher todos</button>
-        </>}
+        <button type="button" className="lg-btn" onClick={() => setFechados(new Set())}>Abrir todos</button>
+        <button type="button" className="lg-btn" onClick={() => setFechados(new Set(todos.map((p) => p.id)))}>Recolher todos</button>
       </div>
-      {projetos === null && !erro && <p className="lg-vazio">Carregando os projetos…</p>}
-      {projetos !== null && !projetos.length && <p className="lg-vazio">Nenhum projeto cadastrado.</p>}
-      {aba === 'calendario' && projetos !== null && <CalendarioProjetos2 projetos={filtrados} objetivos={objetivos} hoje={hoje} etiquetas={etiquetas} pessoas={nomes} onAbrirProjeto={abrirProjeto} />}
-      {aba === 'quadro' && <SumarioObjetivos objetivos={objetivosNaTela} prefixo="gp2-objetivo-" />}
-      {aba === 'quadro' && objetivos.map((objetivo) => {
-        const lista = filtrados.filter((p) => p.objetivo === objetivo.numero);
+      {objetivos.map((objetivo) => {
+        const lista = projetos.filter((p) => p.objetivo === objetivo.numero);
         if (!lista.length) return null;
         return (
           <section key={objetivo.numero} className="gp2-objetivo" id={`gp2-objetivo-${objetivo.numero}`}>
@@ -128,7 +91,7 @@ export default function Projetos2Page() {
               const situacao = situacaoProjeto(completo, hoje);
               const concluidas = completo.etapas.filter((e) => e.status === STATUS_CONCLUIDO).length;
               return (
-                <section key={projeto.docId} id={`gp2-projeto-${projeto.id}`} className="lg-grupo" style={{ '--lg-cor-grupo': CORES_SITUACAO[situacao].forte } as CSSProperties}>
+                <section key={projeto.docId} className="lg-grupo" style={{ '--lg-cor-grupo': CORES_SITUACAO[situacao].forte } as CSSProperties}>
                   <div className="lg-grupo-topo">
                     <button type="button" className="lg-grupo-cab" onClick={() => alternar(projeto.id)} aria-expanded={aberto}>
                       {aberto ? <ExpandMoreRounded /> : <ChevronRightRounded />}
@@ -167,10 +130,11 @@ export default function Projetos2Page() {
           </section>
         );
       })}
-      {aba === 'quadro' && projetos !== null && projetos.length > 0 && !filtrados.length && <p className="lg-vazio">Nenhuma etapa para os filtros escolhidos.</p>}
-    </main>
+      {todos.length > 0 && !projetos.length && <p className="lg-vazio">Nenhuma etapa para os filtros escolhidos.</p>}
+    </div>
   );
 }
+
 
 function LinhaEtapa({ etapa, hoje, etiquetas, pessoas, acoes }: {
   etapa: Etapa;

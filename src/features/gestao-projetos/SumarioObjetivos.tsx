@@ -3,7 +3,7 @@ import type { Objetivo } from './projetosDominio';
 import './sumario-objetivos.css';
 
 /**
- * Sumário dos Objetivos (pedido do responsável, 2026-12-02), em /gestao/projetos e /gestao/projetos2: uma faixa que gruda
+ * Sumário dos Objetivos (pedido do responsável, 2026-12-02), em /gestao/projetos (Cronograma, Lista e Edição): uma faixa que gruda
  * no topo enquanto a página rola, com um botão por Objetivo na tela. O clique leva ao Objetivo; o botão do Objetivo que
  * está passando fica marcado (e visível na faixa, quando ela não cabe na largura). O id de cada seção de Objetivo é
  * `${prefixo}${numero}`.
