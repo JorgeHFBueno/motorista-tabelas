@@ -43,6 +43,7 @@ const NoticiasPortalPage = lazy(() => import('./features/portal-cliente/Noticias
 const ObrasPage = lazy(() => import('./features/obras/ObrasPage'));
 const ComercialPainelPage = lazy(() => import('./features/comercial/ComercialPainelPage'));
 const GestaoProjetosPage = lazy(() => import('./features/gestao-projetos/GestaoProjetosPage'));
+const FaturamentoPage = lazy(() => import('./features/faturamento/FaturamentoPage'));
 const ManutencoesAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/ManutencoesAlmoxarifadoPage'));
 const NegociosPage = lazy(() => import('./features/comercial/NegociosPage'));
 const ContatosPage = lazy(() => import('./features/comercial/ContatosPage'));
@@ -203,6 +204,11 @@ export default function App() {
                 apagado em 2026-12-03). The Manuscript, 18_GESTAO_DE_PROJETOS.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'gestao')} />}>
               <Route path="gestao/projetos" element={<GestaoProjetosPage />} />
+            </Route>
+            {/* Gestão › Faturamento (2026-12-03): receita bruta lida do ERP360 (Functions faturamentoResumo e faturamentoNotas), com
+                área própria; veio do /MKI do ledur-dashboard-financeiro. The Manuscript, 20_FATURAMENTO.md. */}
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'faturamento')} />}>
+              <Route path="gestao/faturamento" element={<FaturamentoPage />} />
             </Route>
             {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão. The Manuscript, 19_ALMOXARIFADO.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>

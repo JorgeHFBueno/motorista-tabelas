@@ -7,6 +7,7 @@ export { kioskAuthenticatePin, kioskAuthenticateQr } from './kiosk/kioskAuth.js'
 export { kioskSessionEvent } from './kiosk/kioskSession.js';
 export { provisionKioskAdminPin } from './kiosk/kioskAdminPin.js';
 export { getVehicleErpCosts } from './vehicleReport.js';
+export { faturamentoNotas, faturamentoResumo } from './faturamento.js';
 export { atualizarErpVeiculos, erpVeiculosDiario } from './erpVeiculos.js';
 export { frotaUltimaAtualizacaoAtividade, frotaUltimaAtualizacaoCombustivel } from './frotaUltimaAtualizacao.js';
 export { syncMondaySerpMeasurements } from './mondaySerpMeasurements.js';

@@ -8,7 +8,7 @@ declare module "express-serve-static-core" {
       exists: boolean;
       ativo: boolean;
       credenciais: Record<'adm2' | 'motorista' | 'frentista' | 'mecanico' | 'retr0', boolean>;
-      areas: Partial<Record<'logistica' | 'mecanica' | 'engenharia' | 'comercial' | 'gestao' | 'almoxarifado' | 'erp' | 'portal' | 'cadastros' | 'manuscript' | 'friday' | 'tools', 'ver' | 'editar'>>;
+      areas: Partial<Record<'logistica' | 'mecanica' | 'engenharia' | 'comercial' | 'gestao' | 'faturamento' | 'almoxarifado' | 'erp' | 'portal' | 'cadastros' | 'manuscript' | 'friday' | 'tools', 'ver' | 'editar'>>;
     };
   }
 }

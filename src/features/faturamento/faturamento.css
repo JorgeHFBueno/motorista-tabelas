@@ -1,0 +1,36 @@
+/* Gestão › Faturamento (2026-12-03): cores dos tipos de receita e o gráfico mensal. Paleta categórica validada (dataviz,
+   validate_palette.js): claro sobre #FFFFFF e escuro sobre #161E26; no claro, três cores ficam abaixo de 3:1 com o fundo,
+   por isso a legenda tem os nomes e cada quadro tem a tabela com os valores. */
+.faturamento {
+  --fat-privado: #257de0;
+  --fat-municipio: #f47230;
+  --fat-produto: #00b894;
+  --fat-aluguel: #f2a600;
+}
+[data-tema='dark'] .faturamento {
+  --fat-privado: #338ced;
+  --fat-municipio: #e76624;
+  --fat-produto: #00a888;
+  --fat-aluguel: #d28e05;
+}
+
+.faturamento .fat-cor { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.faturamento .fat-grafico { position: relative; }
+.faturamento .fat-grafico svg { display: block; overflow: visible; }
+.faturamento .fat-eixo { fill: var(--ledur-muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
+.faturamento .fat-valor { fill: var(--ledur-foreground); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.faturamento .fat-grade { stroke: var(--ledur-border); stroke-width: 1; }
+.faturamento .fat-coluna { transition: opacity 120ms; }
+.faturamento .fat-coluna.apagada { opacity: 0.35; }
+.faturamento .fat-dica {
+  position: absolute; top: 0; pointer-events: none; z-index: 1; min-width: 240px;
+  background: var(--ledur-card); color: var(--ledur-foreground); border: 1px solid var(--ledur-border); border-radius: 8px;
+  padding: 8px 12px; box-shadow: var(--ledur-shadow-md); font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.faturamento .fat-dica > div { display: flex; justify-content: space-between; gap: 16px; }
+.faturamento .fat-dica span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.faturamento .fat-barra { display: flex; gap: 2px; height: 14px; }
+.faturamento .fat-barra > i:first-child { border-radius: 4px 0 0 4px; }
+.faturamento .fat-barra > i:last-child { border-radius: 0 4px 4px 0; }
+.faturamento .fat-barra > i:only-child { border-radius: 4px; }
+.faturamento td.num, .faturamento th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

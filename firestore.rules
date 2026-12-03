@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     // WEB areas (Manuscript funcionarios.md, 2026-11-16): funcionarios/{uid}.areas = { area: 'ver' | 'editar' }.
-    // Areas: logistica, mecanica, engenharia, comercial, gestao, almoxarifado, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
+    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, almoxarifado, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
     // A missing area (or a document without `areas`) = no access; adm2 edits every area. One read of the profile;
     // '' = no access.
     function nivelArea(a) {

@@ -27,7 +27,8 @@ export function rows(payload: unknown, excerpt: string) {
 }
 export const VEHICLE_ERP_QUERY_ALLOWLIST = [47] as const;
 
-export async function queryErp(queryId: typeof VEHICLE_ERP_QUERY_ALLOWLIST[number], body: Record<string, string>, token: string) {
+// Query IDs fixos no código de cada Function (47 aqui; 72 e 73 no Faturamento), nunca vindos do cliente.
+export async function queryErp(queryId: number, body: Record<string, string>, token: string) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   try {
