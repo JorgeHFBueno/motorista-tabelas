@@ -315,7 +315,7 @@ function Lista({ projetos, objetivos: todosObjetivos, etiquetas }: { projetos: P
 }
 
 export default function GestaoProjetosPage() {
-  const { projetos: lidos, etiquetas, pessoas, autor, podeEditar, erro, setErro } = useProjetos();
+  const { projetos: lidos, etiquetas, pessoas, autor, podeEditar, participante, erro, setErro } = useProjetos();
   const todos = useMemo(() => lidos ?? [], [lidos]);
   const [aba, setAba] = useState<Aba>("cronograma");
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
@@ -346,11 +346,12 @@ export default function GestaoProjetosPage() {
       </nav>
       {aba !== "edicao" && (
         <p className="qp-aviso gp-aviso" role="note"><InfoOutlined fontSize="small" />
-          <span>{podeEditar ? <>Só leitura: as etapas se editam na aba <strong>Edição</strong>.</> : "Só leitura."} A situação vem do Status de cada etapa e das datas de hoje.</span>
+          <span>{participante ? "Você vê os projetos em que é responsável de alguma etapa, só para leitura." : podeEditar ? <>Só leitura: as etapas se editam na aba <strong>Edição</strong>.</> : "Só leitura."} A situação vem do Status de cada etapa e das datas de hoje.</span>
         </p>
       )}
       {erro && <Alert severity="error" onClose={() => setErro(null)}>{erro}</Alert>}
       {lidos === null && !erro && <p className="qp-aviso" role="status">Carregando os projetos…</p>}
+      {participante && lidos?.length === 0 && <p className="qp-aviso" role="status">Nenhum projeto designado: você ainda não é responsável de nenhuma etapa.</p>}
       {conferir.length > 0 && (
         <p className="qp-aviso" role="status"><WarningAmberRounded fontSize="small" /><strong>Datas a conferir:</strong> {conferir.map((c, i) => <span key={c.chave + i}>{i > 0 && " · "}{c.texto}</span>)}</p>
       )}

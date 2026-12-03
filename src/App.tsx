@@ -204,8 +204,9 @@ export default function App() {
               <Route path="comercial/contatos" element={<ContatosPage />} />
             </Route>
             {/* Gestão (2026-12-02): Projetos estratégicos, sobre gestao-projetos; a edição é a aba Edição (o /gestao/projetos2 foi
-                apagado em 2026-12-03). The Manuscript, 18_GESTAO_DE_PROJETOS.md. */}
-            <Route element={<PrivateRoute permite={(p) => veArea(p, 'gestao')} />}>
+                apagado em 2026-12-03). Aberto a qualquer funcionário ativo (2026-12-03): sem a área gestao, a tela mostra só os
+                projetos em que a pessoa é responsável (as Rules só deixam ler esses). The Manuscript, 18_GESTAO_DE_PROJETOS.md. */}
+            <Route element={<PrivateRoute permite={() => true} />}>
               <Route path="gestao/projetos" element={<GestaoProjetosPage />} />
             </Route>
             {/* Gestão › Faturamento (2026-12-03): receita bruta lida do ERP360 (Functions faturamentoResumo e faturamentoNotas), com

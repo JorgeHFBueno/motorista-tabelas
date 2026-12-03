@@ -5,6 +5,7 @@ import NotificationsNoneRoundedIcon from '@mui/icons-material/NotificationsNoneR
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined';
+import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import KeyboardArrowUpRoundedIcon from '@mui/icons-material/KeyboardArrowUpRounded';
 import novidades from 'virtual:novidades';
@@ -19,6 +20,8 @@ import { claroEscuro, fundoSuave, TEXTO_MARINHO } from '../../theme/cores';
 
 // Painel do topo da Home (2026-11-30): à esquerda, "Para você" (últimos avisos do sino e prazos próximos do Friday);
 // à direita, "Novidades" (patch notes tirados dos commits no build). The Manuscript, 01_ROTAS_E_NAVEGACAO.md (Home).
+// Desde 2026-12-03, a primeira coluna é "Meus projetos" para quem é responsável de alguma etapa dos Projetos
+// estratégicos (gestao-projetos); para os demais, continua "Avisos" (os avisos seguem no sino).
 
 const QUANTOS = 4;
 // Azul-marinho da Ledur, como o card do ERP e do Motorista (no modo noturno, o azul claro do tema, como lá).
@@ -37,7 +40,7 @@ const lerAberto = () => {
   try { salvo = localStorage.getItem(CHAVE_ABERTO); } catch { /* sem escolha salva */ }
   return salvo === '1' ? true : salvo === '0' ? false : !celular();
 };
-// Prazos: lidos de novo no máximo a cada 15 minutos por aba (são várias leituras do Friday).
+// Prazos: lidos de novo no máximo a cada 15 minutos por aba (são várias leituras do Friday). Meus projetos, idem.
 const VALIDADE_PRAZOS = 15 * 60 * 1000;
 
 const linhaSx = {
@@ -82,6 +85,56 @@ function Avisos({ uid }: { uid: string }) {
               {n.deNome ? <><strong>{n.deNome}</strong> {n.titulo}</> : n.titulo}
             </Typography>
             <Typography variant="caption" color="text.secondary">{tempoRelativo(n.criadoEm)}{n.local ? ` · ${n.local}` : ''}</Typography>
+          </Box>
+        </ButtonBase>
+      ))}
+    </Secao>
+  );
+}
+
+/** Linha de Meus projetos, já resumida (vai para o sessionStorage). */
+type LinhaProjeto = { id: number; nome: string; etapa: string | null; prazo: string | null; atrasada: boolean };
+
+/** Meus projetos (2026-12-03): os projetos em que a pessoa é responsável; sem nenhum (ou se a leitura falhar), os Avisos. */
+function MeusProjetosOuAvisos({ uid }: { uid: string }) {
+  const navigate = useNavigate();
+  const [lista, setLista] = useState<LinhaProjeto[] | null>(null);
+  useEffect(() => {
+    const chave = `ledur:projetos-home:${uid}`;
+    try {
+      const salvo = JSON.parse(sessionStorage.getItem(chave) ?? 'null') as { em: number; lista: LinhaProjeto[] } | null;
+      if (salvo && Date.now() - salvo.em < VALIDADE_PRAZOS) { setLista(salvo.lista); return; }
+    } catch { /* sem cache */ }
+    let vivo = true;
+    // Uma consulta: 1 leitura (no mínimo) mais 1 por projeto da pessoa.
+    Promise.all([import('../gestao-projetos/projetosDados'), import('../gestao-projetos/projetosDominio')])
+      .then(async ([dados, dominio]) => {
+        const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+        return dominio.meusProjetos(await dados.lerMeusProjetos(uid), uid, hoje).map(({ projeto, proxima, atrasada }) => ({
+          id: projeto.id, nome: projeto.nome, etapa: proxima?.etapa ?? null, prazo: proxima && dominio.ehData(proxima.prazo) ? proxima.prazo : null, atrasada,
+        }));
+      })
+      .then((linhas) => {
+        try { sessionStorage.setItem(chave, JSON.stringify({ em: Date.now(), lista: linhas })); } catch { /* só nesta visita */ }
+        if (vivo) setLista(linhas);
+      })
+      .catch((e) => { console.warn('[home] projetos indisponíveis', e); if (vivo) setLista([]); });
+    return () => { vivo = false; };
+  }, [uid]);
+  if (!lista) return <Secao icone={<FlagOutlinedIcon />} titulo="Meus projetos"><Carregando /></Secao>;
+  if (!lista.length) return <Avisos uid={uid} />;
+  return (
+    <Secao icone={<FlagOutlinedIcon />} titulo="Meus projetos" acao={<Link component="button" type="button" underline="hover" sx={{ fontSize: 13 }} onClick={() => navigate('/gestao/projetos')}>Ver todos</Link>}>
+      {lista.slice(0, QUANTOS).map((p) => (
+        <ButtonBase key={p.id} onClick={() => navigate('/gestao/projetos')} sx={linhaSx}>
+          <Typography variant="caption" sx={{ flexShrink: 0, mt: 0.25, minWidth: 40, fontWeight: 700, color: p.atrasada ? 'error.main' : 'text.secondary' }}>
+            {p.prazo ? dataCurta(p.prazo) : '—'}
+          </Typography>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography variant="body2" sx={duasLinhas}>{p.id}. {p.nome}</Typography>
+            <Typography variant="caption" color={p.atrasada ? 'error.main' : 'text.secondary'} noWrap component="div">
+              {p.etapa ? `${p.atrasada ? 'Atrasada · ' : ''}${p.etapa}` : 'Suas etapas estão concluídas'}
+            </Typography>
           </Box>
         </ButtonBase>
       ))}
@@ -179,7 +232,7 @@ export default function PainelInicio() {
         <Box id="painel-inicio" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' }, gap: 1.5, p: 1.5, bgcolor: COR.fundo }}>
           <Card variant="outlined" sx={{ p: 1.5, borderColor: COR.borda, borderRadius: 2 }}>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <Avisos uid={uid} />
+              <MeusProjetosOuAvisos uid={uid} />
               {friday && <Prazos uid={uid} />}
             </Stack>
           </Card>

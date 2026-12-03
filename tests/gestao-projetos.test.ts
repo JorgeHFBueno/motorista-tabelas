@@ -3,8 +3,8 @@ import test from 'node:test';
 import { documentosDoPlano, nomesSemPar, RESPONSAVEIS } from '../tools/gestao-projetos/documentos';
 import { OBJETIVOS, PROJETOS as PLANO } from '../tools/gestao-projetos/planoExcel';
 import {
-  alertasEtapa, chavePessoa, contarSituacoes, diasEtapa, filtrarProjetos, FILTROS_VAZIOS, intervaloCalendario, objetivosDe, periodoProjeto,
-  projetoDoDocumento, proximaOrdem, responsaveis, situacaoEtapa, situacaoProjeto, textoData, type Etapa, type Projeto,
+  alertasEtapa, chavePessoa, contarSituacoes, diasEtapa, filtrarProjetos, FILTROS_VAZIOS, intervaloCalendario, meusProjetos, objetivosDe,
+  participantesDe, periodoProjeto, projetoDoDocumento, proximaOrdem, responsaveis, situacaoEtapa, situacaoProjeto, textoData, type Etapa, type Projeto,
 } from '../src/features/gestao-projetos/projetosDominio';
 
 // Gestão de Projetos (/gestao/projetos, 2026-12-02; The Manuscript, 01_FIRESTORE/COLECOES/gestao-projetos.md
@@ -124,4 +124,32 @@ test('calendario: month bounds around every date; textoData keeps "A validar"', 
   assert.equal(textoData('A validar'), 'A validar');
   assert.equal(textoData(null), '—');
   assert.equal(textoData('2026-12-02'), '02/12/26');
+});
+
+test('participantes (2026-12-03): the UIDs of every stage, once, sorted; name-only people stay out', () => {
+  const etapas = [
+    etapa({ responsaveis: [pessoa('Willian'), { uid: null, nome: 'Planacon' }] }),
+    etapa({ id: 'e2', responsaveis: [pessoa('Brayan'), pessoa('Willian')] }),
+    etapa({ id: 'e3', responsaveis: [] }),
+  ];
+  assert.deepEqual(participantesDe(etapas), ['uid-Brayan', 'uid-Willian']);
+  assert.deepEqual(participantesDe([]), []);
+  // The real plan: Mariana and Planacon are name-only in the load, so they are never participants
+  const real = documentosDoPlano(OBJETIVOS, PLANO, (nome) => (RESPONSAVEIS[nome] ? { uid: RESPONSAVEIS[nome], nome } : { uid: null, nome }), new Date())
+    .map((d) => projetoDoDocumento(d.id, d.dados as unknown as Record<string, unknown>));
+  assert.ok(real.every((p) => participantesDe(p.etapas).every((uid) => !uid.startsWith('nome:'))));
+  assert.ok(real.some((p) => p.etapas.some((e) => e.responsaveis.some((r) => r.uid === null))));
+});
+
+test('meusProjetos (Home): the next open stage of the person by prazo; late ones first; projects with everything done last', () => {
+  const de = (id: number, etapas: Etapa[]): Projeto => ({ ...projeto(etapas), docId: `p${id}`, id });
+  const lista = meusProjetos([
+    de(1, [etapa({ prazo: '2026-12-20' }), etapa({ id: 'e2', prazo: '2026-12-15', ordem: 1 })]),
+    de(2, [etapa({ status: 'concluido', prazo: '2026-11-01' })]),
+    de(3, [etapa({ prazo: '2026-11-30' }), etapa({ id: 'e2', prazo: '2026-11-01', responsaveis: [pessoa('Brayan')] })]),
+    de(4, [etapa({ prazo: null }), etapa({ id: 'e2', prazo: 'A validar', ordem: 1 })]),
+  ], 'uid-Willian', '2026-12-03');
+  assert.deepEqual(lista.map((m) => m.projeto.id), [3, 1, 4, 2]);
+  assert.deepEqual(lista.map((m) => m.proxima?.id ?? null), ['e1', 'e2', 'e1', null]);
+  assert.deepEqual(lista.map((m) => m.atrasada), [true, false, false, false]);
 });

@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { Timestamp, collection, deleteDoc, deleteField, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { Timestamp, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 // Gestão de Projetos (Manuscript 01_FIRESTORE/COLECOES/gestao-projetos.md): gestao-projetos (um documento por projeto,
 // etapas num mapa) e gestao-projetos-config/status. Área gestao: 'ver' lê, 'editar' grava; ninguém apaga projeto.
@@ -14,6 +14,9 @@ const identities = {
   ver: 'uid-gp-ver',
   comercial: 'uid-gp-comercial', // só a área comercial
   inativo: 'uid-gp-inativo',
+  participante: 'uid-gp-participante', // responsável numa etapa, sem área
+  participanteInativo: 'uid-gp-participante-inativo',
+  outro: 'uid-gp-outro', // ativo, sem área e fora dos projetos
 };
 
 const dbAs = (name) => env.authenticatedContext(identities[name]).firestore();
@@ -42,11 +45,22 @@ before(async () => {
     await funcionario(identities.ver, {}, { gestao: 'ver' });
     await funcionario(identities.comercial, {}, { comercial: 'editar' });
     await funcionario(identities.inativo, {}, { gestao: 'editar' }, false);
+    await funcionario(identities.participante, {});
+    await funcionario(identities.participanteInativo, {}, {}, false);
+    await funcionario(identities.outro, {});
     const t = Timestamp.fromMillis(1);
     await setDoc(doc(db, 'gestao-projetos', 'pe-1'), {
       ...projeto('adm2', { numero: 1, nome: 'Análise e estruturação da holding' }),
       etapas: { e1: etapa(), e2: etapa({ nome: 'Avaliar modelos', status: 'em-andamento', ordem: 1, inicio: 'A validar', prazo: null }) },
       registradoEm: t, atualizadoEm: t,
+    });
+    const nas = (uid) => ({ responsaveis: [{ uid, nome: uid }] });
+    await setDoc(doc(db, 'gestao-projetos', 'pe-2'), {
+      ...projeto('adm2', { numero: 2, nome: 'Projeto do participante' }), etapas: { e1: etapa(nas(identities.participante)) },
+      participantes: [identities.participante, identities.participanteInativo], registradoEm: t, atualizadoEm: t,
+    });
+    await setDoc(doc(db, 'gestao-projetos', 'pe-3'), {
+      ...projeto('adm2', { numero: 3, nome: 'Projeto de outros' }), etapas: { e1: etapa() }, participantes: ['uid-x'], registradoEm: t, atualizadoEm: t,
     });
   });
 });
@@ -109,4 +123,32 @@ test('[firestore] gestao-projetos-config: editar saves the status labels signed 
   await assertFails(setDoc(doc(dbAs('editar'), 'gestao-projetos-config', 'outro'), config('editar')));
   await assertFails(setDoc(doc(dbAs('ver'), 'gestao-projetos-config', 'status'), config('ver')));
   await assertFails(deleteDoc(doc(dbAs('adm2'), 'gestao-projetos-config', 'status')));
+});
+
+test('[firestore] gestao-projetos: a participant without the area reads only their projects, read-only (2026-12-03)', async () => {
+  const meus = (name) => query(collection(dbAs(name), 'gestao-projetos'), where('participantes', 'array-contains', identities[name]));
+  const lidos = await assertSucceeds(getDocs(meus('participante')));
+  if (lidos.docs.map((d) => d.id).join() !== 'pe-2') throw new Error(`esperava só pe-2, veio ${lidos.docs.map((d) => d.id)}`);
+  await assertSucceeds(getDoc(doc(dbAs('participante'), 'gestao-projetos', 'pe-2')));
+  await assertSucceeds(getDoc(doc(dbAs('participante'), 'gestao-projetos-config', 'status')));
+  // Another project, the whole collection, a project without the list (pe-1), an inactive participant, someone outside
+  await assertFails(getDoc(doc(dbAs('participante'), 'gestao-projetos', 'pe-3')));
+  await assertFails(getDoc(doc(dbAs('participante'), 'gestao-projetos', 'pe-1')));
+  await assertFails(getDocs(collection(dbAs('participante'), 'gestao-projetos')));
+  await assertFails(getDocs(meus('participanteInativo')));
+  await assertFails(getDoc(doc(dbAs('participanteInativo'), 'gestao-projetos-config', 'status')));
+  await assertSucceeds(getDocs(meus('outro')));
+  await assertFails(getDoc(doc(dbAs('outro'), 'gestao-projetos', 'pe-2')));
+  // Read-only, and no access to the people list
+  await assertFails(updateDoc(doc(dbAs('participante'), 'gestao-projetos', 'pe-2'), { 'etapas.e1.status': 'concluido', ...assina('participante', 'e1') }));
+  await assertFails(getDocs(collection(dbAs('participante'), 'funcionarios')));
+});
+
+test('[firestore] gestao-projetos: editar rewrites participantes with the stage (a list of UIDs)', async () => {
+  const ref = doc(dbAs('editar'), 'gestao-projetos', 'pe-2');
+  await assertSucceeds(updateDoc(ref, { 'etapas.e1.responsaveis': [{ uid: identities.outro, nome: 'outro' }], participantes: [identities.outro], ...assina('editar', 'e1') }));
+  await assertSucceeds(getDoc(doc(dbAs('outro'), 'gestao-projetos', 'pe-2')));
+  await assertFails(getDoc(doc(dbAs('participante'), 'gestao-projetos', 'pe-2')));
+  await assertFails(updateDoc(ref, { participantes: 'uid-x', ...assina('editar') }));
+  await assertFails(updateDoc(ref, { participantes: Array.from({ length: 601 }, (_, i) => `u${i}`), ...assina('editar') }));
 });

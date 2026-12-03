@@ -6,7 +6,7 @@ export const AREAS = [
   { chave: 'mecanica', rotulo: 'Mecânica', ver: 'Veículos, Registros e Checklists', editar: 'renomear, KM inicial, normalizar KM e manutenções' },
   { chave: 'engenharia', rotulo: 'Engenharia', ver: 'Cronograma, Prazos e Obras', editar: 'Status do LOTE e medições' },
   { chave: 'comercial', rotulo: 'Comercial', ver: 'Painel, Negócios e Contatos', editar: 'criar e editar negócios e contatos, mover no funil e arquivos' },
-  { chave: 'gestao', rotulo: 'Gestão', ver: 'Projetos estratégicos (protótipo, sem gravação)', editar: 'o mesmo que ver, até haver gravação' },
+  { chave: 'gestao', rotulo: 'Gestão', ver: 'todos os Projetos estratégicos (sem a área, cada um vê os projetos em que é responsável)', editar: 'também a aba Edição: etapas, responsáveis e etiquetas de status' },
   { chave: 'faturamento', rotulo: 'Faturamento', ver: 'receita bruta por mês, tipo e empresa (em Gestão)', editar: 'também a receita por cliente e as notas, nota a nota' },
   { chave: 'compras', rotulo: 'Compras', ver: 'gasto com material por empresa, categoria, produto e fornecedor, com nome e CNPJ (em Gestão)', editar: 'também enviar o retrato pela API (a chave do robô)' },
   { chave: 'resultado', rotulo: 'Resultado por obra', ver: 'receita, custo, contribuição e margem de cada obra, por categoria (em Gestão)', editar: 'também o plano de contas e as notas de receita' },

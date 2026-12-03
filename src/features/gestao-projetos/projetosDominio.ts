@@ -195,6 +195,29 @@ export function projetoDoDocumento(docId: string, d: Record<string, unknown>): P
   return { docId, id: inteiro(d.numero, 0), objetivo: inteiro(objetivo.numero, 0), objetivoTitulo: texto(objetivo.titulo), nome: texto(d.nome), etapas };
 }
 
+/**
+ * O campo participantes do projeto (2026-12-03): os UIDs dos responsáveis de todas as etapas, sem repetir e em ordem.
+ * Quem está só com o nome (uid null) fica fora. Quem está na lista lê o projeto, mesmo sem a área gestao (Rules).
+ */
+export const participantesDe = (etapas: readonly { responsaveis: readonly Pessoa[] }[]) =>
+  [...new Set(etapas.flatMap((e) => e.responsaveis.flatMap((r) => (r.uid ? [r.uid] : []))))].sort();
+
+/** Projeto visto por um participante (Home, coluna Meus projetos): a próxima etapa dele ainda não concluída, pelo prazo. */
+export type MeuProjeto = { projeto: Projeto; proxima: Etapa | null; atrasada: boolean };
+
+/**
+ * Os projetos da pessoa para a Home: a próxima etapa dela não concluída (a de prazo mais cedo; sem prazo, por último) e
+ * se está com o prazo vencido. Ordem: as atrasadas e as de prazo mais próximo primeiro; projetos com tudo concluído no fim.
+ */
+export function meusProjetos(projetos: readonly Projeto[], uid: string, hoje: string): MeuProjeto[] {
+  const chavePrazo = (e: Etapa | null) => (e && ehData(e.prazo) ? e.prazo : "9999-99-99");
+  return projetos.map((projeto) => {
+    const minhas = projeto.etapas.filter((e) => e.status !== STATUS_CONCLUIDO && e.responsaveis.some((r) => r.uid === uid));
+    const proxima = [...minhas].sort((a, b) => chavePrazo(a).localeCompare(chavePrazo(b)) || a.ordem - b.ordem)[0] ?? null;
+    return { projeto, proxima, atrasada: proxima !== null && situacaoEtapa(proxima, hoje) === "atrasada" };
+  }).sort((a, b) => Number(!a.proxima) - Number(!b.proxima) || chavePrazo(a.proxima).localeCompare(chavePrazo(b.proxima)) || a.projeto.id - b.projeto.id);
+}
+
 /** Projetos em ordem de objetivo e de número. */
 export const ordenarProjetos = (projetos: readonly Projeto[]) => [...projetos].sort((a, b) => a.objetivo - b.objetivo || a.id - b.id);
 
