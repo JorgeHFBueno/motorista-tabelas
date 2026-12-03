@@ -9,6 +9,7 @@ export const AREAS = [
   { chave: 'gestao', rotulo: 'Gestão', ver: 'Projetos estratégicos (protótipo, sem gravação)', editar: 'o mesmo que ver, até haver gravação' },
   { chave: 'faturamento', rotulo: 'Faturamento', ver: 'receita bruta por mês, tipo e empresa (em Gestão)', editar: 'também a receita por cliente e as notas, nota a nota' },
   { chave: 'compras', rotulo: 'Compras', ver: 'gasto com material por empresa, categoria, produto e fornecedor, com nome e CNPJ (em Gestão)', editar: 'também enviar o retrato pela API (a chave do robô)' },
+  { chave: 'resultado', rotulo: 'Resultado por obra', ver: 'receita, custo, contribuição e margem de cada obra, por categoria (em Gestão)', editar: 'também o plano de contas e as notas de receita' },
   { chave: 'almoxarifado', rotulo: 'Almoxarifado', ver: 'Manutenções dos itens', editar: 'registrar, editar e excluir manutenções' },
   { chave: 'erp', rotulo: 'ERP', ver: 'telas do ERP em demonstração (sem gravação) e a aprovação de cada página', editar: 'aprovar ou não cada página do ERP; cadastrar e editar quando houver gravação' },
   { chave: 'portal', rotulo: 'Portal do cliente', ver: 'Clientes, Contratos, Atendimento e Notícias', editar: 'logins, contratos, atendimento e notícias' },

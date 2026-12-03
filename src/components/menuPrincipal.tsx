@@ -30,6 +30,7 @@ import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
 import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
+import QueryStatsIcon from '@mui/icons-material/QueryStats';
 import IconeDev from '../features/dev-toys/IconeDev';
 import IconeErp from '../features/erp/IconeErp';
 import IconeFriday from '../features/friday-gestao-interna/IconeFriday';
@@ -118,8 +119,8 @@ export const menuPrincipal: MenuPrincipalItem[] = [
   },
   {
     // Gestão (2026-12-02; The Manuscript, 18_GESTAO_DE_PROJETOS.md): Projetos estratégicos, protótipo sem gravação. O Faturamento
-    // (2026-12-03; 20_FATURAMENTO.md) e as Compras (2026-12-03; 21_COMPRAS.md) têm área própria: aparecem a quem vê a área
-    // faturamento ou compras, com ou sem a gestao.
+    // (2026-12-03; 20_FATURAMENTO.md), as Compras (21_COMPRAS.md) e o Resultado por obra (22_RESULTADO_POR_OBRA.md) têm área
+    // própria: aparecem a quem vê a área faturamento, compras ou resultado, com ou sem a gestao.
     label: 'Gestão',
     icon: <FlagOutlinedIcon fontSize="large" />,
     color: '#EDF5F4',
@@ -129,6 +130,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
       { label: 'Projetos', to: '/gestao/projetos', icon: <FlagOutlinedIcon />, descricao: 'Projetos e ações estratégicas: etapas, responsáveis e prazos' },
       { label: 'Faturamento', to: '/gestao/faturamento', icon: <PaidOutlinedIcon />, descricao: 'Receita bruta do grupo por mês, tipo e empresa, lida do ERP', acesso: ['faturamento'] },
       { label: 'Compras', to: '/gestao/compras', icon: <ShoppingCartOutlinedIcon />, descricao: 'Gasto com material por empresa, categoria, produto e fornecedor, e o aumento de preços', acesso: ['compras'] },
+      { label: 'Resultado por obra', to: '/gestao/resultado-obras', icon: <QueryStatsIcon />, descricao: 'Receita, custo, contribuição e margem de cada obra, por competência e caixa', acesso: ['resultado'] },
     ],
   },
   {

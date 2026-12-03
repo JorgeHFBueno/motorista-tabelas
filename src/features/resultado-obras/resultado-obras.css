@@ -1,0 +1,29 @@
+/* Gestão › Resultado por obra (2026-12-03): cores de receita e custo (as duas primeiras da paleta categórica validada do
+   Faturamento, claro e escuro) e os gráficos. Margem positiva e negativa usam as cores de situação do tema, sempre com o sinal
+   e o número escritos. */
+.resultado-obras { --res-receita: #257de0; --res-custo: #f47230; }
+[data-tema='dark'] .resultado-obras { --res-receita: #338ced; --res-custo: #e76624; }
+.resultado-obras .res-grafico { position: relative; }
+.resultado-obras .res-grafico svg { display: block; overflow: visible; }
+.resultado-obras .res-eixo { fill: var(--ledur-muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
+.resultado-obras .res-valor { fill: var(--ledur-foreground); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.resultado-obras .res-linha-zero { stroke: var(--ledur-border); stroke-width: 1; }
+.resultado-obras .res-barra-clicavel { cursor: pointer; }
+.resultado-obras .res-barra-clicavel:hover, .resultado-obras .res-barra-clicavel:focus-visible { opacity: 0.8; outline: none; }
+.resultado-obras .res-barra-clicavel.on { stroke: var(--ledur-foreground); stroke-width: 2; }
+.resultado-obras .res-drill { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 2px; }
+.resultado-obras .res-drill button {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto 56px 14px; align-items: center; gap: 10px; width: 100%;
+  border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; padding: 6px 8px; border-radius: 6px; cursor: pointer;
+}
+.resultado-obras .res-drill button:hover { background: var(--ledur-muted); }
+.resultado-obras .res-drill li.on button { background: var(--ledur-muted); font-weight: 700; }
+.resultado-obras .res-drill .k { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.resultado-obras .res-drill .k em { display: block; font-style: normal; font-size: 12px; color: var(--ledur-muted-foreground); overflow: hidden; text-overflow: ellipsis; }
+.resultado-obras .res-drill .barra { height: 10px; border-radius: 4px; background: var(--ledur-muted); overflow: hidden; }
+.resultado-obras .res-drill .barra > i { display: block; height: 100%; border-radius: 4px; }
+.resultado-obras .res-drill.receita .barra > i { background: var(--res-receita); }
+.resultado-obras .res-drill.custo .barra > i { background: var(--res-custo); }
+.resultado-obras .res-drill .v, .resultado-obras .res-drill .p { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resultado-obras .res-drill .p { color: var(--ledur-muted-foreground); }
+.resultado-obras td.num, .resultado-obras th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -45,6 +45,7 @@ const ComercialPainelPage = lazy(() => import('./features/comercial/ComercialPai
 const GestaoProjetosPage = lazy(() => import('./features/gestao-projetos/GestaoProjetosPage'));
 const FaturamentoPage = lazy(() => import('./features/faturamento/FaturamentoPage'));
 const ComprasPage = lazy(() => import('./features/compras/ComprasPage'));
+const ResultadoObrasPage = lazy(() => import('./features/resultado-obras/ResultadoObrasPage'));
 const ManutencoesAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/ManutencoesAlmoxarifadoPage'));
 const NegociosPage = lazy(() => import('./features/comercial/NegociosPage'));
 const ContatosPage = lazy(() => import('./features/comercial/ContatosPage'));
@@ -215,6 +216,11 @@ export default function App() {
                 Function comprasRetrato, com área própria; veio do /MKI do ledur-dashboard-financeiro. The Manuscript, 21_COMPRAS.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
               <Route path="gestao/compras" element={<ComprasPage />} />
+            </Route>
+            {/* Gestão › Resultado por obra (2026-12-03): receita, custo e margem de cada obra lidos do ERP360 (Functions resultadoObras e
+                resultadoObrasNotas), com área própria; veio do Painel de Obras do ledur-dashboard-financeiro. The Manuscript, 22_RESULTADO_POR_OBRA.md. */}
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'resultado')} />}>
+              <Route path="gestao/resultado-obras" element={<ResultadoObrasPage />} />
             </Route>
             {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão. The Manuscript, 19_ALMOXARIFADO.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>

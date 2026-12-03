@@ -91,3 +91,11 @@ test('areas: Compras (/gestao/compras) has ver and editar, apart from Gestão an
   assert.equal(veArea(perfil({ perfis: {}, areas: { faturamento: 'editar', gestao: 'editar' } }), 'compras'), false);
   assert.equal(veArea(perfil({ perfis: { adm2: true }, areas: {} }), 'compras'), true);
 });
+
+test('areas: Resultado por obra (/gestao/resultado-obras) has ver and editar, apart from the other Gestão areas; adm2 always has it (2026-12-03)', () => {
+  assert.deepEqual(areasValidas({ resultado: 'ver' }), { resultado: 'ver' });
+  assert.equal(veArea(perfil({ perfis: {}, areas: { resultado: 'ver' } }), 'resultado'), true);
+  assert.equal(editaArea(perfil({ perfis: {}, areas: { resultado: 'ver' } }), 'resultado'), false);
+  assert.equal(veArea(perfil({ perfis: {}, areas: { faturamento: 'editar', compras: 'editar', gestao: 'editar' } }), 'resultado'), false);
+  assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'resultado'), true);
+});

@@ -37,6 +37,7 @@ const ESCOPOS: Record<string, { areas: Area[]; etiqueta: string } | null> = {
   gestao: { areas: ['gestao'], etiqueta: 'Gestão' },
   faturamento: { areas: ['faturamento'], etiqueta: 'Faturamento' },
   compras: { areas: ['compras'], etiqueta: 'Compras' },
+  resultado: { areas: ['resultado'], etiqueta: 'Resultado por obra' },
   almoxarifado: { areas: ['almoxarifado'], etiqueta: 'Almoxarifado' },
   manuscript: { areas: ['manuscript'], etiqueta: 'The Manuscript' },
   // De uso geral: o que todos veem (Home, menu, cabeçalho, avisos, app instalado, login, Saída/Chegada do motorista).
