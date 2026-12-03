@@ -2,7 +2,7 @@
 // Dashboard e Auditoria do /MKI do ledur-dashboard-financeiro, lidas do ERP360 a cada consulta, sem gravar nada.
 // - dashboardFinanceiro: queries 3 (caixa), 29 (competência), 30 (impostos) e 31 (reconciliação) em paralelo; com a área dashboard
 //   'editar', também o plano de contas e a auditoria da execução (quais queries rodaram, quanto levaram, quantas linhas e campos).
-// - dashboardHistoricoObra: o histórico de competência de uma obra (até 1830 dias), pela query 29 filtrada aqui.
+// - dashboardHistoricoObra: o histórico de competência de uma obra (até 1830 dias), pela query 74 (06_competencia_historico_obra).
 // - dashboardSql: o SQL versionado de uma query (functions/sql/), só com 'editar'.
 // As notas de receita ("Origem da receita") usam a resultadoObrasNotas, que aceita a área dashboard 'editar'.
 // O log guarda quem consultou, o recorte e as contagens, nunca valores.
@@ -16,6 +16,8 @@ import { COBERTURA_DOS_FILTROS, DashboardErro, lerPedido, lerPedidoHistorico, mo
 import { erpToken, queryErp } from './vehicleReport.js';
 
 export const QUERIES = { caixa: 3, competencia: 29, impostos: 30, reconciliacao: 31 } as const;
+/** 06_competencia_historico_obra.sql no ERP360 (o ID 19 do dashboard de lá é outra consulta, Dashboard_Obras). */
+export const QUERY_HISTORICO_OBRA = 74;
 type AliasDashboard = keyof typeof QUERIES;
 
 const SQL_DO_ALIAS: Record<AliasCatalogo, string> = {
@@ -86,7 +88,7 @@ export function createDashboardService(deps: DashboardDeps) {
       const pedido = lerPedidoHistorico(corpo);
       if (!pedido) throw new HttpsError('invalid-argument', 'Pedido inválido: obra e período de até 1830 dias.');
       const comContas = editaArea(funcionario, 'dashboard');
-      const linhas = await deps.consultar(QUERIES.competencia, pedido.parametros);
+      const linhas = await deps.consultar(QUERY_HISTORICO_OBRA, pedido.parametros);
       const r = contrato(() => montarHistorico({ competencia: linhas, codObra: pedido.codObra, dataInicio: pedido.dataInicio, dataFim: pedido.dataFim, comContas }));
       deps.registrar('DASHBOARD_HISTORICO_OBRA', { uid, codObra: pedido.codObra, dataInicio: pedido.dataInicio, dataFim: pedido.dataFim, linhasConsulta: linhas.length, linhasObra: r.linhas, comContas });
       return r;

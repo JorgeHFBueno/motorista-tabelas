@@ -6,8 +6,8 @@
 // - tributos (30) e reconciliação de caixa (31) somados como vêm;
 // - filtros aplicados sobre as linhas (empresa em todas; obra e classificação em caixa e competência; regime tributário nos tributos);
 // - plano de contas (50 maiores por classificação): só com a área dashboard 'editar' (o admin de lá).
-// O histórico da obra usa a query 29 com a obra filtrada aqui (a 06 de lá é a 02 com o filtro de obra; o cadastro dela no ERP360,
-// ID 19, recusa os parâmetros desde que foi conferido, em 2026-12-03).
+// O histórico da obra usa a query 74 (06_competencia_historico_obra.sql: a 02 com o filtro de obra no SQL). O dashboard de lá estava
+// configurado com o ID 19, que no ERP360 é outra consulta (Dashboard_Obras); a 74 foi achada no cadastro em 2026-12-03.
 
 export const MAX_DIAS = 365;
 export const HISTORICO_MAX_DIAS = 1830;
@@ -96,7 +96,7 @@ export function lerPedidoHistorico(corpo: unknown) {
   if (!periodo(corpo.dataInicio, corpo.dataFim, HISTORICO_MAX_DIAS)) return null;
   const dataInicio = corpo.dataInicio as string;
   const dataFim = corpo.dataFim as string;
-  return { codObra: corpo.codObra, dataInicio, dataFim, parametros: { DataInicio: dataInicio, DataFim: dataFim } };
+  return { codObra: corpo.codObra, dataInicio, dataFim, parametros: { CodObra: corpo.codObra, DataInicio: dataInicio, DataFim: dataFim } };
 }
 
 function numero(v: unknown) {
@@ -304,7 +304,7 @@ export function montarDashboard({ caixa, competencia, impostos, reconciliacao, d
   };
 }
 
-/** Histórico de uma obra em competência (query 29 filtrada pela obra): resumo, série mensal e classificações. */
+/** Histórico de uma obra em competência (query 74; só as linhas da obra contam): resumo, série mensal e classificações. */
 export function montarHistorico({ competencia, codObra, dataInicio, dataFim, comContas = false }: { competencia: unknown; codObra: string; dataInicio: string; dataFim: string; comContas?: boolean }) {
   const linhas = conferir(competencia, 'competencia').filter((l) => texto(l.cod_obra) === codObra);
   const r = regime(linhas, comContas);
