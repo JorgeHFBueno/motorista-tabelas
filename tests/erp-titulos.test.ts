@@ -580,7 +580,7 @@ test('Fases da Obra: type order, filters and Gravar', () => {
 });
 
 test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
-  assert.equal(CADASTROS_SIMPLES.length, 12);
+  assert.equal(CADASTROS_SIMPLES.length, 13);
   for (const def of CADASTROS_SIMPLES) {
     const rotulos = camposDe(def).map((c) => c.rotulo);
     assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);
@@ -924,4 +924,17 @@ test('Relatórios da Produção: OPs by period, synthetic and component summary;
   const cimento = consumo.find((l) => String(l.componente).startsWith('1001'))!;
   assert.ok(Number(cimento.real) > Number(cimento.previsto));
   assert.equal(consumoPrevistoReal({ de: '2026-12-01', ate: '2026-12-31' }).length, 0);
+});
+
+test('Lançamentos do Orçamento: one line per sample budget entry, newest year first; Gravar checks year, month and value like the ERP', () => {
+  const def = cadastroSimples('orcamento')!;
+  const lista = filtrarCadastro(def, filtroInicial(def));
+  const total = lista.reduce((s, r) => s + Number(r.valores['Valor orçado']), 0);
+  assert.equal(lista.length, ORCAMENTO_EXEMPLO.length);
+  assert.equal(Math.round(total * 100), Math.round(ORCAMENTO_EXEMPLO.reduce((t, l) => t + l.valor, 0) * 100));
+  assert.ok(lista.every((r) => r.valores['Plano de contas']));
+  assert.equal(filtrarCadastro(def, { ...filtroInicial(def), texto: '2025' }).length, 0);
+  assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '13', 'Plano de contas': 'X', 'Valor orçado': '10' }), 'Mês: um número de 1 a 12.');
+  assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '1', 'Plano de contas': 'X', 'Valor orçado': '-1' }), 'Valor orçado: no mínimo 0.');
+  assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '1', 'Plano de contas': '' , 'Valor orçado': '1' }), 'Informe Plano de contas.');
 });

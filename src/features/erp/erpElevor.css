@@ -729,6 +729,22 @@
 .erp-elevor .op-custo { margin: 8px 0 14px; }
 .erp-elevor .op-custo .form-rotulo { font-weight: 400; margin-right: 8px; }
 .erp-elevor .op-observacao { max-width: 650px; margin-top: 14px; }
+/* Painel da Base e Todos os relatórios (2026-12-02), como os do ERP do Samuel; a barra é uma série só (o azul da marca). */
+.erp-elevor .cartoes-base { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 8px 0 18px; }
+.erp-elevor .cartao-base { border: 1px solid var(--grade-linha); border-radius: 6px; padding: 12px 14px; color: inherit; text-decoration: none; }
+.erp-elevor a.cartao-base:hover { background: var(--grade-hover); }
+.erp-elevor .cartao-num { font-size: 26px; font-weight: 600; color: var(--texto-forte); }
+.erp-elevor .cartao-rot { color: var(--texto-2); font-size: 13px; }
+.erp-elevor .barras-base { max-width: 720px; display: grid; gap: 8px; }
+.erp-elevor .barra-linha { display: grid; grid-template-columns: 140px minmax(0, 1fr) 60px; gap: 10px; align-items: center; }
+.erp-elevor .barra-trilho { height: 12px; background: var(--grade-hover); border-radius: 4px; overflow: hidden; }
+.erp-elevor .barra-trilho .barra { display: block; height: 100%; background: var(--serie-1); border-radius: 0 4px 4px 0; }
+.erp-elevor.indice-relatorios section { margin-bottom: 18px; }
+.erp-elevor.indice-relatorios h3 { font-size: 16px; font-weight: 600; color: var(--texto-forte); border-bottom: 1px solid var(--divisoria); padding-bottom: 4px; }
+.erp-elevor.indice-relatorios ul { list-style: none; padding: 0; margin: 6px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 6px 18px; }
+.erp-elevor.indice-relatorios li a { display: inline-flex; align-items: center; gap: 6px; color: var(--link); text-decoration: none; }
+.erp-elevor.indice-relatorios li a:hover { text-decoration: underline; }
+.erp-elevor.indice-relatorios li svg { width: 18px; height: 18px; }
 .erp-elevor .op-observacao .campo.area { height: auto; padding: 8px 12px; resize: vertical; }
 .erp-elevor .ficha-elevor.consulta-producoes { max-width: 760px; margin: 8px auto 14px; }
 @media (max-width: 900px) {

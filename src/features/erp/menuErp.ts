@@ -169,8 +169,11 @@ export const MENU_ERP: ModuloErp[] = [
   },
   {
     rotulo: 'Gerencial', icone: TrendingUpOutlined, filhos: [
-      { rotulo: 'Painéis', icone: AreaChartOutlined, filhos: [{ rotulo: 'Painel Gerencial', para: '/erp/painel' }] },
-      { rotulo: 'Relatórios', icone: AssignmentOutlined, filhos: [{ rotulo: 'Análise de Despesas e Receitas', para: '/erp/financeiro/relatorios/analise-despesas-receitas' }] },
+      { rotulo: 'Painéis', icone: AreaChartOutlined, filhos: [{ rotulo: 'Painel Gerencial', para: '/erp/painel' }, { rotulo: 'Painel da Base', para: '/erp/painel-base' }] },
+      { rotulo: 'Relatórios', icone: AssignmentOutlined, filhos: [
+        { rotulo: 'Análise de Despesas e Receitas', para: '/erp/financeiro/relatorios/analise-despesas-receitas' },
+        { rotulo: 'Todos os relatórios', para: '/erp/relatorios' },
+      ] },
       { rotulo: 'DRE Financeiro', icone: AssessmentOutlined, para: '/erp/financeiro/relatorios/dre' },
     ],
   },

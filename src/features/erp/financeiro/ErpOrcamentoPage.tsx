@@ -1,8 +1,10 @@
 import { Fragment, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
 import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
+import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
@@ -140,6 +142,8 @@ export default function ErpOrcamentoPage() {
           <button className="btn" type="button" onClick={editar} title="Passa o Orçado das contas analíticas para campos editáveis">Editar</button>
         )}
         <button className="btn" type="button" onClick={() => window.print()}><PrintOutlinedIcon /> Imprimir</button>
+        {/* Lançamentos (2026-12-02): a consulta dos lançamentos de orçamento, como o link do ERP do Samuel (cadastro simples "orcamento"). */}
+        <Link className="btn" to="/erp/cad/orcamento" title="Consulta dos lançamentos de orçamento (por mês, conta, empresa e centro)"><FormatListBulletedIcon /> Lançamentos</Link>
       </div>
       <div className="orc-resumo">
         {filtro.tipo === 'mes' ? `${MESES_ORCAMENTO[Number(filtro.mes) - 1]}/${filtro.ano}` : `Ano ${filtro.ano}`}

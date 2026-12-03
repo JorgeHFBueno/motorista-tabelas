@@ -123,6 +123,8 @@ export const TELAS: readonly Tela[] = [
   { rota: 'erp/comercial/relatorios/:relatorio', rotulo: 'Relatório do Comercial', grupo: 'erp' },
   { rota: 'erp/expedicoes', rotulo: 'Consulta de Expedições', grupo: 'erp' },
   { rota: 'erp/painel', rotulo: 'Painel Gerencial', grupo: 'erp' },
+  { rota: 'erp/painel-base', rotulo: 'Painel da Base', grupo: 'erp' },
+  { rota: 'erp/relatorios', rotulo: 'Relatórios do ERP (índice)', grupo: 'erp' },
   { rota: 'erp/producoes', rotulo: 'Consulta de Produções', grupo: 'erp' },
   { rota: 'erp/producoes/painel', rotulo: 'Painel de Produções', grupo: 'erp' },
   { rota: 'erp/producoes/:numero', rotulo: 'Lançamento de Produção', grupo: 'erp' },

@@ -2,6 +2,7 @@ import { cols, type Campo, type Item } from '../camposFicha';
 import { EMPRESAS, GRUPOS, MOTIVOS_ACERTO, PRODUTOS_EXEMPLO, TABELAS_PRECO, UNIDADES } from '../estoques/estoquesExemplo';
 import { BANCOS, CENTROS_CUSTO } from '../financeiro/titulosExemplo';
 import { HISTORICOS_PADRAO } from '../financeiro/fluxoExemplo';
+import { ORCAMENTO_EXEMPLO } from '../financeiro/orcamentoExemplo';
 import { PLANO_CONTAS_EXEMPLO } from '../financeiro/planoContasExemplo';
 import { SITUACOES_TITULO_EXEMPLO } from '../financeiro/situacoesTituloExemplo';
 import { rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO } from '../financeiro/tiposDocumentoExemplo';
@@ -353,5 +354,33 @@ const statusProducaoDef: DefCadastro = {
   obrigatorios: ['Descrição'], tamanhos: { Descrição: 60 }, faixas: { Sequência: [0, 999] },
 };
 
-export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef];
+// ---------------- Lançamentos do Orçamento (2026-12-02) ----------------
+// O cadastro "orcamento" do ERP do Samuel (cadastros/financeiro.ts): a consulta dos lançamentos que a matriz do Orçamento Financeiro soma
+// (o link Lançamentos daquela tela), com o orçado de exemplo.
+const MESES_NUM = Array.from({ length: 12 }, (_, i) => String(i + 1));
+const contaOrc = (id: number) => { const c = PLANO_CONTAS_EXEMPLO.find((x) => x.id === id); return c ? `${c.classificacao} - ${c.descricao}` : ''; };
+const orcamento: DefCadastro = {
+  id: 'orcamento', titulo: 'Orçamento Financeiro', tituloFicha: 'Orçamento Financeiro', singular: 'linha do orçamento', feminino: true, elevor: 'FN_Orcamento',
+  aviso: AVISO('os lançamentos são o orçado de exemplo da tela do Orçamento'),
+  ajuda: 'Valor orçado por mês e conta (despesa negativa não precisa: informe o valor positivo). Compare no relatório Orçado × Realizado.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Ano'], largura: 120 },
+  colunas: [{ rotulo: 'Ano', valor: v('Ano'), num: true, link: true }, { rotulo: 'Mês', valor: v('Mês'), num: true }, { rotulo: 'Empresa', valor: v('Empresa') },
+    { rotulo: 'Plano de contas', valor: v('Plano de contas'), link: true }, { rotulo: 'Centro de custo', valor: v('Centro de custo') },
+    { rotulo: 'Valor orçado', valor: (r) => Number(r.valores['Valor orçado']).toLocaleString('pt-BR', { minimumFractionDigits: 2 }), num: true }],
+  campos: [
+    t('Ano', 'curto', { tipo: 'numero' }), op('Mês', MESES_NUM, 'curto', { junto: true }), op('Empresa', EMPRESAS.map((e) => e.nome), 'cheio', { ajuda: 'vazio = grupo todo' }),
+    op('Plano de contas', PLANO_CONTAS_EXEMPLO.filter((c) => c.analitica).map((c) => `${c.classificacao} - ${c.descricao}`), 'cheio'),
+    op('Centro de custo', CENTROS_CUSTO, 'medio'), { rotulo: 'Valor orçado', tipo: 'moeda', largura: 'curto' },
+  ],
+  novo: {},
+  registros: ORCAMENTO_EXEMPLO.map((l, i) => reg(i + 1, {
+    Ano: String(l.ano), Mês: String(l.mes), Empresa: l.empresa ? EMPRESAS.find((e) => e.id === l.empresa)?.nome ?? '' : '', 'Plano de contas': contaOrc(l.conta),
+    'Centro de custo': l.centro ?? '', 'Valor orçado': String(l.valor),
+  })),
+  ordem: (a, b) => Number(b.valores.Ano) - Number(a.valores.Ano) || Number(a.valores.Mês) - Number(b.valores.Mês)
+    || a.valores['Plano de contas'].localeCompare(b.valores['Plano de contas'], 'pt-BR', { numeric: true }),
+  obrigatorios: ['Ano', 'Mês', 'Plano de contas', 'Valor orçado'], faixas: { Ano: [2000, 2100], Mês: [1, 12], 'Valor orçado': [0] },
+};
+
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef, orcamento];
 export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;
