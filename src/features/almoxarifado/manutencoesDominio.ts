@@ -10,13 +10,15 @@ export type ManutencaoAlmoxarifado = {
   descricao: string;
   /** AAAA-MM-DD. */
   data: string;
+  /** Quem está ou estava usando o item (texto livre; pode vir das sugestões do Friday). Opcional. */
+  emUsoPor: string;
   criadoPor: PessoaRef | null;
   atualizadoPor: PessoaRef | null;
 };
 
-export type ManutencaoForm = { numeroItem: string; nomeItem: string; descricao: string; data: string };
+export type ManutencaoForm = { numeroItem: string; nomeItem: string; descricao: string; data: string; emUsoPor: string };
 
-export const LIMITES = { numeroItem: 40, nomeItem: 200, descricao: 2000 } as const;
+export const LIMITES = { numeroItem: 40, nomeItem: 200, descricao: 2000, emUsoPor: 200 } as const;
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const texto = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -31,10 +33,10 @@ export function hojeIso(agora = new Date()): string {
   return d.toISOString().slice(0, 10);
 }
 
-export const formVazio = (agora = new Date()): ManutencaoForm => ({ numeroItem: '', nomeItem: '', descricao: '', data: hojeIso(agora) });
+export const formVazio = (agora = new Date()): ManutencaoForm => ({ numeroItem: '', nomeItem: '', descricao: '', data: hojeIso(agora), emUsoPor: '' });
 
 export const manutencaoParaForm = (m: ManutencaoAlmoxarifado): ManutencaoForm =>
-  ({ numeroItem: m.numeroItem, nomeItem: m.nomeItem, descricao: m.descricao, data: m.data });
+  ({ numeroItem: m.numeroItem, nomeItem: m.nomeItem, descricao: m.descricao, data: m.data, emUsoPor: m.emUsoPor });
 
 export function manutencaoDoDocumento(id: string, d: Record<string, unknown>): ManutencaoAlmoxarifado {
   return {
@@ -43,14 +45,17 @@ export function manutencaoDoDocumento(id: string, d: Record<string, unknown>): M
     nomeItem: texto(d.nomeItem),
     descricao: texto(d.descricao),
     data: DATA.test(texto(d.data)) ? texto(d.data) : '',
+    emUsoPor: texto(d.emUsoPor),
     criadoPor: pessoa(d.criadoPor),
     atualizadoPor: pessoa(d.atualizadoPor),
   };
 }
 
-/** Os campos como vão para o documento (sem espaços nas pontas). */
-export const camposDoForm = (f: ManutencaoForm): ManutencaoForm =>
-  ({ numeroItem: f.numeroItem.trim(), nomeItem: f.nomeItem.trim(), descricao: f.descricao.trim(), data: f.data });
+/** Os campos como vão para o documento (sem espaços nas pontas; "Em uso por" vazio vai como ''). */
+export const camposDoForm = (f: ManutencaoForm): ManutencaoForm => ({
+  numeroItem: f.numeroItem.trim(), nomeItem: f.nomeItem.trim(), descricao: f.descricao.trim(), data: f.data,
+  emUsoPor: f.emUsoPor.trim().replace(/\s+/g, ' '),
+});
 
 /** O problema do formulário, ou null se pode gravar. */
 export function validarManutencao(f: ManutencaoForm, agora = new Date()): string | null {
@@ -63,6 +68,7 @@ export function validarManutencao(f: ManutencaoForm, agora = new Date()): string
   if (c.descricao.length > LIMITES.descricao) return `"O que foi feito" tem no máximo ${LIMITES.descricao} caracteres.`;
   if (!DATA.test(c.data) || Number.isNaN(Date.parse(`${c.data}T12:00:00Z`))) return 'Informe quando foi feito.';
   if (c.data > hojeIso(agora)) return 'A data não pode ser no futuro.';
+  if (c.emUsoPor.length > LIMITES.emUsoPor) return `"Em uso por" tem no máximo ${LIMITES.emUsoPor} caracteres.`;
   return null;
 }
 
@@ -74,11 +80,11 @@ export function ordenarManutencoes(lista: readonly ManutencaoAlmoxarifado[]): Ma
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** Busca na tela (sobre o que já foi lido): número, nome ou o que foi feito. */
+/** Busca na tela (sobre o que já foi lido): número, nome, o que foi feito ou quem usa. */
 export function filtrarManutencoes(lista: readonly ManutencaoAlmoxarifado[], busca: string): ManutencaoAlmoxarifado[] {
   const b = semAcento(busca.trim());
   if (!b) return [...lista];
-  return lista.filter((m) => semAcento(`${m.numeroItem} ${m.nomeItem} ${m.descricao}`).includes(b));
+  return lista.filter((m) => semAcento(`${m.numeroItem} ${m.nomeItem} ${m.descricao} ${m.emUsoPor}`).includes(b));
 }
 
 /** AAAA-MM-DD → dd/mm/aaaa. */

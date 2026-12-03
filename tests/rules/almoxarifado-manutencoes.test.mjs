@@ -65,6 +65,10 @@ test('[firestore] almoxarifado-manutencoes: editar creates signed by itself, wit
   await assertFails(addDoc(col, manutencao('editar', { descricao: '' })));
   await assertFails(addDoc(col, manutencao('editar', { descricao: 'x'.repeat(2001) })));
   await assertFails(addDoc(col, manutencao('editar', { data: '01/12/2026' })));
+  await assertSucceeds(addDoc(col, manutencao('editar', { emUsoPor: 'Ana Lima' })));
+  await assertSucceeds(addDoc(col, manutencao('editar', { emUsoPor: '' })));
+  await assertFails(addDoc(col, manutencao('editar', { emUsoPor: 'x'.repeat(201) })));
+  await assertFails(addDoc(col, manutencao('editar', { emUsoPor: 7 })));
   await assertFails(addDoc(col, manutencao('editar', { extra: true })));
   await assertFails(addDoc(col, manutencao('editar', { schemaVersion: 2 })));
   await assertFails(addDoc(collection(dbAs('ver'), 'almoxarifado-manutencoes'), manutencao('ver')));
@@ -75,6 +79,9 @@ test('[firestore] almoxarifado-manutencoes: editar creates signed by itself, wit
 test('[firestore] almoxarifado-manutencoes: editar corrects signed by itself; who created and when stay', async () => {
   const ref = doc(dbAs('editar'), 'almoxarifado-manutencoes', 'm-1');
   await assertSucceeds(updateDoc(ref, { descricao: 'Troca da escova e do cabo', data: '2026-11-30', ...assina('editar') }));
+  // Documento antigo, sem emUsoPor: a correção pode acrescentá-lo.
+  await assertSucceeds(updateDoc(ref, { emUsoPor: 'Bruno', ...assina('editar') }));
+  await assertFails(updateDoc(ref, { emUsoPor: 'x'.repeat(201), ...assina('editar') }));
   await assertFails(updateDoc(ref, { descricao: 'Sem assinatura' }));
   await assertFails(updateDoc(ref, { descricao: 'Assinado por outro', ...assina('adm2') }));
   await assertFails(updateDoc(ref, { criadoPor: pessoa('editar'), ...assina('editar') }));

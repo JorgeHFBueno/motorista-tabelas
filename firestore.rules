@@ -2098,15 +2098,16 @@ service cloud.firestore {
     // ---------------------------------------------------------------- Almoxarifado (2026-12-02)
     // Manutenções dos itens (Manuscript 01_FIRESTORE/COLECOES/almoxarifado-manutencoes.md): um documento por manutenção,
     // digitado à mão. Área almoxarifado: 'ver' lê, 'editar' cria, corrige e apaga. Quem grava assina com o próprio uid
-    // (comercialPessoa); quem criou e quando não mudam.
+    // (comercialPessoa); quem criou e quando não mudam. emUsoPor (2026-12-03): quem usava o item, opcional (pode ser '').
     function almoxManutencao(d) {
-      return d.keys().hasOnly(['schemaVersion', 'numeroItem', 'nomeItem', 'descricao', 'data',
+      return d.keys().hasOnly(['schemaVersion', 'numeroItem', 'nomeItem', 'descricao', 'data', 'emUsoPor',
           'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
         && d.schemaVersion == 1
         && d.numeroItem is string && d.numeroItem.size() > 0 && d.numeroItem.size() <= 40
         && d.nomeItem is string && d.nomeItem.size() > 0 && d.nomeItem.size() <= 200
         && d.descricao is string && d.descricao.size() > 0 && d.descricao.size() <= 2000
         && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (!('emUsoPor' in d) || (d.emUsoPor is string && d.emUsoPor.size() <= 200))
         && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
     }
 

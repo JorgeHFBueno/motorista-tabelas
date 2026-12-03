@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   CircularProgress,
@@ -21,20 +22,21 @@ import {
   TableRow,
   TextField,
   Typography,
+  createFilterOptions,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import { usePessoaAtual } from '../portal-cliente/portalArquivos';
-import { criarManutencao, editarManutencao, excluirManutencao, ouvirManutencoes } from './manutencoesDados';
+import { criarManutencao, editarManutencao, excluirManutencao, ouvirManutencoes, sugestoesEmUsoPor } from './manutencoesDados';
 import {
   LIMITES, dataBr, filtrarManutencoes, formVazio, hojeIso, manutencaoParaForm, validarManutencao,
   type ManutencaoAlmoxarifado, type ManutencaoForm,
 } from './manutencoesDominio';
 
 // Almoxarifado › Manutenções (2026-12-02; The Manuscript, 03_APLICACAO_WEB/19_ALMOXARIFADO.md): a lista das manutenções
-// dos itens, digitada à mão — número e nome do item, o que foi feito e quando. Área almoxarifado: 'ver' lê, 'editar' grava.
+// dos itens, digitada à mão — número e nome do item, o que foi feito, quando e quem estava usando. Área almoxarifado: 'ver' lê, 'editar' grava.
 export default function ManutencoesAlmoxarifadoPage() {
   const { authorizationProfile } = useAuth();
   const podeEditar = editaArea(authorizationProfile, 'almoxarifado');
@@ -54,7 +56,7 @@ export default function ManutencoesAlmoxarifadoPage() {
   return (
     <Container maxWidth="xl" sx={{ py: 3 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
-        <TextField size="small" placeholder="Buscar número, nome ou o que foi feito" value={busca} onChange={(e) => setBusca(e.target.value)} sx={{ flex: 1 }}
+        <TextField size="small" placeholder="Buscar número, nome, o que foi feito ou quem usa" value={busca} onChange={(e) => setBusca(e.target.value)} sx={{ flex: 1 }}
           slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
         {podeEditar && <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAberto({ manutencao: null })}>Nova manutenção</Button>}
       </Stack>
@@ -67,7 +69,7 @@ export default function ManutencoesAlmoxarifadoPage() {
           <Table size="small">
             <TableHead>
               <TableRow>
-                {['Quando', 'Nº do item', 'Nome', 'O que foi feito', 'Registrado por'].map((t) => <TableCell key={t} sx={{ fontWeight: 700 }}>{t}</TableCell>)}
+                {['Quando', 'Nº do item', 'Nome', 'O que foi feito', 'Em uso por', 'Registrado por'].map((t) => <TableCell key={t} sx={{ fontWeight: 700 }}>{t}</TableCell>)}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -77,11 +79,12 @@ export default function ManutencoesAlmoxarifadoPage() {
                   <TableCell sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{m.numeroItem}</TableCell>
                   <TableCell>{m.nomeItem}</TableCell>
                   <TableCell sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{m.descricao}</TableCell>
+                  <TableCell>{m.emUsoPor || '—'}</TableCell>
                   <TableCell>{m.criadoPor?.nome ?? '—'}</TableCell>
                 </TableRow>
               ))}
               {!visiveis.length && (
-                <TableRow><TableCell colSpan={5}><Typography variant="body2" color="text.secondary">
+                <TableRow><TableCell colSpan={6}><Typography variant="body2" color="text.secondary">
                   {lista.length ? 'Nenhuma manutenção encontrada.' : 'Nenhuma manutenção registrada ainda.'}
                 </Typography></TableCell></TableRow>
               )}
@@ -96,6 +99,9 @@ export default function ManutencoesAlmoxarifadoPage() {
   );
 }
 
+// Sugestões sem diferença de acento e maiúsculas; no máximo 50 na lista.
+const filtrarSugestoes = createFilterOptions<string>({ limit: 50 });
+
 function ManutencaoDialog({ manutencao, podeEditar, onClose, onAviso }: {
   manutencao: ManutencaoAlmoxarifado | null; podeEditar: boolean; onClose: () => void; onAviso: (m: string) => void;
 }) {
@@ -104,7 +110,16 @@ function ManutencaoDialog({ manutencao, podeEditar, onClose, onAviso }: {
   const [ocupado, setOcupado] = useState(false);
   const [confirmarExclusao, setConfirmarExclusao] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [sugestoes, setSugestoes] = useState<string[]>([]);
   const set = <K extends keyof ManutencaoForm>(campo: K, valor: ManutencaoForm[K]) => setForm((f) => ({ ...f, [campo]: valor }));
+
+  useEffect(() => {
+    if (!podeEditar) return;
+    let ativo = true;
+    sugestoesEmUsoPor().then((nomes) => { if (ativo) setSugestoes(nomes); })
+      .catch((err) => console.error('Erro ao carregar as sugestões do "Em uso por"', err));
+    return () => { ativo = false; };
+  }, [podeEditar]);
 
   async function executar(acao: () => Promise<unknown>, mensagem: string) {
     setOcupado(true);
@@ -143,6 +158,12 @@ function ManutencaoDialog({ manutencao, podeEditar, onClose, onAviso }: {
             multiline minRows={3} slotProps={{ htmlInput: { maxLength: LIMITES.descricao } }} />
           <TextField label="Quando foi feito" type="date" value={form.data} onChange={(e) => set('data', e.target.value)} required disabled={!podeEditar}
             sx={{ maxWidth: 200 }} slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: hojeIso() } }} />
+          <Autocomplete freeSolo options={sugestoes} filterOptions={filtrarSugestoes} disabled={!podeEditar}
+            inputValue={form.emUsoPor} onInputChange={(_, valor) => set('emUsoPor', valor.slice(0, LIMITES.emUsoPor))}
+            renderInput={(params) => (
+              <TextField {...params} label="Em uso por" autoComplete="off"
+                helperText={podeEditar ? 'Quem está ou estava usando. Escreva ou escolha um nome do Friday.' : undefined} />
+            )} />
           {manutencao && (
             <Typography variant="caption" color="text.secondary">
               Registrado por {manutencao.criadoPor?.nome ?? '—'}
