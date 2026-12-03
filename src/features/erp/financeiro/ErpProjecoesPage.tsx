@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
@@ -12,8 +12,8 @@ import { AVISO_TITULOS, CENTROS_CUSTO } from './titulosExemplo';
 
 // /erp/financeiro/projecoes: Projeções Fluxo de Caixa (FN_Projecoes do Elevor), como a consulta do ERP do Samuel
 // (web/src/erp/financeiro/Projecoes.tsx): o que se espera pagar ou receber sem título lançado (folha, energia, impostos,
-// medições previstas). Pendentes entram no Fluxo de Caixa; Efetivados já viraram título. Demonstração: Novo, Gerar
-// Títulos, Gerar Bancos/Caixa e Excluir só dizem o que o ERP faria. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// medições previstas). Pendentes entram no Fluxo de Caixa; Efetivados já viraram título. Novo e a grade abrem a ficha
+// (Lançamento de Projeções, /erp/cad/projecoes/:id, desde 2026-12-03). Demonstração: Gerar Títulos, Gerar Bancos/Caixa e Excluir só dizem o que o ERP faria. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const PESSOAS = [...new Set(PROJECOES_EXEMPLO.map((p) => p.pessoa).filter(Boolean))].sort();
 
@@ -52,7 +52,7 @@ export default function ErpProjecoesPage() {
           <Opcoes nome="efetivada" valor={f.efetivada} onChange={escolher('efetivada')} opcoes={[{ valor: 'nao', rotulo: 'Pendentes' }, { valor: 'sim', rotulo: 'Efetivados' }]} />
           <div className="prj-botoes">
             <button className="btn primario" type="submit">Pesquisar</button>
-            <button className="btn" type="button" onClick={() => setMensagem('Demonstração: a ficha da projeção (Lançamento de Projeções) chega com a gravação.')}>Novo</button>
+            <button className="btn" type="button" onClick={() => navigate('/erp/cad/projecoes/novo')}>Novo</button>
             <button className="btn" type="button" onClick={() => window.print()}><PrintOutlinedIcon /> Imprimir</button>
             <button className="btn primario" type="button" onClick={() => navigate('/erp/financeiro/relatorios/fluxo-caixa')}>Fluxo de Caixa</button>
           </div>
@@ -88,7 +88,7 @@ export default function ErpProjecoesPage() {
           {lista.map((p) => (
             <tr key={p.id}>
               <td className="prj-icone"><span className={`prj-tipo ${p.tipo === 'R' ? 'receber' : 'pagar'}`} title={p.tipo === 'R' ? 'Receber' : 'Pagar'}>{p.tipo}</span></td>
-              <td>{p.id}</td><td>{p.pessoa}</td><td>{p.numero}</td><td>{p.sequencia ?? ''}</td><td>{data(p.vencimento)}</td><td>{p.plano}</td><td>{p.descricao}</td>
+              <td><Link className="linha-link" to={`/erp/cad/projecoes/${p.id}`}>{p.id}</Link></td><td><Link className="linha-link" to={`/erp/cad/projecoes/${p.id}`}>{p.pessoa}</Link></td><td>{p.numero}</td><td>{p.sequencia ?? ''}</td><td>{data(p.vencimento)}</td><td>{p.plano}</td><td>{p.descricao}</td>
               <td className="num">{moeda(p.valor)}</td>
               <td className="prj-marca"><input type="checkbox" aria-label={`Marcar a projeção ${p.id}`} checked={marcados.has(p.id)} onChange={(e) => marcar(p.id, e.target.checked)} /></td>
             </tr>

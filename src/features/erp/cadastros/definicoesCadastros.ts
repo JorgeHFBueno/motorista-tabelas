@@ -1,7 +1,8 @@
 import { cols, type Campo, type Item } from '../camposFicha';
 import { EMPRESAS, GRUPOS, MOTIVOS_ACERTO, PRODUTOS_EXEMPLO, TABELAS_PRECO, UNIDADES } from '../estoques/estoquesExemplo';
 import { BANCOS, CENTROS_CUSTO } from '../financeiro/titulosExemplo';
-import { HISTORICOS_PADRAO } from '../financeiro/fluxoExemplo';
+import { REGRAS_IGNORAR, REGRAS_LANCAMENTO } from '../financeiro/conciliacaoExemplo';
+import { CONTAS_BANCO, HISTORICOS_PADRAO, PLANOS_PROJECAO, PROJECOES_EXEMPLO } from '../financeiro/fluxoExemplo';
 import { ORCAMENTO_EXEMPLO } from '../financeiro/orcamentoExemplo';
 import { PLANO_CONTAS_EXEMPLO } from '../financeiro/planoContasExemplo';
 import { SITUACOES_TITULO_EXEMPLO } from '../financeiro/situacoesTituloExemplo';
@@ -382,5 +383,76 @@ const orcamento: DefCadastro = {
   obrigatorios: ['Ano', 'Mês', 'Plano de contas', 'Valor orçado'], faixas: { Ano: [2000, 2100], Mês: [1, 12], 'Valor orçado': [0] },
 };
 
-export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef, orcamento];
+// ---------------- Regras da Conciliação Bancária e Projeções (2026-12-03) ----------------
+// Os três que no ERP do Samuel são "operação do Financeiro" no formato de cadastro (server/src/erp/cadastros/financeiro.ts):
+// regras_conciliacao, regras_conciliacao_ignorar (abertas pela aba Configurações para Lançamentos Automáticos da Conciliação) e
+// projecoes (a ficha Lançamento de Projeções; a consulta é a tela própria /erp/financeiro/projecoes).
+const CONTAS_CONC = CONTAS_BANCO.map((c) => c.conta);
+const PLANOS_ANALITICOS = PLANO_CONTAS_EXEMPLO.filter((c) => c.analitica).map((c) => `${c.classificacao} - ${c.descricao}`);
+const VALE_PARA = ['Entradas e saídas', 'Só entradas', 'Só saídas'];
+const regrasConciliacao: DefCadastro = {
+  id: 'regras-conciliacao', titulo: 'Regras de Lançamento Automático', tituloFicha: 'Regras de Lançamento Automático', singular: 'regra', feminino: true,
+  elevor: 'FN_ConciliacaoBancaria (Configurações para Lançamentos Automáticos)', aviso: AVISO('as regras são as da Conciliação Bancária de exemplo'),
+  ajuda: 'Linha do extrato cujo histórico contém o texto vira lançamento com este plano de contas e já fica conciliada. Use só para tarifa, rendimento e IOF — nunca para título.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Texto do histórico (contém)', 'Histórico do lançamento'] }, situacao: { padrao: 'sim' },
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Texto do histórico (contém)', valor: v('Texto do histórico (contém)'), link: true },
+    { rotulo: 'Conta', valor: v('Conta') }, { rotulo: 'Vale para', valor: v('Vale para') }, { rotulo: 'Plano de contas', valor: v('Plano de contas') }],
+  campos: [
+    t('Texto do histórico (contém)', 'cheio', { ajuda: 'ex.: TARIFA PACOTE' }), op('Conta', CONTAS_CONC, 'cheio', { ajuda: 'vazio = todas as contas' }),
+    op('Vale para', VALE_PARA, 'medio'), op('Plano de contas', PLANOS_ANALITICOS, 'cheio'), op('Centro de custo', CENTROS_CUSTO, 'medio'),
+    t('Histórico do lançamento', 'cheio', { ajuda: 'vazio = o histórico do extrato' }), t('Documento', 'medio', { ajuda: 'vazio = qualquer documento' }),
+    { rotulo: 'Data', tipo: 'data', ajuda: 'vazio = qualquer dia' }, { rotulo: 'Valor', tipo: 'moeda', ajuda: 'vazio = qualquer valor (vale para entrada e saída do mesmo valor)' }, ATIVO,
+  ],
+  novo: { 'Vale para': VALE_PARA[0], Ativo: 'Sim' },
+  registros: REGRAS_LANCAMENTO.map((r) => reg(r.id, {
+    'Texto do histórico (contém)': r.texto, 'Vale para': VALE_PARA[0], 'Plano de contas': r.plano, 'Centro de custo': r.centro, 'Histórico do lançamento': r.historico,
+    Documento: r.documento, Ativo: 'Sim',
+  })),
+  ordem: porTexto('Texto do histórico (contém)'), obrigatorios: ['Texto do histórico (contém)', 'Vale para', 'Plano de contas'],
+  tamanhos: { 'Texto do histórico (contém)': 80, 'Histórico do lançamento': 200, Documento: 40 },
+};
+const regrasIgnorar: DefCadastro = {
+  id: 'regras-conciliacao-ignorar', titulo: 'Ignorar Lançamentos Automáticos', tituloFicha: 'Ignorar Lançamentos Automáticos', singular: 'regra', feminino: true,
+  elevor: 'FN_ConciliacaoBancaria (Ignorar Lançamentos Automáticos)', aviso: AVISO('as regras são as da Conciliação Bancária de exemplo'),
+  ajuda: 'Linha do extrato que casa com tudo o que for preenchido aqui não vira lançamento pelas regras de lançamento automático.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Histórico (contém)', 'Documento'] }, situacao: { padrao: 'sim' },
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Conta', valor: v('Conta') }, { rotulo: 'Documento', valor: v('Documento') },
+    { rotulo: 'Data', valor: (r) => (r.valores.Data ? r.valores.Data.split('-').reverse().join('/') : '') }, { rotulo: 'Valor', valor: v('Valor'), num: true },
+    { rotulo: 'Histórico (contém)', valor: v('Histórico (contém)'), link: true }],
+  campos: [
+    op('Conta', CONTAS_CONC, 'cheio', { ajuda: 'vazio = todas as contas' }), t('Documento', 'medio'), { rotulo: 'Data', tipo: 'data' }, { rotulo: 'Valor', tipo: 'moeda' },
+    t('Histórico (contém)', 'cheio', { ajuda: 'ex.: APLICACAO AUTOMATICA' }), ATIVO,
+  ],
+  novo: { Ativo: 'Sim' },
+  registros: REGRAS_IGNORAR.map((r) => reg(r.id, { Documento: r.documento, 'Histórico (contém)': r.texto, Ativo: 'Sim' })),
+  ordem: porId, obrigatorios: ['Histórico (contém)'], tamanhos: { Documento: 40, 'Histórico (contém)': 80 },
+};
+const PESSOAS_PROJECAO = [...new Set([...PESSOAS_EXEMPLO.map((p) => p.nome), ...PROJECOES_EXEMPLO.map((x) => x.pessoa).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const projecoes: DefCadastro = {
+  id: 'projecoes', titulo: 'Projeções Fluxo de Caixa', tituloFicha: 'Lançamento de Projeções', singular: 'projeção', feminino: true, elevor: 'FN_Projecoes',
+  aviso: AVISO('as projeções são as de exemplo do Fluxo de Caixa'), negrito: true, consulta: '/erp/financeiro/projecoes',
+  ajuda: 'Valores previstos que ainda não são título (ex.: folha, impostos do mês). Entram no Fluxo de Caixa; "Gerar Títulos" transforma em título.',
+  pesquisa: null,
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Cliente', valor: v('Cliente') }, { rotulo: 'Número', valor: v('Número') },
+    { rotulo: 'Seq.', valor: v('Seq.') }, { rotulo: 'Data', valor: v('Período') }, { rotulo: 'Conta', valor: v('Conta') }, { rotulo: 'Valor', valor: v('Valor'), num: true }],
+  campos: [
+    rd('Tipo', ['Pagar', 'Receber']), op('Empresa', EMPRESAS.map((e) => e.nome), 'cheio'), op('Cliente', PESSOAS_PROJECAO, 'cheio'),
+    t('Número', 'medio'), t('Seq.', 'curto', { tipo: 'numero', junto: true }), { rotulo: 'Período', tipo: 'data' }, { rotulo: 'Valor', tipo: 'moeda', junto: true },
+    op('Conta', PLANOS_PROJECAO, 'cheio'), op('Centro de Custo', CENTROS_CUSTO, 'cheio'), t('Histórico', 'cheio'), ATIVO,
+  ],
+  novo: { Tipo: 'Pagar', Ativo: 'Sim' },
+  registros: PROJECOES_EXEMPLO.map((x) => reg(x.id, {
+    Tipo: x.tipo === 'P' ? 'Pagar' : 'Receber', Empresa: EMPRESAS.find((e) => e.id === x.empresa)?.nome ?? '', Cliente: x.pessoa, Número: x.numero,
+    'Seq.': x.sequencia === null ? '' : String(x.sequencia), Período: x.vencimento, Valor: String(x.valor), Conta: x.plano, 'Centro de Custo': x.centro,
+    Histórico: x.descricao, Ativo: 'Sim',
+  })),
+  ordem: (a, b) => a.valores.Período.localeCompare(b.valores.Período) || a.id - b.id,
+  obrigatorios: ['Tipo', 'Empresa', 'Período', 'Valor', 'Histórico'], tamanhos: { Número: 20, Histórico: 120 }, faixas: { 'Seq.': [1, 999], Valor: [0.01] },
+  acoes: [{
+    rotulo: 'Gerar Títulos', esconder: (r) => Boolean(PROJECOES_EXEMPLO.find((x) => x.id === r.id)?.efetivada),
+    aviso: 'Demonstração: nada foi gravado. No ERP, pergunta "Gerar o título a pagar/receber desta projeção? Ela sai do fluxo de caixa como projeção e entra como título." e abre o título gerado.',
+  }],
+};
+
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef, orcamento, regrasConciliacao, regrasIgnorar, projecoes];
 export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;

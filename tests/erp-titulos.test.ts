@@ -7,7 +7,13 @@ import {
 import {
   CONTAS_BANCO, extrato, filtrarProjecoes, FILTRO_PROJECOES, MOVIMENTOS_BANCO, PROJECOES_EXEMPLO, saldoDaConta, saldosEm,
 } from '../src/features/erp/financeiro/fluxoExemplo';
-import { fluxoDeCaixa, orcadoRealizado, relatorioFinanceiro } from '../src/features/erp/financeiro/relatoriosFinanceiro';
+import {
+  adiantamentosRelatorio, fluxoDeCaixa, orcadoRealizado, pendenciasConciliacao, relatorioFinanceiro, saldosBancarios,
+} from '../src/features/erp/financeiro/relatoriosFinanceiro';
+import { relatorioEstoque } from '../src/features/erp/estoques/relatoriosEstoque';
+import { SALDOS as SALDOS_ESTOQUE } from '../src/features/erp/estoques/estoquesExemplo';
+import { CONTAS_BANCO as CONTAS_SALDO, PROJECOES_EXEMPLO as PROJECOES_FICHA, saldoDaConta as saldoContaBanco } from '../src/features/erp/financeiro/fluxoExemplo';
+import { EXTRATO_BANCO as EXTRATO_PEND, REGRAS_IGNORAR as IGNORAR_FICHA, REGRAS_LANCAMENTO as REGRAS_FICHA } from '../src/features/erp/financeiro/conciliacaoExemplo';
 import { CHEQUES_EXEMPLO, FILTRO_CHEQUES, filtrarCheques, STATUS_CHEQUES } from '../src/features/erp/financeiro/chequesExemplo';
 import {
   CONCILIACOES_INICIAIS, CONTAS_CONCILIACAO, EXTRATO_BANCO, lerOfx, montarGrade, situacaoDoDia,
@@ -584,7 +590,7 @@ test('Fases da Obra: type order, filters and Gravar', () => {
 });
 
 test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
-  assert.equal(CADASTROS_SIMPLES.length, 13);
+  assert.equal(CADASTROS_SIMPLES.length, 16);
   for (const def of CADASTROS_SIMPLES) {
     const rotulos = camposDe(def).map((c) => c.rotulo);
     assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);
@@ -968,4 +974,56 @@ test('Auditoria: filters like the ERP route (user, system, action, text, object 
   assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, texto: 'Liberado' }).map((h) => h.id), [14]);
   assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, tabela: 'usuario', usuario: '1' }).map((h) => h.id), [12, 5]);
   assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, de: '2026-12-01', ate: '2026-12-01' }).map((h) => h.id), [14, 13, 12]);
+});
+
+test('Fichas novas: Projeções (consulta própria, Gerar Títulos só na pendente) e as regras da conciliação, com a conferência do ERP', () => {
+  const prj = cadastroSimples('projecoes')!;
+  assert.equal(prj.consulta, '/erp/financeiro/projecoes');
+  assert.equal(prj.registros.length, PROJECOES_FICHA.length);
+  const efetivada = prj.registros.find((r) => PROJECOES_FICHA.find((x) => x.id === r.id)!.efetivada)!;
+  const pendente = prj.registros.find((r) => !PROJECOES_FICHA.find((x) => x.id === r.id)!.efetivada)!;
+  assert.equal(prj.acoes![0].esconder!(efetivada), true);
+  assert.equal(prj.acoes![0].esconder!(pendente), false);
+  const ok = { Tipo: 'Pagar', Empresa: 'X', Período: '2026-12-10', Valor: '10', Histórico: 'Folha' };
+  assert.equal(conferirCadastro(prj, ok), '');
+  assert.equal(conferirCadastro(prj, { ...ok, Valor: '0' }), 'Valor: no mínimo 0,01.');
+  assert.equal(conferirCadastro(prj, { ...ok, 'Seq.': '1000' }), 'Seq.: um número de 1 a 999.');
+  assert.equal(conferirCadastro(prj, { ...ok, Histórico: '' }), 'Informe Histórico.');
+  const regras = cadastroSimples('regras-conciliacao')!;
+  assert.equal(filtrarCadastro(regras, filtroInicial(regras)).length, REGRAS_FICHA.length);
+  assert.equal(conferirCadastro(regras, { 'Texto do histórico (contém)': 'IOF', 'Vale para': 'Só saídas', 'Plano de contas': '' }), 'Informe Plano de contas.');
+  const ignorar = cadastroSimples('regras-conciliacao-ignorar')!;
+  assert.equal(filtrarCadastro(ignorar, filtroInicial(ignorar)).length, IGNORAR_FICHA.length);
+  assert.equal(conferirCadastro(ignorar, { 'Histórico (contém)': '' }), 'Informe Histórico (contém).');
+});
+
+test('Relatório de Kardex: o saldo depois do último movimento de cada produto é o saldo do estoque; entradas e saídas positivas', () => {
+  const def = relatorioEstoque('kardex')!;
+  const linhas = def.gerar({ empresa: '1', tipoEstoque: '1', tipo: 'todas', de: '', ate: '' });
+  assert.ok(linhas.length > 0);
+  assert.ok(linhas.every((l) => (l.entrada === null) !== (l.saida === null) && Number(l.entrada ?? l.saida) >= 0));
+  for (const s of SALDOS_ESTOQUE.filter((x) => x.empresa === 1 && x.tipoEstoque === 1)) {
+    const doProduto = linhas.filter((l) => String(l.produto).startsWith(`${s.produto.codigo} - `));
+    assert.equal(doProduto[doProduto.length - 1].saldo_apos, s.saldo, s.produto.descricao);
+  }
+  const acertos = def.gerar({ empresa: '', tipoEstoque: '1', tipo: 'acerto', de: '', ate: '' });
+  assert.ok(acertos.length > 0 && acertos.every((l) => l.origem === 'Acerto' || String(l.origem).startsWith('Contagem')));
+});
+
+test('Saldos de Bancos/Caixa e Pendências de Conciliação batem com o banco e o extrato de exemplo', () => {
+  const dia = '2026-12-31';
+  const saldos = saldosBancarios({ data: dia, empresa: '' });
+  assert.equal(saldos.length, CONTAS_SALDO.length);
+  for (const s of saldos) assert.equal(s.saldo, saldoContaBanco(String(s.conta), '2027-01-01'));
+  const pend = pendenciasConciliacao({ conta: '', de: '2000-01-01', ate: dia });
+  assert.equal(pend.filter((l) => l.lado === 'Só no extrato').length, saldos.reduce((n, s) => n + Number(s.extrato_pendente), 0));
+  assert.ok(pend.some((l) => l.historico === 'TAR PIX ENVIADO' && l.lado === 'Só no extrato'));
+  assert.ok(pend.every((l) => EXTRATO_PEND.some((x) => x.conta === l.conta) || l.lado === 'Só no ERP'));
+});
+
+test('Adiantamentos em relatório: Abertos = com saldo e não cancelados, por cliente/fornecedor; Cancelados à parte', () => {
+  const f = { empresa: '', de: '', ate: '', tipo: 'A', situacao: 'abertos' };
+  assert.deepEqual(adiantamentosRelatorio(f).map((l) => l.id), [18, 31, 1]);
+  assert.deepEqual(adiantamentosRelatorio({ ...f, situacao: 'cancelados' }).map((l) => l.id), [34]);
+  assert.deepEqual(adiantamentosRelatorio({ ...f, tipo: 'P' }).map((l) => l.id), [18]);
 });

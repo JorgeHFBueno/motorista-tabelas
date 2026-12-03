@@ -847,3 +847,4 @@
 .erp-elevor .minha-senha .form-linha { grid-template-columns: 180px minmax(0, 1fr); max-width: 900px; }
 .erp-elevor .minha-senha { max-width: 640px; margin: 0 auto; }
 .erp-elevor .minha-senha .botoes { justify-content: center; }
+.erp-elevor .conc-config-botao { margin: 0 0 8px; }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import CheckIcon from '@mui/icons-material/Check';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -279,19 +280,32 @@ function Resumida({ empresa, de, ate, extrato, movs, concs }: {
   );
 }
 
+// "Configurações para Lançamentos Automáticos": Lançamentos Automáticos e Ignorar Lançamentos Automáticos, como no Elevor e no ERP do
+// Samuel: Adicionar e cada linha abrem a ficha da regra (cadastros simples regras-conciliacao e regras-conciliacao-ignorar).
 function Configuracoes() {
+  const ficha = (cadastro: string, id: number | 'novo') => `/erp/cad/${cadastro}/${id}`;
   return (
     <div className="conc-config">
       <div className="secao-titulo">Lançamentos Automáticos</div>
-      <p className="muted small">Linha do extrato cujo histórico tem o texto da regra vira um lançamento com o plano de contas, o centro de custo e o histórico dela (Aceitar, na grade). Adicionar e editar regras chegam com a gravação.</p>
+      <p className="muted small">Linha do extrato cujo histórico tem o texto da regra vira um lançamento com o plano de contas, o centro de custo e o histórico dela (Aceitar, na grade).</p>
+      <div className="conc-config-botao"><Link className="btn" to={ficha('regras-conciliacao', 'novo')}><AddCircleOutlineIcon /> Adicionar</Link></div>
       <table className="grade compacta">
-        <thead><tr><th>Documento</th><th>Histórico Extrato</th><th>Plano de Contas</th><th>Centro de Custo</th><th>Histórico</th></tr></thead>
-        <tbody>{REGRAS_LANCAMENTO.map((r) => <tr key={r.id}><td>{r.documento || '—'}</td><td>{r.texto}</td><td>{r.plano}</td><td>{r.centro}</td><td>{r.historico}</td></tr>)}</tbody>
+        <thead><tr><th>Documento</th><th>Data</th><th>Valor</th><th>Histórico Extrato</th><th>Plano de Contas</th><th>Centro de Custo</th><th>Histórico</th></tr></thead>
+        <tbody>{REGRAS_LANCAMENTO.map((r) => (
+          <tr key={r.id}>
+            <td><Link to={ficha('regras-conciliacao', r.id)}>{r.documento || '—'}</Link></td><td /><td className="num" />
+            <td><Link to={ficha('regras-conciliacao', r.id)}>{r.texto}</Link></td><td>{r.plano}</td><td>{r.centro}</td><td>{r.historico}</td>
+          </tr>))}</tbody>
       </table>
       <div className="secao-titulo">Ignorar Lançamentos Automáticos</div>
+      <div className="conc-config-botao"><Link className="btn" to={ficha('regras-conciliacao-ignorar', 'novo')}><AddCircleOutlineIcon /> Adicionar</Link></div>
       <table className="grade compacta">
-        <thead><tr><th>Documento</th><th>Histórico</th></tr></thead>
-        <tbody>{REGRAS_IGNORAR.map((r) => <tr key={r.id}><td>{r.documento || '—'}</td><td>{r.texto}</td></tr>)}</tbody>
+        <thead><tr><th>Documento</th><th>Data</th><th>Valor</th><th>Histórico</th></tr></thead>
+        <tbody>{REGRAS_IGNORAR.map((r) => (
+          <tr key={r.id}>
+            <td><Link to={ficha('regras-conciliacao-ignorar', r.id)}>{r.documento || '—'}</Link></td><td /><td className="num" />
+            <td><Link to={ficha('regras-conciliacao-ignorar', r.id)}>{r.texto}</Link></td>
+          </tr>))}</tbody>
       </table>
     </div>
   );

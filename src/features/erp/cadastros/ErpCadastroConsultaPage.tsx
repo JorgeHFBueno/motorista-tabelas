@@ -105,7 +105,8 @@ function Consulta({ def }: { def: DefCadastro }) {
 export default function ErpCadastroConsultaPage() {
   const { cadastro = '' } = useParams();
   const def = cadastroSimples(cadastro);
-  if (!def) return <div className="erp-elevor"><div className="mensagem">Cadastro não encontrado.</div></div>;
+  // Cadastro com consulta própria (as Projeções) não tem consulta aqui.
+  if (!def || def.consulta) return <div className="erp-elevor"><div className="mensagem">Cadastro não encontrado.</div></div>;
   // key: trocar de cadastro recomeça os filtros.
   return <Consulta key={def.id} def={def} />;
 }

@@ -5,7 +5,7 @@ import {
 import { NATUREZAS, naturezaExemplo, NOTAS_EXEMPLO } from '../notas/notasExemplo';
 
 // Relatórios de Estoques do ERP (2026-11-25): as definições do ERP do Samuel (server/src/erp/relatorios/estoque.ts, telas
-// RL_AcertoEstoque, RL_GiroEstoque, RL_ProdutosSemGiro, RL_CurvaABC e RL_RelacaoNotas do Elevor, e a Posição de Estoque dele; a
+// RL_Kardex (2026-12-03), RL_AcertoEstoque, RL_GiroEstoque, RL_ProdutosSemGiro, RL_CurvaABC e RL_RelacaoNotas do Elevor, e a Posição de Estoque dele; a
 // Relação de Notas, de 2026-11-26, vem de server/src/erp/relatorios/comercial.ts e usa as notas de notasExemplo.ts) com os
 // mesmos filtros, na ordem e nas larguras do Elevor, e as mesmas colunas. A conta, que lá é SQL, aqui roda sobre os
 // dados de exemplo. Filtro sem dado na demonstração aparece desligado, como no ERP.
@@ -175,6 +175,32 @@ export const RELATORIOS_ESTOQUE: RelatorioDef[] = [
         valor: r2(m.quantidade * m.custoMedioApos), origem: m.origem.startsWith('Contagem') ? m.origem : 'Acerto', motivo: motivo(m), usuario: m.usuario,
       }));
     },
+  },
+  {
+    id: 'kardex', titulo: 'Relatório de Kardex', elevor: 'RL_Kardex',
+    ajuda: 'Movimentos de estoque do período, produto a produto, com o saldo depois de cada movimento.',
+    filtros: [{ ...EMPRESA, largura: 300 }, GRUPO, PRODUTO, MARCA, ...PERIODO(), TIPO_ESTOQUE,
+      { nome: 'tipo', rotulo: 'Tipo', tipo: 'opcoes', padrao: 'todas', obrigatorio: true, opcoes: ops(['todas', 'Todas'], ['entrada', 'Entradas'], ['saida', 'Saídas'], ['acerto', 'Acertos']) }],
+    quebra: 'produto',
+    colunas: [
+      { nome: 'produto', rotulo: 'Produto' }, { nome: 'data', rotulo: 'Data', tipo: 'data' }, { nome: 'origem', rotulo: 'Origem' },
+      { nome: 'entrada', rotulo: 'Entrada', tipo: 'decimal', total: true }, { nome: 'saida', rotulo: 'Saída', tipo: 'decimal', total: true },
+      { nome: 'saldo_apos', rotulo: 'Saldo', tipo: 'decimal' }, { nome: 'custo_medio', rotulo: 'Custo Médio', tipo: 'moeda' },
+      { nome: 'pessoa', rotulo: 'Cliente/Fornecedor' }, { nome: 'motivo', rotulo: 'Observação' },
+    ],
+    // No ERP o acerto é entrada ou saída com origem "acerto"/"contagem"; aqui ele tem tipo próprio com a quantidade com sinal.
+    gerar: (f) => MOVIMENTOS.filter((m) => m.tipoEstoque === tipoEstoque(f) && daEmpresa(m.empresa, f) && noPeriodo(m.data, f)
+      && passaProduto(produtoExemplo(m.produto)!, f) && (f.tipo === 'todas' || !f.tipo || m.tipo === f.tipo))
+      .map((m) => ({ m, p: produtoExemplo(m.produto)! }))
+      .sort((a, b) => a.p.descricao.localeCompare(b.p.descricao, 'pt-BR') || a.m.data.localeCompare(b.m.data) || a.m.seq - b.m.seq)
+      .map(({ m, p }) => {
+        const entra = m.tipo === 'entrada' || (m.tipo === 'acerto' && m.quantidade > 0);
+        return {
+          produto: `${p.codigo} - ${p.descricao}`, data: m.data, origem: m.origem.startsWith('Acerto: ') ? 'Acerto' : m.origem,
+          entrada: entra ? Math.abs(m.quantidade) : null, saida: entra ? null : Math.abs(m.quantidade), saldo_apos: m.saldoApos, custo_medio: m.custoMedioApos,
+          pessoa: m.pessoa || null, motivo: m.tipo === 'acerto' ? motivo(m) : null,
+        };
+      }),
   },
   {
     id: 'posicao', titulo: 'Posição de Estoque (valor)', elevor: 'RL_Estoques',

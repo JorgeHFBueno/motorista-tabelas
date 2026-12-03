@@ -41,6 +41,10 @@ export type DefCadastro = {
   tamanhos?: Record<string, number>;
   /** Faixa por campo numérico ([mínimo, máximo]; sem máximo, só o mínimo, como o Percentual das Tabelas de Preços). */
   faixas?: Record<string, [number, number] | [number]>;
+  /** A consulta é uma tela própria (como a das Projeções): o Consultar da ficha vai para ela e não há consulta em /erp/cad/<id>. */
+  consulta?: string;
+  /** Botões de ação da ficha de um registro gravado (o Gerar Títulos da projeção): na demonstração, só avisam; `esconder` some com o botão. */
+  acoes?: Array<{ rotulo: string; aviso: string; esconder?: (r: Registro) => boolean }>;
 };
 
 export const SITUACOES_CADASTRO = [{ valor: '', rotulo: 'Todos' }, { valor: 'sim', rotulo: 'Ativos' }, { valor: 'nao', rotulo: 'Inativos' }] as const;

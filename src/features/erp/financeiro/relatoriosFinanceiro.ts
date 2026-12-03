@@ -2,9 +2,10 @@ import { hoje } from '../estoques/estoquesExemplo';
 import type { FiltroRel, LinhaRel, RelatorioDef, Valores } from '../estoques/relatoriosEstoque';
 import { PESSOAS_EXEMPLO, UFS } from '../pessoas/pessoasExemplo';
 import {
-  abreviatura, AVISO_TITULOS, BANCOS, CENTROS_CUSTO, PLANOS_TITULOS, SITUACOES_TITULO, TITULOS_EXEMPLO, type TituloExemplo,
+  abreviatura, AVISO_TITULOS, BANCOS, CENTROS_CUSTO, ehAdiantamento, nomeEmpresa, PLANOS_TITULOS, SITUACOES_TITULO, TITULOS_EXEMPLO, type TituloExemplo,
 } from './titulosExemplo';
-import { CONTAS_BANCO, PROJECOES_EXEMPLO, saldoDaConta } from './fluxoExemplo';
+import { CONCILIACOES_INICIAIS, EXTRATO_BANCO } from './conciliacaoExemplo';
+import { CONTAS_BANCO, MOVIMENTOS_BANCO, PROJECOES_EXEMPLO, saldoDaConta } from './fluxoExemplo';
 import { matrizOrcamento, MESES_ORCAMENTO } from './orcamentoExemplo';
 import { analiseDespesasReceitas, CAIXAS_TIPO, CENTROS_GERENCIAL, dre, PLANOS_GERENCIAL, rotulosDre } from '../gerencial/gerencialExemplo';
 
@@ -358,6 +359,97 @@ RELATORIOS_FINANCEIRO.push({
     { nome: 'resultado', rotulo: 'Resultado', tipo: 'moeda', total: true }, { nome: 'participacao', rotulo: '% das despesas', tipo: 'percentual' },
   ],
   gerar: analiseDespesasReceitas,
+});
+
+// ---------------- Saldos, Pendências de Conciliação e Adiantamentos (2026-12-03) ----------------
+// saldos_bancarios, conciliacao_pendente e adiantamentos do ERP do Samuel (server/src/erp/relatorios/financeiro.ts), sobre o banco, o
+// extrato e as conciliações de exemplo (as mesmas da tela Bancos/Caixa e da Conciliação Bancária) e os títulos de adiantamento.
+const AVISO_BANCO = 'Demonstração: a conta roda sobre o Bancos/Caixa, o extrato e as conciliações de exemplo, e nada é gravado. Os dados reais virão do Elevor.';
+const MV_CONCILIADOS = new Set(CONCILIACOES_INICIAIS.flatMap((c) => c.mv));
+const EX_CONCILIADOS = new Set(CONCILIACOES_INICIAIS.flatMap((c) => c.ex));
+
+/** Saldos de Bancos/Caixa (FN_Bancos, Saldos): saldo na data, lançamentos a conciliar e linhas do extrato a conciliar, por conta. */
+export function saldosBancarios(f: Valores): LinhaRel[] {
+  const dia = f.data || hoje();
+  return CONTAS_BANCO.filter((c) => !f.empresa || c.empresa === Number(f.empresa))
+    .sort((a, b) => a.conta.localeCompare(b.conta, 'pt-BR'))
+    .map((c) => {
+      const movs = MOVIMENTOS_BANCO.filter((m) => m.conta === c.conta && m.data <= dia);
+      return {
+        conta: c.conta, tipo: c.tipo === 'caixa' ? 'Caixa' : 'Corrente', empresa: nomeEmpresa(c.empresa), saldo: r2(movs.reduce((s, m) => s + m.valor, 0)),
+        a_conciliar: movs.filter((m) => m.origem !== 'saldo_inicial' && !MV_CONCILIADOS.has(m.id)).length,
+        extrato_pendente: EXTRATO_BANCO.filter((x) => x.conta === c.conta && x.data <= dia && !EX_CONCILIADOS.has(x.id)).length,
+      };
+    });
+}
+
+/** Pendências de Conciliação: linhas do extrato sem lançamento e lançamentos das contas correntes que não aparecem no extrato. */
+export function pendenciasConciliacao(f: Valores): LinhaRel[] {
+  const dentro = (d: string) => (!f.de || d >= f.de) && (!f.ate || d <= f.ate);
+  const daConta = (conta: string) => !f.conta || conta === f.conta;
+  const correntes = new Set(CONTAS_BANCO.filter((c) => c.tipo === 'corrente').map((c) => c.conta));
+  return [
+    ...EXTRATO_BANCO.filter((x) => !EX_CONCILIADOS.has(x.id) && dentro(x.data) && daConta(x.conta))
+      .map((x) => ({ conta: x.conta, lado: 'Só no extrato', data: x.data, historico: x.historico, valor: x.valor })),
+    ...MOVIMENTOS_BANCO.filter((m) => m.origem !== 'saldo_inicial' && !MV_CONCILIADOS.has(m.id) && correntes.has(m.conta) && dentro(m.data) && daConta(m.conta))
+      .map((m) => ({ conta: m.conta, lado: 'Só no ERP', data: m.data, historico: m.historico, valor: m.valor })),
+  ].sort((a, b) => a.conta.localeCompare(b.conta, 'pt-BR') || a.data.localeCompare(b.data) || a.lado.localeCompare(b.lado, 'pt-BR'));
+}
+
+/** Consulta de Adiantamentos/Empréstimos em relatório: títulos com situação "Crédito/Adiantamento"; Abertos = com saldo e não cancelados. */
+export function adiantamentosRelatorio(f: Valores): LinhaRel[] {
+  return TITULOS_EXEMPLO.filter((t) => ehAdiantamento(t) && (!f.empresa || t.empresa === Number(f.empresa)) && (f.tipo === 'A' || t.tipo === f.tipo)
+    && (!f.de || t.emissao >= f.de) && (!f.ate || t.emissao <= f.ate)
+    && (f.situacao === 'ambos' || (f.situacao === 'cancelados' ? t.cancelado : t.saldo > 0 && !t.cancelado)))
+    .sort((a, b) => a.pessoa.localeCompare(b.pessoa, 'pt-BR') || a.emissao.localeCompare(b.emissao))
+    .map((t) => ({ id: t.id, tipo: t.tipo === 'P' ? 'Recebido (a pagar)' : 'Concedido (a receber)', pessoa: t.pessoa, titulo: `${t.numero}/${t.sequencia}`,
+      emissao: t.emissao, valor: t.valor, saldo: t.saldo }));
+}
+
+RELATORIOS_FINANCEIRO.push({
+  id: 'saldos-bancarios', titulo: 'Saldos de Bancos/Caixa', elevor: 'FN_Bancos (Saldos)', aviso: AVISO_BANCO,
+  ajuda: 'O saldo de cada conta na data, com o que ainda falta conciliar no ERP e no extrato do banco.',
+  filtros: [EMPRESA, { nome: 'data', rotulo: 'Saldo em', tipo: 'data', padrao: 'hoje', obrigatorio: true }],
+  colunas: [
+    { nome: 'conta', rotulo: 'Conta' }, { nome: 'tipo', rotulo: 'Tipo' }, { nome: 'empresa', rotulo: 'Empresa' },
+    { nome: 'saldo', rotulo: 'Saldo', tipo: 'moeda', total: true }, { nome: 'a_conciliar', rotulo: 'Lançamentos a conciliar', tipo: 'inteiro' },
+    { nome: 'extrato_pendente', rotulo: 'Linhas do extrato a conciliar', tipo: 'inteiro' },
+  ],
+  gerar: saldosBancarios,
+});
+
+RELATORIOS_FINANCEIRO.push({
+  id: 'pendencias-conciliacao', titulo: 'Pendências de Conciliação', elevor: 'FN_ConciliacaoBancaria', aviso: AVISO_BANCO,
+  ajuda: 'Linhas do extrato sem lançamento no ERP e lançamentos do ERP que não aparecem no extrato, por conta.',
+  filtros: [
+    { nome: 'conta', rotulo: 'Conta', tipo: 'opcoes', opcoes: lista(CONTAS_BANCO.map((c) => c.conta)), largura: 491 },
+    { nome: 'de', rotulo: 'Período', tipo: 'data', padrao: 'inicio_mes', par: 'ate' },
+    { nome: 'ate', rotulo: 'a', tipo: 'data', padrao: 'hoje' },
+  ],
+  quebra: 'conta',
+  colunas: [
+    { nome: 'conta', rotulo: 'Conta' }, { nome: 'lado', rotulo: 'Onde está' }, { nome: 'data', rotulo: 'Data', tipo: 'data' }, { nome: 'historico', rotulo: 'Histórico' },
+    { nome: 'valor', rotulo: 'Valor', tipo: 'moeda', total: true },
+  ],
+  gerar: pendenciasConciliacao,
+});
+
+RELATORIOS_FINANCEIRO.push({
+  id: 'adiantamentos', titulo: 'Consulta de Adiantamentos/Empréstimos', elevor: 'FN_AdiantamentosConsulta', aviso: AVISO_TITULOS,
+  ajuda: 'Títulos com situação "Crédito/Adiantamento".',
+  filtros: [
+    EMPRESA,
+    { nome: 'de', rotulo: 'Período', tipo: 'data', padrao: 'inicio_ano', par: 'ate' },
+    { nome: 'ate', rotulo: 'a', tipo: 'data', padrao: 'fim_mes' },
+    { nome: 'tipo', rotulo: 'Tipo', tipo: 'opcoes', padrao: 'A', obrigatorio: true,
+      opcoes: ops(['P', 'Pagar(Adiantamento Recebido)'], ['R', 'Receber(Adiantamento Concedido)'], ['A', 'Ambos']) },
+    { nome: 'situacao', rotulo: 'Situação', tipo: 'opcoes', padrao: 'abertos', obrigatorio: true, opcoes: ops(['abertos', 'Abertos'], ['cancelados', 'Cancelados'], ['ambos', 'Ambos']) },
+  ],
+  colunas: [
+    { nome: 'tipo', rotulo: 'Tipo' }, { nome: 'pessoa', rotulo: 'Cliente/Fornecedor' }, { nome: 'titulo', rotulo: 'Título', link: (l) => `/erp/titulos/${l.id}` },
+    { nome: 'emissao', rotulo: 'Emissão', tipo: 'data' }, { nome: 'valor', rotulo: 'Valor', tipo: 'moeda', total: true }, { nome: 'saldo', rotulo: 'Saldo', tipo: 'moeda', total: true },
+  ],
+  gerar: adiantamentosRelatorio,
 });
 
 export const relatorioFinanceiro = (id: string | undefined) => RELATORIOS_FINANCEIRO.find((r) => r.id === id) ?? null;

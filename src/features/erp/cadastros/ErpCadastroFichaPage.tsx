@@ -54,7 +54,10 @@ function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | nu
           <button className="btn primario" type="submit">Gravar</button>
           <button className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}/novo`)}>Novo</button>
           <button className="btn" type="button" disabled={!r} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
-          <button className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}`)}>Consultar</button>
+          <button className="btn" type="button" onClick={() => navigate(def.consulta ?? `/erp/cad/${def.id}`)}>Consultar</button>
+          {r && def.acoes?.filter((a) => !a.esconder?.(r)).map((a) => (
+            <button key={a.rotulo} className="btn" type="button" onClick={() => { setErro(''); setMensagem(a.aviso); }}>{a.rotulo}</button>
+          ))}
         </div>
       </form>
     </div>
@@ -70,7 +73,7 @@ export default function ErpCadastroFichaPage() {
     return (
       <div className="erp-elevor">
         <div className="mensagem">{def ? 'Registro não encontrado.' : 'Cadastro não encontrado.'}</div>
-        {def && <div className="botoes"><button className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}`)}>Consultar</button></div>}
+        {def && <div className="botoes"><button className="btn" type="button" onClick={() => navigate(def.consulta ?? `/erp/cad/${def.id}`)}>Consultar</button></div>}
       </div>
     );
   }

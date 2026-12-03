@@ -33,8 +33,8 @@ import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
 
 // Menu lateral do ERP (2026-11-25, pedido do responsável): a mesma árvore do menu do Elevor como o ERP do Samuel a montou
-// (web/src/layout/menu.ts: grupos, ordem, nomes e ícones do Elevor, só com o que o ERP dele tem). Saiu o "Kardex (consulta)",
-// que aqui é o próprio Kardex. As Configurações dele (usuários, perfis, auditoria e importação) voltaram em 2026-12-03 como
+// (web/src/layout/menu.ts: grupos, ordem, nomes e ícones do Elevor, só com o que o ERP dele tem). O "Kardex" abre o Relatório
+// de Kardex e o "Kardex (consulta)", a tela do Kardex (desde 2026-12-03, com o relatório). As Configurações dele (usuários, perfis, auditoria e importação) voltaram em 2026-12-03 como
 // demonstração em /erp/conf/*, para avaliar o que adaptar, com Alterar Senha, que lá fica fora do menu; a Importação do Elevor e as
 // telas de entrada foram descartadas no mesmo dia (os dados virão pela API do Elevor e a entrada é a do painel). Item com `para` abre a tela; sem `para` aparece "em breve".
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
@@ -114,7 +114,8 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Relação de Notas', para: '/erp/estoques/relatorios/notas' },
         { rotulo: 'Conferência de Estoques', para: '/erp/estoques' },
         { rotulo: 'Posição de Estoque (valor)', para: '/erp/estoques/relatorios/posicao' },
-        { rotulo: 'Kardex', para: '/erp/estoques/kardex' },
+        { rotulo: 'Kardex', para: '/erp/estoques/relatorios/kardex' },
+        { rotulo: 'Kardex (consulta)', para: '/erp/estoques/kardex' },
         { rotulo: 'Curva ABC', para: '/erp/estoques/relatorios/curva-abc' },
         { rotulo: 'Giro de Estoque', para: '/erp/estoques/relatorios/giro' },
         { rotulo: 'Relatório de Produtos sem Giro', para: '/erp/estoques/relatorios/sem-giro' },
@@ -140,9 +141,9 @@ export const MENU_ERP: ModuloErp[] = [
       { rotulo: 'Bancos/Caixa', icone: MonetizationOnOutlined, filhos: [
         { rotulo: 'Bancos/Caixa', para: '/erp/bancos' },
         { rotulo: 'Conciliação Bancária', para: '/erp/financeiro/conciliacao' },
-        { rotulo: 'Regras de Lançamento Automático', para: '/erp/financeiro/conciliacao?aba=config' },
-        { rotulo: 'Saldos', para: '/erp/bancos?aba=saldos' },
-        { rotulo: 'Pendências de Conciliação', para: '/erp/financeiro/conciliacao?aba=resumida' },
+        { rotulo: 'Regras de Lançamento Automático', para: '/erp/cad/regras-conciliacao' },
+        { rotulo: 'Saldos', para: '/erp/financeiro/relatorios/saldos-bancarios' },
+        { rotulo: 'Pendências de Conciliação', para: '/erp/financeiro/relatorios/pendencias-conciliacao' },
       ] },
       { rotulo: 'Cheques', icone: AccountBalanceWalletOutlined, filhos: [
         { rotulo: 'Inclusão Cheques', para: '/erp/cheques/novo' },
