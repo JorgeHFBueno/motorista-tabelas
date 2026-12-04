@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, valorRest,
+  caberNoDocumento, camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, valorRest,
 } from '../tools/erp-elevor/bruto360';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
@@ -52,6 +52,19 @@ test('360-*: sensitive columns are encrypted with AES-256-GCM and decrypt back; 
   assert.equal(ehSensivel(func, 'Descricao'), false);
   assert.equal(ehSensivel(func, 'CPF'), true);
   assert.equal(ehSensivel(func, 'QualquerOutra'), true);
+});
+
+test('360-*: a row over the document limit gets its biggest text column emptied until it fits', () => {
+  const pequena = { Cod: 1, Descricao: 'Bloco', Texto: '<p>ok</p>' };
+  assert.deepEqual(caberNoDocumento(pequena), { linha: pequena, esvaziadas: [] });
+  const grande = { Cod: 37303, Descricao: 'Laje', Texto: `<img src="data:image/png;base64,${'A'.repeat(1_200_000)}">`, Obs: 'B'.repeat(10) };
+  const r = caberNoDocumento(grande);
+  assert.deepEqual(r.esvaziadas, ['Texto']);
+  assert.equal(r.linha.Texto, null);
+  assert.equal(r.linha.Descricao, 'Laje');
+  assert.equal(r.linha.Obs, grande.Obs);
+  assert.ok(grande.Texto.length > 1_000_000, 'the input row is not changed');
+  assert.deepEqual(caberNoDocumento({ Cod: 2, A: 'x'.repeat(60), B: 'y'.repeat(50) }, 60).esvaziadas, ['A', 'B']);
 });
 
 test('360-*: REST values keep the type (big or decimal numbers go as double)', () => {

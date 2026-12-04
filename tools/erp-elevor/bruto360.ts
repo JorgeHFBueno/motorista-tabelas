@@ -37,7 +37,28 @@ export function idDoDocumento(linha: Linha): string | null {
   return idValido(id) && cods.some((c) => linha[c] !== null && linha[c] !== undefined) ? id : null;
 }
 
-export const ehSensivel = (cfg: TabelaCfg, coluna: string) =>
+/** Teto de um documento 360-*: o Firestore aceita até 1 MiB por documento; a medida pelo JSON da linha fica acima do tamanho real. */
+export const LIMITE_DOCUMENTO = 1_000_000;
+
+/**
+ * Linha que não cabe num documento: esvazia (nulo) a maior coluna de texto até caber, decisão do responsável de 2026-12-04
+ * (o `Texto` de 3 produtos, HTML com imagem embutida acima de 1 MiB). Devolve a linha a gravar e as colunas esvaziadas.
+ */
+export function caberNoDocumento(linha: Linha, limite = LIMITE_DOCUMENTO): { linha: Linha; esvaziadas: string[] } {
+  const saida = { ...linha };
+  const esvaziadas: string[] = [];
+  while (Buffer.byteLength(JSON.stringify(saida)) > limite) {
+    const maior = Object.entries(saida)
+      .filter(([, v]) => typeof v === 'string')
+      .sort(([, a], [, b]) => (b as string).length - (a as string).length)[0];
+    if (!maior) break;
+    saida[maior[0]] = null;
+    esvaziadas.push(maior[0]);
+  }
+  return { linha: saida, esvaziadas };
+}
+
+export const ehSensivel =(cfg: TabelaCfg, coluna: string) =>
   (cfg.claras ? !cfg.claras.includes(coluna) : Boolean(cfg.cifrar?.includes(coluna)));
 
 const PREFIXO = 'cifra:v1:';

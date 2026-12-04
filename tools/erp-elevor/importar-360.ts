@@ -16,7 +16,7 @@
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { camposDoDocumento, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, type Linha, type TabelaCfg } from './bruto360';
+import { caberNoDocumento, camposDoDocumento, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, type Linha, type TabelaCfg } from './bruto360';
 import configuracao from './tabelas-360.json';
 
 const args = process.argv.slice(2);
@@ -75,7 +75,9 @@ async function main() {
   for (const cfg of tabelas) {
     const arquivo = join(PASTA!, `${cfg.tabela}.jsonl`);
     if (!existsSync(arquivo)) { console.log(`  ${cfg.tabela}: arquivo não encontrado, pulada`); continue; }
-    const linhas = lerLinhas(arquivo);
+    const lidas = lerLinhas(arquivo);
+    const ajustes = lidas.map((l) => caberNoDocumento(l));
+    const linhas = ajustes.map((a) => a.linha);
     const colecao = nomeColecao(cfg.tabela);
     const ids = linhas.map((l, i) => idDoDocumento(l) ?? `linha-${i + 1}`);
     const repetidos = ids.length - new Set(ids).size;
@@ -84,6 +86,7 @@ async function main() {
     const cifradas = colunas.filter((c) => ehSensivel(cfg, c));
     const semCod = ids.filter((id) => id.startsWith('linha-')).length;
     console.log(`  ${cfg.tabela} → ${colecao}: ${linhas.length} linha(s), ${colunas.length} coluna(s), ${cifradas.length} cifrada(s)${semCod ? `, ${semCod} sem Cod (ID pela posição)` : ''}`);
+    ajustes.forEach((a, i) => { if (a.esvaziadas.length) console.log(`    ${ids[i]}: acima de 1 MiB, gravado com ${a.esvaziadas.join(', ')} vazio`); });
     if (!GRAVAR) { total += linhas.length; continue; }
     for (let i = 0; i < linhas.length; i += 400) {
       const writes = linhas.slice(i, i + 400).map((linha, j) => ({
