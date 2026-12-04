@@ -7,7 +7,8 @@
 # Uso, na máquina onde o ElevorBkp está restaurado (a do Samuel, a mesma do scripts/extrair_elevor.ps1 do ERP dele):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File colunas-elevor.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File colunas-elevor.ps1 -Servidor 'lpc:.\SQLEXPRESS' -Banco ElevorBkp
-# Gera colunas-elevor.csv (separado por ;) na Área de Trabalho. Mande o arquivo de volta para a análise.
+# Gera colunas-elevor.csv (separado por ;) na Área de Trabalho, com o esquema de cada tabela (o Elevor tem tabelas de mesmo
+# nome em esquemas diferentes; as do ERP ficam em dbo).
 param(
   [string]$Servidor = 'lpc:.\SQLEXPRESS',   # memória compartilhada, como no extrair_elevor.ps1 (o SQL Express não aceita TCP)
   [string]$Banco = 'ElevorBkp',
@@ -16,7 +17,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $sql = @'
-SELECT c.TABLE_NAME AS tabela,
+SELECT c.TABLE_SCHEMA AS esquema,
+       c.TABLE_NAME AS tabela,
        ISNULL(n.linhas, 0) AS linhas,
        c.ORDINAL_POSITION AS ordem,
        c.COLUMN_NAME AS coluna,
@@ -32,7 +34,7 @@ LEFT JOIN (
   WHERE o.type = 'U'
   GROUP BY s.name, o.name
 ) n ON n.esquema = c.TABLE_SCHEMA AND n.tabela = c.TABLE_NAME
-ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION
+ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION
 '@
 
 # Data do backup restaurado (histórico de restauração do próprio SQL Server), como no extrair_elevor.ps1.
@@ -58,12 +60,12 @@ try {
 
   $linhas = foreach ($r in $tabela.Rows) {
     [pscustomobject]@{
-      tabela = $r.tabela; linhas = $r.linhas; ordem = $r.ordem; coluna = $r.coluna; tipo = $r.tipo
+      esquema = $r.esquema; tabela = $r.tabela; linhas = $r.linhas; ordem = $r.ordem; coluna = $r.coluna; tipo = $r.tipo
       tamanho = if ($r.tamanho -is [DBNull]) { '' } else { $r.tamanho }; aceita_nulo = $r.aceita_nulo
     }
   }
   $linhas | Export-Csv -Path $Saida -Delimiter ';' -NoTypeInformation -Encoding UTF8
-  $qtdTabelas = ($linhas | Select-Object -ExpandProperty tabela -Unique).Count
+  $qtdTabelas = ($linhas | ForEach-Object { "$($_.esquema).$($_.tabela)" } | Select-Object -Unique).Count
   Write-Host "Pronto: $Saida"
   Write-Host "$qtdTabelas tabelas, $($linhas.Count) colunas. Backup de: $(if ($backupDe) { $backupDe } else { 'não encontrado no histórico' })"
 } finally {
