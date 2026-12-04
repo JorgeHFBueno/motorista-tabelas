@@ -1,0 +1,321 @@
+{
+ "_leia": "Tabelas do Elevor da puxada bruta dos Cadastros base (360-*). cifrar: colunas gravadas cifradas; claras: todas as outras colunas vão cifradas. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md.",
+ "tabelas": [
+  {
+   "tabela": "TAB_Bancos",
+   "cifrar": [
+    "UsuarioExicon",
+    "SenhaExicon",
+    "IntermediadorPagamentoToken",
+    "IntermediadorPagamentoSenha",
+    "IntermediadorPagamentoTokenAPI",
+    "TokenBasic",
+    "ChaveTransacao",
+    "AtualizacaoChaveTransacao",
+    "ChavePIX",
+    "ClientIDPIX",
+    "ClientSecretPIX",
+    "TokenAPIPIX",
+    "LoginAPI",
+    "SenhaAPI",
+    "DeveloperApplicationKey",
+    "DeveloperApplicationKeyPix",
+    "Jti",
+    "IntermediadorPagamentoClientID",
+    "IntermediadorPagamentoClientSecret",
+    "IntermediadorPagamentoChavePix",
+    "IntermediadorPagamentoCertificadoDigitalBytes",
+    "IntermediadorPagamentoSenhaCertificadoDigital",
+    "IntermediadorPagamentoUsuario"
+   ]
+  },
+  {
+   "tabela": "TAB_BancosEmpresas"
+  },
+  {
+   "tabela": "TAB_BandeirasCartao"
+  },
+  {
+   "tabela": "TAB_BandeirasCartaoEmpresas"
+  },
+  {
+   "tabela": "TAB_BandeirasCartaoTaxasCredito"
+  },
+  {
+   "tabela": "TAB_BandeirasCartaoTaxasDebito"
+  },
+  {
+   "tabela": "TAB_Categorias"
+  },
+  {
+   "tabela": "TAB_CentrosCusto"
+  },
+  {
+   "tabela": "TAB_CentrosCustoSubCentrosCusto"
+  },
+  {
+   "tabela": "TAB_Cidades"
+  },
+  {
+   "tabela": "TAB_Clientes",
+   "cifrar": [
+    "CPF",
+    "RG",
+    "OrgaoExpedidorRG",
+    "UFOrgaoExpedidorRG",
+    "DataNascimento",
+    "Sexo",
+    "EstadoCivil",
+    "NomePai",
+    "NomeMae",
+    "Profissao",
+    "Renda",
+    "OutrasRendas",
+    "OutrasRendasValor",
+    "EmpresaTrabalho",
+    "EnderecoTrabalho",
+    "TelefoneTrabalho",
+    "DataAdmissao",
+    "Cargo",
+    "Alergias",
+    "EfeitosAdversos",
+    "CertificadoDigital",
+    "SenhaCertificadoDigital"
+   ]
+  },
+  {
+   "tabela": "TAB_ClientesAtividadeFiscal"
+  },
+  {
+   "tabela": "TAB_ClientesAtividades"
+  },
+  {
+   "tabela": "TAB_ClientesEmail"
+  },
+  {
+   "tabela": "TAB_ClientesGrupoEconomico"
+  },
+  {
+   "tabela": "TAB_ClientesLimiteCreditoHistorico"
+  },
+  {
+   "tabela": "TAB_ClientesSituacao"
+  },
+  {
+   "tabela": "TAB_ClientesTipologia"
+  },
+  {
+   "tabela": "TAB_ClientesVeiculos",
+   "cifrar": [
+    "CPFMotorista"
+   ]
+  },
+  {
+   "tabela": "TAB_ClientesVisitasTipos"
+  },
+  {
+   "tabela": "TAB_Condicoes"
+  },
+  {
+   "tabela": "TAB_CondicoesEmpresas"
+  },
+  {
+   "tabela": "TAB_ConfiguradorFasesObra"
+  },
+  {
+   "tabela": "TAB_ContabilidadePlanoContas"
+  },
+  {
+   "tabela": "TAB_ContabilidadePlanoContasCentrosCusto"
+  },
+  {
+   "tabela": "TAB_Contatos",
+   "cifrar": [
+    "CPF",
+    "RG",
+    "DataNascimento",
+    "Login",
+    "Senha",
+    "SenhaNew",
+    "GUID"
+   ]
+  },
+  {
+   "tabela": "TAB_Culturas"
+  },
+  {
+   "tabela": "TAB_Empresas",
+   "cifrar": [
+    "CPF",
+    "CPFContador",
+    "AssinaturaResponsavel",
+    "CertificadoDigitalBytes",
+    "SenhaCertificadoDigital",
+    "CSCNFCe",
+    "UsernameNFSePrefeitura",
+    "PasswordNFSePrefeitura",
+    "Client_ID_NFSePrefeitura",
+    "Client_SECRET_NFSePrefeitura",
+    "TokenNFSe",
+    "TokenNFSeUsuario",
+    "LoginSofit",
+    "SenhaSofit",
+    "TokenSofit",
+    "LoginSPC",
+    "SenhaSPC",
+    "SenhaSCPCCDL",
+    "ApiKeyDARE",
+    "ApiKeyIntegracaoKeune",
+    "TokenAcessoVExpenses",
+    "ChaveSIDAGO",
+    "UsuarioResponsavelLegalSIGEN",
+    "SenhaResponsavelLegalSIGEN",
+    "HashAcessoSISDEV"
+   ]
+  },
+  {
+   "tabela": "TAB_EmpresasNaturezaOperacao"
+  },
+  {
+   "tabela": "TAB_EspeciesSementes"
+  },
+  {
+   "tabela": "TAB_FinanceiroTipoDocumentos"
+  },
+  {
+   "tabela": "TAB_FinanceiroTitulosSituacao"
+  },
+  {
+   "tabela": "TAB_Funcionarios",
+   "claras": [
+    "Cod",
+    "Descricao",
+    "DescricaoReduzida",
+    "Email",
+    "Comissao",
+    "Ativo",
+    "NaoRealizaVendas",
+    "Motorista",
+    "Cargo",
+    "CodEmpresas",
+    "CodSetores",
+    "CodGerente",
+    "CodFuncionarios",
+    "CodCentrosCusto",
+    "CodSubCentrosCusto",
+    "CodTipologia",
+    "CodUsuarios",
+    "codClientes",
+    "DataUltimaAlteracao"
+   ]
+  },
+  {
+   "tabela": "TAB_FuncionariosProdutosGrupos"
+  },
+  {
+   "tabela": "TAB_Historicos"
+  },
+  {
+   "tabela": "TAB_ICMFora"
+  },
+  {
+   "tabela": "TAB_MeiosPagamentos"
+  },
+  {
+   "tabela": "TAB_MeiosPagamentosFormas"
+  },
+  {
+   "tabela": "TAB_MensagensDocumentos"
+  },
+  {
+   "tabela": "TAB_Motivos"
+  },
+  {
+   "tabela": "TAB_NaturezaOperacao"
+  },
+  {
+   "tabela": "TAB_NaturezaOperacaoGraos"
+  },
+  {
+   "tabela": "TAB_Produtos"
+  },
+  {
+   "tabela": "TAB_ProdutosArquivos"
+  },
+  {
+   "tabela": "TAB_ProdutosCategoriaFiscal"
+  },
+  {
+   "tabela": "TAB_ProdutosConfiguracaoPrecos"
+  },
+  {
+   "tabela": "TAB_ProdutosEstoque"
+  },
+  {
+   "tabela": "TAB_ProdutosFormacaoPrecos"
+  },
+  {
+   "tabela": "TAB_ProdutosFormulacoes"
+  },
+  {
+   "tabela": "TAB_ProdutosFormulacoesComponentes"
+  },
+  {
+   "tabela": "TAB_ProdutosFornecedores"
+  },
+  {
+   "tabela": "TAB_ProdutosFornecedoresAssociar"
+  },
+  {
+   "tabela": "TAB_ProdutosGrupos"
+  },
+  {
+   "tabela": "TAB_ProdutosGruposMensagens"
+  },
+  {
+   "tabela": "TAB_ProdutosICMS"
+  },
+  {
+   "tabela": "TAB_ProdutosICMSSTRetidoAnteriormente"
+  },
+  {
+   "tabela": "TAB_ProdutosImagens"
+  },
+  {
+   "tabela": "TAB_ProdutosMarcas"
+  },
+  {
+   "tabela": "TAB_ProdutosPrecos"
+  },
+  {
+   "tabela": "TAB_ProdutosPrecosRegras"
+  },
+  {
+   "tabela": "TAB_ProdutosPrecosRegrasEmpresas"
+  },
+  {
+   "tabela": "TAB_ProdutosPrecosRegrasProdutos"
+  },
+  {
+   "tabela": "TAB_ProdutosPrecosTipos"
+  },
+  {
+   "tabela": "TAB_ProdutosUnidades"
+  },
+  {
+   "tabela": "TAB_Setores"
+  },
+  {
+   "tabela": "TAB_SubCentrosCusto"
+  },
+  {
+   "tabela": "TAB_Telefones"
+  },
+  {
+   "tabela": "TAB_TelefonesTipos"
+  },
+  {
+   "tabela": "TAB_TipoArquivos"
+  }
+ ]
+}

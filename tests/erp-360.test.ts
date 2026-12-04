@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, valorRest,
+} from '../tools/erp-elevor/bruto360';
+import configuracao from '../tools/erp-elevor/tabelas-360.json';
+
+test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
+  assert.equal(nomeColecao('TAB_Clientes'), '360-clientes');
+  assert.equal(nomeColecao('TAB_ProdutosFormulacoesComponentes'), '360-produtos-formulacoes-componentes');
+  assert.equal(nomeColecao('TAB_ICMFora'), '360-icm-fora');
+  assert.equal(nomeColecao('TAB_ProdutosICMSSTRetidoAnteriormente'), '360-produtos-icmsst-retido-anteriormente');
+  const nomes = configuracao.tabelas.map((t) => nomeColecao(t.tabela));
+  assert.equal(new Set(nomes).size, nomes.length);
+  assert.ok(nomes.every((n) => /^360-[a-z0-9-]+$/.test(n)));
+});
+
+test('360-*: document id is Cod (any case), else the Cod* columns joined, else null', () => {
+  assert.equal(idDoDocumento({ Cod: 1021, Descricao: 'X' }), '1021');
+  assert.equal(idDoDocumento({ cod: 7, Descricao: 'X' }), '7');
+  assert.equal(idDoDocumento({ CodClientes: 5, CodClientesGrupoEconomico: null, ValorLimiteCredito: 0 }), '5_');
+  assert.equal(idDoDocumento({ Sigla: 'UN', Descricao: 'Unidade' }), null);
+  assert.equal(idDoDocumento({ Cod: null }), null);
+  assert.equal(idDoDocumento({ Cod: 'A/B' }), 'A-B');
+});
+
+test('360-*: sensitive columns are encrypted with AES-256-GCM and decrypt back; the rest goes as is', () => {
+  const chave = lerChave(novaChave());
+  const a = cifrar('123.456.789-09', chave)!;
+  const b = cifrar('123.456.789-09', chave)!;
+  assert.ok(a.startsWith('cifra:v1:'));
+  assert.notEqual(a, b);
+  assert.equal(decifrar(a, chave), '123.456.789-09');
+  assert.equal(cifrar(null, chave), null);
+  assert.throws(() => decifrar(a, lerChave(novaChave())));
+  assert.throws(() => lerChave('curta'));
+
+  const cfg = { tabela: 'TAB_Clientes', cifrar: ['CPF', 'SenhaCertificadoDigital'] };
+  assert.equal(ehSensivel(cfg, 'CPF'), true);
+  assert.equal(ehSensivel(cfg, 'Descricao'), false);
+  const campos = camposDoDocumento({ Cod: 1, Descricao: 'Maria', CPF: '11144477735', SenhaCertificadoDigital: null, Ativo: true, Limite: 1500.5 }, cfg, chave);
+  assert.deepEqual(campos.Descricao, { stringValue: 'Maria' });
+  assert.deepEqual(campos.Ativo, { booleanValue: true });
+  assert.deepEqual(campos.Limite, { doubleValue: 1500.5 });
+  assert.deepEqual(campos.Cod, { integerValue: '1' });
+  assert.deepEqual(campos.SenhaCertificadoDigital, { nullValue: null });
+  const cpf = (campos.CPF as { stringValue: string }).stringValue;
+  assert.ok(cpf.startsWith('cifra:v1:') && !cpf.includes('11144477735'));
+  assert.equal(decifrar(cpf, chave), '11144477735');
+
+  const func = { tabela: 'TAB_Funcionarios', claras: ['Cod', 'Descricao'] };
+  assert.equal(ehSensivel(func, 'Descricao'), false);
+  assert.equal(ehSensivel(func, 'CPF'), true);
+  assert.equal(ehSensivel(func, 'QualquerOutra'), true);
+});
+
+test('360-*: REST values keep the type (big or decimal numbers go as double)', () => {
+  assert.deepEqual(valorRest(null), { nullValue: null });
+  assert.deepEqual(valorRest(3), { integerValue: '3' });
+  assert.deepEqual(valorRest(2 ** 60), { doubleValue: 2 ** 60 });
+  assert.deepEqual(valorRest('2026-03-18T10:00:00.000'), { stringValue: '2026-03-18T10:00:00.000' });
+});
