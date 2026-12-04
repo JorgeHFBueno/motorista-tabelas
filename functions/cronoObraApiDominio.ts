@@ -197,3 +197,47 @@ export function montarCronograma(fontes: { obras: Doc[]; mestres: Doc[]; alocaco
 
   return { alocacoes, obras: contratos.filter((c) => casaContrato(c, filtros.contrato)), mestres };
 }
+
+// ---------------------------------------------------------------- previsão do tempo
+/**
+ * Município do campo Local do contrato ("Santa Rosa - RS"): o nome, a UF e o slug ("santa-rosa", o mesmo da tabela de
+ * cidades do boletim de previsão). Local vazio ou "CORRIGIR" (o de contrato recém-criado no Friday) não é cidade.
+ */
+export function cidadeDoLocal(local: unknown): { local: string; nome: string; uf: string | null; slug: string } | null {
+  const texto = typeof local === 'string' ? local.trim().replace(/\s+/g, ' ') : '';
+  if (!texto || semAcento(texto) === 'corrigir') return null;
+  const m = texto.match(/^(.*?)\s*[-–/]\s*([A-Za-z]{2})$/);
+  const nome = (m ? m[1] : texto).trim();
+  const slug = semAcento(nome).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return slug ? { local: texto, nome, uf: m ? m[2].toUpperCase() : null, slug } : null;
+}
+
+type ContratoNaCidade = { contratoId: string; obra: string; numeroContrato: string | null; lotes: { loteId: string; nome: string }[] };
+
+/**
+ * GET /previsao (pedido do responsável, 2026-12-04): as cidades que o boletim semanal de previsão do tempo cobre, uma
+ * por município do Local dos contratos que têm LOTE com status "Em andamento" (LOTE ativo, sem `situacao`). Contrato
+ * com LOTE em andamento e sem Local válido vai em `sem_local`, para o boletim avisar.
+ */
+export function montarPrevisao(obras: Doc[]) {
+  const cidades = new Map<string, { slug: string; nome: string; uf: string | null; local: string; contratos: ContratoNaCidade[] }>();
+  const semLocal: (ContratoNaCidade & { local: string | null })[] = [];
+  for (const doc of obras) {
+    const contrato = contratoDe(doc);
+    if (!contrato) continue;
+    const lotes = contrato.lotes.filter((l) => semAcento(l.status) === 'em andamento').map(({ loteId, nome }) => ({ loteId, nome }));
+    if (!lotes.length) continue;
+    const item = { contratoId: contrato.contratoId, obra: contrato.obra, numeroContrato: contrato.numeroContrato, lotes };
+    const cidade = cidadeDoLocal(doc.data?.local);
+    if (!cidade) { semLocal.push({ ...item, local: opcional(doc.data?.local) }); continue; }
+    const atual = cidades.get(cidade.slug) ?? { ...cidade, contratos: [] };
+    atual.contratos.push(item);
+    cidades.set(cidade.slug, atual);
+  }
+  const porObra = (a: ContratoNaCidade, b: ContratoNaCidade) => a.obra.localeCompare(b.obra, 'pt-BR');
+  return {
+    criterio: 'Contratos com LOTE de status "Em andamento"; a cidade é o Local do contrato.',
+    cidades: [...cidades.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map((c) => ({ ...c, contratos: c.contratos.sort(porObra) })),
+    sem_local: semLocal.sort(porObra),
+  };
+}

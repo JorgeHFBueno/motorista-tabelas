@@ -4,7 +4,8 @@
 // `X-CronoObra-Chave: encr_...` (não usa Authorization: o Cloud Run tentaria validá-lo como token do Google). A pessoa da
 // chave precisa ver a área Engenharia (ou ser adm2): tirar a área corta o acesso sem revogar a chave. O Admin SDK não
 // passa pelas Rules: a permissão é conferida aqui.
-// Rotas: GET /eu, GET /cronograma e POST /mcp (as mesmas consultas como ferramentas de MCP).
+// Rotas: GET /eu, GET /cronograma, GET /previsao (as cidades do boletim de previsão do tempo, 2026-12-04) e POST /mcp
+// (as mesmas consultas como ferramentas de MCP).
 // Contrato: The Manuscript, 01_FIRESTORE/COLECOES/cronoobra-chaves-api.md e 02_APIS_FUNCTIONS/10_APIS_POR_AREA.md.
 import { onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -12,7 +13,7 @@ import { db } from './firebaseAdmin.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import { responderMcp, type FerramentaMcp } from './fridayMcp.js';
 import {
-  EntradaInvalida, formatoChaveCronoObra, hashChaveCronoObra, lerFiltrosCronograma, montarCronograma, pessoaDaChaveCronoObra, type Doc,
+  EntradaInvalida, formatoChaveCronoObra, hashChaveCronoObra, lerFiltrosCronograma, montarCronograma, montarPrevisao, pessoaDaChaveCronoObra, type Doc,
 } from './cronoObraApiDominio.js';
 
 type AnyRecord = Record<string, any>;
@@ -52,6 +53,12 @@ async function cronograma(consulta: AnyRecord | undefined) {
   return { ...montarCronograma({ obras: docs(obras), mestres: docs(mestres), alocacoes: docs(alocacoes) }, filtros), filtros, gerado_em: dataLocal() };
 }
 
+/** GET /previsao: as cidades das obras em andamento (LOTE "Em andamento"), para o boletim semanal de previsão do tempo. */
+async function previsao() {
+  const obras = await db.collection('obras-v2').where('friday.ok', '==', true).get();
+  return { ...montarPrevisao(docs(obras)), gerado_em: dataLocal() };
+}
+
 // ---------------------------------------------------------------- MCP
 const leitura = { readOnlyHint: true, openWorldHint: false } as const;
 const DATA = { type: 'string', description: 'Data AAAA-MM-DD ou DD/MM/AAAA.' };
@@ -74,6 +81,12 @@ const FERRAMENTAS: FerramentaMcp[] = [
     description: 'Cronograma de Obras: qual mestre está em qual LOTE, de quando a quando, com os dias NT (não trabalhados). '
       + 'Uma linha por período em "alocacoes"; "obras" traz os contratos com os LOTEs; "mestres", todos. Com "de"/"ate", só os períodos que tocam o intervalo.',
   },
+  {
+    name: 'cidades_da_previsao', title: 'Cidades da previsão do tempo', escrita: false, annotations: leitura,
+    inputSchema: { type: 'object', properties: {} },
+    description: 'Cidades das obras em andamento (contratos com LOTE de status "Em andamento"), uma por município do Local do contrato, '
+      + 'com o slug, os contratos e os LOTEs; "sem_local" traz os contratos em andamento sem Local válido.',
+  },
 ];
 const INSTRUCOES = 'CronoObra (área Engenharia da Ledur), só consulta, em nome da pessoa da chave. ler_cronograma traz o '
   + 'Cronograma de Obras (/engenharia/cronograma) com os mestres por LOTE e os dias NT; use de/ate para um período.';
@@ -81,6 +94,7 @@ const INSTRUCOES = 'CronoObra (área Engenharia da Ledur), só consulta, em nome
 async function executarFerramenta(p: Pessoa, nome: string, args: AnyRecord): Promise<unknown> {
   if (nome === 'quem_sou_eu') return eu(p);
   if (nome === 'ler_cronograma') return cronograma(args);
+  if (nome === 'cidades_da_previsao') return previsao();
   throw new Recusa(404, `Ferramenta desconhecida: ${nome}.`);
 }
 
@@ -116,7 +130,8 @@ export const cronoObraApi = onRequest({ region: 'southamerica-east1', timeoutSec
     let r: unknown;
     if (partes.length === 1 && partes[0] === 'eu') r = eu(pessoa);
     else if (partes.length === 1 && partes[0] === 'cronograma') r = await cronograma(req.query as AnyRecord);
-    else throw new Recusa(404, 'Rota desconhecida. Consulta (GET): /eu, /cronograma?de=&ate=&contrato=&mestre=&status=. MCP (POST): /mcp.');
+    else if (partes.length === 1 && partes[0] === 'previsao') r = await previsao();
+    else throw new Recusa(404, 'Rota desconhecida. Consulta (GET): /eu, /cronograma?de=&ate=&contrato=&mestre=&status=, /previsao. MCP (POST): /mcp.');
     logger.info('cronoobra-api', { uid: pessoa.uid, chave: chaveId, metodo: req.method, rota: req.path });
     res.status(200).json(r);
   } catch (e) {

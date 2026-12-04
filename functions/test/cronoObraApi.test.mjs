@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, diasNT, lerApoio, formatoChaveCronoObra, hashChaveCronoObra, lerFiltrosCronograma, lerNaoTrabalhados, montarCronograma, pessoaDaChaveCronoObra,
+  EntradaInvalida, cidadeDoLocal, diasNT, lerApoio, montarPrevisao, formatoChaveCronoObra, hashChaveCronoObra, lerFiltrosCronograma, lerNaoTrabalhados, montarCronograma, pessoaDaChaveCronoObra,
 } from '../lib/cronoObraApiDominio.js';
 import { responderMcp } from '../lib/fridayMcp.js';
 
@@ -132,4 +132,23 @@ test('MCP with another server: its own tools, name and instructions', async () =
   assert.match(chamada.result.content[0].text, /quem_sou_eu/);
   const desconhecida = await responderMcp({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'buscar_itens' } }, ctx);
   assert.equal(desconhecida.error.code, -32602);
+});
+
+test('previsao: city from the contract Local, only contracts with a LOTE "Em andamento", sem_local for an empty or CORRIGIR Local', () => {
+  assert.deepEqual(cidadeDoLocal('Doutor Maurício Cardoso - RS'), { local: 'Doutor Maurício Cardoso - RS', nome: 'Doutor Maurício Cardoso', uf: 'RS', slug: 'doutor-mauricio-cardoso' });
+  assert.equal(cidadeDoLocal('Porto Mauá').slug, 'porto-maua');
+  assert.equal(cidadeDoLocal('CORRIGIR'), null);
+  assert.equal(cidadeDoLocal('  '), null);
+  const contrato = (id, local, lotes, extra = {}) => ({ id, data: { friday: { ok: true }, nomeObra: `OBRA ${id}`, numeroContrato: id, local, lotes, ...extra } });
+  const r = montarPrevisao([
+    contrato('a', 'Ibirubá - RS', { l1: { nome: 'LOTE 1', status: 'Em andamento', ordem: 0 }, l2: { nome: 'LOTE 2', status: 'Parada', ordem: 1 } }),
+    contrato('b', 'ibirubá - rs', { l1: { nome: 'LOTE 1', status: 'EM ANDAMENTO' } }),
+    contrato('c', 'Ibarama - RS', { l1: { nome: 'LOTE 1', status: 'Finalizado' } }),
+    contrato('d', 'Seberi - RS', { l1: { nome: 'LOTE 1', status: 'Em andamento', situacao: 'arquivado' } }),
+    contrato('e', 'CORRIGIR', { l1: { nome: 'LOTE 1', status: 'Em andamento' } }),
+    contrato('f', 'Arroio do Tigre - RS', { l1: { nome: 'LOTE 1', status: 'Em andamento' } }, { friday: { ok: false } }),
+  ]);
+  assert.deepEqual(r.cidades.map((c) => [c.slug, c.contratos.map((x) => x.contratoId)]), [['ibiruba', ['a', 'b']]]);
+  assert.deepEqual(r.cidades[0].contratos[0].lotes, [{ loteId: 'l1', nome: 'LOTE 1' }]);
+  assert.deepEqual(r.sem_local.map((x) => [x.contratoId, x.local]), [['e', 'CORRIGIR']]);
 });
