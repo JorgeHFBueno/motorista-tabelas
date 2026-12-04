@@ -47,6 +47,7 @@
     "test:resultado-obras": "esbuild tests/resultado-obras.test.ts --bundle --platform=node --format=esm --outfile=.tmp-resultado-obras.test.mjs && node --test .tmp-resultado-obras.test.mjs",
     "test:dashboard-financeiro": "esbuild tests/dashboard-financeiro.test.ts --bundle --platform=node --format=esm --outfile=.tmp-dashboard-financeiro.test.mjs && node --test .tmp-dashboard-financeiro.test.mjs",
     "test:almoxarifado": "esbuild tests/almoxarifado.test.ts --bundle --platform=node --format=esm --outfile=.tmp-almoxarifado.test.mjs && node --test .tmp-almoxarifado.test.mjs",
+    "test:veiculos-documentos": "esbuild tests/veiculos-documentos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-veiculos-documentos.test.mjs && node --test .tmp-veiculos-documentos.test.mjs",
     "test:comercial": "esbuild tests/comercial.test.ts --bundle --platform=node --format=esm --outfile=.tmp-comercial.test.mjs && node --test .tmp-comercial.test.mjs",
     "test:portal-cliente": "esbuild tests/portal-cliente.test.ts --bundle --platform=node --format=esm --outfile=.tmp-portal-cliente.test.mjs && node --test .tmp-portal-cliente.test.mjs",
     "test:portal-cliente-progresso": "esbuild tests/portal-cliente-progresso.test.ts --bundle --platform=node --format=esm --outfile=.tmp-portal-cliente-progresso.test.mjs && node --test .tmp-portal-cliente-progresso.test.mjs",

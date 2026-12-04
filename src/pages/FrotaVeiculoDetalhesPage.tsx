@@ -42,6 +42,7 @@ import type { ChartPoint } from '../components/FrotaCharts';
 import ManutencaoDialog from '../components/ManutencaoDialog';
 import ManutencaoDetailPanel from '../components/ManutencaoDetailPanel';
 import NormalizacaoKmDialog from '../components/NormalizacaoKmDialog';
+import DocumentosVeiculoDialog from '../features/veiculos-documentos/DocumentosVeiculoDialog';
 import ManutencoesList, {
     RegistrosFiltros,
     type FonteEvento,
@@ -305,6 +306,7 @@ export default function FrotaVeiculoDetalhesPage() {
     // (Combustível), então pede editar nas duas áreas, como as Rules.
     const podeNormalizarKm = editaArea(authorizationProfile, 'mecanica') && editaArea(authorizationProfile, 'logistica');
     const [normalizacaoAberta, setNormalizacaoAberta] = useState(false);
+    const [documentosAbertos, setDocumentosAbertos] = useState(false);
     // ERP guardado do veículo (erp-veiculos): data da última consulta e "Atualizar agora" (Function pede editar Frota).
     const [erpGuardado, setErpGuardado] = useState<ErpGuardado | null>(null);
     const [atualizandoErp, setAtualizandoErp] = useState(false);
@@ -1240,73 +1242,71 @@ export default function FrotaVeiculoDetalhesPage() {
 
     return (
         <Container sx={{ py: 4 }}>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} justifyContent="flex-end" alignItems="center">
-                <Stack direction="row" spacing={2}>
-                    {veiculo && (
-                        <>
-                            {veArea(authorizationProfile, 'logistica') && <Button variant="outlined" href={`/logistica/kpi?veiculo=${encodeURIComponent(veiculo.id)}`}>Ver no Analytics</Button>}
-                            <Button variant="contained" onClick={(event) => setReportMenuAnchor(event.currentTarget)} disabled={generatingReport}>{generatingReport ? 'Gerando Relatório...' : 'Gerar Relatório'}</Button>
-                            <Menu anchorEl={reportMenuAnchor} open={Boolean(reportMenuAnchor)} onClose={() => setReportMenuAnchor(null)}>
-                                <MenuItem disabled>Gerar relatório</MenuItem>
-                                <Stack direction="row" spacing={0.5} sx={{ px: 1, pb: 1 }}>
-                                    <Button size="small" onClick={() => handleGenerateReport('25')}>25</Button>
-                                    <Button size="small" onClick={() => handleGenerateReport('26')}>26</Button>
-                                    <Button size="small" onClick={() => handleGenerateReport('all')}>Todo</Button>
-                                </Stack>
-                            </Menu>
-                        </>
-                    )}
-                </Stack>
-            </Stack>
-
             {veiculo && (() => {
                 const atualizacao = atualizacaoInfo(veiculo.dataUltimaAtualizacao);
                 const ultima = toDate(veiculo.dataUltimaAtualizacao);
                 const medidor = tipoVeiculo === 'PLACA' ? 'KM' : 'Horímetro';
                 const corFrescor = { recente: 'text.secondary', atencao: 'warning.dark', antiga: 'error.main', 'sem-dado': 'text.disabled' }[atualizacao.frescor];
                 return (
-                    <Paper variant="outlined" sx={{ mt: 3, p: { xs: 2, sm: 3 } }}>
-                        <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
-                            <Typography sx={{ fontSize: { xs: 26, sm: 32 }, fontWeight: 700, letterSpacing: 0.5 }}>{veiculo.identificador}</Typography>
-                            <Chip label={tipoVeiculo} size="small" variant="outlined" />
-                            <Chip label={veiculo.situacao ?? (veiculo.ativo ? 'ativo' : 'inativo')} size="small" color={veiculo.ativo ? 'success' : 'default'} />
-                        </Stack>
-                        {nomeEditado === null ? (
-                            <Stack direction="row" spacing={0.5} alignItems="center">
-                                <Typography sx={{ fontSize: { xs: 17, sm: 20 } }} color="text.secondary">{veiculo.nome}</Typography>
-                                {isAdmin && (
-                                    <Tooltip title="Editar nome">
-                                        <IconButton size="small" aria-label="Editar nome" onClick={() => setNomeEditado(veiculo.nome ?? '')}>
-                                            <EditOutlinedIcon fontSize="small" />
-                                        </IconButton>
-                                    </Tooltip>
-                                )}
-                            </Stack>
-                        ) : (
-                            <Stack
-                                component="form"
-                                direction={{ xs: 'column', sm: 'row' }}
-                                spacing={1}
-                                alignItems={{ sm: 'center' }}
-                                sx={{ mt: 1, maxWidth: 640 }}
-                                onSubmit={(event) => { event.preventDefault(); void salvarNome(); }}
-                            >
-                                <TextField
-                                    size="small"
-                                    label="Nome"
-                                    value={nomeEditado}
-                                    onChange={(event) => setNomeEditado(event.target.value)}
-                                    onKeyDown={(event) => { if (event.key === 'Escape') setNomeEditado(null); }}
-                                    autoFocus
-                                    fullWidth
-                                    disabled={salvandoNome}
-                                />
-                                <Stack direction="row" spacing={1}>
-                                    <Button type="submit" variant="contained" disabled={salvandoNome || !nomeEditado.trim()}>Salvar</Button>
-                                    <Button variant="outlined" onClick={() => setNomeEditado(null)} disabled={salvandoNome}>Cancelar</Button>
+                    <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+                        <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} justifyContent="space-between" alignItems={{ md: 'flex-start' }}>
+                            <Box sx={{ minWidth: 0, flex: 1 }}>
+                                <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                                    <Typography sx={{ fontSize: { xs: 26, sm: 32 }, fontWeight: 700, letterSpacing: 0.5 }}>{veiculo.identificador}</Typography>
+                                    <Chip label={tipoVeiculo} size="small" variant="outlined" />
+                                    <Chip label={veiculo.situacao ?? (veiculo.ativo ? 'ativo' : 'inativo')} size="small" color={veiculo.ativo ? 'success' : 'default'} />
                                 </Stack>
+                            {nomeEditado === null ? (
+                                <Stack direction="row" spacing={0.5} alignItems="center">
+                                    <Typography sx={{ fontSize: { xs: 17, sm: 20 } }} color="text.secondary">{veiculo.nome}</Typography>
+                                    {isAdmin && (
+                                        <Tooltip title="Editar nome">
+                                            <IconButton size="small" aria-label="Editar nome" onClick={() => setNomeEditado(veiculo.nome ?? '')}>
+                                                <EditOutlinedIcon fontSize="small" />
+                                            </IconButton>
+                                        </Tooltip>
+                                    )}
+                                </Stack>
+                            ) : (
+                                <Stack
+                                    component="form"
+                                    direction={{ xs: 'column', sm: 'row' }}
+                                    spacing={1}
+                                    alignItems={{ sm: 'center' }}
+                                    sx={{ mt: 1, maxWidth: 640 }}
+                                    onSubmit={(event) => { event.preventDefault(); void salvarNome(); }}
+                                >
+                                    <TextField
+                                        size="small"
+                                        label="Nome"
+                                        value={nomeEditado}
+                                        onChange={(event) => setNomeEditado(event.target.value)}
+                                        onKeyDown={(event) => { if (event.key === 'Escape') setNomeEditado(null); }}
+                                        autoFocus
+                                        fullWidth
+                                        disabled={salvandoNome}
+                                    />
+                                    <Stack direction="row" spacing={1}>
+                                        <Button type="submit" variant="contained" disabled={salvandoNome || !nomeEditado.trim()}>Salvar</Button>
+                                        <Button variant="outlined" onClick={() => setNomeEditado(null)} disabled={salvandoNome}>Cancelar</Button>
+                                    </Stack>
+                                </Stack>
+                            )}
+                            </Box>
+                            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+                                <Button variant="outlined" onClick={() => setDocumentosAbertos(true)}>Documentos</Button>
+                                {veArea(authorizationProfile, 'logistica') && <Button variant="outlined" href={`/logistica/kpi?veiculo=${encodeURIComponent(veiculo.id)}`}>Ver no Analytics</Button>}
+                                <Button variant="contained" onClick={(event) => setReportMenuAnchor(event.currentTarget)} disabled={generatingReport}>{generatingReport ? 'Gerando Relatório...' : 'Gerar Relatório'}</Button>
+                                <Menu anchorEl={reportMenuAnchor} open={Boolean(reportMenuAnchor)} onClose={() => setReportMenuAnchor(null)}>
+                                    <MenuItem disabled>Gerar relatório</MenuItem>
+                                    <Stack direction="row" spacing={0.5} sx={{ px: 1, pb: 1 }}>
+                                        <Button size="small" onClick={() => handleGenerateReport('25')}>25</Button>
+                                        <Button size="small" onClick={() => handleGenerateReport('26')}>26</Button>
+                                        <Button size="small" onClick={() => handleGenerateReport('all')}>Todo</Button>
+                                    </Stack>
+                                </Menu>
                             </Stack>
-                        )}
+                        </Stack>
                         <Box sx={{ mt: 2.5, display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, minmax(0, 1fr))' } }}>
                             <Box>
                                 <Stack direction="row" spacing={0.5} alignItems="center">
@@ -1515,6 +1515,14 @@ export default function FrotaVeiculoDetalhesPage() {
                 )}
             </Dialog>
 
+            {veiculo && documentosAbertos && (
+                <DocumentosVeiculoDialog
+                    veiculoId={veiculo.id}
+                    identificador={veiculo.identificador}
+                    podeEditar={editaArea(authorizationProfile, 'mecanica', 'logistica')}
+                    onClose={() => setDocumentosAbertos(false)}
+                />
+            )}
             {veiculo && (
                 <NormalizacaoKmDialog
                     open={normalizacaoAberta}

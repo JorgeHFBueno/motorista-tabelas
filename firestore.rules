@@ -756,6 +756,40 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Documentos do veículo (Manuscript 01_FIRESTORE/COLECOES/veiculos-documentos.md, 2026-12-04): um documento por IPVA,
+    // tacógrafo ou AET de um item de veiculos-v2. Áreas mecanica ou logistica: 'ver' lê, 'editar' cria, corrige e apaga
+    // (o adm2 sempre). Todos os campos existem em todo documento; os que não são do tipo ficam null, '' ou false.
+    function dataOuVazia(v) {
+      return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    function veiculoDocumento(d) {
+      return d.keys().hasOnly(['schemaVersion', 'veiculoId', 'tipo', 'vencimento', 'dataAConfirmar', 'ano', 'valorCentavos',
+          'dataPagamento', 'esfera', 'implemento', 'aguardandoAprovacao', 'observacao',
+          'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+        && d.schemaVersion == 1
+        && d.veiculoId is string && exists(/databases/$(database)/documents/veiculos-v2/$(d.veiculoId))
+        && d.tipo in ['ipva', 'tacografo', 'aet']
+        && dataOuVazia(d.vencimento) && d.dataAConfirmar is bool
+        && (d.ano == null || (d.ano is int && d.ano >= 1990 && d.ano <= 2100))
+        && (d.valorCentavos == null || (d.valorCentavos is int && d.valorCentavos >= 0))
+        && dataOuVazia(d.dataPagamento)
+        && (d.esfera == null || d.esfera in ['federal', 'estadual'])
+        && d.implemento is string && d.implemento.size() <= 60
+        && d.aguardandoAprovacao is bool
+        && d.observacao is string && d.observacao.size() <= 1000
+        && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
+    }
+
+    match /veiculos-documentos/{documentoId} {
+      allow read: if veArea('mecanica') || veArea('logistica');
+      allow create: if (editaArea('mecanica') || editaArea('logistica')) && veiculoDocumento(request.resource.data)
+        && comercialPessoa(request.resource.data.criadoPor) && request.resource.data.registradoEm == request.time;
+      allow update: if (editaArea('mecanica') || editaArea('logistica')) && veiculoDocumento(request.resource.data)
+        && didNotChange(['veiculoId', 'criadoPor', 'registradoEm']);
+      allow delete: if editaArea('mecanica') || editaArea('logistica');
+    }
+
     // Legacy (no reader in the current WEB or app): only adm2 reads.
     match /obras/{obraId} {
       allow read: if isAdm2();
