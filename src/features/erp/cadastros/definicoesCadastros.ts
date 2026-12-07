@@ -76,6 +76,21 @@ const unidades: DefCadastro = {
   real: { catalogo: 'unidades', chave: 'Sigla', campos: { Sigla: 'sigla', Descrição: 'descricao' } },
 };
 
+// ---------------- Marcas ----------------
+// Cadastro novo (o ERP do Samuel não tinha; no Elevor, TAB_ProdutosMarcas), com dados reais desde 2026-12-07: erp-catalogos/marcas,
+// só os nomes. O nome é a chave, porque o produto guarda o nome da marca.
+const marcas: DefCadastro = {
+  id: 'marcas', titulo: 'Marcas', tituloFicha: 'Cadastro de Marcas', singular: 'marca', feminino: true,
+  aviso: 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for alterado aqui é teste e será substituído na puxada real.',
+  ajuda: 'O produto guarda o nome da marca: depois de gravado, o nome não muda. Excluir marca virá com Produtos no ERP, para conferir o uso.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Descrição'] },
+  colunas: [{ rotulo: 'Descrição', valor: v('Descrição'), link: true }],
+  campos: [t('Descrição', 'cheio')],
+  novo: {}, registros: [],
+  ordem: porTexto('Descrição'), obrigatorios: ['Descrição'], tamanhos: { Descrição: 80 },
+  real: { catalogo: 'marcas', chave: 'Descrição', campos: { Descrição: 'descricao' } },
+};
+
 // ---------------- Naturezas de Operação ----------------
 const lista = (itens: string[][]) => itens.map(([c, r]) => `${c} - ${r}`);
 const CST_ICMS = lista([['00', 'Tributada integralmente'], ['10', 'Tributada e com cobrança do ICMS por ST'], ['20', 'Com redução de base de cálculo'],
@@ -454,5 +469,5 @@ const projecoes: DefCadastro = {
   }],
 };
 
-export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef, orcamento, regrasConciliacao, regrasIgnorar, projecoes];
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, marcas, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef, orcamento, regrasConciliacao, regrasIgnorar, projecoes];
 export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;

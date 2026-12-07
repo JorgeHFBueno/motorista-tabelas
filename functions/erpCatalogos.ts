@@ -11,11 +11,16 @@ import { temCredencial } from './credenciais.js';
 type AnyRecord = Record<string, unknown>;
 type Item = Record<string, string>;
 
-type DefCatalogo = { chave: string; campos: Record<string, { obrigatorio?: true; max: number; padrao?: RegExp }> };
+/** `parecida`: a chave repetida é conferida sem acento, espaço e pontuação (marca "NOBRE-TINTAS" = "NOBRE TINTAS"). */
+type DefCatalogo = { chave: string; rotulo: string; parecida?: true; campos: Record<string, { obrigatorio?: true; max: number; padrao?: RegExp }> };
 /** Os catálogos que já estão no ERP de verdade, com os campos de cada item (texto em maiúsculas, como no Elevor). */
 export const CATALOGOS: Record<string, DefCatalogo> = {
-  unidades: { chave: 'sigla', campos: { sigla: { obrigatorio: true, max: 6, padrao: /^[A-Z0-9]+$/ }, descricao: { max: 60 } } },
+  unidades: { chave: 'sigla', rotulo: 'sigla', campos: { sigla: { obrigatorio: true, max: 6, padrao: /^[A-Z0-9]+$/ }, descricao: { max: 60 } } },
+  // Marcas (2026-12-07): só o nome, que é a chave; os produtos guardam o nome.
+  marcas: { chave: 'descricao', rotulo: 'a marca', parecida: true, campos: { descricao: { obrigatorio: true, max: 80 } } },
 };
+
+const semSinais = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
 
 /** Confere e normaliza o item (espaços fora, maiúsculas); devolve o item ou a mensagem do problema. */
 export function conferirItem(def: DefCatalogo, entrada: unknown): Item | string {
@@ -52,12 +57,16 @@ export function createErpCatalogosService(store: ErpCatalogosStore) {
     const item = conferirItem(def, entrada);
     if (typeof item === 'string') throw new HttpsError('invalid-argument', item);
     const chave = item[def.chave];
+    const comparavel = (v: string) => (def.parecida ? semSinais(v) : v);
     await store.atualizar(catalogo as string, uid, (itens) => {
-      const existe = itens.some((i) => i[def.chave] === chave);
-      if (novo && existe) throw new HttpsError('already-exists', `Já existe ${def.chave} ${chave}.`);
-      if (!novo && !existe) throw new HttpsError('not-found', `Não existe ${def.chave} ${chave}.`);
+      const igual = itens.find((i) => i[def.chave] === chave);
+      const parecida = def.parecida ? itens.find((i) => comparavel(i[def.chave]) === comparavel(chave)) : igual;
+      if (novo && parecida && !igual) throw new HttpsError('already-exists', `Já existe ${def.rotulo} ${parecida[def.chave]}.`);
+      const existe = Boolean(igual);
+      if (novo && existe) throw new HttpsError('already-exists', `Já existe ${def.rotulo} ${chave}.`);
+      if (!novo && !existe) throw new HttpsError('not-found', `Não existe ${def.rotulo} ${chave}.`);
       const lista = novo ? [...itens, item] : itens.map((i) => (i[def.chave] === chave ? item : i));
-      return lista.sort((a, b) => a[def.chave].localeCompare(b[def.chave]));
+      return lista.sort((a, b) => a[def.chave].localeCompare(b[def.chave], 'pt-BR'));
     });
     return { item };
   };

@@ -54,7 +54,7 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Consulta de Produtos', para: '/erp/produtos' },
         { rotulo: 'Cadastro de Produtos', para: '/erp/produtos/novo' },
         { rotulo: 'Grupos de Produtos', para: '/erp/cad/grupos-produtos' }, { rotulo: 'Cadastro de Embalagens', para: '/erp/cad/embalagens' },
-        { rotulo: 'Unidades', para: '/erp/cad/unidades' },
+        { rotulo: 'Unidades', para: '/erp/cad/unidades' }, { rotulo: 'Marcas', para: '/erp/cad/marcas' },
       ] },
       { rotulo: 'Fiscal', icone: AccountBalanceOutlined, filhos: [
         { rotulo: 'Naturezas de Operação', para: '/erp/cad/naturezas-operacao' }, { rotulo: 'Aliquotas Interestaduais', para: '/erp/cad/aliquotas-interestaduais' },

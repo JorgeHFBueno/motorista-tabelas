@@ -89,7 +89,7 @@ function Consulta({ def, carregando, erro }: { def: DefCadastro; carregando: boo
                   const texto = c.negrito ? <b>{c.valor(r)}</b> : c.valor(r);
                   return (
                     <td key={c.rotulo} className={c.num ? 'num' : undefined}>
-                      {c.link ? <Link className="linha-link" to={`/erp/cad/${def.id}/${r.id}`}>{texto}</Link> : texto}
+                      {c.link ? <Link className="linha-link" to={`/erp/cad/${def.id}/${encodeURIComponent(String(r.id))}`}>{texto}</Link> : texto}
                     </td>
                   );
                 })}

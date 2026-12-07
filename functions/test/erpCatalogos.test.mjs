@@ -8,12 +8,12 @@ const funcionarios = {
   inativo: { ativo: false, perfis: { adm2: true } },
 };
 
-function montar(itensIniciais) {
+function montar(itensIniciais, esperado = 'unidades') {
   const estado = { itens: itensIniciais, gravacoes: 0, uid: null };
   const service = createErpCatalogosService({
     async getEmployee(uid) { return funcionarios[uid]; },
     async atualizar(catalogo, uid, mudar) {
-      assert.equal(catalogo, 'unidades');
+      assert.equal(catalogo, esperado);
       estado.itens = mudar(estado.itens);
       estado.gravacoes += 1;
       estado.uid = uid;
@@ -58,4 +58,17 @@ test('erpCatalogoGravar: invalid input fails before writing', async () => {
   ]) await assert.rejects(service('adm', dados), (e) => e.code === 'invalid-argument');
   assert.equal(estado.gravacoes, 0);
   assert.deepEqual(conferirItem(CATALOGOS.unidades, { sigla: 'cx' }), { sigla: 'CX', descricao: '' });
+});
+
+test('erpCatalogoGravar: a new brand by name; a near-duplicate name (accents, spaces, punctuation) is refused', async () => {
+  const { estado, service } = montar([{ descricao: 'NOBRE TINTAS' }, { descricao: 'TRAMONTINA' }], 'marcas');
+  assert.deepEqual(await service('adm', { catalogo: 'marcas', novo: true, item: { descricao: ' Faber-Castell ' } }), { item: { descricao: 'FABER-CASTELL' } });
+  assert.deepEqual(estado.itens.map((i) => i.descricao), ['FABER-CASTELL', 'NOBRE TINTAS', 'TRAMONTINA']);
+  for (const descricao of ['nobre-tintas', 'Nobre  Tintas', 'TRAMONTINÁ', 'faber castell']) {
+    await assert.rejects(service('adm', { catalogo: 'marcas', novo: true, item: { descricao } }),
+      (e) => e.code === 'already-exists' && /^Já existe a marca /.test(e.message));
+  }
+  await assert.rejects(service('adm', { catalogo: 'marcas', novo: true, item: { descricao: '' } }), (e) => e.code === 'invalid-argument');
+  await assert.rejects(service('adm', { catalogo: 'marcas', novo: true, item: { descricao: 'X', sigla: 'Y' } }), (e) => e.code === 'invalid-argument');
+  assert.equal(estado.itens.length, 3);
 });

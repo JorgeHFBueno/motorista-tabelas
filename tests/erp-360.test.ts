@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   caberNoDocumento, camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, valorRest,
 } from '../tools/erp-elevor/bruto360';
-import { LIMPEZAS, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
+import { LIMPEZAS, MARCAS_UNIFICADAS, mapaDeMarcas, marcasDoElevor, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -92,4 +92,25 @@ test('limpeza Unidades: sigla and description only, sorted, with the approved de
   assert.throws(() => unidadesDoElevor([{ Cod: 1, Sigla: null }]), /sem Sigla/);
   assert.deepEqual(LIMPEZAS.unidades.converter([{ Cod: 1, Sigla: 'UN', Descricao: 'UNIDADE' }]), { itens: [{ sigla: 'UN', descricao: 'UNIDADE' }] });
   assert.equal(LIMPEZAS.unidades.destino, 'erp-catalogos/unidades');
+});
+
+test('limpeza Marcas: names only, uppercase and sorted, without the unified ones; products map by name', () => {
+  const linhas = [
+    { Cod: 25, Descricao: 'TRAMONTINA', CodigoMagaZord: null }, { Cod: 17, Descricao: 'TRAMONTINI', CodigoMagaZord: null },
+    { Cod: 237, Descricao: 'BERWANGER' }, { Cod: 123, Descricao: 'BEWANGER' }, { Cod: 42, Descricao: 'NOBRE TINTAS' },
+    { Cod: 178, Descricao: 'NOBRE' }, { Cod: 170, Descricao: 'TURBO FILTROS' }, { Cod: 18, Descricao: 'TURBO' },
+    { Cod: 230, Descricao: 'MULT' }, { Cod: 297, Descricao: 'MULTI' }, { Cod: 279, Descricao: ' faber  castell ' }, { Cod: 1, Descricao: 'LEDUR PRÉ-FABRICADOS' },
+  ];
+  assert.deepEqual(marcasDoElevor(linhas).map((m) => m.descricao),
+    ['BERWANGER', 'FABER CASTELL', 'LEDUR PRÉ-FABRICADOS', 'MULT', 'NOBRE TINTAS', 'TRAMONTINA', 'TURBO FILTROS']);
+  const mapa = mapaDeMarcas(linhas);
+  assert.equal(mapa.get('17'), 'TRAMONTINA');
+  assert.equal(mapa.get('123'), 'BERWANGER');
+  assert.equal(mapa.get('297'), 'MULT');
+  assert.equal(mapa.get('279'), 'FABER CASTELL');
+  assert.equal(mapa.has('0'), false);
+  assert.equal(Object.keys(MARCAS_UNIFICADAS).length, 5);
+  assert.throws(() => marcasDoElevor(linhas.filter((l) => l.Cod !== 25)), /unificação 17 → 25/);
+  assert.throws(() => marcasDoElevor([...linhas, { Cod: 400, Descricao: 'Bosch' }, { Cod: 401, Descricao: 'BOSCH' }]), /repetido \(BOSCH\)/);
+  assert.equal(LIMPEZAS.marcas.destino, 'erp-catalogos/marcas');
 });
