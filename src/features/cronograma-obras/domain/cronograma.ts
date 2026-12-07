@@ -9,7 +9,8 @@ import { ehNaoTrabalhado } from './naoTrabalhados';
 export function filterObras(obras: ObraCronograma[], filters: CronogramaFilters, periodo: PeriodoCivil | null = janelaCalendario()): ObraCronograma[] {
   const term = filters.search.trim().toLocaleLowerCase('pt-BR');
   return obras.filter((obra) => {
-    const text = [obra.codObra, obra.siglaObra, obra.nomeObra, obra.local, obra.empresa, obra.mestreInicial, ...obra.mestresPlanejados.map((mestre) => mestre.nome), obra.descricao].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR');
+    // The contract name too (2026-12-07): the LOTE rows show it under the LOTE ("SINIMBU 029/2025"), and searching it found nothing.
+    const text = [obra.codObra, obra.siglaObra, obra.nomeObra, obra.contratoNome, obra.local, obra.empresa, obra.mestreInicial, ...obra.mestresPlanejados.map((mestre) => mestre.nome), obra.descricao].filter(Boolean).join(' ').toLocaleLowerCase('pt-BR');
     // Only works planned inside the period (until 2026-11-30 the year 2026; now the calendar, from Oct/26).
     const intersectsPeriod = !periodo ? true : !obra.inicioPlanejado || !obra.tempoPlanejado ? false : intersectsRange(obra.inicioPlanejado, obra.tempoPlanejado, periodo.inicio, periodo.dias);
     return (!term || text.includes(term)) && (!filters.status.length || filters.status.includes(obra.status)) && (!filters.empresa || obra.empresa === filters.empresa) && (!filters.mestre || obra.mestresPlanejados.some((mestre) => mestre.nome === filters.mestre)) && intersectsPeriod;

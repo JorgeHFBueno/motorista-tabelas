@@ -38,3 +38,9 @@ test("the mestres' load counts only the days of the calendar", () => {
   assert.equal(carga.diasProgramados, 10 + 2);
   assert.equal(carga.weekly[0].start, "2026-09-28");
 });
+
+test("the search also finds the contract name shown under the LOTE (SINIMBU 029/2025)", () => {
+  const lote = { ...obra("l1", "Parada", "2025-06-10"), nomeObra: "LOTE 1 - ALTO RIO PEQUENO 01", contratoNome: "SINIMBU 029/2025" } as ObraCronograma;
+  assert.deepEqual(filterObras([lote, obra("x", "Parada")], { ...sem, search: "sini" }, null).map((item) => item.id), ["l1"]);
+  assert.deepEqual(filterObras([lote], { ...sem, search: "029/2025" }, null).map((item) => item.id), ["l1"]);
+});
