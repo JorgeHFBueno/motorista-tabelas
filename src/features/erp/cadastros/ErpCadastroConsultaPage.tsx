@@ -7,13 +7,14 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { Opcoes } from '../estoques/campos';
 import { filtrarCadastro, filtroInicial, SITUACOES_CADASTRO, type DefCadastro, type FiltroAplicado } from './cadastroSimples';
+import { useCadastro } from './catalogosErp';
 import { cadastroSimples } from './definicoesCadastros';
 
 // /erp/cad/:cadastro: a consulta de um cadastro simples (cadastroSimples.ts), como a ConsultaCadastro do ERP do Samuel: Pesquisa,
 // Cod, filtros dos campos e Situação, conforme a definição; Pesquisar e Novo ao lado (ou embaixo, nos filtros em linha); a grade
-// com as colunas da definição, e as marcadas abrem o cadastro. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// com as colunas da definição, e as marcadas abrem o cadastro. Cadastro com `real` lê o catálogo do Firestore (catalogosErp.ts). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-function Consulta({ def }: { def: DefCadastro }) {
+function Consulta({ def, carregando, erro }: { def: DefCadastro; carregando: boolean; erro: string }) {
   useTituloPagina(def.titulo);
   const navigate = useNavigate();
   const [f, setF] = useState<FiltroAplicado>(() => filtroInicial(def));
@@ -94,7 +95,7 @@ function Consulta({ def }: { def: DefCadastro }) {
                 })}
               </tr>
             ))}
-            {!lista.length && <tr><td colSpan={def.colunas.length} className="vazio">Nenhum registro encontrado.</td></tr>}
+            {!lista.length && <tr><td colSpan={def.colunas.length} className="vazio">{erro || (carregando ? 'Carregando…' : 'Nenhum registro encontrado.')}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -104,9 +105,9 @@ function Consulta({ def }: { def: DefCadastro }) {
 
 export default function ErpCadastroConsultaPage() {
   const { cadastro = '' } = useParams();
-  const def = cadastroSimples(cadastro);
+  const estado = useCadastro(cadastroSimples(cadastro));
   // Cadastro com consulta própria (as Projeções) não tem consulta aqui.
-  if (!def || def.consulta) return <div className="erp-elevor"><div className="mensagem">Cadastro não encontrado.</div></div>;
+  if (!estado || estado.def.consulta) return <div className="erp-elevor"><div className="mensagem">Cadastro não encontrado.</div></div>;
   // key: trocar de cadastro recomeça os filtros.
-  return <Consulta key={def.id} def={def} />;
+  return <Consulta key={estado.def.id} def={estado.def} carregando={estado.carregando} erro={estado.erro} />;
 }

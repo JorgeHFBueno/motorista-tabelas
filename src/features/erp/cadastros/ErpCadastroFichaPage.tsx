@@ -1,37 +1,62 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Item } from '../camposFicha';
 import { LinhaFicha, ListaFicha } from '../FichaCampos';
-import { conferirCadastro, lerFicha, type DefCadastro, type Registro } from './cadastroSimples';
+import { conferirCadastro, itemDaFicha, lerFicha, type DefCadastro, type Registro } from './cadastroSimples';
+import { gravarItemCatalogo, mensagemDoErro, useCadastro } from './catalogosErp';
 import { cadastroSimples } from './definicoesCadastros';
 
 // /erp/cad/:cadastro/:id: a ficha de um cadastro simples (cadastroSimples.ts), como a FichaCadastro do ERP do Samuel: Código e os
 // campos da definição (com abas quando houver), rótulos em negrito quando a definição pede. `novo` abre com os padrões do ERP.
-// Gravar confere como o ERP (obrigatórios, tamanhos e faixas) e só avisa; Excluir só avisa.
+// Gravar confere como o ERP (obrigatórios, tamanhos e faixas) e só avisa; Excluir só avisa. Cadastro com `real` (catalogosErp.ts):
+// a chave fica no lugar do Código e não muda depois de gravada, o Gravar vai para a Function erpCatalogoGravar e Excluir ainda não existe.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | null }) {
   const navigate = useNavigate();
-  const abas: Array<[string, Item[]]> = def.abas ?? [['', def.campos ?? []]];
+  const real = def.real;
+  // No catálogo real, a chave de um registro gravado não muda.
+  const travarChave = (itens: Item[]) => (real && r ? itens.map((i) => (!ehLista(i) && i.rotulo === real.chave ? { ...i, desabilitado: true as const } : i)) : itens);
+  const abas: Array<[string, Item[]]> = (def.abas ?? [['', def.campos ?? []]]).map(([nome, itens]) => [nome, travarChave(itens)]);
+  const [gravando, setGravando] = useState(false);
   const [aba, setAba] = useState(abas[0][0]);
-  const [mensagem, setMensagem] = useState('');
+  // A ficha de um item recém-criado no catálogo real abre com a mensagem do Gravar (vinda pelo state da navegação).
+  const vindo = useLocation().state as { mensagem?: string } | null;
+  const [mensagem, setMensagem] = useState(vindo?.mensagem ?? '');
   const [erro, setErro] = useState('');
   useTituloPagina(def.tituloFicha);
   const valores = r ? { ...r.valores, Código: String(r.id) } : def.novo;
-  const gravar = (form: HTMLFormElement) => {
-    const problema = conferirCadastro(def, lerFicha(form, def));
+  const gravar = async (form: HTMLFormElement) => {
+    const lidos = lerFicha(form, def);
+    const problema = conferirCadastro(def, lidos);
     setErro(problema);
     const [o, gravado] = def.feminino ? ['a', 'gravada'] : ['o', 'gravado'];
+    if (real) {
+      setMensagem('');
+      if (problema) return;
+      setGravando(true);
+      try {
+        const item = await gravarItemCatalogo(real.catalogo, !r, itemDaFicha(real, lidos));
+        const aviso = `${def.singular[0].toUpperCase()}${def.singular.slice(1)} ${gravado}.`;
+        if (r) setMensagem(aviso);
+        else navigate(`/erp/cad/${def.id}/${encodeURIComponent(item[real.campos[real.chave]])}`, { state: { mensagem: aviso } });
+      } catch (e) {
+        setErro(mensagemDoErro(e));
+      } finally {
+        setGravando(false);
+      }
+      return;
+    }
     setMensagem(problema ? '' : `Demonstração: nada foi gravado. No ERP, ${r ? `${o} ${def.singular} seria ${gravado}` : `${o} ${def.singular} nov${o} entraria`} no cadastro.`);
   };
 
   return (
     <div className="erp-elevor">
       <div className="erp-aviso">{def.aviso}</div>
-      <form className={`ficha-cad${def.negrito ? ' negrito' : ''}`} onSubmit={(e) => { e.preventDefault(); gravar(e.currentTarget); }}>
-        <LinhaFicha linha={[[{ rotulo: 'Código', largura: 'curto', desabilitado: true }]]} valores={valores} especiais={{}} />
+      <form className={`ficha-cad${def.negrito ? ' negrito' : ''}`} onSubmit={(e) => { e.preventDefault(); void gravar(e.currentTarget); }}>
+        {!real && <LinhaFicha linha={[[{ rotulo: 'Código', largura: 'curto', desabilitado: true }]]} valores={valores} especiais={{}} />}
         {montar(def.topo ?? []).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={`topo-${n}`} linha={linha} valores={valores} especiais={{}} />))}
         {def.abas && (
           <div className="abas cadastro-abas" role="tablist" aria-label="Abas do cadastro">
@@ -51,9 +76,9 @@ function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | nu
         {erro && <div className="mensagem erro">{erro}</div>}
         {mensagem && <div className="mensagem">{mensagem}</div>}
         <div className="botoes">
-          <button className="btn primario" type="submit">Gravar</button>
+          <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
           <button className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}/novo`)}>Novo</button>
-          <button className="btn" type="button" disabled={!r} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
+          <button className="btn" type="button" disabled={!r} onClick={() => { setErro(''); setMensagem(real ? 'Excluir ainda não está disponível neste cadastro.' : 'Demonstração: nada foi excluído.'); }}>Excluir</button>
           <button className="btn" type="button" onClick={() => navigate(def.consulta ?? `/erp/cad/${def.id}`)}>Consultar</button>
           {r && def.acoes?.filter((a) => !a.esconder?.(r)).map((a) => (
             <button key={a.rotulo} className="btn" type="button" onClick={() => { setErro(''); setMensagem(a.aviso); }}>{a.rotulo}</button>
@@ -67,7 +92,11 @@ function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | nu
 export default function ErpCadastroFichaPage() {
   const { cadastro = '', id = 'novo' } = useParams();
   const navigate = useNavigate();
-  const def = cadastroSimples(cadastro);
+  const estado = useCadastro(cadastroSimples(cadastro));
+  const def = estado?.def;
+  if (estado && (estado.carregando || estado.erro)) {
+    return <div className="erp-elevor"><div className="mensagem">{estado.erro || 'Carregando…'}</div></div>;
+  }
   const registro = def && id !== 'novo' ? def.registros.find((x) => String(x.id) === id) ?? null : null;
   if (!def || (id !== 'novo' && !registro)) {
     return (

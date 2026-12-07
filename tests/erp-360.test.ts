@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   caberNoDocumento, camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, valorRest,
 } from '../tools/erp-elevor/bruto360';
+import { LIMPEZAS, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -72,4 +73,23 @@ test('360-*: REST values keep the type (big or decimal numbers go as double)', (
   assert.deepEqual(valorRest(3), { integerValue: '3' });
   assert.deepEqual(valorRest(2 ** 60), { doubleValue: 2 ** 60 });
   assert.deepEqual(valorRest('2026-03-18T10:00:00.000'), { stringValue: '2026-03-18T10:00:00.000' });
+});
+
+test('limpeza Unidades: sigla and description only, sorted, with the approved description fixes; Cod is dropped', () => {
+  const itens = unidadesDoElevor([
+    { Cod: 3, Sigla: 'PC', Descricao: 'PECA' },
+    { Cod: 1, Sigla: 'UN', Descricao: 'UNIDADE' },
+    { Cod: 2, Sigla: 'MT', Descricao: 'METROS' },
+    { Cod: 4, Sigla: 'kg', Descricao: 'QUILO' },
+    { Cod: 17, Sigla: 'CM2', Descricao: 'CENTIMETRO QUADRADO' },
+    { Cod: 12, Sigla: 'GL', Descricao: ' galão ' },
+  ]);
+  assert.deepEqual(itens, [
+    { sigla: 'CM2', descricao: 'CENTÍMETRO QUADRADO' }, { sigla: 'GL', descricao: 'GALÃO' }, { sigla: 'KG', descricao: 'QUILOGRAMA' },
+    { sigla: 'MT', descricao: 'METRO' }, { sigla: 'PC', descricao: 'PEÇA' }, { sigla: 'UN', descricao: 'UNIDADE' },
+  ]);
+  assert.throws(() => unidadesDoElevor([{ Cod: 1, Sigla: 'UN' }, { Cod: 2, Sigla: 'un' }]), /repetida \(UN\)/);
+  assert.throws(() => unidadesDoElevor([{ Cod: 1, Sigla: null }]), /sem Sigla/);
+  assert.deepEqual(LIMPEZAS.unidades.converter([{ Cod: 1, Sigla: 'UN', Descricao: 'UNIDADE' }]), { itens: [{ sigla: 'UN', descricao: 'UNIDADE' }] });
+  assert.equal(LIMPEZAS.unidades.destino, 'erp-catalogos/unidades');
 });

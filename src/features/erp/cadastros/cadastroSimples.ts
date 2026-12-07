@@ -8,7 +8,8 @@ import { ehLista, type Campo, type Item } from '../camposFicha';
 
 export type Valores = Record<string, string>;
 /** `listas`: as linhas de cada lista da ficha, pela chave `inicial` da lista (como o Status Anterior/Posterior do Configurador de Status). */
-export type Registro = { id: number; valores: Valores; listas?: Record<string, string[][]> };
+/** `id`: o código (número) na demonstração; no catálogo real, o valor da chave (a Sigla da Unidade). */
+export type Registro = { id: number | string; valores: Valores; listas?: Record<string, string[][]> };
 export type OpcaoFiltro = { valor: string; rotulo: string };
 /** Filtro da consulta sobre um campo: igual (rádio ou lista) ou contém (texto). */
 export type FiltroDef = { rotulo: string; campo: string; tipo: 'radio' | 'opcoes' | 'texto'; opcoes?: OpcaoFiltro[]; padrao?: string; largura?: number };
@@ -45,6 +46,12 @@ export type DefCadastro = {
   consulta?: string;
   /** Botões de ação da ficha de um registro gravado (o Gerar Títulos da projeção): na demonstração, só avisam; `esconder` some com o botão. */
   acoes?: Array<{ rotulo: string; aviso: string; esconder?: (r: Registro) => boolean }>;
+  /**
+   * Cadastro já com dados reais (limpeza de 360 para erp, 2026-12-07): os registros vêm do documento erp-catalogos/<catalogo>
+   * (lista `itens`) e o Gravar vai para a Function erpCatalogoGravar. `chave`: o rótulo do campo que identifica o registro (não
+   * muda depois de gravado e aparece no lugar do Código); `campos`: o rótulo na ficha → o campo do item.
+   */
+  real?: { catalogo: string; chave: string; campos: Record<string, string> };
 };
 
 export const SITUACOES_CADASTRO = [{ valor: '', rotulo: 'Todos' }, { valor: 'sim', rotulo: 'Ativos' }, { valor: 'nao', rotulo: 'Inativos' }] as const;
@@ -110,3 +117,16 @@ export function lerFicha(form: HTMLFormElement, def: DefCadastro): Valores {
   }
   return v;
 }
+
+/** Os registros de um catálogo real: um por item, identificado pela chave (os rótulos da ficha a partir dos campos do item). */
+export function registrosDoCatalogo(real: NonNullable<DefCadastro['real']>, itens: unknown): Registro[] {
+  if (!Array.isArray(itens)) return [];
+  return itens.filter((i): i is Record<string, unknown> => Boolean(i) && typeof i === 'object').map((i) => {
+    const valores = Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => [rotulo, String(i[campo] ?? '')]));
+    return { id: valores[real.chave], valores };
+  }).filter((r) => r.id);
+}
+
+/** O item a gravar no catálogo real, a partir dos valores da ficha (rótulo → campo do item). */
+export const itemDaFicha = (real: NonNullable<DefCadastro['real']>, v: Valores): Record<string, string> =>
+  Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => [campo, (v[rotulo] ?? '').trim()]));

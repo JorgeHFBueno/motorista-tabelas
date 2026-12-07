@@ -1,5 +1,5 @@
 import { cols, type Campo, type Item } from '../camposFicha';
-import { EMPRESAS, GRUPOS, MOTIVOS_ACERTO, PRODUTOS_EXEMPLO, TABELAS_PRECO, UNIDADES } from '../estoques/estoquesExemplo';
+import { EMPRESAS, GRUPOS, MOTIVOS_ACERTO, PRODUTOS_EXEMPLO, TABELAS_PRECO } from '../estoques/estoquesExemplo';
 import { BANCOS, CENTROS_CUSTO } from '../financeiro/titulosExemplo';
 import { REGRAS_IGNORAR, REGRAS_LANCAMENTO } from '../financeiro/conciliacaoExemplo';
 import { CONTAS_BANCO, HISTORICOS_PADRAO, PLANOS_PROJECAO, PROJECOES_EXEMPLO } from '../financeiro/fluxoExemplo';
@@ -28,7 +28,7 @@ const pc = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, tip
 const ATIVO = cx('Ativo');
 const reg = (id: number, valores: Valores): Registro => ({ id, valores });
 const porTexto = (campo: string) => (a: Registro, b: Registro) => (a.valores[campo] ?? '').localeCompare(b.valores[campo] ?? '', 'pt-BR');
-const porId = (a: Registro, b: Registro) => a.id - b.id;
+const porId = (a: Registro, b: Registro) => Number(a.id) - Number(b.id);
 const v = (campo: string) => (r: Registro) => r.valores[campo] ?? '';
 const codigo = (r: Registro) => String(r.id);
 const TODOS = [{ valor: '', rotulo: 'Todos' }];
@@ -63,17 +63,17 @@ const embalagens: DefCadastro = {
 };
 
 // ---------------- Unidades ----------------
-const NOMES_UNIDADES: Record<string, string> = {
-  BD: 'BALDE', BR: 'BARRA', CX: 'CAIXA', JG: 'JOGO', KG: 'QUILOGRAMA', L: 'LITRO', M: 'METRO', M3: 'METRO CÚBICO', PR: 'PAR', RL: 'ROLO', SC: 'SACO', TON: 'TONELADA', UN: 'UNIDADE',
-};
+// Dados reais desde 2026-12-07 (limpeza de 360 para erp): erp-catalogos/unidades, da ficha de limpeza aprovada pelo responsável.
 const unidades: DefCadastro = {
   id: 'unidades', titulo: 'Unidades', tituloFicha: 'Cadastro de Unidades', singular: 'unidade', feminino: true,
-  aviso: AVISO('as unidades são as dos produtos de exemplo'), ajuda: 'A sigla é a chave usada no cadastro de produtos: não dá para trocar a sigla de uma unidade em uso.',
+  aviso: 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for alterado aqui é teste e será substituído na puxada real.',
+  ajuda: 'A sigla é a chave usada no cadastro de produtos: depois de gravada, não muda. Excluir unidade virá com Produtos no ERP, para conferir o uso.',
   pesquisa: { rotulo: 'Pesquisa:', campos: ['Sigla', 'Descrição'] },
   colunas: [{ rotulo: 'Sigla', valor: v('Sigla'), link: true }, { rotulo: 'Descrição', valor: v('Descrição') }],
   campos: [t('Sigla', 'curto'), t('Descrição')],
-  novo: {}, registros: UNIDADES.map((u, i) => reg(i + 1, { Sigla: u, Descrição: NOMES_UNIDADES[u] ?? '' })),
+  novo: {}, registros: [],
   ordem: porTexto('Sigla'), obrigatorios: ['Sigla'], tamanhos: { Sigla: 6, Descrição: 60 },
+  real: { catalogo: 'unidades', chave: 'Sigla', campos: { Sigla: 'sigla', Descrição: 'descricao' } },
 };
 
 // ---------------- Naturezas de Operação ----------------
@@ -271,7 +271,7 @@ const mensagens: DefCadastro = {
   novo: { Finalidade: 'Emissão de Nota Fiscal', Ativo: 'Sim' },
   registros: [reg(1, { Descrição: 'Peças pré-fabricadas conforme projeto aprovado pelo cliente.', Finalidade: 'Emissão de Nota Fiscal', Ativo: 'Sim' }),
     reg(2, { Descrição: 'Entrega na obra conforme a programação da expedição. Conferir as peças na descarga.', Finalidade: 'Emissão de Nota Fiscal', Ativo: 'Sim' })],
-  ordem: (a, b) => b.id - a.id, obrigatorios: ['Descrição', 'Finalidade'], tamanhos: { Descrição: 2000 },
+  ordem: (a, b) => Number(b.id) - Number(a.id), obrigatorios: ['Descrição', 'Finalidade'], tamanhos: { Descrição: 2000 },
 };
 
 // ---------------- Tabelas de Preços (2026-12-02) ----------------
@@ -446,7 +446,7 @@ const projecoes: DefCadastro = {
     'Seq.': x.sequencia === null ? '' : String(x.sequencia), Período: x.vencimento, Valor: String(x.valor), Conta: x.plano, 'Centro de Custo': x.centro,
     Histórico: x.descricao, Ativo: 'Sim',
   })),
-  ordem: (a, b) => a.valores.Período.localeCompare(b.valores.Período) || a.id - b.id,
+  ordem: (a, b) => a.valores.Período.localeCompare(b.valores.Período) || Number(a.id) - Number(b.id),
   obrigatorios: ['Tipo', 'Empresa', 'Período', 'Valor', 'Histórico'], tamanhos: { Número: 20, Histórico: 120 }, faixas: { 'Seq.': [1, 999], Valor: [0.01] },
   acoes: [{
     rotulo: 'Gerar Títulos', esconder: (r) => Boolean(PROJECOES_EXEMPLO.find((x) => x.id === r.id)?.efetivada),

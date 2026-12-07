@@ -2187,6 +2187,14 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ERP, catálogos (Manuscript 01_FIRESTORE/COLECOES/erp-catalogos.md, 2026-12-07): um cadastro pequeno inteiro por documento
+    // (unidades primeiro), vindo da limpeza das coleções 360-*. No começo só adm2 lê; o cliente não grava: quem grava é a
+    // Function erpCatalogoGravar (que confere adm2 e o item) e as ferramentas da limpeza.
+    match /erp-catalogos/{catalogo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;
