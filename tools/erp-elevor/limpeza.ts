@@ -67,8 +67,53 @@ export function marcasDoElevor(linhas: Linha[]): ItemMarca[] {
   return nomes.sort((a, b) => a.localeCompare(b, 'pt-BR')).map((descricao) => ({ descricao }));
 }
 
+export type ItemGrupo = { codigo: string; descricao: string; pai: string; familia: string };
+
+/** Nomes corrigidos na ficha de Grupos de Produtos (aprovada em 2026-12-07), pelo Cod do Elevor; os demais só vão para maiúsculas. */
+export const DESCRICOES_GRUPOS: Record<string, string> = {
+  1: 'MATÉRIA-PRIMA', 2: 'SERVIÇOS', 6: 'PRÉ-FABRICADOS', 7: 'UTILITÁRIOS DE OBRA', 16: 'VEÍCULOS', 23: 'GUARDA-CORPO', 24: 'AR CABINE',
+  38: 'TRELIÇAS', 40: 'CHAPAS METÁLICAS', 47: 'PROTENSÃO', 55: 'MATERIAL DE ESCRITÓRIO',
+};
+
+/** Os códigos de Família do grupo: o Tipo do Item do SPED (o produto herda o do grupo). */
+export const FAMILIAS_GRUPO = ['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '99'];
+
+/** Nome comparável: sem acento, espaço e pontuação (o mesmo da Function erpCatalogoGravar). */
+const semSinais = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/**
+ * 360-produtos-grupos → erp-catalogos/grupos-produtos: a árvore { codigo, descricao, pai, familia } em ordem do código. O código é o Cod do
+ * Elevor (os produtos apontam por ele, em CodProdutosGrupos, e há nomes repetidos em pais diferentes, como PEÇAS); `pai` vazio é o
+ * primeiro nível. Saem o Nivel, o NivelPosicao e o PossuiFilhos (vêm do pai) e as colunas iguais em todos os grupos.
+ */
+export function gruposDoElevor(linhas: Linha[]): ItemGrupo[] {
+  const itens = linhas.map((l) => {
+    const codigo = String(l.Cod ?? '').trim();
+    const pai = String(l.CodGrupoPai ?? '').trim();
+    return {
+      codigo,
+      descricao: DESCRICOES_GRUPOS[codigo] ?? String(l.Descricao ?? '').trim().replace(/\s+/g, ' ').toUpperCase(),
+      pai: pai === '0' ? '' : pai,
+      familia: String(l.Familia ?? '').trim().padStart(2, '0'),
+    };
+  });
+  const porCodigo = new Map(itens.map((i) => [i.codigo, i]));
+  if (itens.some((i) => !/^\d+$/.test(i.codigo))) throw new Error('Grupos: grupo sem Cod.');
+  if (porCodigo.size !== itens.length) throw new Error('Grupos: Cod repetido.');
+  for (const i of itens) {
+    if (!i.descricao) throw new Error(`Grupos: ${i.codigo} sem nome.`);
+    if (!FAMILIAS_GRUPO.includes(i.familia)) throw new Error(`Grupos: ${i.codigo} com Família ${i.familia}.`);
+    if (i.pai && !porCodigo.has(i.pai)) throw new Error(`Grupos: ${i.codigo} aponta para o pai ${i.pai}, que não existe.`);
+    for (let p = i.pai, passos = 0; p; p = porCodigo.get(p)!.pai) if (p === i.codigo || ++passos > itens.length) throw new Error(`Grupos: ${i.codigo} é pai de si mesmo.`);
+    const irmao = itens.find((o) => o !== i && o.pai === i.pai && semSinais(o.descricao) === semSinais(i.descricao));
+    if (irmao) throw new Error(`Grupos: ${i.descricao} repetido no mesmo pai (${i.codigo} e ${irmao.codigo}).`);
+  }
+  return itens.sort((a, b) => Number(a.codigo) - Number(b.codigo));
+}
+
 /** Os cadastros com limpeza pronta: a coleção 360-* de origem, o documento de destino e a conversão. */
 export const LIMPEZAS = {
   unidades: { origem: '360-produtos-unidades', destino: 'erp-catalogos/unidades', converter: (linhas: Linha[]) => ({ itens: unidadesDoElevor(linhas) }) },
   marcas: { origem: '360-produtos-marcas', destino: 'erp-catalogos/marcas', converter: (linhas: Linha[]) => ({ itens: marcasDoElevor(linhas) }) },
+  'grupos-produtos': { origem: '360-produtos-grupos', destino: 'erp-catalogos/grupos-produtos', converter: (linhas: Linha[]) => ({ itens: gruposDoElevor(linhas) }) },
 } as const;

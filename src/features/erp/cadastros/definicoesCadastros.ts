@@ -1,5 +1,5 @@
 import { cols, type Campo, type Item } from '../camposFicha';
-import { EMPRESAS, GRUPOS, MOTIVOS_ACERTO, PRODUTOS_EXEMPLO, TABELAS_PRECO } from '../estoques/estoquesExemplo';
+import { EMPRESAS, MOTIVOS_ACERTO, TABELAS_PRECO } from '../estoques/estoquesExemplo';
 import { BANCOS, CENTROS_CUSTO } from '../financeiro/titulosExemplo';
 import { REGRAS_IGNORAR, REGRAS_LANCAMENTO } from '../financeiro/conciliacaoExemplo';
 import { CONTAS_BANCO, HISTORICOS_PADRAO, PLANOS_PROJECAO, PROJECOES_EXEMPLO } from '../financeiro/fluxoExemplo';
@@ -34,19 +34,39 @@ const codigo = (r: Registro) => String(r.id);
 const TODOS = [{ valor: '', rotulo: 'Todos' }];
 
 // ---------------- Grupos de Produtos ----------------
+// Com dados reais desde 2026-12-07: erp-catalogos/grupos-produtos, a árvore pelo código do Elevor (os produtos apontam por ele). A Família é
+// o Tipo do Item do SPED (o produto herda a do grupo); o Grupo Pai vazio é o primeiro nível. O código do grupo novo vem da Function.
 const FAMILIAS = ['00 - Mercadoria para Revenda', '01 - Matéria-Prima', '02 - Embalagem', '03 - Produto em Processo', '04 - Produto Acabado', '05 - Subproduto',
   '06 - Produto Intermediário', '07 - Material de Uso e Consumo', '08 - Ativo Imobilizado', '09 - Serviços', '10 - Outros insumos', '99 - Outras'];
-const FAMILIA_DO_GRUPO: Record<string, string> = { 'Insumos de concreto': FAMILIAS[1], Aço: FAMILIAS[1], 'Peças pré-moldadas': FAMILIAS[4] };
-const GRUPOS_CAD = GRUPOS.filter(Boolean);
+/** O caminho de cada grupo na árvore, pelo código ("VEÍCULOS › FILTROS › AR CABINE"). */
+function caminhosDosGrupos(itens: Array<Record<string, string>>): Map<string, string> {
+  const porCodigo = new Map(itens.map((i) => [i.codigo, i]));
+  const caminho = (codigo: string, vistos: string[] = []): string => {
+    const g = porCodigo.get(codigo);
+    if (!g || vistos.includes(codigo)) return '';
+    const pai = g.pai ? caminho(g.pai, [...vistos, codigo]) : '';
+    return pai ? `${pai} › ${g.descricao}` : g.descricao;
+  };
+  return new Map(itens.filter((i) => i.codigo).map((i) => [i.codigo, caminho(i.codigo)]));
+}
+/** O caminho do registro: o do pai (a opção "código - caminho") e a descrição. */
+const caminhoGrupo = (r: Registro) => [(r.valores['Grupo Pai'] ?? '').replace(/^\d+ - /, ''), r.valores.Descrição].filter(Boolean).join(' › ');
 const gruposProdutos: DefCadastro = {
   id: 'grupos-produtos', titulo: 'Cadastro de Grupos de Produtos', tituloFicha: 'Cadastro de Grupos de Produtos', singular: 'grupo', elevor: 'CD_ProdutosGrupos',
-  aviso: AVISO('os grupos são os dos produtos de exemplo'), pesquisa: { rotulo: 'Pesquisa:', campos: ['Descrição'], largura: 250 },
-  colunas: [{ rotulo: 'Descrição', valor: v('Descrição'), link: true }, { rotulo: 'Produtos', valor: (r) => String(PRODUTOS_EXEMPLO.filter((p) => p.grupo === r.valores.Descrição).length), num: true }],
-  campos: [t('Descrição'), op('Grupo Pai', GRUPOS_CAD), op('Família', FAMILIAS), pc('Margem (%)'), pc('Margem 2 (%)'), pc('Comissão (%)'), ATIVO],
-  novo: { Ativo: 'Sim' },
-  registros: GRUPOS_CAD.map((g, i) => reg(i + 1, { Descrição: g, Família: FAMILIA_DO_GRUPO[g] ?? FAMILIAS[7], Ativo: 'Sim' })),
-  ordem: porTexto('Descrição'), obrigatorios: ['Descrição'], tamanhos: { Descrição: 80 },
-  faixas: { 'Margem (%)': [0, 100000], 'Margem 2 (%)': [0, 100000], 'Comissão (%)': [0, 100] },
+  aviso: 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for alterado aqui é teste e será substituído na puxada real.',
+  ajuda: 'O código do grupo novo é dado ao gravar. A Família é o Tipo do Item do SPED, que o produto herda do grupo. Excluir grupo virá com Produtos no ERP, para conferir o uso.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Descrição', 'Grupo Pai'], largura: 250 },
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Grupo', valor: caminhoGrupo, link: true }, { rotulo: 'Família', valor: v('Família') }],
+  campos: [t('Código', 'curto', { desabilitado: true }), t('Descrição'), op('Grupo Pai', [], 'cheio'), op('Família', FAMILIAS, 'cheio')],
+  novo: {}, registros: [],
+  ordem: (a, b) => caminhoGrupo(a).localeCompare(caminhoGrupo(b), 'pt-BR'), obrigatorios: ['Descrição', 'Família'], tamanhos: { Descrição: 100 },
+  real: {
+    catalogo: 'grupos-produtos', chave: 'Código', campos: { Código: 'codigo', Descrição: 'descricao', 'Grupo Pai': 'pai', Família: 'familia' }, codigos: ['Grupo Pai', 'Família'],
+    opcoes: (itens) => {
+      const caminhos = caminhosDosGrupos(itens);
+      return { 'Grupo Pai': [...caminhos].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([cod, c]) => `${cod} - ${c}`) };
+    },
+  },
 };
 
 // ---------------- Embalagens ----------------

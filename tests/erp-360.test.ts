@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   caberNoDocumento, camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, valorRest,
 } from '../tools/erp-elevor/bruto360';
-import { LIMPEZAS, MARCAS_UNIFICADAS, mapaDeMarcas, marcasDoElevor, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
+import { FAMILIAS_GRUPO, LIMPEZAS, MARCAS_UNIFICADAS, gruposDoElevor, mapaDeMarcas, marcasDoElevor, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -113,4 +113,33 @@ test('limpeza Marcas: names only, uppercase and sorted, without the unified ones
   assert.throws(() => marcasDoElevor(linhas.filter((l) => l.Cod !== 25)), /unificação 17 → 25/);
   assert.throws(() => marcasDoElevor([...linhas, { Cod: 400, Descricao: 'Bosch' }, { Cod: 401, Descricao: 'BOSCH' }]), /repetido \(BOSCH\)/);
   assert.equal(LIMPEZAS.marcas.destino, 'erp-catalogos/marcas');
+});
+
+test('limpeza Grupos: the tree by Elevor code, corrected names, empty parent at the top; broken trees fail', () => {
+  const linhas = [
+    { Cod: 16, Descricao: 'VEICULOS', CodGrupoPai: '0', Familia: '07', Nivel: '0016', Margem: '0' },
+    { Cod: 45, Descricao: 'PEÇAS', CodGrupoPai: '16', Familia: '07', Nivel: '0016.0045' },
+    { Cod: 42, Descricao: 'MAQUINÁRIO', CodGrupoPai: 0, Familia: '7' },
+    { Cod: 43, Descricao: ' Peças ', CodGrupoPai: '42', Familia: '07' },
+    { Cod: 18, Descricao: 'FILTROS', CodGrupoPai: '16', Familia: '07' },
+    { Cod: 24, Descricao: 'AR GABINE', CodGrupoPai: '18', Familia: '07' },
+    { Cod: 6, Descricao: 'PRE FABRICADOS', CodGrupoPai: '0', Familia: '04' },
+    { Cod: 11, Descricao: 'Vigas', CodGrupoPai: '6', Familia: '00' },
+  ];
+  assert.deepEqual(gruposDoElevor(linhas), [
+    { codigo: '6', descricao: 'PRÉ-FABRICADOS', pai: '', familia: '04' },
+    { codigo: '11', descricao: 'VIGAS', pai: '6', familia: '00' },
+    { codigo: '16', descricao: 'VEÍCULOS', pai: '', familia: '07' },
+    { codigo: '18', descricao: 'FILTROS', pai: '16', familia: '07' },
+    { codigo: '24', descricao: 'AR CABINE', pai: '18', familia: '07' },
+    { codigo: '42', descricao: 'MAQUINÁRIO', pai: '', familia: '07' },
+    { codigo: '43', descricao: 'PEÇAS', pai: '42', familia: '07' },
+    { codigo: '45', descricao: 'PEÇAS', pai: '16', familia: '07' },
+  ]);
+  assert.throws(() => gruposDoElevor([...linhas, { Cod: 60, Descricao: 'pecas', CodGrupoPai: '16', Familia: '07' }]), /PEÇAS repetido no mesmo pai \(45 e 60\)/);
+  assert.throws(() => gruposDoElevor([...linhas, { Cod: 61, Descricao: 'X', CodGrupoPai: '99', Familia: '07' }]), /pai 99, que não existe/);
+  assert.throws(() => gruposDoElevor([{ Cod: 1, Descricao: 'A', CodGrupoPai: '2', Familia: '07' }, { Cod: 2, Descricao: 'B', CodGrupoPai: '1', Familia: '07' }]), /pai de si mesmo/);
+  assert.throws(() => gruposDoElevor([{ Cod: 1, Descricao: 'A', CodGrupoPai: '0', Familia: '55' }]), /Família 55/);
+  assert.equal(FAMILIAS_GRUPO.length, 12);
+  assert.equal(LIMPEZAS['grupos-produtos'].destino, 'erp-catalogos/grupos-produtos');
 });

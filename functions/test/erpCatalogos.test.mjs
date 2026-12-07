@@ -72,3 +72,32 @@ test('erpCatalogoGravar: a new brand by name; a near-duplicate name (accents, sp
   await assert.rejects(service('adm', { catalogo: 'marcas', novo: true, item: { descricao: 'X', sigla: 'Y' } }), (e) => e.code === 'invalid-argument');
   assert.equal(estado.itens.length, 3);
 });
+
+test('erpCatalogoGravar: a new group gets the next code; same-parent near-duplicate refused; parent must exist and not loop', async () => {
+  const { estado, service } = montar([
+    { codigo: '16', descricao: 'VEÍCULOS', pai: '', familia: '07' }, { codigo: '18', descricao: 'FILTROS', pai: '16', familia: '07' },
+    { codigo: '24', descricao: 'AR CABINE', pai: '18', familia: '07' }, { codigo: '42', descricao: 'MAQUINÁRIO', pai: '', familia: '07' },
+    { codigo: '45', descricao: 'PEÇAS', pai: '16', familia: '07' },
+  ], 'grupos-produtos');
+  assert.deepEqual(await service('adm', { catalogo: 'grupos-produtos', novo: true, item: { codigo: '', descricao: ' peças ', pai: '42', familia: '07' } }),
+    { item: { codigo: '46', descricao: 'PEÇAS', pai: '42', familia: '07' } });
+  assert.deepEqual(await service('adm', { catalogo: 'grupos-produtos', novo: true, item: { codigo: '5', descricao: 'Pneus', pai: '16', familia: '07' } }),
+    { item: { codigo: '47', descricao: 'PNEUS', pai: '16', familia: '07' } });
+  assert.deepEqual(estado.itens.map((i) => i.codigo), ['16', '18', '24', '42', '45', '46', '47']);
+  await assert.rejects(service('adm', { catalogo: 'grupos-produtos', novo: true, item: { descricao: 'Pecas', pai: '16', familia: '07' } }),
+    (e) => e.code === 'already-exists' && e.message === 'Já existe o grupo PEÇAS no mesmo grupo pai.');
+  await assert.rejects(service('adm', { catalogo: 'grupos-produtos', novo: true, item: { descricao: 'X', pai: '99', familia: '07' } }),
+    (e) => e.code === 'invalid-argument' && /Não existe o grupo pai 99/.test(e.message));
+  // Moving FILTROS into its own grandchild (AR CABINE) would loop; moving it under MAQUINÁRIO is fine.
+  for (const pai of ['24', '18']) {
+    await assert.rejects(service('adm', { catalogo: 'grupos-produtos', novo: false, item: { codigo: '18', descricao: 'FILTROS', pai, familia: '07' } }),
+      (e) => e.code === 'invalid-argument' && /dentro dele mesmo/.test(e.message));
+  }
+  await service('adm', { catalogo: 'grupos-produtos', novo: false, item: { codigo: '18', descricao: 'FILTROS', pai: '42', familia: '04' } });
+  assert.deepEqual(estado.itens.find((i) => i.codigo === '18'), { codigo: '18', descricao: 'FILTROS', pai: '42', familia: '04' });
+  for (const item of [{ descricao: 'X', pai: '', familia: '55' }, { descricao: 'X', pai: 'A', familia: '07' }, { descricao: '', pai: '', familia: '07' }]) {
+    await assert.rejects(service('adm', { catalogo: 'grupos-produtos', novo: true, item }), (e) => e.code === 'invalid-argument');
+  }
+  await assert.rejects(service('adm', { catalogo: 'grupos-produtos', novo: false, item: { descricao: 'X', familia: '07' } }), (e) => e.code === 'invalid-argument');
+  assert.equal(estado.itens.length, 7);
+});

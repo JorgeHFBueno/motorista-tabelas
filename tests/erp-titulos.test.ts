@@ -47,9 +47,9 @@ import {
   conferirFase, conferirObra, FASES_EXEMPLO, filtrarFases, filtrarObras, OBRAS_EXEMPLO,
 } from '../src/features/erp/obras/obrasExemplo';
 import { PESSOAS_EXEMPLO } from '../src/features/erp/pessoas/pessoasExemplo';
-import { camposDe, conferirCadastro, filtrarCadastro, filtroInicial } from '../src/features/erp/cadastros/cadastroSimples';
+import { camposDe, conferirCadastro, defDoCatalogo, filtrarCadastro, filtroInicial, itemDaFicha } from '../src/features/erp/cadastros/cadastroSimples';
 import { CADASTROS_SIMPLES, cadastroSimples } from '../src/features/erp/cadastros/definicoesCadastros';
-import { GRUPOS, MOTIVOS_ACERTO, TABELAS_PRECO, UNIDADES } from '../src/features/erp/estoques/estoquesExemplo';
+import { MOTIVOS_ACERTO, TABELAS_PRECO } from '../src/features/erp/estoques/estoquesExemplo';
 import { NATUREZAS } from '../src/features/erp/notas/notasExemplo';
 import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
 import {
@@ -590,7 +590,7 @@ test('Fases da Obra: type order, filters and Gravar', () => {
 });
 
 test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
-  assert.equal(CADASTROS_SIMPLES.length, 16);
+  assert.equal(CADASTROS_SIMPLES.length, 17);
   for (const def of CADASTROS_SIMPLES) {
     const rotulos = camposDe(def).map((c) => c.rotulo);
     assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);
@@ -603,8 +603,8 @@ test('Cadastros simples: every definition is consistent (unique labels, sample v
 });
 
 test('Cadastros simples: samples come from the other screens; filters and Gravar checks', () => {
-  assert.deepEqual(cadastroSimples('grupos-produtos')!.registros.map((r) => r.valores.Descrição).sort(), GRUPOS.filter(Boolean).sort());
-  assert.deepEqual(cadastroSimples('unidades')!.registros.map((r) => r.valores.Sigla), UNIDADES);
+  // Unidades, Marcas e Grupos de Produtos são catálogos reais: os registros vêm do Firestore (o teste abaixo).
+  for (const id of ['unidades', 'marcas', 'grupos-produtos']) assert.ok(cadastroSimples(id)!.real && !cadastroSimples(id)!.registros.length, id);
   assert.deepEqual(cadastroSimples('naturezas-operacao')!.registros.map((r) => [r.id, r.valores.Descrição, r.valores.CFOP]), NATUREZAS.map((n) => [n.codigo, n.descricao, n.cfop]));
   for (const m of MOTIVOS_ACERTO) assert.ok(cadastroSimples('motivos')!.registros.some((r) => r.valores.Descrição === m && r.valores.Tipo === 'Acerto de Estoque'), m);
   for (const p of PESSOAS_EXEMPLO.filter((x) => x.cidade)) {
@@ -1026,4 +1026,24 @@ test('Adiantamentos em relatório: Abertos = com saldo e não cancelados, por cl
   assert.deepEqual(adiantamentosRelatorio(f).map((l) => l.id), [18, 31, 1]);
   assert.deepEqual(adiantamentosRelatorio({ ...f, situacao: 'cancelados' }).map((l) => l.id), [34]);
   assert.deepEqual(adiantamentosRelatorio({ ...f, tipo: 'P' }).map((l) => l.id), [18]);
+});
+
+test('Catálogo real de Grupos: the tree path, parent and family options from the codes; Gravar sends only the codes', () => {
+  const def = defDoCatalogo(cadastroSimples('grupos-produtos')!, [
+    { codigo: '16', descricao: 'VEÍCULOS', pai: '', familia: '07' }, { codigo: '18', descricao: 'FILTROS', pai: '16', familia: '07' },
+    { codigo: '24', descricao: 'AR CABINE', pai: '18', familia: '07' }, { codigo: '6', descricao: 'PRÉ-FABRICADOS', pai: '', familia: '04' },
+    { codigo: '11', descricao: 'VIGAS', pai: '6', familia: '00' }, null, { descricao: 'SEM CÓDIGO' },
+  ]);
+  assert.deepEqual(camposDe(def).find((c) => c.rotulo === 'Grupo Pai')!.opcoes,
+    ['6 - PRÉ-FABRICADOS', '11 - PRÉ-FABRICADOS › VIGAS', '16 - VEÍCULOS', '18 - VEÍCULOS › FILTROS', '24 - VEÍCULOS › FILTROS › AR CABINE']);
+  const ar = def.registros.find((r) => r.id === '24')!;
+  assert.deepEqual(ar.valores, { Código: '24', Descrição: 'AR CABINE', 'Grupo Pai': '18 - VEÍCULOS › FILTROS', Família: '07 - Material de Uso e Consumo' });
+  assert.deepEqual(filtrarCadastro(def, filtroInicial(def)).map((r) => def.colunas[1].valor(r)),
+    ['PRÉ-FABRICADOS', 'PRÉ-FABRICADOS › VIGAS', 'VEÍCULOS', 'VEÍCULOS › FILTROS', 'VEÍCULOS › FILTROS › AR CABINE']);
+  assert.deepEqual(filtrarCadastro(def, { ...filtroInicial(def), texto: 'filtros' }).map((r) => r.id), ['18', '24'], 'search by name or parent');
+  assert.deepEqual(itemDaFicha(def.real!, ar.valores), { codigo: '24', descricao: 'AR CABINE', pai: '18', familia: '07' });
+  assert.deepEqual(itemDaFicha(def.real!, { Código: '', Descrição: 'NOVO', 'Grupo Pai': '', Família: '04 - Produto Acabado' }), { codigo: '', descricao: 'NOVO', pai: '', familia: '04' });
+  assert.equal(conferirCadastro(def, { Descrição: 'NOVO' }), 'Informe Família.');
+  const un = defDoCatalogo(cadastroSimples('unidades')!, [{ sigla: 'UN', descricao: 'UNIDADE' }]);
+  assert.deepEqual(un.registros, [{ id: 'UN', valores: { Sigla: 'UN', Descrição: 'UNIDADE' } }]);
 });

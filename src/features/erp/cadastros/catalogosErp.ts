@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../../firebase';
-import { registrosDoCatalogo, type DefCadastro, type Registro } from './cadastroSimples';
+import { defDoCatalogo, type DefCadastro } from './cadastroSimples';
 
 // Catálogos reais do ERP (erp-catalogos/{catálogo}, The Manuscript 01_FIRESTORE/COLECOES/erp-catalogos.md): a consulta e a ficha
 // de /erp/cad/:cadastro leem o documento inteiro (uma leitura, e as mudanças chegam sozinhas) e gravam pela Function
@@ -16,17 +16,18 @@ export type EstadoCatalogo = { def: DefCadastro; carregando: boolean; erro: stri
 /** A definição com os registros do catálogo real (ou a própria definição, se é demonstração). */
 export function useCadastro(def: DefCadastro | null): EstadoCatalogo | null {
   const real = def?.real;
-  const [estado, setEstado] = useState<{ catalogo: string; registros: Registro[]; erro: string } | null>(null);
+  const [estado, setEstado] = useState<{ catalogo: string; itens: unknown; erro: string } | null>(null);
   useEffect(() => {
     if (!real) return undefined;
     return onSnapshot(doc(db, 'erp-catalogos', real.catalogo),
-      (snap) => setEstado({ catalogo: real.catalogo, registros: registrosDoCatalogo(real, snap.get('itens')), erro: '' }),
-      (e) => setEstado({ catalogo: real.catalogo, registros: [], erro: e.code === 'permission-denied' ? 'Sem acesso a este cadastro.' : 'Não foi possível ler o cadastro.' }));
+      (snap) => setEstado({ catalogo: real.catalogo, itens: snap.get('itens'), erro: '' }),
+      (e) => setEstado({ catalogo: real.catalogo, itens: [], erro: e.code === 'permission-denied' ? 'Sem acesso a este cadastro.' : 'Não foi possível ler o cadastro.' }));
   }, [real]);
-  if (!def) return null;
+  const atual = real && estado?.catalogo === real.catalogo ? estado : null;
+  const montada = useMemo(() => (def && real ? defDoCatalogo(def, atual?.itens) : def), [def, real, atual]);
+  if (!def || !montada) return null;
   if (!real) return { def, carregando: false, erro: '' };
-  const atual = estado?.catalogo === real.catalogo ? estado : null;
-  return { def: { ...def, registros: atual?.registros ?? [] }, carregando: !atual, erro: atual?.erro ?? '' };
+  return { def: montada, carregando: !atual, erro: atual?.erro ?? '' };
 }
 
 export async function gravarItemCatalogo(catalogo: string, novo: boolean, item: Record<string, string>) {

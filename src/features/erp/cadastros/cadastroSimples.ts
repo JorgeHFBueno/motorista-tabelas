@@ -49,9 +49,14 @@ export type DefCadastro = {
   /**
    * Cadastro já com dados reais (limpeza de 360 para erp, 2026-12-07): os registros vêm do documento erp-catalogos/<catalogo>
    * (lista `itens`) e o Gravar vai para a Function erpCatalogoGravar. `chave`: o rótulo do campo que identifica o registro (não
-   * muda depois de gravado e aparece no lugar do Código); `campos`: o rótulo na ficha → o campo do item.
+   * muda depois de gravado e aparece no lugar do Código); `campos`: o rótulo na ficha → o campo do item. `codigos`: os campos de
+   * opções "código - texto" de que o item guarda só o código (a Família do grupo); `opcoes`: as opções que vêm do próprio catálogo
+   * (o Grupo Pai), pelo rótulo.
    */
-  real?: { catalogo: string; chave: string; campos: Record<string, string> };
+  real?: {
+    catalogo: string; chave: string; campos: Record<string, string>; codigos?: string[];
+    opcoes?: (itens: Array<Record<string, string>>) => Record<string, string[]>;
+  };
 };
 
 export const SITUACOES_CADASTRO = [{ valor: '', rotulo: 'Todos' }, { valor: 'sim', rotulo: 'Ativos' }, { valor: 'nao', rotulo: 'Inativos' }] as const;
@@ -118,15 +123,40 @@ export function lerFicha(form: HTMLFormElement, def: DefCadastro): Valores {
   return v;
 }
 
-/** Os registros de um catálogo real: um por item, identificado pela chave (os rótulos da ficha a partir dos campos do item). */
-export function registrosDoCatalogo(real: NonNullable<DefCadastro['real']>, itens: unknown): Registro[] {
-  if (!Array.isArray(itens)) return [];
-  return itens.filter((i): i is Record<string, unknown> => Boolean(i) && typeof i === 'object').map((i) => {
-    const valores = Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => [rotulo, String(i[campo] ?? '')]));
+/** O código de um valor "código - texto" (ou o próprio valor). */
+const codigoDe = (valor: string) => valor.split(' - ')[0].trim();
+
+/**
+ * A definição de um catálogo real com os itens do documento: as opções que vêm do catálogo (`opcoes`) e um registro por item,
+ * identificado pela chave (os rótulos da ficha a partir dos campos do item; nos `codigos`, a opção "código - texto" do código).
+ */
+export function defDoCatalogo(def: DefCadastro, lidos: unknown): DefCadastro {
+  const real = def.real;
+  if (!real) return def;
+  const itens = (Array.isArray(lidos) ? lidos : []).filter((i): i is Record<string, unknown> => Boolean(i) && typeof i === 'object')
+    .map((i) => Object.fromEntries(Object.entries(i).map(([k, v]) => [k, String(v ?? '')])));
+  const opcoes = real.opcoes?.(itens) ?? {};
+  const comOpcoes = <T extends Item>(lista: T[]) => lista.map((i) => (!ehLista(i) && opcoes[i.rotulo] ? { ...i, opcoes: opcoes[i.rotulo] } : i));
+  const montada: DefCadastro = {
+    ...def,
+    campos: def.campos && comOpcoes(def.campos), topo: def.topo && comOpcoes(def.topo),
+    abas: def.abas?.map(([nome, lista]) => [nome, comOpcoes(lista)] as [string, Item[]]),
+  };
+  const opcoesDe = Object.fromEntries(camposDe(montada).map((c) => [c.rotulo, c.opcoes ?? []]));
+  const registros = itens.map((i) => {
+    const valores = Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => {
+      const valor = i[campo] ?? '';
+      const opcao = real.codigos?.includes(rotulo) && valor ? opcoesDe[rotulo].find((o) => codigoDe(o) === valor) : undefined;
+      return [rotulo, opcao ?? valor];
+    }));
     return { id: valores[real.chave], valores };
   }).filter((r) => r.id);
+  return { ...montada, registros };
 }
 
-/** O item a gravar no catálogo real, a partir dos valores da ficha (rótulo → campo do item). */
+/** O item a gravar no catálogo real, a partir dos valores da ficha (rótulo → campo do item; nos `codigos`, só o código). */
 export const itemDaFicha = (real: NonNullable<DefCadastro['real']>, v: Valores): Record<string, string> =>
-  Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => [campo, (v[rotulo] ?? '').trim()]));
+  Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => {
+    const valor = (v[rotulo] ?? '').trim();
+    return [campo, real.codigos?.includes(rotulo) ? codigoDe(valor) : valor];
+  }));
