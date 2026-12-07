@@ -1,438 +1,317 @@
-import { useState, useMemo } from 'react';
-import { DataGrid, type GridColDef, useGridApiRef } from '@mui/x-data-grid';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { ptBR } from '@mui/x-data-grid/locales';
-import { gridFilteredSortedRowIdsSelector } from '@mui/x-data-grid/hooks/features/filter';
-import dayjs from 'dayjs';
-import { Button, Stack, IconButton, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActions, TextField } from '@mui/material';
-import DeleteIcon from '@mui/icons-material/Delete';
+import {
+  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer, IconButton,
+  InputAdornment, MenuItem, Paper, Snackbar, Stack, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+} from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import AddIcon from '@mui/icons-material/Add';
+import CloseIcon from '@mui/icons-material/Close';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SearchIcon from '@mui/icons-material/Search';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import * as XLSX from 'xlsx';
 import useCombustivel from '../hooks/useCombustivel';
+import useOnlineStatus from '../hooks/useOnlineStatus';
 import { useAuth } from '../contexts/AuthContext';
 import { editaArea } from '../services/credenciais';
-import * as XLSX from 'xlsx';
-import useOnlineStatus from '../hooks/useOnlineStatus';
-import { formatarHorimetroX10, formatarKm, formatarLitrosX10 } from '../utils/formatters';
+import { formatarHorimetroX10, formatarKm, formatarLitrosX10, formatarMoedaCentavos } from '../utils/formatters';
+import {
+  filtrarPeriodoEBusca, filtrarTipo, movimentoDe, resumir, urlSubstituirAjustes,
+  type Filtros, type Movimento, type Periodo, type TipoFiltro, type TipoMovimento,
+} from '../utils/combustivelRegistros';
 import AjustesCombustivel from './AjustesCombustivel';
 
-type View = 'principal' | 'ajustes';
+// /logistica/combustivel/registros (The Manuscript, 03_APLICACAO_WEB/03_COMBUSTIVEL.md): consulta do histórico V2
+// com busca, período e tipo, resumo do recorte, detalhe do registro e a aba Ajustes.
 
-const EXCEL_KNOWN_COLUMNS = [
-  { field: 'id', label: 'ID' },
-  { field: 'data', label: 'Data' },
-  { field: 'placa', label: 'Placa' },
-  { field: 'extra', label: 'Extra' },
-  { field: 'motorista', label: 'Motorista' },
-  { field: 'km', label: 'KM' },
-  { field: 'li', label: 'Montante Inicial' },
-  { field: 'qa', label: 'Quantidade Abastecida' },
-  { field: 'lf', label: 'Montante Final' },
-  { field: 'arla', label: 'Arla' },
-  { field: 'para_quem', label: 'Para quem' },
-  { field: 'local', label: 'Local' },
-  { field: 'obra', label: 'Obra' },
-  { field: 'motivo', label: 'Motivo' },
-  { field: 'observacao', label: 'Observacao' },
-  { field: 'semKm', label: 'Sem KM' },
-  { field: 'valorAbastecimento', label: 'Valor abastecimento' },
-  { field: 'horimetro', label: 'Horímetro' },
-  { field: 'modalidadeAbastecimento', label: 'Modalidade' },
-] as const;
+const PERIODOS: { valor: Periodo; rotulo: string }[] = [
+  { valor: 'hoje', rotulo: 'Hoje' }, { valor: '7d', rotulo: 'Últimos 7 dias' }, { valor: '30d', rotulo: 'Últimos 30 dias' },
+  { valor: 'mes', rotulo: 'Este mês' }, { valor: 'mesPassado', rotulo: 'Mês passado' }, { valor: 'ano', rotulo: 'Este ano' },
+  { valor: 'tudo', rotulo: 'Tudo' }, { valor: 'personalizado', rotulo: 'Personalizado' },
+];
+const TIPOS: Record<TipoMovimento, { rotulo: string; plural: string; cor: 'default' | 'secondary' | 'warning' | 'error' }> = {
+  saida: { rotulo: 'Saída', plural: 'Saídas', cor: 'default' },
+  entrada: { rotulo: 'Entrada', plural: 'Entradas', cor: 'secondary' },
+  ajuste: { rotulo: 'Ajuste', plural: 'Ajustes', cor: 'warning' },
+  fora: { rotulo: 'Fora do contrato', plural: 'Fora do contrato', cor: 'error' },
+};
+const FILTROS_PADRAO: Filtros = { busca: '', periodo: '30d', de: '', ate: '', tipo: 'todos' };
+const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-const DECIMAL_TENTH_FIELDS = new Set(['li', 'qa', 'lf', 'arla']);
-const CENTAVO_FIELDS = new Set(['valorAbastecimento']);
-const IGNORED_EXCEL_FIELDS = new Set(['dataJS', 'actions', 'tipo', 'hnf', 'itemFrota', 'obra', 'frentista', 'paraQuem', 'autorLancamento', 'origemPreco']);
-const DATE_FIELD_PATTERN = /(data|date|created|updated|criado|alterado|editado|timestamp)/i;
-const BR_THOUSANDS_NUMBER_PATTERN = /^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/;
-const DATA_GRID_LOCALE_TEXT = ptBR.components.MuiDataGrid.defaultProps.localeText;
+const medidor = (m: Movimento) => (m.km != null ? `${formatarKm(m.km)} km` : m.horimetro != null ? formatarHorimetroX10(m.horimetro) : m.semOdometro ? 'Sem odômetro' : '—');
+const montante = (m: Movimento) => (m.montanteAntes == null ? '—' : m.tipo === 'entrada' ? formatarLitrosX10(m.montanteAntes) : `${formatarLitrosX10(m.montanteAntes)} → ${formatarLitrosX10(m.montanteFinal)}`);
+const itemDescricao = (m: Movimento) => [m.itemTipo === 'veiculo' ? 'Veículo' : m.itemTipo === 'maquina' ? 'Máquina' : '', m.galao ? 'galão' : ''].filter(Boolean).join(' · ');
 
-function parseKmNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value !== 'string') return null;
+function exportar(lista: Movimento[]) {
+  const L = (v: number | null) => (v == null ? '' : v / 10);
+  const R = (v: number | null) => (v == null ? '' : v / 100);
+  const linhas = [...lista].sort((a, b) => (b.data?.getTime() ?? 0) - (a.data?.getTime() ?? 0)).map((m) => ({
+    Data: m.data ? dataHora.format(m.data) : '', Tipo: TIPOS[m.tipo].rotulo, Item: m.item, 'Tipo frota': itemDescricao(m),
+    Litros: L(m.litros), ARLA: L(m.arla), 'Montante inicial': L(m.montanteAntes), 'Montante final': L(m.montanteFinal),
+    'Estoque antes': L(m.estoqueAntes), 'Estoque depois': L(m.estoqueFinal), KM: m.km ?? '', Horímetro: L(m.horimetro), 'Sem odômetro': m.semOdometro ? 'Sim' : '',
+    'Motorista/operador': m.operador, Frentista: m.frentista, Obra: m.obra, Local: m.local, Motivo: m.motivo, Observação: m.observacao,
+    'Valor (R$)': R(m.valor), 'Preço/L (R$)': R(m.precoLitro), Lote: m.lote, 'Lançado por': m.autor, ID: m.id,
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(linhas), 'Combustível');
+  XLSX.writeFile(wb, `combustivel_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
 
-  const trimmed = value.trim();
-  if (!trimmed) return null;
+function Campo({ rotulo, valor }: { rotulo: string; valor: string }) {
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary">{rotulo}</Typography>
+      <Typography variant="body2" sx={{ wordBreak: 'break-word' }}>{valor || '—'}</Typography>
+    </Box>
+  );
+}
 
-  const normalized = BR_THOUSANDS_NUMBER_PATTERN.test(trimmed)
-    ? trimmed.replace(/\./g, '').replace(',', '.')
-    : trimmed.replace(',', '.');
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : null;
+function Detalhe({ m, podeEditar, onFechar, onExcluir }: { m: Movimento; podeEditar: boolean; onFechar: () => void; onExcluir: () => void }) {
+  const navigate = useNavigate();
+  const grade = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 };
+  return (
+    <Stack spacing={2} sx={{ width: { xs: '100vw', sm: 420 }, p: 2.5 }}>
+      <Stack direction="row" alignItems="center" spacing={1}>
+        <Chip size="small" label={TIPOS[m.tipo].rotulo} color={TIPOS[m.tipo].cor} />
+        <Typography variant="h6" sx={{ flex: 1 }} noWrap>{m.item || '—'}</Typography>
+        <IconButton onClick={onFechar} aria-label="Fechar"><CloseIcon /></IconButton>
+      </Stack>
+      <Typography variant="body2" color="text.secondary">{m.data ? dataHora.format(m.data) : 'Sem data'}{itemDescricao(m) && ` · ${itemDescricao(m)}`}</Typography>
+      <Box sx={grade}>
+        <Campo rotulo="Litros" valor={formatarLitrosX10(m.litros)} />
+        <Campo rotulo="Valor" valor={m.valor == null ? '' : formatarMoedaCentavos(m.valor)} />
+        <Campo rotulo="Medidor" valor={m.tipo === 'saida' ? medidor(m) : ''} />
+        <Campo rotulo="ARLA" valor={m.arla ? formatarLitrosX10(m.arla) : ''} />
+        <Campo rotulo="Preço por litro" valor={m.precoLitro == null ? '' : formatarMoedaCentavos(m.precoLitro)} />
+        <Campo rotulo="Lote" valor={m.lote} />
+      </Box>
+      <Divider />
+      <Box sx={grade}>
+        <Campo rotulo="Montante da bomba" valor={montante(m)} />
+        <Campo rotulo="Estoque" valor={m.estoqueAntes == null ? '' : `${formatarLitrosX10(m.estoqueAntes)} → ${formatarLitrosX10(m.estoqueFinal)}`} />
+      </Box>
+      <Divider />
+      <Box sx={grade}>
+        <Campo rotulo="Motorista/operador" valor={m.operador} />
+        <Campo rotulo="Frentista" valor={m.frentista} />
+        <Campo rotulo="Obra" valor={m.obra} />
+        <Campo rotulo="Local" valor={m.local} />
+        <Campo rotulo="Motivo" valor={m.motivo} />
+        <Campo rotulo="Lançado por" valor={m.autor} />
+      </Box>
+      <Campo rotulo="Observação" valor={m.observacao} />
+      <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>ID {m.id}</Typography>
+      {podeEditar && (
+        <Stack direction="row" spacing={1}>
+          {m.tipo === 'ajuste' && m.data && (
+            <Button variant="contained" startIcon={<SwapHorizIcon />} onClick={() => navigate(urlSubstituirAjustes([m.id], m.data as Date))}>Substituir</Button>
+          )}
+          <Button color="error" startIcon={<DeleteOutlineIcon />} onClick={onExcluir}>Excluir</Button>
+        </Stack>
+      )}
+    </Stack>
+  );
 }
 
 export default function TabelaCombustivel() {
-  const { data: rows, loading, remove } = useCombustivel();
-  const principalGridApiRef = useGridApiRef();
-  const isAdmin = editaArea(useAuth().authorizationProfile, 'logistica');
+  const navigate = useNavigate();
+  const { data: registros, loading, remove, load } = useCombustivel();
+  const podeEditar = editaArea(useAuth().authorizationProfile, 'logistica');
   const { isOnline } = useOnlineStatus();
-
-  const [view, setView] = useState<View>('principal');
+  const [aba, setAba] = useState<'registros' | 'ajustes'>('registros');
+  const [filtros, setFiltros] = useState<Filtros>(FILTROS_PADRAO);
+  const [aberto, setAberto] = useState<Movimento | null>(null);
+  const [excluir, setExcluir] = useState<Movimento | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
 
-  const kmFormatter = new Intl.NumberFormat('pt-BR', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
+  const movimentos = useMemo(() => registros.map(movimentoDe), [registros]);
+  const recorte = useMemo(() => filtrarPeriodoEBusca(movimentos, filtros, new Date()), [movimentos, filtros]);
+  const resumo = useMemo(() => resumir(recorte), [recorte]);
+  const linhas = useMemo(() => filtrarTipo(recorte, filtros.tipo), [recorte, filtros.tipo]);
+  const ajustesNoHistorico = useMemo(() => movimentos.filter((m) => m.tipo === 'ajuste').length, [movimentos]);
+  const mudar = (patch: Partial<Filtros>) => setFiltros((f) => ({ ...f, ...patch }));
+  const filtrado = JSON.stringify(filtros) !== JSON.stringify(FILTROS_PADRAO);
 
-  const [exportOpen, setExportOpen] = useState(false);
-  const [fromMonth, setFromMonth] = useState(dayjs().format('YYYY-MM'));
-  const [toMonth, setToMonth] = useState(dayjs().format('YYYY-MM'));
-
-  async function handleDelete(id: string) {
+  const confirmarExclusao = async () => {
+    if (!excluir) return;
     try {
-      await remove(id);
-      setSnack('Excluído');
-    } catch (err: any) {
-      setSnack(err.message);
+      await remove(excluir.id);
+      setSnack('Registro excluído.');
+      setAberto(null);
+    } catch (e) {
+      setSnack(e instanceof Error ? e.message : 'Não foi possível excluir.');
+    } finally {
+      setExcluir(null);
     }
-  }
+  };
 
-  function toDateAny(raw: any): Date | null {
-    if (!raw) return null;
-    if (typeof raw.toDate === 'function') return raw.toDate();
-    if (raw.seconds != null) return new Date(raw.seconds * 1e3 + (raw.nanoseconds ?? 0) / 1e6);
-    if (raw._seconds != null) return new Date(raw._seconds * 1e3 + (raw._nanoseconds ?? 0) / 1e6);
-    const d = new Date(raw);
-    return isNaN(d.getTime()) ? null : d;
-  }
-
-  const rowsOk = useMemo(() => rows.map(r => {
-    const dataJS = toDateAny((r as any).data);
-    if (!dataJS) console.log('Data inválida:', r); // só loga quando realmente falhar
-    return { ...r, dataJS };
-  }), [rows]);
-
-  function monthRange(fromYM: string, toYM: string) {
-    const start = dayjs(`${fromYM}-01`).startOf('month').toDate();
-    const end = dayjs(`${toYM}-01`).endOf('month').toDate();
-    return { start, end };
-  }
-
-  function formatExcelValue(field: string, value: any, row: any) {
-    if (value === undefined || value === null || value === '') return '';
-
-    const shouldFormatAsDate =
-      field === 'data' ||
-      DATE_FIELD_PATTERN.test(field) ||
-      value instanceof Date ||
-      typeof value?.toDate === 'function' ||
-      value?.seconds != null ||
-      value?._seconds != null;
-    const dateValue = shouldFormatAsDate ? (field === 'data' ? row.dataJS : toDateAny(value)) : null;
-    if (dateValue) return excelDateFmt.format(dateValue);
-
-    if (typeof value === 'boolean') return value ? 'Sim' : 'Nao';
-
-    if (DECIMAL_TENTH_FIELDS.has(field)) {
-      const numberValue = Number(value);
-      return Number.isNaN(numberValue) ? value : numberValue / 10;
-    }
-
-    if (CENTAVO_FIELDS.has(field)) {
-      const numberValue = Number(value);
-      return Number.isNaN(numberValue) ? value : numberValue / 100;
-    }
-
-    if (typeof value === 'number') return value;
-    if (Array.isArray(value)) return value.map((item) => formatExcelValue(field, item, row)).join(', ');
-    if (typeof value === 'object') return JSON.stringify(value);
-
-    return value;
-  }
-
-  function getExcelFieldValue(field: string, row: Record<string, unknown>) {
-    if (field === 'obra') {
-      return typeof row.obra === 'string' ? row.obra.trim() : '';
-    }
-    if (field === 'placa') return row.identificadorSnapshot;
-    if (field === 'motorista') return row.frentista;
-    if (field === 'para_quem') return row.paraQuem;
-    if (field === 'qa') return row.quantidadeAbastecida;
-    if (field === 'li') return row.montanteAntes;
-    if (field === 'lf') return row.montanteAposMovimento;
-    return row[field];
-  }
-
-  function getFilteredPrincipalRows() {
-    const api = principalGridApiRef.current;
-    if (!api) return rowsOk;
-
-    try {
-      const filteredSortedIds = gridFilteredSortedRowIdsSelector(principalGridApiRef);
-      return filteredSortedIds
-        .map((id) => api.getRow(id))
-        .filter(Boolean) as any[];
-    } catch {
-      return rowsOk;
-    }
-  }
-
-  function buildExcelColumns(exportRows: any[]) {
-    const knownFields = new Set(EXCEL_KNOWN_COLUMNS.map((column) => column.field));
-    const extraFields = Array.from(
-      exportRows.reduce((fields, row) => {
-        Object.keys(row).forEach((field) => {
-          if (!knownFields.has(field) && !IGNORED_EXCEL_FIELDS.has(field)) {
-            fields.add(field);
-          }
-        });
-        return fields;
-      }, new Set<string>()),
-    ).sort((a, b) => a.localeCompare(b));
-
-    return [
-      ...EXCEL_KNOWN_COLUMNS,
-      ...extraFields.map((field) => ({ field, label: field })),
-    ];
-  }
-
-  function formatKmValue(value: unknown) {
-    const numericValue = parseKmNumber(value);
-    if (numericValue !== null) return kmFormatter.format(numericValue);
-    if (typeof value === 'string' && value.trim()) return value.trim();
-    return '—';
-  }
-
-  function exportExcel() {
-    // validação simples
-    if (fromMonth > toMonth) {
-      alert('Mês inicial não pode ser maior que o final.');
-      return;
-    }
-
-    const { start, end } = monthRange(fromMonth, toMonth);
-    const sourceRows: any[] = view === 'principal' ? getFilteredPrincipalRows() : rowsOk;
-
-    // usa seus rows já normalizados (rowsOk)
-    const rowsFiltrados = sourceRows.filter(r =>
-      r.dataJS && r.dataJS >= start && r.dataJS <= end
-    );
-
-    // mapeia para objetos “planos” (Excel)
-    const excelColumns = buildExcelColumns(rowsFiltrados);
-    const dataForExcel = rowsFiltrados.map((r: any) => (
-      excelColumns.reduce<Record<string, any>>((acc, column) => {
-        acc[column.label] = formatExcelValue(column.field, getExcelFieldValue(column.field, r), r);
-        return acc;
-      }, {})
-    ));
-
-    // cria workbook e planilha
-    const ws = XLSX.utils.json_to_sheet(dataForExcel);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Combustível');
-
-    // salva arquivo
-    const nome = `combustivel_${fromMonth}_a_${toMonth}.xlsx`;
-    XLSX.writeFile(wb, nome);
-
-    setExportOpen(false);
-  }
-
-  const dateFmt = new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit', month: '2-digit', year: '2-digit',
-    hour: '2-digit', minute: '2-digit'
-  });
-
-  const excelDateFmt = new Intl.DateTimeFormat('pt-BR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
-  });
-
-  const colunas: GridColDef[] = [
-    { field: 'tipo', headerName: 'Tipo', minWidth: 90, flex: .6, valueGetter: (_v, row) => row.foraDoContrato ? 'Fora do contrato' : row.schema === 'entrada-v2' ? 'Entrada' : 'Saída' },
+  const colunas: GridColDef<Movimento>[] = [
+    { field: 'data', headerName: 'Data', width: 130, valueFormatter: (v: Date | null) => (v ? dataHora.format(v) : '—') },
     {
-      field: 'dataJS',
-      headerName: 'Data',
-      minWidth: 160,
-      flex: 1.2,
-      renderCell: (params) => {
-        const v = params.row.dataJS as Date | null;
-        return v ? dateFmt.format(v) : '—';
-      },
-      sortComparator: (a, b) => {
-        const ta = a instanceof Date ? a.getTime() : 0;
-        const tb = b instanceof Date ? b.getTime() : 0;
-        return ta - tb;
-      },
+      field: 'tipo', headerName: 'Tipo', width: 130,
+      renderCell: ({ row }) => <Chip size="small" variant={row.tipo === 'saida' ? 'outlined' : 'filled'} color={TIPOS[row.tipo].cor} label={TIPOS[row.tipo].rotulo} />,
     },
     {
-      field: 'lf',
-      headerName: 'Montante Final',
-      minWidth: 120,
-      flex: 1,
-      renderCell: (params) => {
-        const value = params?.value;
-        if (value === null || value === undefined || isNaN(Number(value))) return '—';
-        return formatarLitrosX10(value);
-      },
+      field: 'item', headerName: 'Item', minWidth: 150, flex: 1,
+      renderCell: ({ row }) => (
+        <Stack justifyContent="center" sx={{ height: '100%', lineHeight: 1.2 }}>
+          <Typography variant="body2" fontWeight={600} noWrap>{row.item || '—'}</Typography>
+          {itemDescricao(row) && <Typography variant="caption" color="text.secondary" noWrap>{itemDescricao(row)}</Typography>}
+        </Stack>
+      ),
     },
+    { field: 'litros', headerName: 'Litros', width: 100, type: 'number', renderCell: ({ row }) => <strong>{formatarLitrosX10(row.litros)}</strong> },
+    { field: 'medidor', headerName: 'Medidor', width: 120, sortable: false, valueGetter: (_v, row) => (row.tipo === 'saida' ? medidor(row) : '') },
+    { field: 'operador', headerName: 'Motorista/operador', minWidth: 150, flex: 1 },
+    { field: 'frentista', headerName: 'Frentista', minWidth: 140, flex: 0.9 },
+    { field: 'obra', headerName: 'Obra', minWidth: 170, flex: 1.1 },
+    { field: 'motivo', headerName: 'Motivo', minWidth: 150, flex: 1 },
+    { field: 'montanteAntes', headerName: 'Montante', width: 190, renderCell: ({ row }) => <Typography variant="body2" color="text.secondary" sx={{ lineHeight: '46px' }}>{montante(row)}</Typography> },
+    { field: 'valor', headerName: 'Valor', width: 110, type: 'number', valueFormatter: (v: number | null) => (v == null ? '—' : formatarMoedaCentavos(v)) },
     {
-      field: 'qa',
-      headerName: 'Qnt. Abastecida',
-      minWidth: 120,
-      flex: 1,
-      renderCell: (params) => {
-        const value = params?.value;
-        if (value === null || value === undefined || isNaN(Number(value))) return '—';
-        return formatarLitrosX10(value);
-      },
+      field: 'observacao', headerName: 'Observação', minWidth: 180, flex: 1.2,
+      renderCell: ({ value }) => <Tooltip title={value || ''}><Typography variant="body2" noWrap sx={{ lineHeight: '46px' }}>{value || ''}</Typography></Tooltip>,
     },
-    {
-      field: 'li',
-      headerName: 'Montante Inicial',
-      minWidth: 120,
-      flex: 1,
-      renderCell: (params) => {
-        const value = params?.value;
-        if (value === null || value === undefined || isNaN(Number(value))) return '—';
-        return formatarLitrosX10(value);
-      },
-    },
-    {
-      field: 'arla',
-      headerName: 'Arla',
-      minWidth: 80,
-      flex: 1,
-      renderCell: (params) => {
-        const value = params?.value;
-        if (value === null || value === undefined || isNaN(Number(value))) return '—';
-        return formatarLitrosX10(value);
-      },
-    },
-    { field: 'motorista', headerName: 'Frentista', minWidth: 150, flex: 1.2 },
-    { field: 'para_quem', headerName: 'Operador', minWidth: 150, flex: 1.2 },
-    { field: 'autorLancamento', headerName: 'Autor lançamento', minWidth: 160, flex: 1.2 },
-    { field: 'placa', headerName: 'Placa', minWidth: 120, flex: 1 },
-    { field: 'extra', headerName: 'Extra', minWidth: 170, flex: 1.2 },
-    { field: 'itemFrotaTipo', headerName: 'Tipo frota', minWidth: 110, flex: .8, valueGetter: (_v, row) => row.itemFrotaTipo === 'veiculo' ? 'Veículo' : row.itemFrotaTipo === 'maquina' ? 'Máquina' : '' },
-    { field: 'modalidadeAbastecimento', headerName: 'Modalidade', minWidth: 110, flex: .8, valueGetter: (_v, row) => row.modalidadeAbastecimento === 'galao' ? 'Galão' : row.modalidadeAbastecimento === 'direto' ? 'Direto' : '' },
-    {
-      field: 'km',
-      headerName: 'KM',
-      minWidth: 100,
-      flex: 0.8,
-      renderCell: ({ value, row }) => row.itemFrotaTipo === 'maquina' ? '—' : formatarKm(value),
-      sortComparator: (a, b) => {
-        const aNumber = parseKmNumber(a);
-        const bNumber = parseKmNumber(b);
-        if (aNumber !== null && bNumber !== null) return aNumber - bNumber;
-        if (aNumber !== null) return 1;
-        if (bNumber !== null) return -1;
-        return String(a ?? '').localeCompare(String(b ?? ''));
-      },
-    },
-    { field: 'horimetro', headerName: 'Horímetro', minWidth: 110, flex: .8, renderCell: ({ value, row }) => row.itemFrotaTipo === 'maquina' ? formatarHorimetroX10(value) : '—' },
-    { field: 'local', headerName: 'Destino', minWidth: 180, flex: 1.5 },
-    { field: 'motivo', headerName: 'Motivo', minWidth: 200, flex: 1.5 },
-    { field: 'observacao', headerName: 'Obs', minWidth: 220, flex: 2 },
   ];
 
-  if (isAdmin) {
-    colunas.push({
-      field: 'actions',
-      headerName: 'Excluir',
-      width: 80,
-      renderCell: (params) => (
-        <IconButton onClick={() => handleDelete(params.row.id)}>
-          <DeleteIcon />
-        </IconButton>
-      ),
-    });
-  }
+  const cartoes: { titulo: string; valor: string; detalhe: string; tipo: TipoFiltro; cor: 'primary' | 'secondary' | 'warning' }[] = [
+    { titulo: 'Saídas', valor: formatarLitrosX10(resumo.saida.litros), detalhe: `${resumo.saida.quantidade} abastecimentos · ${formatarMoedaCentavos(resumo.saida.valor)}`, tipo: 'saida', cor: 'primary' },
+    { titulo: 'Ajustes automáticos', valor: formatarLitrosX10(resumo.ajuste.litros), detalhe: `${resumo.ajuste.quantidade} sem abastecimento identificado`, tipo: 'ajuste', cor: 'warning' },
+    { titulo: 'Total que saiu da bomba', valor: formatarLitrosX10(resumo.saida.litros + resumo.ajuste.litros), detalhe: 'saídas + ajustes', tipo: 'todos', cor: 'primary' },
+    { titulo: 'Entradas', valor: formatarLitrosX10(resumo.entrada.litros), detalhe: `${resumo.entrada.quantidade} compras · ${formatarMoedaCentavos(resumo.entrada.valor)}`, tipo: 'entrada', cor: 'secondary' },
+  ];
 
-  
   return (
-    <>
-      {!isOnline && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          Você está offline. Os dados exibidos podem estar em cache e novas alterações serão sincronizadas quando a conexão voltar.
-        </Alert>
-      )}
-      <Stack direction="row" spacing={2} mt={2}>
-        {isAdmin && (
-          <Button variant="contained" href="/logistica/combustivel/registros/novo" sx={{ mb: 1 }}>
-            Novo
-          </Button>
-        )}
-        <Button
-          variant={view === 'principal' ? 'contained' : 'outlined'}
-          onClick={() => setView('principal')}
-        >
-          Principal
-        </Button>
-        <Button
-          variant={view === 'ajustes' ? 'contained' : 'outlined'}
-          onClick={() => setView('ajustes')}
-        >
-          Ajustes
-        </Button>
-      </Stack>
+    <Stack spacing={2} sx={{ mt: 1 }}>
+      {!isOnline && <Alert severity="info">Você está offline. Os dados podem estar desatualizados.</Alert>}
 
-      {view === 'principal' && (
-        <div style={{ height: 700, width: '100%' }}>
-          <DataGrid
-            apiRef={principalGridApiRef}
-            rows={rowsOk}
-            columns={colunas}
-            localeText={DATA_GRID_LOCALE_TEXT}
-            loading={loading}
-            getRowId={(row) => row.id}
-            disableRowSelectionOnClick
-            density="compact"
-            getRowHeight={() => 'auto'}
-            initialState={{ sorting: { sortModel: [{ field: 'dataJS', sort: 'desc' }] } }}
-            getRowClassName={({ row }) =>
-              (row as any).foraDoContrato || (row as any).para_quem === 'ERRO' ? 'row-error' : ''
-            }
-            sx={{
-              '& .row-error': { bgcolor: 'rgba(255,0,0,0.6)' },
-            }}
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs value={aba} onChange={(_, v) => setAba(v)} sx={{ flex: 1, minHeight: 44 }}>
+          <Tab value="registros" label="Registros" sx={{ minHeight: 44 }} />
+          <Tab
+            value="ajustes"
+            sx={{ minHeight: 44 }}
+            label={<Stack direction="row" spacing={1} alignItems="center"><span>Ajustes</span>{ajustesNoHistorico > 0 && <Chip size="small" color="warning" label={ajustesNoHistorico} />}</Stack>}
           />
-        </div>
-      )}
-
-
-      {view === 'ajustes' && <AjustesCombustivel rows={rowsOk} loading={loading} podeEditar={isAdmin} />}
-
-      <Stack direction="row" spacing={2} mt={2}>
-        <Button variant="outlined" onClick={() => setExportOpen(true)} sx={{ mb: 1, ml: 1 }}>
-          Exportar Excel
-        </Button>
+        </Tabs>
+        <Tooltip title="Recarregar"><span><IconButton onClick={() => void load()} disabled={loading}><RefreshIcon /></IconButton></span></Tooltip>
+        {podeEditar && <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate('/logistica/combustivel/registros/novo')} sx={{ mb: 0.5 }}>Novo</Button>}
       </Stack>
 
-      <Snackbar
-        open={!!snack}
-        onClose={() => setSnack(null)}
-        message={snack}
-        autoHideDuration={4000}
-      />
+      {aba === 'ajustes' && <AjustesCombustivel movimentos={movimentos} loading={loading} podeEditar={podeEditar} />}
 
-      <Dialog open={exportOpen} onClose={() => setExportOpen(false)}>
-        <DialogTitle>Exportar para Excel</DialogTitle>
+      {aba === 'registros' && (
+        <>
+          <Paper sx={{ p: 2 }}>
+            <Stack spacing={2}>
+              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+                <TextField
+                  placeholder="Buscar por placa, máquina, motorista, frentista, obra, motivo, observação ou data (dd/mm/aa)"
+                  value={filtros.busca}
+                  onChange={(e) => mudar({ busca: e.target.value })}
+                  size="small"
+                  fullWidth
+                  slotProps={{
+                    input: {
+                      startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>,
+                      endAdornment: filtros.busca
+                        ? <InputAdornment position="end"><IconButton size="small" onClick={() => mudar({ busca: '' })} aria-label="Limpar busca"><CloseIcon fontSize="small" /></IconButton></InputAdornment>
+                        : null,
+                    },
+                  }}
+                />
+                <TextField select size="small" label="Período" value={filtros.periodo} onChange={(e) => mudar({ periodo: e.target.value as Periodo })} sx={{ minWidth: 180 }}>
+                  {PERIODOS.map((p) => <MenuItem key={p.valor} value={p.valor}>{p.rotulo}</MenuItem>)}
+                </TextField>
+                {filtros.periodo === 'personalizado' && (
+                  <>
+                    <TextField size="small" type="date" label="De" value={filtros.de} onChange={(e) => mudar({ de: e.target.value })} slotProps={{ inputLabel: { shrink: true } }} sx={{ minWidth: 150 }} />
+                    <TextField size="small" type="date" label="Até" value={filtros.ate} onChange={(e) => mudar({ ate: e.target.value })} slotProps={{ inputLabel: { shrink: true } }} sx={{ minWidth: 150 }} />
+                  </>
+                )}
+              </Stack>
+              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }}>
+                <ToggleButtonGroup size="small" exclusive value={filtros.tipo} onChange={(_, v: TipoFiltro | null) => v && mudar({ tipo: v })} sx={{ flexWrap: 'wrap' }}>
+                  <ToggleButton value="todos">Todos ({recorte.length})</ToggleButton>
+                  {(Object.keys(TIPOS) as TipoMovimento[]).filter((t) => t !== 'fora' || resumo.fora.quantidade > 0).map((t) => (
+                    <ToggleButton key={t} value={t}>{TIPOS[t].plural} ({resumo[t].quantidade})</ToggleButton>
+                  ))}
+                </ToggleButtonGroup>
+                <Box sx={{ flex: 1 }} />
+                {filtrado && <Button size="small" onClick={() => setFiltros(FILTROS_PADRAO)}>Limpar filtros</Button>}
+                <Button size="small" variant="outlined" startIcon={<FileDownloadOutlinedIcon />} disabled={!linhas.length} onClick={() => exportar(linhas)}>
+                  Exportar Excel ({linhas.length})
+                </Button>
+              </Stack>
+            </Stack>
+          </Paper>
+
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 2 }}>
+            {cartoes.map((c) => (
+              <Paper
+                key={c.titulo}
+                onClick={() => mudar({ tipo: c.tipo })}
+                sx={{
+                  p: 1.5, cursor: 'pointer', borderLeft: 4, borderLeftColor: `${c.cor}.main`,
+                  bgcolor: (t) => (filtros.tipo === c.tipo ? alpha(t.palette.secondary.main, 0.08) : undefined),
+                }}
+              >
+                <Typography variant="caption" color="text.secondary">{c.titulo}</Typography>
+                <Typography variant="h6" sx={{ lineHeight: 1.3 }}>{c.valor}</Typography>
+                <Typography variant="caption" color="text.secondary">{c.detalhe}</Typography>
+              </Paper>
+            ))}
+          </Box>
+
+          <Paper sx={{ height: 'max(460px, calc(100vh - 400px))' }}>
+            <DataGrid
+              rows={linhas}
+              columns={colunas}
+              loading={loading}
+              localeText={ptBR.components.MuiDataGrid.defaultProps.localeText}
+              initialState={{ sorting: { sortModel: [{ field: 'data', sort: 'desc' }] }, pagination: { paginationModel: { pageSize: 50 } } }}
+              pageSizeOptions={[25, 50, 100]}
+              disableColumnFilter
+              disableRowSelectionOnClick
+              rowHeight={46}
+              onRowClick={({ row }) => setAberto(row)}
+              getRowClassName={({ row }) => `tipo-${row.tipo}`}
+              sx={{
+                border: 0,
+                '& .MuiDataGrid-row': { cursor: 'pointer' },
+                '& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within': { outline: 'none' },
+                '& .tipo-ajuste': { bgcolor: (t) => alpha(t.palette.warning.main, 0.12) },
+                '& .tipo-fora': { bgcolor: (t) => alpha(t.palette.error.main, 0.12) },
+              }}
+            />
+          </Paper>
+        </>
+      )}
+
+      <Drawer anchor="right" open={!!aberto} onClose={() => setAberto(null)}>
+        {aberto && <Detalhe m={aberto} podeEditar={podeEditar} onFechar={() => setAberto(null)} onExcluir={() => setExcluir(aberto)} />}
+      </Drawer>
+
+      <Dialog open={!!excluir} onClose={() => setExcluir(null)}>
+        <DialogTitle>Excluir registro?</DialogTitle>
         <DialogContent>
-          <Stack direction="row" spacing={2} mt={1}>
-            <TextField
-              type="month"
-              label="Mês inicial"
-              value={fromMonth}
-              onChange={(e) => setFromMonth(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              slotProps={{ htmlInput: { lang: 'pt-BR' } }}
-            />
-            <TextField
-              type="month"
-              label="Mês final"
-              value={toMonth}
-              onChange={(e) => setToMonth(e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              slotProps={{ htmlInput: { lang: 'pt-BR' } }}
-            />
-          </Stack>
+          <DialogContentText>
+            {excluir && `${TIPOS[excluir.tipo].rotulo} de ${excluir.data ? dataHora.format(excluir.data) : 'data desconhecida'} · ${excluir.item || '—'} · ${formatarLitrosX10(excluir.litros)}.`}
+            {' '}A exclusão não recalcula o montante nem o estoque da bomba e dos registros seguintes. Para trocar um ajuste por abastecimentos reais, use Substituir.
+          </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setExportOpen(false)}>Cancelar</Button>
-          <Button variant="contained" onClick={exportExcel}>Exportar</Button>
+          <Button onClick={() => setExcluir(null)}>Cancelar</Button>
+          <Button color="error" variant="contained" onClick={() => void confirmarExclusao()}>Excluir</Button>
         </DialogActions>
       </Dialog>
-    </>
+
+      <Snackbar open={!!snack} onClose={() => setSnack(null)} message={snack} autoHideDuration={4000} />
+    </Stack>
   );
 }
