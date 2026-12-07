@@ -22,7 +22,8 @@ export function pessoaDaChavePreFabricados(registro: AnyRecord | undefined, func
 /**
  * Por quanto tempo uma leitura que quase não muda vale na memória da instância: a chave e a pessoa nos GET (2026-11-30: o
  * robô consulta a fila a cada 30 s) e o quadro dos LOTEs com a coluna do Nº Pedido, os LOTEs do quadro e as obras
- * (2026-12-07: a rotina de PDFs do robô abre um pedido por minuto). Mudanças nelas levam até esse tempo para valer na API.
+ * (2026-12-07: a rotina de PDFs do robô confere ~59 pedidos de uma vez, a cada hora). Mudanças nelas levam até esse tempo
+ * para valer na API.
  */
 export const LEITURA_NA_MEMORIA_MS = 5 * 60 * 1000;
 export const leituraVale = (lidaEm: number, agora: number) => agora >= lidaEm && agora - lidaEm < LEITURA_NA_MEMORIA_MS;
