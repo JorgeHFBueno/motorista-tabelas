@@ -60,10 +60,18 @@ export interface LogisticaPessoasStore {
   ligacoes(): Promise<Map<string, string>>;
 }
 
-export function createLogisticaPessoasService(store: LogisticaPessoasStore) {
-  return async (uid: string | undefined): Promise<{ motoristas: PessoaFriday[]; auxiliares: PessoaFriday[] }> => {
-    if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!veArea(await store.getEmployee(uid), 'logistica')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+type PessoasLogistica = { motoristas: PessoaFriday[]; auxiliares: PessoaFriday[] };
+
+/**
+ * Quanto a lista vale na memória da instância (2026-12-07): cada abertura do CronoLog lia uns 250 documentos (os dois
+ * quadros, as colunas e as ligações); com o cache, só a primeira chamada da janela lê. Item novo no quadro, ou ligação
+ * nova pelo Importar, aparece em até 10 minutos. A credencial de quem chama é conferida em toda chamada.
+ */
+export const CACHE_PESSOAS_MS = 10 * 60 * 1000;
+
+export function createLogisticaPessoasService(store: LogisticaPessoasStore, agora: () => number = Date.now) {
+  let cache: { ate: number; pessoas: Promise<PessoasLogistica> } | null = null;
+  const ler = async (): Promise<PessoasLogistica> => {
     const [funcionarios, curriculos, colunas, ligacoes] = await Promise.all([
       store.itensDoQuadro(QUADRO_FUNCIONARIOS),
       store.itensDoQuadro(QUADRO_CURRICULOS),
@@ -75,6 +83,17 @@ export function createLogisticaPessoasService(store: LogisticaPessoasStore) {
       motoristas: pessoasDoQuadro(funcionarios, null, ligacoes),
       auxiliares: pessoasDoQuadro(curriculos, coluna ? { id: Number(coluna.id), tipo: String(coluna.tipo), config: coluna.config } : null),
     };
+  };
+  return async (uid: string | undefined): Promise<PessoasLogistica> => {
+    if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
+    if (!veArea(await store.getEmployee(uid), 'logistica')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    // Chamadas ao mesmo tempo esperam a mesma leitura; a que falha não fica guardada.
+    if (!cache || agora() >= cache.ate) {
+      const pessoas = ler();
+      cache = { ate: agora() + CACHE_PESSOAS_MS, pessoas };
+      pessoas.catch(() => { if (cache?.pessoas === pessoas) cache = null; });
+    }
+    return cache.pessoas;
   };
 }
 

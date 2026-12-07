@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  QUADRO_CURRICULOS, QUADRO_FUNCIONARIOS, colunaPeloTitulo, createLogisticaPessoasService, pessoasDoQuadro,
+  CACHE_PESSOAS_MS, QUADRO_CURRICULOS, QUADRO_FUNCIONARIOS, colunaPeloTitulo, createLogisticaPessoasService, pessoasDoQuadro,
 } from '../lib/logisticaPessoas.js';
 
 const item = (id, nome, extra = {}) => ({ id, nome, item_pai_id: null, arquivado_em: null, excluido_em: null, valores: {}, ...extra });
@@ -55,4 +55,30 @@ test('só quem vê a área logistica, ou adm2, ativos; devolve os dois quadros',
   assert.deepEqual([...new Set(pedidos)].sort(), [QUADRO_CURRICULOS, QUADRO_FUNCIONARIOS].sort());
   await assert.rejects(service(undefined), (e) => e.code === 'unauthenticated');
   for (const uid of ['eng', 'inativo', 'antigo', 'nao-existe']) await assert.rejects(service(uid), (e) => e.code === 'permission-denied');
+});
+
+test('cache de 10 minutos: só a primeira chamada da janela lê os quadros; a credencial é conferida sempre; falha não fica guardada', async () => {
+  let relogio = 1_000_000;
+  let leituras = 0;
+  let falhar = false;
+  const credenciais = { log: { ativo: true, perfis: {}, areas: { logistica: 'ver' } }, eng: { ativo: true, perfis: {}, areas: { engenharia: 'editar' } } };
+  const service = createLogisticaPessoasService({
+    async getEmployee(uid) { return credenciais[uid]; },
+    async itensDoQuadro(id) { leituras++; if (falhar) throw new Error('fora do ar'); return id === QUADRO_FUNCIONARIOS ? [item(1, `Ederson ${leituras}`)] : []; },
+    async colunasDoQuadro() { return []; },
+    async ligacoes() { return new Map(); },
+  }, () => relogio);
+  const nomes = async () => (await service('log')).motoristas.map((p) => p.nome);
+  assert.deepEqual(await Promise.all([nomes(), nomes()]), [['Ederson 1'], ['Ederson 1']]);
+  assert.equal(leituras, 2); // os dois quadros, uma vez só
+  relogio += CACHE_PESSOAS_MS - 1;
+  assert.deepEqual(await nomes(), ['Ederson 1']);
+  await assert.rejects(service('eng'), (e) => e.code === 'permission-denied');
+  relogio += 1;
+  falhar = true;
+  await assert.rejects(service('log'));
+  falhar = false;
+  const depois = await nomes();
+  assert.match(depois[0], /^Ederson \d+$/);
+  assert.notEqual(depois[0], 'Ederson 1');
 });
