@@ -4,6 +4,7 @@ import {
   caberNoDocumento, camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, valorRest,
 } from '../tools/erp-elevor/bruto360';
 import { FAMILIAS_GRUPO, LIMPEZAS, MARCAS_UNIFICADAS, gruposDoElevor, mapaDeMarcas, marcasDoElevor, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
+import { codigoComDigito, digitoVerificador, itemLC116, textoDoHtml } from '../tools/erp-elevor/limpezaProdutos';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -90,8 +91,8 @@ test('limpeza Unidades: sigla and description only, sorted, with the approved de
   ]);
   assert.throws(() => unidadesDoElevor([{ Cod: 1, Sigla: 'UN' }, { Cod: 2, Sigla: 'un' }]), /repetida \(UN\)/);
   assert.throws(() => unidadesDoElevor([{ Cod: 1, Sigla: null }]), /sem Sigla/);
-  assert.deepEqual(LIMPEZAS.unidades.converter([{ Cod: 1, Sigla: 'UN', Descricao: 'UNIDADE' }]), { itens: [{ sigla: 'UN', descricao: 'UNIDADE' }] });
-  assert.equal(LIMPEZAS.unidades.destino, 'erp-catalogos/unidades');
+  assert.deepEqual(LIMPEZAS.unidades.converter({ linhas: [{ Cod: 1, Sigla: 'UN', Descricao: 'UNIDADE' }] }), { 'erp-catalogos/unidades': { itens: [{ sigla: 'UN', descricao: 'UNIDADE' }] } });
+  assert.equal(LIMPEZAS.unidades.origens.linhas, '360-produtos-unidades');
 });
 
 test('limpeza Marcas: names only, uppercase and sorted, without the unified ones; products map by name', () => {
@@ -112,7 +113,7 @@ test('limpeza Marcas: names only, uppercase and sorted, without the unified ones
   assert.equal(Object.keys(MARCAS_UNIFICADAS).length, 5);
   assert.throws(() => marcasDoElevor(linhas.filter((l) => l.Cod !== 25)), /unificação 17 → 25/);
   assert.throws(() => marcasDoElevor([...linhas, { Cod: 400, Descricao: 'Bosch' }, { Cod: 401, Descricao: 'BOSCH' }]), /repetido \(BOSCH\)/);
-  assert.equal(LIMPEZAS.marcas.destino, 'erp-catalogos/marcas');
+  assert.deepEqual(Object.keys(LIMPEZAS.marcas.converter({ linhas })), ['erp-catalogos/marcas']);
 });
 
 test('limpeza Grupos: the tree by Elevor code, corrected names, empty parent at the top; broken trees fail', () => {
@@ -141,5 +142,63 @@ test('limpeza Grupos: the tree by Elevor code, corrected names, empty parent at 
   assert.throws(() => gruposDoElevor([{ Cod: 1, Descricao: 'A', CodGrupoPai: '2', Familia: '07' }, { Cod: 2, Descricao: 'B', CodGrupoPai: '1', Familia: '07' }]), /pai de si mesmo/);
   assert.throws(() => gruposDoElevor([{ Cod: 1, Descricao: 'A', CodGrupoPai: '0', Familia: '55' }]), /Família 55/);
   assert.equal(FAMILIAS_GRUPO.length, 12);
-  assert.equal(LIMPEZAS['grupos-produtos'].destino, 'erp-catalogos/grupos-produtos');
+  assert.deepEqual(Object.keys(LIMPEZAS['grupos-produtos'].converter({ linhas })), ['erp-catalogos/grupos-produtos']);
+});
+
+test('limpeza Produtos: the product document, its lists, the compact index by code and the counter', () => {
+  const marcas = [{ Cod: 25, Descricao: 'TRAMONTINA' }, { Cod: 17, Descricao: 'TRAMONTINI' }, { Cod: 237, Descricao: 'BERWANGER' }, { Cod: 123, Descricao: 'BEWANGER' },
+      { Cod: 42, Descricao: 'NOBRE TINTAS' }, { Cod: 178, Descricao: 'NOBRE' }, { Cod: 170, Descricao: 'TURBO FILTROS' }, { Cod: 18, Descricao: 'TURBO' },
+      { Cod: 230, Descricao: 'MULT' }, { Cod: 297, Descricao: 'MULTI' }];
+  const docs = LIMPEZAS.produtos.converter({
+    grupos: [{ Cod: 6, CodGrupoPai: '0' }, { Cod: 10, CodGrupoPai: '6' }, { Cod: 3, CodGrupoPai: 0 }, { Cod: 8, CodGrupoPai: '3' }, { Cod: 14, CodGrupoPai: '0' }, { Cod: 2, CodGrupoPai: '0' }],
+    marcas,
+    produtos: [
+      { Cod: 10589, Descricao: ' Pilar  P01 ', DescricaoReduzida: '', CodProdutosGrupos: '10', CodProdutosMarcas: '0', Referencia: 'OBRA X', UnidadeVenda: 'pc', UnidadeCompra: 'PC',
+        PesoBruto: '785', PesoLiquido: '785', Largura: '0.25', Altura: '0.4', Comprimento: '4.83', PermiteVendaFracionada: '0', NCM: '68109100', CEST: '0000000', Origem: '0',
+        Ativo: true, DataCadastro: '2025-10-14T09:25:08.000', CustoCotacaoLiquido: '0', Texto: '', Observacoes: null, ImprimeEtiquetas: true },
+      { Cod: 7161, Descricao: 'PEL 2004 - TECFIL', CodProdutosGrupos: '8', CodProdutosMarcas: '17', UnidadeVenda: 'UN', UnidadeCompra: 'UN', NCM: '00', CEST: '1005800',
+        Ativo: true, DataCadastro: '2023-05-02T10:00:00.000', CustoCotacaoLiquido: '125.9', Observacoes: 'Ver catálogo',
+        Texto: '<p>EQUIVALE&nbsp;MANN <b>HU121</b></p><p><img src="data:image/png;base64,AAAA"></p><div>FILTRO &amp; CIA</div>', PermiteVendaFracionada: '1' },
+      { Cod: 50, Descricao: 'COD DISPONIVEL', CodProdutosGrupos: '8', Ativo: true, UnidadeVenda: 'UN', UnidadeCompra: 'UN' },
+      { Cod: 900, Descricao: 'LIXA', CodProdutosGrupos: '14', Ativo: true, UnidadeVenda: 'UN', UnidadeCompra: 'UN' },
+      { Cod: 4944, Descricao: 'MONTAGEM', CodProdutosGrupos: '2', Ativo: true, UnidadeVenda: 'UN', UnidadeCompra: 'UN', ListServLC116: '702', CalcularISSQN: true, AliquotaISSQN: '3', CNAE: '43.99-1-99' },
+    ],
+    icms: [{ CodProdutos: 7161, CodEmpresas: 0, UF: 'I', CST: '', CSOSN: '102', Base: 0, Aliquota: 0, MVA: 0 }, { CodProdutos: 7161, CodEmpresas: '2', UF: 'SC', CST: '41', CSOSN: '' }],
+    fornecedores: [{ CodProdutos: 7161, CodClientes: '1683' }, { CodProdutos: 7161, CodClientes: '1672' }, { CodProdutos: 7161, CodClientes: '1672' }],
+    associar: [{ CodProdutos: 7161, CodClientes: '1672', CodProdutosAssociar: 'PEL2004', Multiplicador: '1', Divisor: '0', CodigoBarras: '7891342506601' },
+      { CodProdutos: 7161, CodClientes: '1683', CodProdutosAssociar: '', Multiplicador: '1' }],
+    precos: [{ CodProdutos: 7161, CodEmpresas: 0, CodProdutosPrecosTipos: 1, Preco: '17' }, { CodProdutos: 7161, CodEmpresas: 0, CodProdutosPrecosTipos: 97, Preco: '9' }],
+  });
+  assert.deepEqual(Object.keys(docs).sort(), ['erp-contadores/produtos', 'erp-indices/produtos-0', 'erp-indices/produtos-1', 'erp-indices/produtos-2', 'erp-indices/produtos-3',
+    'erp-produtos/10589', 'erp-produtos/4944', 'erp-produtos/50', 'erp-produtos/7161', 'erp-produtos/900']);
+  const pilar = docs['erp-produtos/10589'], filtro = docs['erp-produtos/7161'], servico = docs['erp-produtos/4944'];
+  assert.equal(pilar.descricao, 'Pilar P01');
+  assert.deepEqual([pilar.tipo, pilar.grupo, pilar.marca, pilar.unidadeVenda, pilar.ncm, pilar.cest, pilar.ativo, pilar.dataCadastro], ['peca', '10', '', 'PC', '68109100', '', true, '2025-10-14']);
+  assert.deepEqual([pilar.pesoBruto, pilar.largura, pilar.altura, pilar.comprimento, pilar.permiteVendaFracionada], [785, 0.25, 0.4, 4.83, false]);
+  assert.equal('servico' in pilar, false);
+  assert.deepEqual([filtro.tipo, filtro.marca, filtro.ncm, filtro.cest, filtro.custoCotacao, filtro.precoVenda, filtro.permiteVendaFracionada], ['uso_consumo', 'TRAMONTINA', '', '1005800', 125.9, 17, true]);
+  assert.equal(filtro.observacoes, 'Ver catálogo\nEQUIVALE MANN HU121\nFILTRO & CIA');
+  assert.deepEqual(filtro.icms, [{ empresa: '', uf: 'I', cst: '', csosn: '102', base: 0, aliquota: 0, mva: 0 }, { empresa: '2', uf: 'SC', cst: '41', csosn: '', base: 0, aliquota: 0, mva: 0 }]);
+  assert.deepEqual(filtro.fornecedores, ['1672', '1683']);
+  assert.deepEqual(filtro.codigosFornecedor, [{ fornecedor: '1672', codigo: 'PEL2004', multiplicador: 1, divisor: 0, codigoBarras: '7891342506601' }]);
+  assert.equal(docs['erp-produtos/50'].ativo, false, 'COD DISPONIVEL is inactive');
+  assert.deepEqual([docs['erp-produtos/900'].ativo, docs['erp-produtos/900'].tipo], [false, 'outro'], 'ESTOQUE INATIVO is inactive');
+  assert.deepEqual([servico.tipo, servico.servico], ['servico', { listaLC116: '07.02', calcularISS: true, aliquotaISS: 3, cnae: '4399199', calcularIRRF: false, aliquotaIRRF: 0, reterCSLL: false }]);
+  // Index part = code mod 4, entries in code order; the counter is the next code.
+  assert.deepEqual((docs['erp-indices/produtos-1'].itens as Array<{ codigo: string }>).map((e) => e.codigo), ['7161', '10589']);
+  assert.deepEqual((docs['erp-indices/produtos-0'].itens as Array<{ codigo: string }>).map((e) => e.codigo), ['900', '4944']);
+  assert.deepEqual((docs['erp-indices/produtos-2'].itens as Array<{ codigo: string }>).map((e) => e.codigo), ['50']);
+  assert.deepEqual((docs['erp-indices/produtos-1'].itens as unknown[])[0], {
+    codigo: '7161', descricao: 'PEL 2004 - TECFIL', reduzida: '', referencia: '', ncm: '', unidade: 'UN', grupo: '8', marca: 'TRAMONTINA', tipo: 'uso_consumo', ativo: true, custo: 125.9, preco: 17,
+  });
+  // 7161 and 4944 have the check digit (bases 716 and 494); 10589, 900 and 50 do not.
+  assert.deepEqual(docs['erp-contadores/produtos'], { proximaBase: 717 });
+  assert.throws(() => LIMPEZAS.produtos.converter({ grupos: [], marcas, produtos: [{ Cod: 1, CodProdutosGrupos: '99' }], icms: [], fornecedores: [], associar: [], precos: [] }), /grupo 99/);
+});
+
+test('limpeza Produtos: HTML to text, the LC 116 item format and the Elevor code check digit', () => {
+  assert.deepEqual([1000, 1001, 1002, 1003, 1004, 7005, 7006].map(digitoVerificador), [6, 4, 2, 0, 9, 0, 8]);
+  assert.deepEqual(['10006', '70050', '999999', '7', '10007'].map(codigoComDigito), [true, true, false, false, false]);
+  assert.equal(textoDoHtml('<div>Equivalente a 48/50</div><br><p>A&#233; &lt;x&gt;</p>'), 'Equivalente a 48/50\nAé <x>');
+  assert.deepEqual(['0702', '702', '07.02', '1712', '', null].map(itemLC116), ['07.02', '07.02', '07.02', '17.12', '', '']);
 });

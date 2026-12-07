@@ -2,6 +2,7 @@
  * cada cadastro tem a sua conversão, decidida na ficha de limpeza aprovada pelo responsável. Funções puras: o limpar.ts lê as 360-*,
  * chama a conversão e grava. Roda de novo na puxada real (a mesma conversão sobre a extração nova), então nada aqui é manual. */
 import type { Linha } from './bruto360';
+import { produtosDoElevor } from './limpezaProdutos';
 
 export type ItemUnidade = { sigla: string; descricao: string };
 
@@ -111,9 +112,26 @@ export function gruposDoElevor(linhas: Linha[]): ItemGrupo[] {
   return itens.sort((a, b) => Number(a.codigo) - Number(b.codigo));
 }
 
-/** Os cadastros com limpeza pronta: a coleção 360-* de origem, o documento de destino e a conversão. */
+/** Uma limpeza: as coleções 360-* que ela lê (pelo nome que a conversão usa) e a conversão, que devolve os documentos erp-* pelo caminho. */
+export type Limpeza<O extends string = string> = {
+  origens: Record<O, string>;
+  converter: (fontes: Record<O, Linha[]>) => Record<string, Record<string, unknown>>;
+};
+const limpeza = <O extends string>(l: Limpeza<O>) => l;
+
+/** Os cadastros com limpeza pronta. */
 export const LIMPEZAS = {
-  unidades: { origem: '360-produtos-unidades', destino: 'erp-catalogos/unidades', converter: (linhas: Linha[]) => ({ itens: unidadesDoElevor(linhas) }) },
-  marcas: { origem: '360-produtos-marcas', destino: 'erp-catalogos/marcas', converter: (linhas: Linha[]) => ({ itens: marcasDoElevor(linhas) }) },
-  'grupos-produtos': { origem: '360-produtos-grupos', destino: 'erp-catalogos/grupos-produtos', converter: (linhas: Linha[]) => ({ itens: gruposDoElevor(linhas) }) },
-} as const;
+  unidades: limpeza({ origens: { linhas: '360-produtos-unidades' }, converter: (f) => ({ 'erp-catalogos/unidades': { itens: unidadesDoElevor(f.linhas) } }) }),
+  marcas: limpeza({ origens: { linhas: '360-produtos-marcas' }, converter: (f) => ({ 'erp-catalogos/marcas': { itens: marcasDoElevor(f.linhas) } }) }),
+  'grupos-produtos': limpeza({
+    origens: { linhas: '360-produtos-grupos' }, converter: (f) => ({ 'erp-catalogos/grupos-produtos': { itens: gruposDoElevor(f.linhas) } }),
+  }),
+  // Produtos (2026-12-07): o documento de cada produto, o índice compacto e o contador (limpezaProdutos.ts).
+  produtos: limpeza({
+    origens: {
+      produtos: '360-produtos', marcas: '360-produtos-marcas', grupos: '360-produtos-grupos', icms: '360-produtos-icms',
+      fornecedores: '360-produtos-fornecedores', associar: '360-produtos-fornecedores-associar', precos: '360-produtos-precos',
+    },
+    converter: produtosDoElevor,
+  }),
+} satisfies Record<string, Limpeza>;

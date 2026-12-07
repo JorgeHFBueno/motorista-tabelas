@@ -106,9 +106,12 @@ export function conferirCadastro(def: DefCadastro, v: Valores): string {
 }
 
 /** Lê da ficha o valor de cada campo da definição (texto/lista pelo rótulo, rádio pela opção marcada, caixa como "Sim"). */
-export function lerFicha(form: HTMLFormElement, def: DefCadastro): Valores {
+export const lerFicha = (form: HTMLFormElement, def: DefCadastro): Valores => lerCampos(form, camposDe(def));
+
+/** Lê da ficha o valor de cada campo (o mesmo do lerFicha, para fichas que não são cadastro simples, como a de Produtos). */
+export function lerCampos(form: HTMLFormElement, campos: Campo[]): Valores {
   const v: Valores = {};
-  for (const c of camposDe(def)) {
+  for (const c of campos) {
     if (c.tipo === 'radio') {
       const i = [...form.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter((x) => x.name === c.rotulo).findIndex((x) => x.checked);
       v[c.rotulo] = i >= 0 ? c.opcoes?.[i] ?? '' : '';

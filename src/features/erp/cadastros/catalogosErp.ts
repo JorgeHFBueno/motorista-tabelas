@@ -30,6 +30,19 @@ export function useCadastro(def: DefCadastro | null): EstadoCatalogo | null {
   return { def: montada, carregando: !atual, erro: atual?.erro ?? '' };
 }
 
+/** Os itens de um catálogo (texto), para as fichas que escolhem dele (Produtos: grupos, marcas e unidades). */
+export function useItensCatalogo(catalogo: string): { itens: Array<Record<string, string>>; carregando: boolean; erro: string } {
+  const [estado, setEstado] = useState<{ catalogo: string; itens: Array<Record<string, string>>; erro: string } | null>(null);
+  useEffect(() => onSnapshot(doc(db, 'erp-catalogos', catalogo), (snap) => {
+    const lidos = snap.get('itens');
+    const itens = (Array.isArray(lidos) ? lidos : []).filter((i) => i && typeof i === 'object')
+      .map((i: Record<string, unknown>) => Object.fromEntries(Object.entries(i).map(([k, v]) => [k, String(v ?? '')])));
+    setEstado({ catalogo, itens, erro: '' });
+  }, (e) => setEstado({ catalogo, itens: [], erro: e.code === 'permission-denied' ? 'Sem acesso ao catálogo.' : 'Não foi possível ler o catálogo.' })), [catalogo]);
+  const atual = estado?.catalogo === catalogo ? estado : null;
+  return { itens: atual?.itens ?? [], carregando: !atual, erro: atual?.erro ?? '' };
+}
+
 export async function gravarItemCatalogo(catalogo: string, novo: boolean, item: Record<string, string>) {
   const r = await httpsCallable<{ catalogo: string; novo: boolean; item: Record<string, string> }, { item: Record<string, string> }>(
     functions, 'erpCatalogoGravar')({ catalogo, novo, item });

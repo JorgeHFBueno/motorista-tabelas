@@ -1,19 +1,19 @@
-/* Limpeza de um cadastro: lê a coleção 360-* de origem, converte (limpeza.ts) e grava o documento erp-* de destino inteiro, com
- * importadoEm = hora do servidor (The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md, "Limpeza de 360 para erp"). Regravar
- * substitui o documento: até a virada do módulo, a erp-* é teste, e a puxada real roda esta mesma limpeza de novo.
+/* Limpeza de um cadastro: lê as coleções 360-* de origem, converte (limpeza.ts) e grava cada documento erp-* de destino inteiro,
+ * com importadoEm = hora do servidor (The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md, "Limpeza de 360 para erp"), em lotes
+ * de até 500. Regravar substitui os documentos: até a virada do módulo, a erp-* é teste, e a puxada real roda esta mesma limpeza.
  *
  * Empacotar (da pasta do repositório WEB):
  *   npx esbuild tools/erp-elevor/limpar.ts --bundle --platform=node --format=esm --outfile=<scratchpad>/limpar.mjs
  * Rodar:
  *   node <scratchpad>/limpar.mjs --cadastro unidades                     → simulação: lê a 360-* da produção e mostra o resultado
  *   node <scratchpad>/limpar.mjs --cadastro unidades --aplicar           → grava na produção
- *   node <scratchpad>/limpar.mjs --cadastro unidades --emulador 127.0.0.1:8080 --origem <arquivo.json>
- *                                                                        → grava no emulador a partir de linhas num arquivo JSON
+ *   node <scratchpad>/limpar.mjs --cadastro unidades --emulador 127.0.0.1:8080 --origem <pasta>
+ *                                → grava no emulador a partir das linhas em <pasta>/<coleção 360-*>.json (uma por origem)
  * Usa a sessão do Firebase CLI (firebase login) da conta do responsável; a REST com essa conta não passa pelas Rules. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { valorRest, type Linha } from './bruto360';
-import { LIMPEZAS } from './limpeza';
+import { LIMPEZAS, type Limpeza } from './limpeza';
 
 const args = process.argv.slice(2);
 const opcao = (nome: string) => { const i = args.indexOf(nome); return i >= 0 ? args[i + 1] : null; };
@@ -23,7 +23,7 @@ const EMULADOR = opcao('--emulador');
 const ORIGEM = opcao('--origem');
 if (!CADASTRO || !(CADASTRO in LIMPEZAS)) throw new Error(`Informe --cadastro (${Object.keys(LIMPEZAS).join(', ')}).`);
 if (APLICAR && EMULADOR) throw new Error('--aplicar e --emulador não vão juntos.');
-if (EMULADOR && !ORIGEM) throw new Error('No emulador, informe --origem <arquivo.json> com as linhas da 360-*.');
+if (EMULADOR && !ORIGEM) throw new Error('No emulador, informe --origem <pasta> com um <coleção 360-*>.json por origem.');
 
 const DB = 'projects/app-motor-api/databases/(default)';
 const CLI_ROOT = 'C:/Users/TI_R3TR0/AppData/Roaming/npm/node_modules/firebase-tools/lib';
@@ -79,20 +79,29 @@ function valorErp(v: unknown): unknown {
 }
 
 async function main() {
-  const limpeza = LIMPEZAS[CADASTRO!];
-  const linhas = ORIGEM ? JSON.parse(readFileSync(ORIGEM, 'utf8')) as Linha[] : await lerColecao(limpeza.origem);
-  const documento = limpeza.converter(linhas);
-  console.log(`${APLICAR ? 'PRODUÇÃO' : EMULADOR ? `emulador ${EMULADOR}` : 'Simulação (nada é gravado)'}: ${limpeza.origem} (${linhas.length} linha(s)) → ${limpeza.destino}`);
-  console.log(JSON.stringify(documento, null, 1));
+  const limpeza = LIMPEZAS[CADASTRO!] as Limpeza;
+  const fontes: Record<string, Linha[]> = {};
+  for (const [nome, colecao] of Object.entries(limpeza.origens)) {
+    fontes[nome] = ORIGEM ? JSON.parse(readFileSync(`${ORIGEM}/${colecao}.json`, 'utf8')) as Linha[] : await lerColecao(colecao);
+  }
+  const documentos = Object.entries(limpeza.converter(fontes));
+  console.log(`${APLICAR ? 'PRODUÇÃO' : EMULADOR ? `emulador ${EMULADOR}` : 'Simulação (nada é gravado)'}: ${
+    Object.entries(limpeza.origens).map(([nome, colecao]) => `${colecao} (${fontes[nome].length})`).join(', ')} → ${documentos.length} documento(s)`);
+  // Na simulação, os 3 primeiros documentos inteiros e a contagem por coleção.
+  const porColecao = new Map<string, number>();
+  for (const [caminho] of documentos) porColecao.set(caminho.split('/')[0], (porColecao.get(caminho.split('/')[0]) ?? 0) + 1);
+  for (const [c, n] of porColecao) console.log(`  ${c}: ${n}`);
+  for (const [caminho, dados] of documentos.slice(0, 3)) console.log(caminho, JSON.stringify(dados, null, 1));
   if (!APLICAR && !EMULADOR) return;
-  const campos = Object.fromEntries(Object.entries(documento).map(([k, v]) => [k, valorErp(v)]));
-  await chamar(`${base}/documents:commit`, 'POST', {
-    writes: [{
-      update: { name: `${DB}/documents/${limpeza.destino}`, fields: campos },
-      updateTransforms: [{ fieldPath: 'importadoEm', setToServerValue: 'REQUEST_TIME' }],
-    }],
-  });
-  console.log(`Gravado: ${limpeza.destino}.`);
+  for (let i = 0; i < documentos.length; i += 500) {
+    await chamar(`${base}/documents:commit`, 'POST', {
+      writes: documentos.slice(i, i + 500).map(([caminho, dados]) => ({
+        update: { name: `${DB}/documents/${caminho}`, fields: Object.fromEntries(Object.entries(dados).map(([k, v]) => [k, valorErp(v)])) },
+        updateTransforms: [{ fieldPath: 'importadoEm', setToServerValue: 'REQUEST_TIME' }],
+      })),
+    });
+    console.log(`Gravados ${Math.min(i + 500, documentos.length)} de ${documentos.length}.`);
+  }
 }
 
 main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });

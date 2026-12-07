@@ -2206,6 +2206,18 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ERP, produtos (Manuscript 01_FIRESTORE/COLECOES/erp-produtos.md, 2026-12-07): o documento de cada produto e o índice compacto
+    // (erp-indices/produtos-0..3) que a consulta lê. Só adm2 lê; grava a Function erpProdutoGravar (e a limpeza). O contador
+    // (erp-contadores) e o histórico (erp-historico) não têm regra: ficam fechados ao cliente, só as Functions usam.
+    match /erp-produtos/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+    match /erp-indices/{indice} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;
