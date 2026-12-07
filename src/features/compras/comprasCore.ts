@@ -36,18 +36,28 @@ export const PASSO_TABELA = 50;
 export type BasePreco = '3m' | 'ini' | '12m';
 export type Direcao = 'up' | 'dn' | 'all';
 export type Ordem = 'nome' | 'regime' | 'uf' | 'gasto' | 'meses' | 'ultimo';
+/** Ordem da tabela de preços. Efeito, variação e diferença contam pelo tamanho (aumento ou queda). */
+export type OrdemPreco = 'efeito' | 'variacao' | 'diferenca' | 'antes' | 'agora' | 'gasto' | 'nome' | 'categoria' | 'unidade';
 
 /** Filtros do topo (valem para todos os quadros) e os controles de cada quadro. */
 export type Filtro = {
   de: number; ate: number; empresa: number | null; tipo: number | null; categoria: number | null; fornecedor: number | null;
   precoMes: number; precoBase: BasePreco; precoDirecao: Direcao; precoSel: number | null;
+  /** Ordem da tabela de preços e os limites (variação em fração, 0,1 = 10%, pelo tamanho; gasto em R$ no mês); null = sem limite. */
+  precoOrdem: OrdemPreco; precoDesc: boolean; precoVarMin: number | null; precoVarMax: number | null; precoGastoMin: number | null;
   regime: number | null; ordem: Ordem; ordemDesc: boolean;
 };
 
 export const filtroInicial = (d: Retrato): Filtro => ({
   de: d.meses[0], ate: d.meses[d.meses.length - 1], empresa: null, tipo: null, categoria: null, fornecedor: null,
-  precoMes: d.ultimoMesFechado, precoBase: '3m', precoDirecao: 'up', precoSel: null, regime: null, ordem: 'gasto', ordemDesc: true,
+  precoMes: d.ultimoMesFechado, precoBase: '3m', precoDirecao: 'up', precoSel: null,
+  precoOrdem: 'efeito', precoDesc: true, precoVarMin: null, precoVarMax: null, precoGastoMin: null,
+  regime: null, ordem: 'gasto', ordemDesc: true,
 });
+
+/** Ordem ou limite da tabela de preços fora do padrão (mostra "Limpar" no quadro). */
+export const temFiltroPreco = (f: Filtro) => f.precoOrdem !== 'efeito' || !f.precoDesc
+  || f.precoVarMin !== null || f.precoVarMax !== null || f.precoGastoMin !== null;
 
 /** Algum filtro do topo fora do padrão (mostra "Limpar filtros"). */
 export const temFiltro = (d: Retrato, f: Filtro) => f.de !== d.meses[0] || f.ate !== d.meses[d.meses.length - 1]
@@ -212,28 +222,45 @@ export function precoBase(d: Retrato, base: BasePreco, porMes: Map<number, [numb
 
 export function analisePrecos(d: Retrato, f: Filtro, busca: string) {
   const series = seriePrecos(d, f);
-  const lista: Array<{ chave: number; preco: number; base: number; valor: number; variacao: number; efeito: number; porMes: Map<number, [number, number]> }> = [];
+  const lista: Array<{ chave: number; preco: number; base: number; diferenca: number; valor: number; variacao: number; efeito: number; porMes: Map<number, [number, number]> }> = [];
   for (const [chave, porMes] of series) {
     const a = porMes.get(f.precoMes);
     if (!a || !a[0]) continue;
     const base = precoBase(d, f.precoBase, porMes, f.precoMes);
     if (!base) continue;
     const preco = a[1] / a[0];
-    lista.push({ chave, preco, base, valor: a[1], variacao: preco / base - 1, efeito: (preco - base) * a[0], porMes });
+    lista.push({ chave, preco, base, diferenca: preco - base, valor: a[1], variacao: preco / base - 1, efeito: (preco - base) * a[0], porMes });
   }
   const sobe = lista.filter((x) => x.efeito > 0.005);
   const desce = lista.filter((x) => x.efeito < -0.005);
   const efeitoSobe = sobe.reduce((s, x) => s + x.efeito, 0);
   const efeitoDesce = desce.reduce((s, x) => s + x.efeito, 0);
   const termo = semAcento(busca.trim());
-  const visiveis = (f.precoDirecao === 'up' ? sobe : f.precoDirecao === 'dn' ? desce : lista)
-    .filter((x) => !termo || semAcento(d.produtos[x.chave].nome).includes(termo))
-    .sort((a, b) => (f.precoDirecao === 'dn' ? a.efeito - b.efeito : f.precoDirecao === 'up' ? b.efeito - a.efeito : Math.abs(b.efeito) - Math.abs(a.efeito)));
-  // O produto escolhido para o histórico: o clicado, se ainda está na lista; senão, o primeiro.
-  const selecionado = visiveis.some((x) => x.chave === f.precoSel) ? f.precoSel : (visiveis[0]?.chave ?? null);
+  const nome = (x: { chave: number }) => d.produtos[x.chave].nome;
+  const filtrados = (f.precoDirecao === 'up' ? sobe : f.precoDirecao === 'dn' ? desce : lista)
+    .filter((x) => !termo || semAcento(nome(x)).includes(termo))
+    .filter((x) => (f.precoVarMin === null || Math.abs(x.variacao) >= f.precoVarMin - 1e-9)
+      && (f.precoVarMax === null || Math.abs(x.variacao) <= f.precoVarMax + 1e-9)
+      && (f.precoGastoMin === null || x.valor >= f.precoGastoMin));
+  // O ranking (barras) é sempre pelo tamanho do efeito; a tabela segue a ordem escolhida, com o nome desempatando.
+  const ranking = [...filtrados].sort((a, b) => Math.abs(b.efeito) - Math.abs(a.efeito));
+  const chaveOrdem: Record<OrdemPreco, (x: (typeof lista)[number]) => number | string> = {
+    efeito: (x) => Math.abs(x.efeito), variacao: (x) => Math.abs(x.variacao), diferenca: (x) => Math.abs(x.diferenca),
+    antes: (x) => x.base, agora: (x) => x.preco, gasto: (x) => x.valor, nome,
+    categoria: (x) => d.categorias[d.produtos[x.chave].categoria] ?? '', unidade: (x) => d.produtos[x.chave].unidade ?? '',
+  };
+  const chave = chaveOrdem[f.precoOrdem];
+  const visiveis = [...filtrados].sort((a, b) => {
+    const x = chave(a);
+    const y = chave(b);
+    const c = typeof x === 'string' ? x.localeCompare(String(y), 'pt-BR') : x - (y as number);
+    return (f.precoDesc ? -c : c) || nome(a).localeCompare(nome(b), 'pt-BR');
+  });
+  // O produto escolhido para o histórico: o clicado, se ainda está na lista; senão, o primeiro do ranking.
+  const selecionado = visiveis.some((x) => x.chave === f.precoSel) ? f.precoSel : (ranking[0]?.chave ?? null);
   return {
     comparados: lista.length, subiram: sobe.length, cairam: desce.length, efeitoSobe, efeitoDesce, efeito: efeitoSobe + efeitoDesce,
-    visiveis, selecionado, serieSelecionada: selecionado === null ? null : series.get(selecionado) ?? null,
+    ranking, visiveis, selecionado, serieSelecionada: selecionado === null ? null : series.get(selecionado) ?? null,
   };
 }
 
@@ -297,6 +324,7 @@ export function fornecedoresDaSelecao(d: Retrato, f: Filtro, busca: string) {
 
 /** As ordens de texto começam crescentes; as de número, decrescentes. */
 export const ORDEM_TEXTO: readonly Ordem[] = ['nome', 'regime', 'uf'];
+export const ORDEM_PRECO_TEXTO: readonly OrdemPreco[] = ['nome', 'categoria', 'unidade'];
 
 /* ---------- formatação ---------- */
 

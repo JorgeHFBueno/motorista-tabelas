@@ -4,10 +4,10 @@ import {
   TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import {
-  INICIO_TABELA, LIMITE_LISTA, ORDEM_TEXTO, PASSO_TABELA, analisePrecos, dataBr, decimal2, documentoTexto, efeitoTexto, escalaRedonda,
+  INICIO_TABELA, LIMITE_LISTA, ORDEM_PRECO_TEXTO, ORDEM_TEXTO, PASSO_TABELA, analisePrecos, dataBr, decimal2, documentoTexto, efeitoTexto, escalaRedonda,
   filtroInicial, fornecedoresDaSelecao, inteiro, mensalPorEmpresa, mensagemDeErro, ordenado, pct, pctSinal, precosPorMes, produtosDaSelecao,
-  quantidade, rankingMaterial, reais, reais2, reaisCurto, resumoGasto, retratoValido, rotuloMes, rotuloMesCurto, somaPor, temFiltro, linhas, C,
-  type BasePreco, type Direcao, type Filtro, type Ordem, type Retrato,
+  quantidade, rankingMaterial, reais, reais2, reaisCurto, resumoGasto, retratoValido, rotuloMes, rotuloMesCurto, somaPor, temFiltro, temFiltroPreco, linhas, C,
+  type BasePreco, type Direcao, type Filtro, type Ordem, type OrdemPreco, type Retrato,
 } from './comprasCore';
 import { lerRetratoCompras } from './comprasDados';
 import './compras.css';
@@ -260,6 +260,16 @@ const Th = ({ children, num }: { children: ReactNode; num?: boolean }) => <Table
 const Participacao = ({ fracao, texto }: { fracao: number; texto: string }) => (
   <TableCell className="num"><span className="cmp-barra"><i style={{ width: `${Math.max(0, Math.min(100, 100 * fracao))}%` }} /></span>{texto}</TableCell>
 );
+const ORDENS_PRECO: Array<[OrdemPreco, string]> = [
+  ['efeito', 'Efeito no mês'], ['variacao', 'Variação (%)'], ['diferenca', 'Diferença por unidade'], ['antes', 'Preço antes'], ['agora', 'Preço agora'],
+  ['gasto', 'Gasto no mês'], ['nome', 'Produto'], ['categoria', 'Categoria'], ['unidade', 'Unidade'],
+];
+/** Número digitado ("10,5", "1.000" ou "10.5"); vazio, negativo ou inválido = sem limite. */
+const numeroDigitado = (t: string) => {
+  const limpo = t.trim();
+  const n = Number((/^\d{1,3}(\.\d{3})+(,\d*)?$/.test(limpo) ? limpo.replace(/\./g, '') : limpo).replace(',', '.'));
+  return limpo === '' || !Number.isFinite(n) || n < 0 ? null : n;
+};
 const MaisLinhas = ({ restantes, aoClicar }: { restantes: number; aoClicar: () => void }) => (restantes > 0 ? <Button size="small" onClick={aoClicar} sx={{ mt: 1 }}>Mostrar mais ({inteiro(restantes)} restantes)</Button> : null);
 
 function Telas({ d }: { d: Retrato }) {
@@ -272,6 +282,9 @@ function Telas({ d }: { d: Retrato }) {
   const [limProdutos, setLimProdutos] = useState(INICIO_TABELA);
   const [limPrecos, setLimPrecos] = useState(INICIO_TABELA);
   const [limFornecedores, setLimFornecedores] = useState(INICIO_TABELA);
+  const [varMinTxt, setVarMinTxt] = useState('');
+  const [varMaxTxt, setVarMaxTxt] = useState('');
+  const [gastoMinTxt, setGastoMinTxt] = useState('');
 
   const resumo = resumoGasto(d, f);
   const material = rankingMaterial(d, f);
@@ -293,6 +306,20 @@ function Telas({ d }: { d: Retrato }) {
     <TableCell className={num ? 'num' : undefined} sx={{ fontWeight: 700, whiteSpace: 'nowrap', cursor: 'pointer' }} onClick={() => ordenar(ordem)}
       aria-sort={f.ordem === ordem ? (f.ordemDesc ? 'descending' : 'ascending') : 'none'}>
       {children}{f.ordem === ordem ? (f.ordemDesc ? ' ▼' : ' ▲') : ''}
+    </TableCell>
+  );
+
+  const mudaPreco = (parcial: Partial<Filtro>) => { muda(parcial); setLimPrecos(INICIO_TABELA); };
+  const ordenarPreco = (ordem: OrdemPreco) => mudaPreco(f.precoOrdem === ordem ? { precoDesc: !f.precoDesc } : { precoOrdem: ordem, precoDesc: !ORDEM_PRECO_TEXTO.includes(ordem) });
+  const textoPreco = ORDEM_PRECO_TEXTO.includes(f.precoOrdem);
+  const limparPreco = () => {
+    mudaPreco({ precoOrdem: 'efeito', precoDesc: true, precoVarMin: null, precoVarMax: null, precoGastoMin: null });
+    setVarMinTxt(''); setVarMaxTxt(''); setGastoMinTxt(''); setBuscaPreco('');
+  };
+  const ThPreco = ({ ordem, children, num }: { ordem: OrdemPreco; children: ReactNode; num?: boolean }) => (
+    <TableCell className={num ? 'num' : undefined} sx={{ fontWeight: 700, whiteSpace: 'nowrap', cursor: 'pointer' }} onClick={() => ordenarPreco(ordem)}
+      aria-sort={f.precoOrdem === ordem ? (f.precoDesc ? 'descending' : 'ascending') : 'none'}>
+      {children}{f.precoOrdem === ordem ? (f.precoDesc ? ' ▼' : ' ▲') : ''}
     </TableCell>
   );
 
@@ -327,7 +354,10 @@ function Telas({ d }: { d: Retrato }) {
           <Autocomplete size="small" sx={{ minWidth: 260, flex: '1 1 260px' }} options={fornecedoresUsados} getOptionLabel={(o) => o.nome}
             value={fornecedoresUsados.find((o) => o.i === f.fornecedor) ?? null} onChange={(_, o) => muda({ fornecedor: o ? o.i : null })}
             isOptionEqualToValue={(a, b) => a.i === b.i} renderInput={(p) => <TextField {...p} label="Fornecedor" placeholder="Digite para buscar" />} />
-          {temFiltro(d, f) && <Button onClick={() => { setF((atual) => ({ ...filtroInicial(d), precoMes: atual.precoMes, precoBase: atual.precoBase, precoDirecao: atual.precoDirecao })); setBuscaFornecedor(''); setBuscaProduto(''); }}>Limpar filtros</Button>}
+          {temFiltro(d, f) && <Button onClick={() => { setF((atual) => ({
+            ...filtroInicial(d), precoMes: atual.precoMes, precoBase: atual.precoBase, precoDirecao: atual.precoDirecao, precoOrdem: atual.precoOrdem,
+            precoDesc: atual.precoDesc, precoVarMin: atual.precoVarMin, precoVarMax: atual.precoVarMax, precoGastoMin: atual.precoGastoMin,
+          })); setBuscaFornecedor(''); setBuscaProduto(''); }}>Limpar filtros</Button>}
         </Stack>
       </Paper>
 
@@ -438,6 +468,22 @@ function Telas({ d }: { d: Retrato }) {
           </ToggleButtonGroup>
           <TextField size="small" label="Buscar produto" placeholder="Ex.: diesel" value={buscaPreco} onChange={(e) => { setBuscaPreco(e.target.value); setLimPrecos(INICIO_TABELA); }} />
         </Stack>
+        <Stack direction="row" useFlexGap flexWrap="wrap" gap={1.5} alignItems="center" sx={{ mb: 2 }}>
+          <TextField select size="small" label="Ordenar por" value={f.precoOrdem} onChange={(e) => { const o = e.target.value as OrdemPreco; mudaPreco({ precoOrdem: o, precoDesc: !ORDEM_PRECO_TEXTO.includes(o) }); }} sx={{ minWidth: 200 }}>
+            {ORDENS_PRECO.map(([v, t]) => <MenuItem key={v} value={v}>{t}</MenuItem>)}
+          </TextField>
+          <ToggleButtonGroup size="small" exclusive value={f.precoDesc ? 'desc' : 'asc'} onChange={(_, v: 'asc' | 'desc' | null) => v && mudaPreco({ precoDesc: v === 'desc' })} aria-label="Sentido da ordem">
+            <ToggleButton value="desc">{textoPreco ? 'Z → A' : 'Decrescente'}</ToggleButton>
+            <ToggleButton value="asc">{textoPreco ? 'A → Z' : 'Crescente'}</ToggleButton>
+          </ToggleButtonGroup>
+          <TextField size="small" label="Variação mín. (%)" placeholder="Ex.: 10" value={varMinTxt} inputMode="decimal" sx={{ width: 170 }}
+            onChange={(e) => { setVarMinTxt(e.target.value); const n = numeroDigitado(e.target.value); mudaPreco({ precoVarMin: n === null ? null : n / 100 }); }} />
+          <TextField size="small" label="Variação máx. (%)" placeholder="Ex.: 50" value={varMaxTxt} inputMode="decimal" sx={{ width: 170 }}
+            onChange={(e) => { setVarMaxTxt(e.target.value); const n = numeroDigitado(e.target.value); mudaPreco({ precoVarMax: n === null ? null : n / 100 }); }} />
+          <TextField size="small" label="Gasto mínimo no mês (R$)" placeholder="Ex.: 1000" value={gastoMinTxt} inputMode="decimal" sx={{ width: 230 }}
+            onChange={(e) => { setGastoMinTxt(e.target.value); mudaPreco({ precoGastoMin: numeroDigitado(e.target.value) }); }} />
+          {(temFiltroPreco(f) || buscaPreco) && <Button onClick={limparPreco}>Limpar ordem e limites</Button>}
+        </Stack>
         <Indicadores itens={[
           ['Produtos comparados', inteiro(precos.comparados), `comprados em ${rotuloMes(f.precoMes)} e na base`],
           ['Subiram', inteiro(precos.subiram), `custaram ${reais(precos.efeitoSobe)} a mais`],
@@ -448,7 +494,7 @@ function Telas({ d }: { d: Retrato }) {
           <div>
             <Subtitulo>{f.precoDirecao === 'dn' ? `Quedas que mais reduziram o gasto em ${rotuloMes(f.precoMes)}` : f.precoDirecao === 'up' ? `Aumentos que mais pesaram em ${rotuloMes(f.precoMes)}` : `Maiores efeitos em ${rotuloMes(f.precoMes)}`}</Subtitulo>
             <ListaBarras curto={reais} aoClicar={(c) => muda({ precoSel: c })}
-              itens={precos.visiveis.slice(0, 10).map((x) => {
+              itens={precos.ranking.slice(0, 10).map((x) => {
                 const p = d.produtos[x.chave];
                 return { chave: x.chave, valor: Math.abs(x.efeito), nome: p.nome, ativo: x.chave === precos.selecionado, cor: x.efeito >= 0 ? 'var(--cmp-up)' : 'var(--cmp-dn)',
                   dica: `${p.nome}: antes ${reais2(x.base)} por ${p.unidade ?? 'unidade'}, agora ${reais2(x.preco)} (${pctSinal(x.variacao)}); efeito no mês ${efeitoTexto(x.efeito)}` };
@@ -461,11 +507,19 @@ function Telas({ d }: { d: Retrato }) {
               : <GraficoPreco d={d} produto={precos.selecionado} porMes={precos.serieSelecionada} mesAnalisado={f.precoMes} />}
           </div>
         </Box>
-        <TableContainer sx={{ mt: 2 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+          {inteiro(precos.visiveis.length)} {precos.visiveis.length === 1 ? 'produto' : 'produtos'} na tabela. Clique no título de uma coluna para ordenar por ela; efeito, variação e diferença contam pelo tamanho, de aumento ou de queda.
+        </Typography>
+        <TableContainer sx={{ mt: 1 }}>
           <Table size="small">
-            <TableHead><TableRow><Th>Produto</Th><Th>Un.</Th><Th>Categoria</Th><Th num>Antes</Th><Th num>Agora</Th><Th num>Variação</Th><Th num>Efeito no mês</Th><Th num>Gasto no mês</Th><Th num>Preço por mês</Th></TableRow></TableHead>
+            <TableHead><TableRow>
+              <ThPreco ordem="nome">Produto</ThPreco><ThPreco ordem="unidade">Un.</ThPreco><ThPreco ordem="categoria">Categoria</ThPreco>
+              <ThPreco ordem="antes" num>Antes</ThPreco><ThPreco ordem="agora" num>Agora</ThPreco><ThPreco ordem="diferenca" num>Diferença</ThPreco>
+              <ThPreco ordem="variacao" num>Variação</ThPreco><ThPreco ordem="efeito" num>Efeito no mês</ThPreco><ThPreco ordem="gasto" num>Gasto no mês</ThPreco>
+              <Th num>Preço por mês</Th>
+            </TableRow></TableHead>
             <TableBody>
-              {!precos.visiveis.length && <TableRow><TableCell colSpan={9} sx={{ color: 'text.secondary' }}>Nenhum produto nesse filtro.</TableCell></TableRow>}
+              {!precos.visiveis.length && <TableRow><TableCell colSpan={10} sx={{ color: 'text.secondary' }}>Nenhum produto nesse filtro.</TableCell></TableRow>}
               {(() => {
                 const maxVariacao = Math.max(0.01, ...precos.visiveis.map((x) => Math.abs(x.variacao)));
                 const mesesAte = d.mesesPreco.filter((m) => m <= f.precoMes);
@@ -474,7 +528,7 @@ function Telas({ d }: { d: Retrato }) {
                   return (
                     <TableRow key={x.chave} hover className={`cmp-linha${x.chave === precos.selecionado ? ' sel' : ''}`} onClick={() => muda({ precoSel: x.chave })}>
                       <TableCell>{p.nome}</TableCell><TableCell>{p.unidade ?? ''}</TableCell><TableCell>{d.categorias[p.categoria]}</TableCell>
-                      <Num>{reais2(x.base)}</Num><Num>{reais2(x.preco)}</Num>
+                      <Num>{reais2(x.base)}</Num><Num>{reais2(x.preco)}</Num><Num>{`${x.diferenca > 0 ? '+' : x.diferenca < 0 ? '-' : ''}${reais2(Math.abs(x.diferenca))}`}</Num>
                       <TableCell className="num"><span className="cmp-dv"><i className={x.variacao >= 0 ? 'up' : 'dn'} style={{ width: `${(50 * Math.abs(x.variacao)) / maxVariacao}%` }} /></span>{pctSinal(x.variacao)}</TableCell>
                       <Num>{efeitoTexto(x.efeito)}</Num><Num>{reais(x.valor)}</Num>
                       <Num><MiniLinha precos={precosPorMes(mesesAte, x.porMes)} /></Num>

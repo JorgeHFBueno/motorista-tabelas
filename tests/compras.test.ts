@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   analisePrecos, documentoTexto, filtroInicial, fornecedoresDaSelecao, linhas, mensalPorEmpresa, precoBase, produtosDaSelecao, rankingMaterial,
-  reaisCurto, resumoGasto, retratoValido, rotuloMes, seriePrecos, temFiltro, type Retrato,
+  reaisCurto, resumoGasto, retratoValido, rotuloMes, seriePrecos, temFiltro, temFiltroPreco, type Retrato,
 } from '../src/features/compras/comprasCore';
 
 // Gestão › Compras (2026-12-03; The Manuscript, 21_COMPRAS.md): as contas da tela, as mesmas da aba Compras do /MKI. Dados sintéticos.
@@ -93,6 +93,29 @@ test('preços: base dos 3 meses anteriores, primeira compra do ano e mesmo mês 
   assert.equal(Math.round(a.visiveis[0].efeito), 200);
   assert.equal(a.selecionado, 0);
   assert.equal(analisePrecos(d, { ...filtroInicial(d), empresa: 2 }, '').comparados, 0, 'segue a empresa');
+});
+
+test('preços: ordem da tabela (crescente/decrescente), limites de variação e gasto; o ranking segue pelo efeito', () => {
+  const f = filtroInicial(d);
+  const ordem = (x: Partial<typeof f>) => analisePrecos(d, { ...f, ...x }, '').visiveis.map((v) => v.chave);
+  // Vergalhão: 5 → 7 (+40%, +R$ 2/un., efeito 200, gasto 700); Cimento: 30 → 40 (+33%, +R$ 10/un., efeito 100, gasto 400).
+  assert.deepEqual(ordem({}), [0, 1], 'padrão: maior efeito primeiro');
+  assert.equal(temFiltroPreco(f), false);
+  assert.deepEqual(ordem({ precoDesc: false }), [1, 0]);
+  assert.deepEqual(ordem({ precoOrdem: 'variacao' }), [0, 1]);
+  assert.deepEqual(ordem({ precoOrdem: 'variacao', precoDesc: false }), [1, 0]);
+  assert.deepEqual(ordem({ precoOrdem: 'diferenca' }), [1, 0]);
+  assert.deepEqual(ordem({ precoOrdem: 'agora' }), [1, 0]);
+  assert.deepEqual(ordem({ precoOrdem: 'nome', precoDesc: false }), [1, 0], 'Cimento antes de Vergalhão');
+  assert.deepEqual(ordem({ precoVarMin: 0.35 }), [0]);
+  assert.deepEqual(ordem({ precoVarMax: 0.35 }), [1]);
+  assert.deepEqual(ordem({ precoVarMin: 0.5 }), []);
+  assert.deepEqual(ordem({ precoGastoMin: 500 }), [0]);
+  const porNome = analisePrecos(d, { ...f, precoOrdem: 'nome', precoDesc: false }, '');
+  assert.deepEqual(porNome.ranking.map((v) => v.chave), [0, 1], 'as barras continuam pelo efeito');
+  assert.equal(porNome.selecionado, 0, 'o histórico abre no que mais pesou');
+  assert.equal(porNome.visiveis[1].diferenca, 2);
+  assert.equal(temFiltroPreco({ ...f, precoGastoMin: 500 }), true);
 });
 
 test('fornecedores: gasto por regime, filtro de regime, busca por nome ou CNPJ e ordem', () => {
