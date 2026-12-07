@@ -19,8 +19,8 @@ import { editaArea } from './credenciais.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import { COLUNA_PEDIDO, pedidoDaCelula } from './plannixPreFabricados.js';
 import {
-  COM_O_ROBO, EntradaInvalida, StatusFora, chaveLidaVale, formatoChavePreFabricados, hashChavePreFabricados, passoDoRobo, pdfIdValido,
-  pdfsAtuaisDoLote, pedidoDaRota, pessoaDaChavePreFabricados, sincronizacaoIdValido, sincronizacaoParaRobo,
+  COM_O_ROBO, EntradaInvalida, StatusFora, criarMemoria, formatoChavePreFabricados, hashChavePreFabricados, leituraVale, passoDoRobo,
+  pdfIdValido, pdfsAtuaisDoLote, pedidoDaRota, pessoaDaChavePreFabricados, sincronizacaoIdValido, sincronizacaoParaRobo,
 } from './preFabricadosApiDominio.js';
 
 type AnyRecord = Record<string, any>;
@@ -30,7 +30,10 @@ class Recusa extends Error {
   constructor(readonly status: number, mensagem: string) { super(mensagem); }
 }
 
-/** Chaves válidas lidas há pouco nesta instância, pelo hash (CHAVE_NA_MEMORIA_MS). */
+/**
+ * Chaves válidas lidas há pouco nesta instância, pelo hash (LEITURA_NA_MEMORIA_MS): revogar a chave, desativar a pessoa
+ * ou tirar a área leva até esse tempo nos GET; o POST sempre lê de novo.
+ */
 const chavesLidas = new Map<string, { registro: AnyRecord; funcionario: AnyRecord | undefined; lidaEm: number }>();
 
 /**
@@ -43,7 +46,7 @@ async function pessoaDoPedido(chave: unknown, releitura: boolean): Promise<{ pes
   const hash = hashChavePreFabricados(chave);
   const ref = db.collection('prefabricados-chaves-api').doc(hash);
   let lida = chavesLidas.get(hash);
-  if (releitura || !lida || !chaveLidaVale(lida.lidaEm, Date.now())) {
+  if (releitura || !lida || !leituraVale(lida.lidaEm, Date.now())) {
     chavesLidas.delete(hash);
     const registro = (await ref.get()).data();
     const funcionario = registro?.uid ? (await db.collection('funcionarios').doc(String(registro.uid)).get()).data() : undefined;
@@ -63,30 +66,46 @@ async function pessoaDoPedido(chave: unknown, releitura: boolean): Promise<{ pes
 /** GET /eu: de quem é a chave. */
 const eu = (p: Pessoa) => ({ uid: p.uid, nome: p.nome, adm2: p.adm2 });
 
-/**
- * LOTE com o Nº Pedido: subitem oficial de obras-v2 no Friday (GESTÃO DE OBRAS) cuja coluna "Nº Pedido/Cód. Auxiliar"
- * tem o número. Procura pelo texto da célula (link) e pelo valor simples; sem achado, confere os LOTEs do quadro.
- */
-async function lotesDoPedido(pedido: string): Promise<{ obraId: string; loteId: string }[]> {
+/** Leituras que quase não mudam, por LEITURA_NA_MEMORIA_MS: o quadro dos LOTEs, os LOTEs dele e as obras. */
+const daMemoria = criarMemoria();
+type Lido = { id: string; data: AnyRecord };
+const lidos = (docs: { id: string; data(): AnyRecord }[]): Lido[] => docs.map((d) => ({ id: d.id, data: d.data() }));
+
+/** O registro oficial de obras-v2, o quadro dos LOTEs (subitens) e a coluna "Nº Pedido"; null sem algum deles. */
+const quadroDosLotes = () => daMemoria('quadro-dos-lotes', async () => {
   const registro = (await db.collection('friday-cadastros').where('colecao', '==', 'obras-v2').limit(1).get()).docs[0];
   const quadro = Number(registro?.get('subitens.quadro_id'));
-  if (!registro || !quadro) return [];
+  if (!registro || !quadro) return null;
   const colunas = await db.collection('friday-colunas').where('quadro_id', '==', quadro).get();
   const coluna = colunas.docs.find((c) => COLUNA_PEDIDO.test(String(c.get('titulo') ?? '').trim()));
-  if (!coluna) return [];
+  return coluna ? { registroId: registro.id, quadro, colunaId: coluna.id } : null;
+});
+
+/** Os dados da obra em obras-v2 (nome e LOTEs), ou {} se não existe. */
+const obraLida = (id: string) => daMemoria(`obra:${id}`, async (): Promise<AnyRecord> => (await db.collection('obras-v2').doc(id).get()).data() ?? {});
+
+/**
+ * LOTE com o Nº Pedido: subitem oficial de obras-v2 no Friday (GESTÃO DE OBRAS) cuja coluna "Nº Pedido/Cód. Auxiliar"
+ * tem o número. Procura pelo texto da célula (link) e pelo valor simples, sempre na hora; sem achado, confere os LOTEs do
+ * quadro (da memória).
+ */
+async function lotesDoPedido(pedido: string): Promise<{ obraId: string; loteId: string }[]> {
+  const q = await quadroDosLotes();
+  if (!q) return [];
   const [porTexto, porValor] = await Promise.all([
-    db.collection('friday-itens').where(new FieldPath('valores', coluna.id, 'texto'), '==', pedido).get(),
-    db.collection('friday-itens').where(new FieldPath('valores', coluna.id), '==', pedido).get(),
+    db.collection('friday-itens').where(new FieldPath('valores', q.colunaId, 'texto'), '==', pedido).get(),
+    db.collection('friday-itens').where(new FieldPath('valores', q.colunaId), '==', pedido).get(),
   ]);
-  let candidatos = [...porTexto.docs, ...porValor.docs];
+  let candidatos = lidos([...porTexto.docs, ...porValor.docs]);
   // Célula com o pedido só no link do Elevor (?Cod=953), sem texto: só então lê os LOTEs do quadro.
-  if (!candidatos.length) candidatos = (await db.collection('friday-itens').where('quadro_id', '==', quadro).get()).docs;
+  if (!candidatos.length) {
+    candidatos = await daMemoria(`lotes-do-quadro:${q.quadro}`, async () => lidos((await db.collection('friday-itens').where('quadro_id', '==', q.quadro).get()).docs));
+  }
   const achados = new Map<string, { obraId: string; loteId: string }>();
-  for (const item of candidatos) {
-    const i = item.data();
-    if (i.vinculo?.cadastro !== registro.id || i.vinculo?.id == null || i.vinculo?.sub == null || Number(i.quadro_id) !== quadro || i.excluido_em) continue;
-    if (pedidoDaCelula(i.valores?.[coluna.id]) !== pedido) continue;
-    achados.set(item.id, { obraId: String(i.vinculo.id), loteId: String(i.vinculo.sub) });
+  for (const { id, data: i } of candidatos) {
+    if (i.vinculo?.cadastro !== q.registroId || i.vinculo?.id == null || i.vinculo?.sub == null || Number(i.quadro_id) !== q.quadro || i.excluido_em) continue;
+    if (pedidoDaCelula(i.valores?.[q.colunaId]) !== pedido) continue;
+    achados.set(id, { obraId: String(i.vinculo.id), loteId: String(i.vinculo.sub) });
   }
   return [...achados.values()];
 }
@@ -97,15 +116,15 @@ async function pdfsDoPedido(pedido: string) {
   if (!lotes.length) throw new Recusa(404, `Nenhum LOTE com o Nº Pedido ${pedido} no Friday.`);
   if (lotes.length > 1) throw new Recusa(409, `O Nº Pedido ${pedido} está em mais de um LOTE no Friday: deixe só em um.`);
   const { obraId, loteId } = lotes[0];
+  // Só os PDFs do LOTE (antes, os da obra inteira), lidos sempre na hora: é o que o robô confere.
   const [obra, pdfs] = await Promise.all([
-    db.collection('obras-v2').doc(obraId).get(),
-    db.collection('obras-pre-fabricados-pdfs').where('obraId', '==', obraId).get(),
+    obraLida(obraId),
+    db.collection('obras-pre-fabricados-pdfs').where('obraId', '==', obraId).where('lote', '==', loteId).get(),
   ]);
-  const docs = pdfs.docs.map((d) => ({ id: d.id, data: d.data() }));
-  const doLote = docs.filter((d) => d.data.lote === loteId);
+  const docs = lidos(pdfs.docs);
   return {
-    pedido, obraId, obra: String(obra.get('nomeObra') ?? obraId), loteId, lote: String(obra.get(new FieldPath('lotes', loteId, 'nome')) ?? ''),
-    plannix: Number(doLote.find((d) => Number(d.data.plannix) > 0)?.data.plannix) || null,
+    pedido, obraId, obra: String(obra.nomeObra ?? obraId), loteId, lote: String(obra.lotes?.[loteId]?.nome ?? ''),
+    plannix: Number(docs.find((d) => Number(d.data.plannix) > 0)?.data.plannix) || null,
     itens: pdfsAtuaisDoLote(docs, loteId),
   };
 }
@@ -124,8 +143,9 @@ const SINCRONIZACOES = 'plannix-sincronizacoes';
 
 /** Nomes da obra e dos LOTEs para as sincronizações listadas (uma leitura por obra). */
 async function nomesDasObras(obraIds: string[]) {
-  const docs = await Promise.all([...new Set(obraIds)].map((id) => db.collection('obras-v2').doc(id).get()));
-  return new Map(docs.map((d) => [d.id, d.data() ?? {}]));
+  const ids = [...new Set(obraIds)];
+  const obras = await Promise.all(ids.map(obraLida));
+  return new Map(ids.map((id, i) => [id, obras[i]]));
 }
 const nomes = (obras: Map<string, AnyRecord>, d: AnyRecord) => {
   const obra = obras.get(String(d.obraId));

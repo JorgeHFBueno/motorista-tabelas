@@ -20,12 +20,25 @@ export function pessoaDaChavePreFabricados(registro: AnyRecord | undefined, func
 }
 
 /**
- * Por quanto tempo a chave e a pessoa lidas valem na memória da instância nas consultas (GET), sem reler os dois
- * documentos (2026-11-30: o robô consulta a fila a cada ~30 s, dia e noite). Revogar a chave, desativar a pessoa ou tirar
- * a área leva até esse tempo nas consultas; o passo do robô (POST) sempre lê de novo.
+ * Por quanto tempo uma leitura que quase não muda vale na memória da instância: a chave e a pessoa nos GET (2026-11-30: o
+ * robô consulta a fila a cada 30 s) e o quadro dos LOTEs com a coluna do Nº Pedido, os LOTEs do quadro e as obras
+ * (2026-12-07: a rotina de PDFs do robô abre um pedido por minuto). Mudanças nelas levam até esse tempo para valer na API.
  */
-export const CHAVE_NA_MEMORIA_MS = 5 * 60 * 1000;
-export const chaveLidaVale = (lidaEm: number, agora: number) => agora >= lidaEm && agora - lidaEm < CHAVE_NA_MEMORIA_MS;
+export const LEITURA_NA_MEMORIA_MS = 5 * 60 * 1000;
+export const leituraVale = (lidaEm: number, agora: number) => agora >= lidaEm && agora - lidaEm < LEITURA_NA_MEMORIA_MS;
+
+/** Guarda cada leitura, pela chave, por LEITURA_NA_MEMORIA_MS; a que falha não fica guardada. */
+export function criarMemoria(agora: () => number = Date.now) {
+  const guardadas = new Map<string, { valor: Promise<unknown>; lidaEm: number }>();
+  return function daMemoria<T>(chave: string, ler: () => Promise<T>): Promise<T> {
+    const guardada = guardadas.get(chave);
+    if (guardada && leituraVale(guardada.lidaEm, agora())) return guardada.valor as Promise<T>;
+    const valor = ler();
+    guardadas.set(chave, { valor, lidaEm: agora() });
+    valor.catch(() => { if (guardadas.get(chave)?.valor === valor) guardadas.delete(chave); });
+    return valor;
+  };
+}
 
 /** Pedido que não pode ser atendido como veio (vira 400 com a mensagem). */
 export class EntradaInvalida extends Error {}

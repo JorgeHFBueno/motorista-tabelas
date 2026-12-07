@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  CHAVE_NA_MEMORIA_MS, EntradaInvalida, StatusFora, chaveLidaVale, formatoChavePreFabricados, hashChavePreFabricados, passoDoRobo, pdfIdValido, pdfsAtuaisDoLote, pedidoDaRota,
+  EntradaInvalida, LEITURA_NA_MEMORIA_MS, StatusFora, criarMemoria, formatoChavePreFabricados, leituraVale, hashChavePreFabricados, passoDoRobo, pdfIdValido, pdfsAtuaisDoLote, pedidoDaRota,
   pessoaDaChavePreFabricados, sincronizacaoIdValido, sincronizacaoParaRobo,
 } from '../lib/preFabricadosApiDominio.js';
 
@@ -28,13 +28,28 @@ test('Pré-Fabricados key person: not revoked, active employee who sees the Enge
   assert.equal(pessoaDaChavePreFabricados(undefined, engenharia), null);
 });
 
-test('key read kept in the instance memory for 5 minutes on GET (the robot polls every ~30 s)', () => {
-  assert.equal(CHAVE_NA_MEMORIA_MS, 5 * 60 * 1000);
+test('reads kept in the instance memory for 5 minutes (key and person on GET, LOTE board, LOTEs, obras)', () => {
+  assert.equal(LEITURA_NA_MEMORIA_MS, 5 * 60 * 1000);
   const lidaEm = 1_000_000;
-  assert.equal(chaveLidaVale(lidaEm, lidaEm), true);
-  assert.equal(chaveLidaVale(lidaEm, lidaEm + CHAVE_NA_MEMORIA_MS - 1), true);
-  assert.equal(chaveLidaVale(lidaEm, lidaEm + CHAVE_NA_MEMORIA_MS), false, 'after 5 min it reads again');
-  assert.equal(chaveLidaVale(lidaEm, lidaEm - 1), false, 'clock going back reads again');
+  assert.equal(leituraVale(lidaEm, lidaEm), true);
+  assert.equal(leituraVale(lidaEm, lidaEm + LEITURA_NA_MEMORIA_MS - 1), true);
+  assert.equal(leituraVale(lidaEm, lidaEm + LEITURA_NA_MEMORIA_MS), false, 'after 5 min it reads again');
+  assert.equal(leituraVale(lidaEm, lidaEm - 1), false, 'clock going back reads again');
+});
+
+test('memory: one read per key within 5 minutes, again after; a failed read is not kept', async () => {
+  let agora = 0;
+  let leituras = 0;
+  const daMemoria = criarMemoria(() => agora);
+  const ler = async () => ++leituras;
+  assert.equal(await daMemoria('a', ler), 1);
+  agora = LEITURA_NA_MEMORIA_MS - 1;
+  assert.equal(await daMemoria('a', ler), 1, 'same key within 5 min: no new read');
+  assert.equal(await daMemoria('b', ler), 2, 'other key reads');
+  agora = LEITURA_NA_MEMORIA_MS;
+  assert.equal(await daMemoria('a', ler), 3, 'after 5 min it reads again');
+  await assert.rejects(daMemoria('c', async () => { throw new Error('falhou'); }));
+  assert.equal(await daMemoria('c', ler), 4, 'the failed read is read again');
 });
 
 test('pedido from the route and PDF id', () => {
