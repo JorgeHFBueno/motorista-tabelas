@@ -9,6 +9,7 @@ import {
   precoFromEntrada,
   precoNaData,
   registroLedgerFrom,
+  substituicaoAjustes,
   validarLote,
   type LinhaLancamento,
   type PlanoLancamento,
@@ -129,4 +130,48 @@ test('ajuste parcialmente explicado continua com a diferença; explicado por int
   const ultimo = { montanteAntes: 1100, montanteAposMovimento: 1300, estoqueAntes: 9400, estoqueAposMovimento: 9200 };
   assert.deepEqual(ajusteRestante({ quantidadeAbastecida: 350, valorAbastecimento: 3500 }, 200, ultimo), { quantidadeAbastecida: 150, valorAbastecimento: 1500, montanteAntes: 1300, estoqueAntes: 9200 });
   assert.equal(ajusteRestante({ quantidadeAbastecida: 350, valorAbastecimento: 3500 }, 350, ultimo), null);
+});
+
+test('aba Ajustes: dois ajustes seguidos viram um furo só, da data anterior ao primeiro até o último', () => {
+  const anterior = saida('s1', '2026-12-05T18:11', 573761, 1490, 6655);
+  const a1 = saida('a1', '2026-12-06T11:39', 575252, 359, 5165, 'Ajuste de montante');
+  const a2 = saida('a2', '2026-12-07T08:08', 575611, 291, 4806, 'Ajuste de montante');
+  const depois = saida('s2', '2026-12-07T08:20', 575902, 546, 4515);
+  const entrada = { data: d('2026-12-06T11:39'), ultimo: depois, antes: [anterior], depois: [a1, a2, depois], bomba };
+  const plano = planejarLancamento({ ...entrada, juntarAjustes: ['a1', 'a2'] }) as PlanoLancamento;
+  assert.ok(plano.modo === 'correcao');
+  assert.deepEqual([plano.furo, plano.montantePartida, plano.estoquePartida, plano.ajuste?.id, plano.ajustesSeguintes.map((a) => a.id), plano.ate.getTime()], [650, 575252, 5165, 'a1', ['a2'], a2.data.getTime()]);
+  // Um abastecimento entre os dois ajustes também vale: os dois saem do lugar.
+  assert.deepEqual(validarLote(plano, [linha({ data: d('2026-12-06T11:39'), quantidade: 500, medidor: 'sem-odometro' }), linha({ data: d('2026-12-07T08:00'), quantidade: 150, medidor: 'sem-odometro' })], d('2026-12-07T14:00')), []);
+  // Sem juntar, continua só o primeiro ajuste.
+  const sozinho = planejarLancamento(entrada) as PlanoLancamento;
+  assert.ok(sozinho.modo === 'correcao');
+  assert.deepEqual([sozinho.furo, sozinho.ajustesSeguintes], [359, []]);
+});
+
+test('aba Ajustes: recusa ajustes que não são seguidos ou que não começam no registro seguinte', () => {
+  const anterior = saida('s1', '2026-12-05T18:11', 573761, 1490, 6655);
+  const a1 = saida('a1', '2026-12-06T11:39', 575252, 359, 5165, 'Ajuste de montante');
+  const meio = saida('m1', '2026-12-06T15:00', 575611, 100, 4806);
+  const a2 = saida('a2', '2026-12-07T08:08', 575711, 291, 4706, 'Ajuste de montante');
+  const base = { data: d('2026-12-06T11:39'), ultimo: a2, antes: [anterior], bomba };
+  const naoSeguidos = { erro: 'Os ajustes escolhidos não são seguidos: há outro registro entre eles ou o montante não continua.' };
+  assert.deepEqual(planejarLancamento({ ...base, depois: [a1, meio, a2], juntarAjustes: ['a1', 'a2'] }), naoSeguidos);
+  // Seguidos na data, mas o montante não continua (furo entre eles).
+  const a2Solto = saida('a2', '2026-12-07T08:08', 575700, 291, 4806, 'Ajuste de montante');
+  assert.deepEqual(planejarLancamento({ ...base, depois: [a1, a2Solto], juntarAjustes: ['a1', 'a2'] }), naoSeguidos);
+  assert.deepEqual(planejarLancamento({ ...base, data: d('2026-12-06T16:00'), antes: [meio, a1, anterior], depois: [a2], juntarAjustes: ['a1'] }), { erro: 'O ajuste escolhido não é o registro seguinte a essa data. Use uma data logo antes dele.' });
+});
+
+test('aba Ajustes: explicados por inteiro, os ajustes juntos são apagados; em parte, o último fica com a diferença', () => {
+  const anterior = saida('s1', '2026-12-05T18:11', 573761, 1490, 6655);
+  const a1 = saida('a1', '2026-12-06T11:39', 575252, 359, 5165, 'Ajuste de montante');
+  const a2 = saida('a2', '2026-12-07T08:08', 575611, 291, 4806, 'Ajuste de montante');
+  const plano = planejarLancamento({ data: d('2026-12-06T11:39'), ultimo: a2, antes: [anterior], depois: [a1, a2], bomba, juntarAjustes: ['a1', 'a2'] }) as PlanoLancamento;
+  const passo = (q: number) => ({ montanteAntes: 575252, montanteAposMovimento: 575252 + q, estoqueAntes: 5165, estoqueAposMovimento: 5165 - q });
+  assert.deepEqual(substituicaoAjustes(plano, 650, passo(650)), { apagar: ['a1', 'a2'], manter: null });
+  assert.deepEqual(substituicaoAjustes(plano, 600, passo(600)), {
+    apagar: ['a1'], manter: { id: 'a2', campos: { quantidadeAbastecida: 50, valorAbastecimento: 2900, montanteAntes: 575852, estoqueAntes: 4565 } },
+  });
+  assert.equal(substituicaoAjustes({ modo: 'atual', montantePartida: 0, estoquePartida: 0, desde: null }, 10, passo(10)), null);
 });

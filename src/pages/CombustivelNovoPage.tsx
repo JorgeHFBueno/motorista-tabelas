@@ -17,8 +17,8 @@ import {
   Typography,
 } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { listObrasAtivas } from '../services/obras.service';
 import { listVeiculosAtivos } from '../services/veiculos.service';
@@ -105,9 +105,11 @@ function ResumoPlano({ plano, explicado }: { plano: PlanoLancamento; explicado: 
     <Alert severity={falta < 0 ? 'error' : 'warning'}>
       <strong>Correção de furo</strong> entre {dataHora.format(plano.desde)} e {dataHora.format(plano.ate)}: furo de {formatarLitrosX10(plano.furo)},
       a partir do montante {formatarLitrosX10(plano.montantePartida)}.{' '}
-      {plano.ajuste
-        ? 'Coberto pelo ajuste automático: os abastecimentos tomam o lugar dele (o que sobrar continua como ajuste) e o estoque não muda.'
-        : 'Sem ajuste automático: o total será descontado do estoque atual.'}
+      {plano.ajuste && plano.ajustesSeguintes.length > 0
+        ? `Coberto por ${plano.ajustesSeguintes.length + 1} ajustes automáticos seguidos: os abastecimentos tomam o lugar deles (o que sobrar continua no último ajuste) e o estoque não muda.`
+        : plano.ajuste
+          ? 'Coberto pelo ajuste automático: os abastecimentos tomam o lugar dele (o que sobrar continua como ajuste) e o estoque não muda.'
+          : 'Sem ajuste automático: o total será descontado do estoque atual.'}
       {' '}O montante atual e o último abastecimento da bomba não mudam.
       <br />Explicado: {formatarLitrosX10(explicado)} · Falta: {formatarLitrosX10(falta)}
     </Alert>
@@ -117,11 +119,15 @@ function ResumoPlano({ plano, explicado }: { plano: PlanoLancamento; explicado: 
 export default function CombustivelNovoPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
+  // Vindo da aba Ajustes: ajustes seguidos a substituir e a data logo antes do primeiro.
+  const [params] = useSearchParams();
+  const juntarAjustes = useMemo(() => (params.get('ajustes') ?? '').split(',').filter(Boolean), [params]);
+  const verificouAjustes = useRef(false);
   const [vehicles, setVehicles] = useState<ItemFrotaV2[]>([]);
   const [obras, setObras] = useState<ObraV2[]>([]);
   const [pessoas, setPessoas] = useState<PessoaV2[]>([]);
   const [motivos, setMotivos] = useState<string[]>([]);
-  const [dataReferencia, setDataReferencia] = useState(localInput(new Date()));
+  const [dataReferencia, setDataReferencia] = useState(() => params.get('data') || localInput(new Date()));
   const [contexto, setContexto] = useState<ContextoLancamento | null>(null);
   const [linhas, setLinhas] = useState<LinhaForm[]>([]);
   const [verificando, setVerificando] = useState(false);
@@ -149,7 +155,7 @@ export default function CombustivelNovoPage() {
     if (Number.isNaN(data.getTime())) return setError('Data inválida.');
     try {
       setVerificando(true);
-      const novo = await carregarContextoLancamento(data);
+      const novo = await carregarContextoLancamento(data, juntarAjustes);
       setContexto(novo);
       const padrao = eu && temPerfil(eu, 'frentista', 'adm2') ? eu : null;
       setLinhas((atuais) => (atuais.length ? atuais : [novaLinha(dataReferencia, padrao)]));
@@ -159,6 +165,13 @@ export default function CombustivelNovoPage() {
       setVerificando(false);
     }
   };
+
+  useEffect(() => {
+    if (!juntarAjustes.length || !pessoas.length || verificouAjustes.current) return;
+    verificouAjustes.current = true;
+    void verificar();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- verifica uma vez, quando o cadastro (frentista padrão) chega
+  }, [juntarAjustes, pessoas]);
 
   const alterar = (key: number, patch: Partial<LinhaForm>) => setLinhas((atuais) => atuais.map((l) => (l.key === key ? { ...l, ...patch } : l)));
 
@@ -183,6 +196,12 @@ export default function CombustivelNovoPage() {
   return (
     <Stack component="form" onSubmit={submit} spacing={2} sx={{ p: 2, maxWidth: 1100 }}>
       {error && <Alert severity="error">{error}</Alert>}
+      {juntarAjustes.length > 0 && (
+        <Alert severity="info">
+          Substituindo {juntarAjustes.length > 1 ? `${juntarAjustes.length} ajustes automáticos seguidos` : 'o ajuste automático'} escolhido na aba Ajustes.
+          A data tem de ficar logo antes do primeiro ajuste.
+        </Alert>
+      )}
 
       <Paper sx={{ p: 2 }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>

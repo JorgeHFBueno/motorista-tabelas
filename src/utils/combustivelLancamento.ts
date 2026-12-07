@@ -93,6 +93,8 @@ export type PlanoLancamento =
     anterior: RegistroLedger;
     seguinte: RegistroLedger;
     ajuste: RegistroLedger | null;
+    /** Ajustes automáticos seguidos ao primeiro, substituídos junto com ele (aba Ajustes); o furo soma todos. */
+    ajustesSeguintes: RegistroLedger[];
     furo: number;
   };
 
@@ -105,6 +107,8 @@ export interface PlanejarInput {
   /** Registros com data posterior à escolhida, do mais antigo para o mais recente. */
   depois: RegistroLedger[];
   bomba: { montanteAtual: unknown; estoqueAtual: unknown };
+  /** IDs dos ajustes automáticos a substituir juntos, em ordem: o primeiro tem de ser o registro seguinte à data. */
+  juntarAjustes?: string[];
 }
 
 export function planejarLancamento(input: PlanejarInput): PlanoLancamento | { erro: string } {
@@ -118,11 +122,24 @@ export function planejarLancamento(input: PlanejarInput): PlanoLancamento | { er
   if (!anterior) return { erro: 'Não há registro antes dessa data.' };
   if (!seguinte) return { erro: 'Já existe um registro nesse horário. Escolha outro horário.' };
   const ajuste = isAjuste(seguinte) ? seguinte : null;
+  const juntar = input.juntarAjustes ?? [];
+  if (juntar.length && ajuste?.id !== juntar[0]) return { erro: 'O ajuste escolhido não é o registro seguinte a essa data. Use uma data logo antes dele.' };
   if (ajuste) {
     if (!isInt(ajuste.quantidade) || ajuste.quantidade <= 0 || ajuste.montanteAntes === null || ajuste.estoqueAntes === null) {
       return { erro: 'O ajuste automático seguinte não tem quantidade, montante e estoque inteiros.' };
     }
-    return { modo: 'correcao', montantePartida: ajuste.montanteAntes, estoquePartida: ajuste.estoqueAntes, desde: anterior.data, ate: ajuste.data, anterior, seguinte, ajuste, furo: ajuste.quantidade };
+    // Ajustes seguidos: nenhum registro entre eles e o montante e o estoque de um continuam os do outro.
+    const ajustesSeguintes: RegistroLedger[] = [];
+    let furo = ajuste.quantidade; let ultimoAjuste = ajuste;
+    for (const id of juntar.slice(1)) {
+      const proximo = depois[ajustesSeguintes.length + 1];
+      if (!proximo || proximo.id !== id || !isAjuste(proximo) || !isInt(proximo.quantidade) || proximo.quantidade <= 0
+        || ultimoAjuste.montanteFinal === null || proximo.montanteAntes !== ultimoAjuste.montanteFinal || proximo.estoqueAntes !== ultimoAjuste.estoqueFinal) {
+        return { erro: 'Os ajustes escolhidos não são seguidos: há outro registro entre eles ou o montante não continua.' };
+      }
+      ajustesSeguintes.push(proximo); furo += proximo.quantidade; ultimoAjuste = proximo;
+    }
+    return { modo: 'correcao', montantePartida: ajuste.montanteAntes, estoquePartida: ajuste.estoqueAntes, desde: anterior.data, ate: ultimoAjuste.data, anterior, seguinte, ajuste, ajustesSeguintes, furo };
   }
   const montanteRef = antes.find((registro) => registro.montanteFinal !== null);
   const estoqueRef = antes.find((registro) => registro.estoqueFinal !== null);
@@ -131,7 +148,7 @@ export function planejarLancamento(input: PlanejarInput): PlanoLancamento | { er
   if (seguinte.montanteAntes === null) return { erro: 'O registro seguinte não tem montante inicial; não dá para medir o furo.' };
   const furo = seguinte.montanteAntes - montanteRef.montanteFinal;
   if (furo <= 0) return { erro: 'Não há furo nesse ponto: o montante do registro seguinte continua o do anterior.' };
-  return { modo: 'correcao', montantePartida: montanteRef.montanteFinal, estoquePartida: estoqueRef.estoqueFinal, desde: anterior.data, ate: seguinte.data, anterior, seguinte, ajuste: null, furo };
+  return { modo: 'correcao', montantePartida: montanteRef.montanteFinal, estoquePartida: estoqueRef.estoqueFinal, desde: anterior.data, ate: seguinte.data, anterior, seguinte, ajuste: null, ajustesSeguintes: [], furo };
 }
 
 export type Medidor = { tipo: 'quilometragem' | 'horimetro'; valor: number } | 'sem-odometro' | null;
@@ -253,6 +270,16 @@ export function ajusteRestante(ajuste: { quantidadeAbastecida?: unknown; valorAb
     montanteAntes: ultimo.montanteAposMovimento,
     estoqueAntes: ultimo.estoqueAposMovimento,
   };
+}
+
+/** Ajustes que as saídas substituem: explicados por inteiro, todos são apagados; em parte, o último continua com a diferença. */
+export function substituicaoAjustes(plano: PlanoLancamento, explicado: number, ultimo: Encadeado) {
+  if (plano.modo !== 'correcao' || !plano.ajuste) return null;
+  const ajustes = [plano.ajuste, ...plano.ajustesSeguintes];
+  const valor = ajustes.reduce((total, ajuste) => total + (ajuste.valor ?? 0), 0);
+  const restante = ajusteRestante({ quantidadeAbastecida: plano.furo, valorAbastecimento: valor }, explicado, ultimo);
+  const manter = restante ? ajustes[ajustes.length - 1].id : null;
+  return { apagar: ajustes.filter((ajuste) => ajuste.id !== manter).map((ajuste) => ajuste.id), manter: manter && restante ? { id: manter, campos: restante } : null };
 }
 
 /** Maior leitura informada por item no lançamento atual (para `veiculos-v2.operacional.quilometragemUltima`). */
