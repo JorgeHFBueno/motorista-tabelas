@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import { updateLoteStatus, type LoteStatus, type LoteStatusCode } from "../../../services/loteStatusService";
-import type { AlocacaoFirestore, CreateAlocacao, UpdateAlocacao } from "./cronogramaFirestore";
+import type { AlocacaoFirestore, CreateAlocacao, EditorAlocacao, UpdateAlocacao } from "./cronogramaFirestore";
 import type { MestreFirestore, MestresLoadResult } from "./mestresFirestore";
 import type { ContratosChange } from "./source/contratosRealtime";
 
@@ -19,6 +19,8 @@ export interface FontesCronograma {
     createAlocacao(input: CreateAlocacao, reference?: { id: string }): Promise<string>;
     updateAlocacao(id: string, patch: UpdateAlocacao): Promise<void>;
     deleteAlocacao(id: string): Promise<void>;
+    /** Quem está editando: gravado como último editor nas alocações criadas e alteradas. */
+    definirEditor?(editor: EditorAlocacao | null): void;
   };
   gravarPrioridadeLote(contratoId: string, loteId: string, prioridade: number): Promise<void>;
   gravarStatusLote(contratoId: string, loteId: string, status: LoteStatusCode): Promise<LoteStatus>;

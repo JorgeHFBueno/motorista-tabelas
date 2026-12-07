@@ -13,6 +13,7 @@ import { ContractTextTable, type ContractTextTableProps } from "./components/Con
 import { ContractDetailsDrawer } from "./components/ContractDetailsDrawer";
 import { MasterPalette } from "./components/MasterPalette";
 import { PainelObra, type AbaPainelObra, type PainelObraEstado } from "./components/PainelObra";
+import type { UltimaAlteracao } from "./domain/ultimaAlteracao";
 import { WorkloadPanel } from "./components/WorkloadPanel";
 import type { AlocacaoFirestore } from "./data/cronogramaFirestore";
 import {
@@ -398,6 +399,8 @@ export function CronogramaObrasView({
   const pendingLoteStatuses = useRef(new Map<string, { contratoId: string; loteId: string; status: string }>());
   const mestresRef = useRef<MestreFirestore[]>([]);
   const alocacoesRef = useRef<AlocacaoFirestore[]>([]);
+  // Last editor of each allocation (2026-12-07), shown on the periods of the LOTE panel.
+  const [ultimasAlteracoes, setUltimasAlteracoes] = useState<ReadonlyMap<string, UltimaAlteracao>>(new Map());
   const resizeDrafts = useRef(
     new Map<
       string,
@@ -559,6 +562,7 @@ export function CronogramaObrasView({
       (alocacoes) => {
         if (!alive) return;
         alocacoesRef.current = alocacoes;
+        setUltimasAlteracoes(new Map(alocacoes.map((alocacao) => [alocacao.id, { nome: alocacao.atualizadoPorNome ?? null, em: alocacao.atualizadoEm ?? null }])));
         refreshObras();
       },
       (cause) => {
@@ -589,6 +593,11 @@ export function CronogramaObrasView({
       unsubscribeAlocacoes();
     };
   }, [source, mestresSource, alocacoesSource]);
+  // Who is editing: every allocation created or changed records them as the last editor.
+  useEffect(() => {
+    const valido = currentUser && authorizationProfile?.exists && authorizationProfile.id === currentUser.uid;
+    alocacoesSource.definirEditor?.(valido ? { uid: currentUser.uid, nome: authorizationProfile.nome ?? currentUser.displayName ?? currentUser.email ?? "" } : null);
+  }, [alocacoesSource, currentUser, authorizationProfile]);
   const contractMap = useMemo(
     () => new Map(contratos.map((contrato) => [contrato.id, contrato])),
     [contratos],
@@ -1830,6 +1839,7 @@ export function CronogramaObrasView({
         onSave={save}
         onSalvarNaoTrabalhados={podeEditar ? salvarNaoTrabalhados : undefined}
         onJuntar={podeEditar ? juntarAlocacoes : undefined}
+        ultimasAlteracoes={ultimasAlteracoes}
       />
       <ContractDetailsDrawer
         contrato={contractDetails}

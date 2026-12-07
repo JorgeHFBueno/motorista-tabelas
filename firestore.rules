@@ -665,14 +665,25 @@ service cloud.firestore {
         && data.atualizadoEm is timestamp;
     }
 
+    // Último editor (2026-12-07): `atualizadoPorFuncionarioId` só com o próprio UID; `atualizadoPorNome`, texto até 200.
+    // Uma alteração que não mexe nesses campos (gravadores antigos) continua aceita.
+    function cronogramaNomeDoEditorValido(data) {
+      return !data.keys().hasAny(['atualizadoPorNome'])
+        || (data.atualizadoPorNome is string && data.atualizadoPorNome.size() <= 200);
+    }
     match /monday-cronograma/{alocacaoId} {
       allow read: if veArea('engenharia');
       allow create: if editaArea('engenharia')
         && validCronogramaAlocacao(request.resource.data)
-        && request.resource.data.criadoPorFuncionarioId == request.auth.uid;
+        && request.resource.data.criadoPorFuncionarioId == request.auth.uid
+        && request.resource.data.get('atualizadoPorFuncionarioId', request.auth.uid) == request.auth.uid
+        && cronogramaNomeDoEditorValido(request.resource.data);
       allow update: if editaArea('engenharia')
         && validCronogramaAlocacao(request.resource.data)
-        && didNotChange(['criadoPorFuncionarioId', 'criadoEm', 'obraId', 'contratoId']);
+        && didNotChange(['criadoPorFuncionarioId', 'criadoEm', 'obraId', 'contratoId'])
+        && (request.resource.data.get('atualizadoPorFuncionarioId', null) == request.auth.uid
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['atualizadoPorFuncionarioId', 'atualizadoPorNome']))
+        && cronogramaNomeDoEditorValido(request.resource.data);
       allow delete: if editaArea('engenharia');
     }
 

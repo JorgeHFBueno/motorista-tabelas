@@ -271,3 +271,5 @@ body.qg-apoiando, body.qg-apoiando * { cursor: copy !important; user-select: non
 .co-painel-saldo .co-balance-summary section { border-top: 0; padding: 0; }
 .co-painel-saldo .co-balance-summary section + section { border-top: 1px solid light-dark(#d5e0e6, #2e3944); padding-top: 18px; }
 .co-painel-saldo .co-balance-modal-status { margin-top: 12px; }
+/* Last editor of a period (Mestres tab of the LOTE panel). */
+.co-period-editor { color: light-dark(#64748b, #a6b0b8); display: block; font-size: 11px; margin-top: 4px; }

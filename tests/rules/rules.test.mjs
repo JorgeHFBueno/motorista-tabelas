@@ -327,6 +327,20 @@ test('[firestore] cronograma rejects forged creator and immutable authorship cha
   await assertFails(updateDoc(owned, { criadoPorFuncionarioId: 'uid-other' }));
   await assertFails(updateDoc(owned, { criadoEm: Timestamp.fromMillis(2) }));
 });
+test('[firestore] cronograma last editor: only the own UID, a short name; updates without it still pass', async () => {
+  const db = dbAs('engenharia'); const reference = doc(db, 'monday-cronograma', 'allocation-editor');
+  await assertFails(setDoc(doc(db, 'monday-cronograma', 'allocation-editor-forged'), { ...cronogramaAlocacao(), atualizadoPorFuncionarioId: 'uid-other' }));
+  await assertSucceeds(setDoc(reference, { ...cronogramaAlocacao(), atualizadoPorFuncionarioId: 'uid-engenharia', atualizadoPorNome: 'Engenharia' }));
+  await assertSucceeds(updateDoc(reference, { tempoPlanejado: 8, atualizadoPorFuncionarioId: 'uid-engenharia', atualizadoPorNome: 'Engenharia', atualizadoEm: Timestamp.fromMillis(2) }));
+  await assertFails(updateDoc(reference, { tempoPlanejado: 9, atualizadoPorFuncionarioId: 'uid-other', atualizadoEm: Timestamp.fromMillis(3) }));
+  await assertFails(updateDoc(reference, { tempoPlanejado: 9, atualizadoPorNome: 'x'.repeat(201), atualizadoEm: Timestamp.fromMillis(3) }));
+  // Another editor (adm2) records itself; changing only the name without the own UID is refused.
+  const outro = doc(dbAs('adm2'), 'monday-cronograma', 'allocation-editor');
+  await assertSucceeds(updateDoc(outro, { tempoPlanejado: 10, atualizadoPorFuncionarioId: 'uid-adm2', atualizadoPorNome: 'Adm2', atualizadoEm: Timestamp.fromMillis(4) }));
+  await assertFails(updateDoc(reference, { atualizadoPorNome: 'Outro', atualizadoEm: Timestamp.fromMillis(5) }));
+  // An update that does not touch the editor fields (old writers) still passes.
+  await assertSucceeds(updateDoc(reference, { tempoPlanejado: 11, atualizadoEm: Timestamp.fromMillis(6) }));
+});
 test('[firestore] cronograma authorized update and delete preserve the valid schema', async () => {
   const db = dbAs('engenharia'); const reference = doc(db, 'monday-cronograma', 'allocation-crud');
   await assertSucceeds(setDoc(reference, cronogramaAlocacao()));

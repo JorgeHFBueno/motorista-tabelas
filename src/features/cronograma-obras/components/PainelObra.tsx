@@ -7,6 +7,7 @@ import type { ContratoCronograma, ObraCronograma } from "../domain/models";
 import type { NaoTrabalhado } from "../domain/naoTrabalhados";
 import { SaldoContrato } from "./ContractBalanceModal";
 import { LotesDoContrato } from "./LotesDoContrato";
+import type { UltimaAlteracao } from "../domain/ultimaAlteracao";
 import { MestreDetalhe } from "./MestreDetalhe";
 import { ObraDetalhe } from "./ObraDetalhe";
 import { StatusBadge } from "./StatusBadge";
@@ -24,7 +25,7 @@ export type PainelObraEstado = { obraId: string; aba: AbaPainelObra; mestreKey: 
  * LOTEs | Planejamento | Mestres | Saldo | Obra. The Obra tab has **Friday** (`veFriday`): the contract row in the
  * GESTÃO DE OBRAS board, centered and highlighted.
  */
-export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, readOnly, verSaldo, veFriday, onChange, onClose, onSave, onSalvarNaoTrabalhados, onJuntar }: {
+export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, readOnly, verSaldo, veFriday, onChange, onClose, onSave, onSalvarNaoTrabalhados, onJuntar, ultimasAlteracoes }: {
   estado: PainelObraEstado | null;
   obra: ObraCronograma | null;
   contrato?: ContratoCronograma;
@@ -41,6 +42,8 @@ export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, re
   onSave: (obra: ObraCronograma) => void;
   onSalvarNaoTrabalhados?: (localId: string, naoTrabalhados: NaoTrabalhado[] | undefined) => void;
   onJuntar?: (primeiroId: string, segundoId: string) => void;
+  /** Last editor of each allocation (by localId), for the Mestres tab. */
+  ultimasAlteracoes?: ReadonlyMap<string, UltimaAlteracao>;
 }) {
   const navigate = useNavigate();
   const [abrindoFriday, setAbrindoFriday] = useState(false);
@@ -80,7 +83,7 @@ export function PainelObra({ estado, obra, contrato, obras, masters, allKeys, re
         {aba === "mestres" && (
           <MestreDetalhe obra={obra} obras={obras} masterKey={estado.mestreKey} selectedLocalId={estado.localId} allKeys={allKeys}
             onSelecionarMestre={(key) => onChange({ ...estado, mestreKey: key, localId: null })}
-            onSalvarNaoTrabalhados={onSalvarNaoTrabalhados} onJuntar={onJuntar} />
+            onSalvarNaoTrabalhados={onSalvarNaoTrabalhados} onJuntar={onJuntar} ultimasAlteracoes={ultimasAlteracoes} />
         )}
         {aba === "lotes" && (obra.contratoId ? <LotesDoContrato contratoId={obra.contratoId} loteAtual={obra.id} /> : <p className="co-muted">LOTE sem contrato.</p>)}
         {aba === "saldo" && (contrato ? <div className="co-painel-saldo"><SaldoContrato idObra={contrato.idObra} subcentroErp={contrato.subcentroErp} /></div> : <p className="co-muted">LOTE sem contrato.</p>)}

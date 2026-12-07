@@ -20,9 +20,17 @@ export type AlocacaoFirestore = {
   /** Alocação de apoio ("ajuda por fora"): o período de origem do mestre. */
   apoio?: ApoioAlocacao;
   criadoPorFuncionarioId: string;
+  /** Último editor (2026-12-07): gravado em toda mudança pela WEB; nos antigos, ausente. */
+  atualizadoPorFuncionarioId?: string;
+  atualizadoPorNome?: string;
+  /** ISO, hora do servidor. */
+  atualizadoEm?: string;
 };
 
-export type CreateAlocacao = Omit<AlocacaoFirestore, 'id'>;
+/** Quem está editando o calendário: gravado como último editor (`atualizadoPorFuncionarioId` e `atualizadoPorNome`). */
+export type EditorAlocacao = { uid: string; nome: string };
+
+export type CreateAlocacao = Omit<AlocacaoFirestore, 'id' | 'atualizadoPorFuncionarioId' | 'atualizadoPorNome' | 'atualizadoEm'>;
 /** `naoTrabalhados: undefined` apaga o campo. */
 export type UpdateAlocacao = Partial<Pick<AlocacaoFirestore, 'obraId' | 'contratoId' | 'mestreId' | 'inicio' | 'tempoPlanejado' | 'naoTrabalhados'>>;
 
@@ -33,7 +41,16 @@ function valid(data: unknown, id: string): AlocacaoFirestore | null {
 }
 
 export class CronogramaFirestoreRepository {
+  private editor: EditorAlocacao | null = null;
   constructor(private readonly firestore: Firestore = db) {}
+
+  /** The page sets who is editing; every create and update records it as the last editor (the Rules accept only the own UID). */
+  definirEditor(editor: EditorAlocacao | null): void { this.editor = editor; }
+
+  private ultimoEditor(uid?: string) {
+    const editor = this.editor && (!uid || this.editor.uid === uid) ? this.editor : null;
+    return editor ? { atualizadoPorFuncionarioId: editor.uid, ...(editor.nome ? { atualizadoPorNome: editor.nome.slice(0, 200) } : {}) } : {};
+  }
 
   subscribeAlocacoes(onData: (alocacoes: AlocacaoFirestore[]) => void, onError: (cause: Error) => void): Unsubscribe {
     let current: AlocacaoFirestore[] = [];
@@ -51,13 +68,13 @@ export class CronogramaFirestoreRepository {
 
   async createAlocacao(input: CreateAlocacao, reference = this.createAlocacaoReference()): Promise<string> {
     const { naoTrabalhados, ...rest } = input;
-    await setDoc(reference, { ...rest, ...(naoTrabalhados?.length ? { naoTrabalhados } : {}), criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
+    await setDoc(reference, { ...rest, ...(naoTrabalhados?.length ? { naoTrabalhados } : {}), ...this.ultimoEditor(rest.criadoPorFuncionarioId), criadoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
     return reference.id;
   }
 
   async updateAlocacao(id: string, patch: UpdateAlocacao): Promise<void> {
     const nt = 'naoTrabalhados' in patch ? { naoTrabalhados: patch.naoTrabalhados?.length ? patch.naoTrabalhados : deleteField() } : {};
-    await updateDoc(doc(this.firestore, CRONOGRAMA_COLLECTION, id), { ...patch, ...nt, atualizadoEm: serverTimestamp() });
+    await updateDoc(doc(this.firestore, CRONOGRAMA_COLLECTION, id), { ...patch, ...nt, ...this.ultimoEditor(), atualizadoEm: serverTimestamp() });
   }
 
   async deleteAlocacao(id: string): Promise<void> {

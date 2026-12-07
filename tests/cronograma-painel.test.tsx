@@ -8,6 +8,8 @@ import { MestreDetalhe } from "../src/features/cronograma-obras/components/Mestr
 import type { ContratoCronograma, ObraCronograma } from "../src/features/cronograma-obras/domain/models";
 import { LinkContrato } from "../src/features/cronograma-obras/quadro/LinkContrato";
 import { lotesParaMostrar } from "../src/features/cronograma-obras/domain/mostrarLotes";
+import { rotuloUltimaAlteracao } from "../src/features/cronograma-obras/domain/ultimaAlteracao";
+import { reconcileAlocacoes } from "../src/features/cronograma-obras/data/alocacaoReconciliation";
 import type { LoteComPreFabricados } from "../src/features/obras/ListaLotes";
 import type { PreFabricado } from "../src/features/obras/preFabricados";
 
@@ -82,4 +84,19 @@ test("LOTEs tab, Mostrar: Este (the clicked LOTE), Geral (the contract added up)
   assert.equal(geral.itens?.length, 3);
   // A row that is not a LOTE (Analisar Contrato) shows every LOTE.
   assert.deepEqual(chaves(lotesParaMostrar(lotes, "este", "contrato:x", "PASSA SETE")), ["l1", "l2", "l3"]);
+});
+
+test("last editor: read from the allocation and shown as 'Última alteração: Nome, dd/mm/aa hh:mm' (Brasília)", () => {
+  const ts = (iso: string) => ({ toDate: () => new Date(iso) });
+  const [lida] = reconcileAlocacoes([], [{ type: "added", id: "a1", data: { contratoId: "c", mestreId: "m", inicio: "2026-12-01", tempoPlanejado: 3, criadoPorFuncionarioId: "u1", atualizadoPorFuncionarioId: "u2", atualizadoPorNome: " Jorge B ", atualizadoEm: ts("2026-12-07T18:22:00Z") } }]);
+  assert.equal(lida.atualizadoPorNome, "Jorge B");
+  assert.equal(lida.atualizadoEm, "2026-12-07T18:22:00.000Z");
+  assert.equal(rotuloUltimaAlteracao({ nome: "Jorge B", em: lida.atualizadoEm ?? null }), "Última alteração: Jorge B, 07/12/26 15:22");
+  // Changed before the field existed: only the time; nothing at all, no line.
+  assert.equal(rotuloUltimaAlteracao({ nome: null, em: "2026-12-01T12:00:00Z" }), "Última alteração: 01/12/26 09:00");
+  assert.equal(rotuloUltimaAlteracao({ nome: null, em: null }), null);
+  // A new editor on the same planning fields is a new record (the panel refreshes).
+  const [depois] = reconcileAlocacoes([lida], [{ type: "modified", id: "a1", data: { contratoId: "c", mestreId: "m", inicio: "2026-12-01", tempoPlanejado: 3, criadoPorFuncionarioId: "u1", atualizadoPorFuncionarioId: "u3", atualizadoPorNome: "Outro", atualizadoEm: ts("2026-12-07T19:00:00Z") } }]);
+  assert.notEqual(depois, lida);
+  assert.equal(depois.atualizadoPorNome, "Outro");
 });
