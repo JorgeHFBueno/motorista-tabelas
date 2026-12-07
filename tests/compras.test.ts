@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   analisePrecos, documentoTexto, filtroInicial, fornecedoresDaSelecao, linhas, mensalPorEmpresa, precoBase, produtosDaSelecao, rankingMaterial,
-  reaisCurto, resumoGasto, retratoValido, rotuloMes, seriePrecos, temFiltro, temFiltroPreco, type Retrato,
+  reaisCurto, resumoGasto, retratoValido, rotuloMes, seriePrecos, temFiltro, temFiltroPreco, descPadrao, type Retrato,
 } from '../src/features/compras/comprasCore';
 
 // Gestão › Compras (2026-12-03; The Manuscript, 21_COMPRAS.md): as contas da tela, as mesmas da aba Compras do /MKI. Dados sintéticos.
@@ -116,6 +116,26 @@ test('preços: ordem da tabela (crescente/decrescente), limites de variação e 
   assert.equal(porNome.selecionado, 0, 'o histórico abre no que mais pesou');
   assert.equal(porNome.visiveis[1].diferenca, 2);
   assert.equal(temFiltroPreco({ ...f, precoGastoMin: 500 }), true);
+});
+
+test('preços: queda conta como negativa na ordem e nos limites; Quedas começa pela maior queda', () => {
+  // Pneu cai de 600 para 500 (-16,7%, -R$ 100/un., efeito -100) ao lado dos dois aumentos.
+  const comQueda: Retrato = { ...d, precos: [...d.precos, [2, 0, 2, 202602, 1, 600], [2, 0, 2, 202603, 1, 500]] };
+  const f = { ...filtroInicial(comQueda), precoDirecao: 'all' as const };
+  const ordem = (x: Partial<typeof f>) => analisePrecos(comQueda, { ...f, ...x }, '').visiveis.map((v) => v.chave);
+  assert.deepEqual(ordem({}), [0, 1, 2], 'Todos, decrescente: maiores aumentos primeiro, a queda no fim');
+  assert.deepEqual(ordem({ precoDesc: false }), [2, 1, 0]);
+  assert.deepEqual(ordem({ precoOrdem: 'variacao' }), [0, 1, 2]);
+  assert.deepEqual(ordem({ precoOrdem: 'diferenca', precoDesc: false }), [2, 0, 1]);
+  assert.deepEqual(ordem({ precoVarMax: -0.1 }), [2], 'máx. -10%: só quedas de 10% ou mais');
+  assert.deepEqual(ordem({ precoVarMin: 0 }), [0, 1]);
+  assert.deepEqual(ordem({ precoVarMin: -0.2, precoVarMax: 0.35 }), [1, 2]);
+  assert.equal(descPadrao('efeito', 'dn'), false);
+  assert.equal(descPadrao('gasto', 'dn'), true);
+  assert.equal(descPadrao('nome', 'up'), false);
+  const quedas = { ...f, precoDirecao: 'dn' as const, precoDesc: descPadrao('efeito', 'dn') };
+  assert.deepEqual(analisePrecos(comQueda, quedas, '').visiveis.map((v) => v.chave), [2]);
+  assert.equal(temFiltroPreco(quedas), false, 'o sentido padrão de Quedas não é filtro');
 });
 
 test('fornecedores: gasto por regime, filtro de regime, busca por nome ou CNPJ e ordem', () => {

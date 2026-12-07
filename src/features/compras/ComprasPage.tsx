@@ -4,7 +4,7 @@ import {
   TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import {
-  INICIO_TABELA, LIMITE_LISTA, ORDEM_PRECO_TEXTO, ORDEM_TEXTO, PASSO_TABELA, analisePrecos, dataBr, decimal2, documentoTexto, efeitoTexto, escalaRedonda,
+  INICIO_TABELA, LIMITE_LISTA, ORDEM_PRECO_TEXTO, ORDEM_TEXTO, PASSO_TABELA, analisePrecos, dataBr, descPadrao, decimal2, documentoTexto, efeitoTexto, escalaRedonda,
   filtroInicial, fornecedoresDaSelecao, inteiro, mensalPorEmpresa, mensagemDeErro, ordenado, pct, pctSinal, precosPorMes, produtosDaSelecao,
   quantidade, rankingMaterial, reais, reais2, reaisCurto, resumoGasto, retratoValido, rotuloMes, rotuloMesCurto, somaPor, temFiltro, temFiltroPreco, linhas, C,
   type BasePreco, type Direcao, type Filtro, type Ordem, type OrdemPreco, type Retrato,
@@ -264,11 +264,13 @@ const ORDENS_PRECO: Array<[OrdemPreco, string]> = [
   ['efeito', 'Efeito no mês'], ['variacao', 'Variação (%)'], ['diferenca', 'Diferença por unidade'], ['antes', 'Preço antes'], ['agora', 'Preço agora'],
   ['gasto', 'Gasto no mês'], ['nome', 'Produto'], ['categoria', 'Categoria'], ['unidade', 'Unidade'],
 ];
-/** Número digitado ("10,5", "1.000" ou "10.5"); vazio, negativo ou inválido = sem limite. */
-const numeroDigitado = (t: string) => {
-  const limpo = t.trim();
-  const n = Number((/^\d{1,3}(\.\d{3})+(,\d*)?$/.test(limpo) ? limpo.replace(/\./g, '') : limpo).replace(',', '.'));
-  return limpo === '' || !Number.isFinite(n) || n < 0 ? null : n;
+/** Número digitado ("10,5", "1.000", "10.5" ou, com `negativo`, "-10"); vazio ou inválido = sem limite. */
+const numeroDigitado = (t: string, negativo = false) => {
+  const limpo = t.trim().replace(/^[−–]/, '-');
+  const sinal = negativo && limpo.startsWith('-') ? -1 : 1;
+  const corpo = sinal < 0 ? limpo.slice(1).trim() : limpo;
+  const n = Number((/^\d{1,3}(\.\d{3})+(,\d*)?$/.test(corpo) ? corpo.replace(/\./g, '') : corpo).replace(',', '.'));
+  return corpo === '' || !Number.isFinite(n) || n < 0 ? null : sinal * n;
 };
 const MaisLinhas = ({ restantes, aoClicar }: { restantes: number; aoClicar: () => void }) => (restantes > 0 ? <Button size="small" onClick={aoClicar} sx={{ mt: 1 }}>Mostrar mais ({inteiro(restantes)} restantes)</Button> : null);
 
@@ -310,10 +312,10 @@ function Telas({ d }: { d: Retrato }) {
   );
 
   const mudaPreco = (parcial: Partial<Filtro>) => { muda(parcial); setLimPrecos(INICIO_TABELA); };
-  const ordenarPreco = (ordem: OrdemPreco) => mudaPreco(f.precoOrdem === ordem ? { precoDesc: !f.precoDesc } : { precoOrdem: ordem, precoDesc: !ORDEM_PRECO_TEXTO.includes(ordem) });
+  const ordenarPreco = (ordem: OrdemPreco) => mudaPreco(f.precoOrdem === ordem ? { precoDesc: !f.precoDesc } : { precoOrdem: ordem, precoDesc: descPadrao(ordem, f.precoDirecao) });
   const textoPreco = ORDEM_PRECO_TEXTO.includes(f.precoOrdem);
   const limparPreco = () => {
-    mudaPreco({ precoOrdem: 'efeito', precoDesc: true, precoVarMin: null, precoVarMax: null, precoGastoMin: null });
+    mudaPreco({ precoOrdem: 'efeito', precoDesc: descPadrao('efeito', f.precoDirecao), precoVarMin: null, precoVarMax: null, precoGastoMin: null });
     setVarMinTxt(''); setVarMaxTxt(''); setGastoMinTxt(''); setBuscaPreco('');
   };
   const ThPreco = ({ ordem, children, num }: { ordem: OrdemPreco; children: ReactNode; num?: boolean }) => (
@@ -463,23 +465,23 @@ function Telas({ d }: { d: Retrato }) {
             <MenuItem value="ini">Primeira compra do ano</MenuItem>
             <MenuItem value="12m">Mesmo mês do ano anterior</MenuItem>
           </TextField>
-          <ToggleButtonGroup size="small" exclusive value={f.precoDirecao} onChange={(_, v: Direcao | null) => { if (v) { muda({ precoDirecao: v }); setLimPrecos(INICIO_TABELA); } }} aria-label="Mostrar">
+          <ToggleButtonGroup size="small" exclusive value={f.precoDirecao} onChange={(_, v: Direcao | null) => { if (v) mudaPreco({ precoDirecao: v, precoDesc: descPadrao(f.precoOrdem, v) }); }} aria-label="Mostrar">
             <ToggleButton value="up">Aumentos</ToggleButton><ToggleButton value="dn">Quedas</ToggleButton><ToggleButton value="all">Todos</ToggleButton>
           </ToggleButtonGroup>
           <TextField size="small" label="Buscar produto" placeholder="Ex.: diesel" value={buscaPreco} onChange={(e) => { setBuscaPreco(e.target.value); setLimPrecos(INICIO_TABELA); }} />
         </Stack>
         <Stack direction="row" useFlexGap flexWrap="wrap" gap={1.5} alignItems="center" sx={{ mb: 2 }}>
-          <TextField select size="small" label="Ordenar por" value={f.precoOrdem} onChange={(e) => { const o = e.target.value as OrdemPreco; mudaPreco({ precoOrdem: o, precoDesc: !ORDEM_PRECO_TEXTO.includes(o) }); }} sx={{ minWidth: 200 }}>
+          <TextField select size="small" label="Ordenar por" value={f.precoOrdem} onChange={(e) => { const o = e.target.value as OrdemPreco; mudaPreco({ precoOrdem: o, precoDesc: descPadrao(o, f.precoDirecao) }); }} sx={{ minWidth: 200 }}>
             {ORDENS_PRECO.map(([v, t]) => <MenuItem key={v} value={v}>{t}</MenuItem>)}
           </TextField>
           <ToggleButtonGroup size="small" exclusive value={f.precoDesc ? 'desc' : 'asc'} onChange={(_, v: 'asc' | 'desc' | null) => v && mudaPreco({ precoDesc: v === 'desc' })} aria-label="Sentido da ordem">
             <ToggleButton value="desc">{textoPreco ? 'Z → A' : 'Decrescente'}</ToggleButton>
             <ToggleButton value="asc">{textoPreco ? 'A → Z' : 'Crescente'}</ToggleButton>
           </ToggleButtonGroup>
-          <TextField size="small" label="Variação mín. (%)" placeholder="Ex.: 10" value={varMinTxt} inputMode="decimal" sx={{ width: 170 }}
-            onChange={(e) => { setVarMinTxt(e.target.value); const n = numeroDigitado(e.target.value); mudaPreco({ precoVarMin: n === null ? null : n / 100 }); }} />
-          <TextField size="small" label="Variação máx. (%)" placeholder="Ex.: 50" value={varMaxTxt} inputMode="decimal" sx={{ width: 170 }}
-            onChange={(e) => { setVarMaxTxt(e.target.value); const n = numeroDigitado(e.target.value); mudaPreco({ precoVarMax: n === null ? null : n / 100 }); }} />
+          <TextField size="small" label="Variação mín. (%)" placeholder="Ex.: 10 ou -5" value={varMinTxt} sx={{ width: 170 }}
+            onChange={(e) => { setVarMinTxt(e.target.value); const n = numeroDigitado(e.target.value, true); mudaPreco({ precoVarMin: n === null ? null : n / 100 }); }} />
+          <TextField size="small" label="Variação máx. (%)" placeholder="Ex.: 50 ou -10" value={varMaxTxt} sx={{ width: 170 }}
+            onChange={(e) => { setVarMaxTxt(e.target.value); const n = numeroDigitado(e.target.value, true); mudaPreco({ precoVarMax: n === null ? null : n / 100 }); }} />
           <TextField size="small" label="Gasto mínimo no mês (R$)" placeholder="Ex.: 1000" value={gastoMinTxt} inputMode="decimal" sx={{ width: 230 }}
             onChange={(e) => { setGastoMinTxt(e.target.value); mudaPreco({ precoGastoMin: numeroDigitado(e.target.value) }); }} />
           {(temFiltroPreco(f) || buscaPreco) && <Button onClick={limparPreco}>Limpar ordem e limites</Button>}
@@ -508,7 +510,7 @@ function Telas({ d }: { d: Retrato }) {
           </div>
         </Box>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          {inteiro(precos.visiveis.length)} {precos.visiveis.length === 1 ? 'produto' : 'produtos'} na tabela. Clique no título de uma coluna para ordenar por ela; efeito, variação e diferença contam pelo tamanho, de aumento ou de queda.
+          {inteiro(precos.visiveis.length)} {precos.visiveis.length === 1 ? 'produto' : 'produtos'} na tabela. Clique no título de uma coluna para ordenar por ela. Queda conta como negativa: em Todos, Decrescente põe os maiores aumentos primeiro e as maiores quedas no fim; Variação máx. -10 mostra só quedas de 10% ou mais.
         </Typography>
         <TableContainer sx={{ mt: 1 }}>
           <Table size="small">

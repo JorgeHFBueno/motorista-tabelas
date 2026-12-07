@@ -36,14 +36,14 @@ export const PASSO_TABELA = 50;
 export type BasePreco = '3m' | 'ini' | '12m';
 export type Direcao = 'up' | 'dn' | 'all';
 export type Ordem = 'nome' | 'regime' | 'uf' | 'gasto' | 'meses' | 'ultimo';
-/** Ordem da tabela de preços. Efeito, variação e diferença contam pelo tamanho (aumento ou queda). */
+/** Ordem da tabela de preços. Efeito, variação e diferença contam com o sinal: aumento é positivo, queda é negativa. */
 export type OrdemPreco = 'efeito' | 'variacao' | 'diferenca' | 'antes' | 'agora' | 'gasto' | 'nome' | 'categoria' | 'unidade';
 
 /** Filtros do topo (valem para todos os quadros) e os controles de cada quadro. */
 export type Filtro = {
   de: number; ate: number; empresa: number | null; tipo: number | null; categoria: number | null; fornecedor: number | null;
   precoMes: number; precoBase: BasePreco; precoDirecao: Direcao; precoSel: number | null;
-  /** Ordem da tabela de preços e os limites (variação em fração, 0,1 = 10%, pelo tamanho; gasto em R$ no mês); null = sem limite. */
+  /** Ordem da tabela de preços e os limites (variação em fração com sinal, 0,1 = +10% e -0,1 = -10%; gasto em R$ no mês); null = sem limite. */
   precoOrdem: OrdemPreco; precoDesc: boolean; precoVarMin: number | null; precoVarMax: number | null; precoGastoMin: number | null;
   regime: number | null; ordem: Ordem; ordemDesc: boolean;
 };
@@ -55,8 +55,16 @@ export const filtroInicial = (d: Retrato): Filtro => ({
   regime: null, ordem: 'gasto', ordemDesc: true,
 });
 
+/** Ordens que contam com o sinal (aumento positivo, queda negativa). */
+export const ORDEM_PRECO_SINAL: readonly OrdemPreco[] = ['efeito', 'variacao', 'diferenca'];
+
+/** Sentido inicial de uma ordem: texto de A a Z; números do maior para o menor, menos efeito, variação e diferença em Quedas,
+ *  que começam pela maior queda (o valor mais negativo). */
+export const descPadrao = (ordem: OrdemPreco, direcao: Direcao) => !ORDEM_PRECO_TEXTO.includes(ordem)
+  && !(direcao === 'dn' && ORDEM_PRECO_SINAL.includes(ordem));
+
 /** Ordem ou limite da tabela de preços fora do padrão (mostra "Limpar" no quadro). */
-export const temFiltroPreco = (f: Filtro) => f.precoOrdem !== 'efeito' || !f.precoDesc
+export const temFiltroPreco = (f: Filtro) => f.precoOrdem !== 'efeito' || f.precoDesc !== descPadrao('efeito', f.precoDirecao)
   || f.precoVarMin !== null || f.precoVarMax !== null || f.precoGastoMin !== null;
 
 /** Algum filtro do topo fora do padrão (mostra "Limpar filtros"). */
@@ -239,13 +247,13 @@ export function analisePrecos(d: Retrato, f: Filtro, busca: string) {
   const nome = (x: { chave: number }) => d.produtos[x.chave].nome;
   const filtrados = (f.precoDirecao === 'up' ? sobe : f.precoDirecao === 'dn' ? desce : lista)
     .filter((x) => !termo || semAcento(nome(x)).includes(termo))
-    .filter((x) => (f.precoVarMin === null || Math.abs(x.variacao) >= f.precoVarMin - 1e-9)
-      && (f.precoVarMax === null || Math.abs(x.variacao) <= f.precoVarMax + 1e-9)
+    .filter((x) => (f.precoVarMin === null || x.variacao >= f.precoVarMin - 1e-9)
+      && (f.precoVarMax === null || x.variacao <= f.precoVarMax + 1e-9)
       && (f.precoGastoMin === null || x.valor >= f.precoGastoMin));
   // O ranking (barras) é sempre pelo tamanho do efeito; a tabela segue a ordem escolhida, com o nome desempatando.
   const ranking = [...filtrados].sort((a, b) => Math.abs(b.efeito) - Math.abs(a.efeito));
   const chaveOrdem: Record<OrdemPreco, (x: (typeof lista)[number]) => number | string> = {
-    efeito: (x) => Math.abs(x.efeito), variacao: (x) => Math.abs(x.variacao), diferenca: (x) => Math.abs(x.diferenca),
+    efeito: (x) => x.efeito, variacao: (x) => x.variacao, diferenca: (x) => x.diferenca,
     antes: (x) => x.base, agora: (x) => x.preco, gasto: (x) => x.valor, nome,
     categoria: (x) => d.categorias[d.produtos[x.chave].categoria] ?? '', unidade: (x) => d.produtos[x.chave].unidade ?? '',
   };
