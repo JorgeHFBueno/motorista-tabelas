@@ -590,7 +590,7 @@ test('Fases da Obra: type order, filters and Gravar', () => {
 });
 
 test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
-  assert.equal(CADASTROS_SIMPLES.length, 17);
+  assert.equal(CADASTROS_SIMPLES.length, 16);
   for (const def of CADASTROS_SIMPLES) {
     const rotulos = camposDe(def).map((c) => c.rotulo);
     assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);

@@ -14,7 +14,7 @@ import { STATUS_PRODUCAO } from '../producao/producaoExemplo';
 import type { DefCadastro, Registro, Valores } from './cadastroSimples';
 
 // As definições dos cadastros simples do ERP em demonstração (2026-11-30), copiadas dos cadastros do ERP do Samuel (server/src/erp/
-// cadastros/gerais.ts e fiscal.ts) e dos mapas do Elevor: Grupos de Produtos, Embalagens, Unidades (Cadastros > Produtos),
+// cadastros/gerais.ts e fiscal.ts) e dos mapas do Elevor: Grupos de Produtos, Unidades (Cadastros > Produtos),
 // Naturezas de Operação e Alíquotas Interestaduais (Cadastros > Fiscal), Cidades, Máquinas (Cadastros > Produção), Motivos e
 // Mensagens. Os dados de exemplo saem do que as outras telas já usam (grupos e unidades dos produtos, cidades dos clientes,
 // naturezas das notas, motivos dos acertos). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
@@ -67,19 +67,6 @@ const gruposProdutos: DefCadastro = {
       return { 'Grupo Pai': [...caminhos].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([cod, c]) => `${cod} - ${c}`) };
     },
   },
-};
-
-// ---------------- Embalagens ----------------
-const embalagens: DefCadastro = {
-  id: 'embalagens', titulo: 'Cadastro de Embalagens', tituloFicha: 'Cadastro de Embalagens', singular: 'embalagem', feminino: true, elevor: 'CD_Embalagens',
-  aviso: AVISO('as embalagens são exemplos'), pesquisa: null,
-  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true },
-    { rotulo: 'Quantidade (Kg)', valor: v('Quantidade (Kg)'), num: true }, { rotulo: 'Ativo', valor: (r) => (r.valores.Ativo ? 'Sim' : 'Não') }],
-  campos: [ATIVO, t('Descrição', 250), t('Quantidade (Kg)', 250)],
-  novo: { Ativo: 'Sim' },
-  registros: [reg(1, { Descrição: 'SACO 50 KG', 'Quantidade (Kg)': '50', Ativo: 'Sim' }), reg(2, { Descrição: 'SACO 25 KG', 'Quantidade (Kg)': '25', Ativo: 'Sim' }),
-    reg(3, { Descrição: 'BIG BAG 1 T', 'Quantidade (Kg)': '1.000', Ativo: 'Sim' }), reg(4, { Descrição: 'TAMBOR 200 L', 'Quantidade (Kg)': '180', Ativo: '' })],
-  ordem: porId, obrigatorios: ['Descrição'], tamanhos: { Descrição: 60 }, faixas: { 'Quantidade (Kg)': [0, 1e9] },
 };
 
 // ---------------- Unidades ----------------
@@ -489,5 +476,5 @@ const projecoes: DefCadastro = {
   }],
 };
 
-export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, embalagens, unidades, marcas, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef, orcamento, regrasConciliacao, regrasIgnorar, projecoes];
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, unidades, marcas, naturezasOperacao, aliquotas, cidades, maquinas, motivos, mensagens, statusPedido, tabelasPreco, statusProducaoDef, orcamento, regrasConciliacao, regrasIgnorar, projecoes];
 export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;

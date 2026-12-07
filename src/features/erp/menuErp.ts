@@ -53,7 +53,7 @@ export const MENU_ERP: ModuloErp[] = [
       { rotulo: 'Produtos', icone: Inventory2Outlined, filhos: [
         { rotulo: 'Consulta de Produtos', para: '/erp/produtos' },
         { rotulo: 'Cadastro de Produtos', para: '/erp/produtos/novo' },
-        { rotulo: 'Grupos de Produtos', para: '/erp/cad/grupos-produtos' }, { rotulo: 'Cadastro de Embalagens', para: '/erp/cad/embalagens' },
+        { rotulo: 'Grupos de Produtos', para: '/erp/cad/grupos-produtos' },
         { rotulo: 'Unidades', para: '/erp/cad/unidades' }, { rotulo: 'Marcas', para: '/erp/cad/marcas' },
       ] },
       { rotulo: 'Fiscal', icone: AccountBalanceOutlined, filhos: [
