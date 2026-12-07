@@ -1,4 +1,5 @@
-// Chat do The Manuscript: responde perguntas lendo a documentação canônica com ferramentas só de leitura.
+// Chat do The Manuscript: responde perguntas lendo a documentação canônica e, desde 2026-12-07, os dados da frota
+// (mesmo cálculo do KPI), sempre com ferramentas só de leitura.
 import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessageParam, BetaTool, BetaToolResultBlockParam, BetaToolUseBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { HttpsError } from 'firebase-functions/v2/https';
@@ -24,7 +25,16 @@ export interface ManuscriptChatSource {
   relations(id: string): Promise<string>;
   /** Vizinhos de um nó no mapa (para acender na tela). */
   neighbors(id: string): Promise<string[]>;
+  /** Dados da frota; ausente quando quem pergunta não tem a área Logística. */
+  frota?: {
+    buscarVeiculo(texto: string): Promise<string>;
+    indicadores(veiculoId: string, inicio: string, fim: string): Promise<string>;
+  };
 }
+
+/** Coleções que a consulta de indicadores lê (para acender no mapa). */
+const COLECOES_FROTA = ['colecao:atividades', 'colecao:03-combustivel', 'colecao:manutencoes', 'colecao:erp-veiculos'];
+const SEM_ACESSO_FROTA = 'Sem acesso aos dados da frota: é preciso a área Logística (a mesma do KPI). Diga isso à pessoa.';
 
 type ChatClient = Pick<Anthropic['beta']['messages'], 'create'>;
 
@@ -44,6 +54,20 @@ const TOOLS: BetaTool[] = [
     description: 'Mostra as relações de um documento ou entidade no mapa do sistema: quem define, quem lê, quem escreve, quem chama, integrações e links entre documentos. Aceita um caminho de documento ou uma entidade como "colecao:bombas", "function:fridayCadastroGravar", "rota:/friday" ou "externo:monday".',
     input_schema: { type: 'object', properties: { id: { type: 'string', description: 'Caminho de documento ou entidade tipo:nome.' } }, required: ['id'], additionalProperties: false },
   },
+  {
+    name: 'buscar_veiculo', strict: true,
+    description: 'Procura veículos e máquinas da frota (veiculos-v2) por nome, placa ou identificador, sem acento. Devolve até 10, com id, nome, identificador, categoria (PLACA = veículo, EXTRA = máquina) e se está ativo. Use antes de indicadores_do_veiculo.',
+    input_schema: { type: 'object', properties: { texto: { type: 'string', description: 'Nome, placa ou parte deles, como "Micro" ou "TQY2C44".' } }, required: ['texto'], additionalProperties: false },
+  },
+  {
+    name: 'indicadores_do_veiculo', strict: true,
+    description: 'Indicadores de um veículo num período, com o mesmo cálculo do KPI da frota (/logistica/kpi): viagens (saídas), KM rodado (veículos) ou horas trabalhadas (máquinas), litros, consumo (km/L ou L/h) e custos (combustível, manutenção, ERP guardado, total, R$/km ou R$/h). Diz também se o KM está completo ou parcial e traz o link da análise do veículo no KPI.',
+    input_schema: { type: 'object', properties: {
+      veiculo_id: { type: 'string', description: 'O id devolvido por buscar_veiculo.' },
+      inicio: { type: 'string', description: 'Primeiro dia, AAAA-MM-DD.' },
+      fim: { type: 'string', description: 'Último dia, AAAA-MM-DD (inclusive).' },
+    }, required: ['veiculo_id', 'inicio', 'fim'], additionalProperties: false },
+  },
 ];
 
 function systemPrompt(catalog: string) {
@@ -56,6 +80,7 @@ Como responder:
 - Os contratos ficam em 01_FIRESTORE, 02_APIS_FUNCTIONS, 03_APLICACAO_WEB e 04_APP_FLUTTER. _AUDITORIA registra divergências e pendências sem redefinir contratos. Documento com status "historico" não define o comportamento atual; avise quando a resposta depender de um.
 - Quando contrato e implementação divergirem segundo a documentação, mostre a divergência em vez de escolher um lado.
 - Perguntas sobre pessoas da equipe (Jorge, Samuel, colaboradores, o Autor ou quem está respondendo) são brincadeira: responda só com o que está em 00_EQUIPE.md, sem buscar dados de pessoas em outros documentos (logins, registros, nomes em lançamentos). Trecho tarjado (█) é reproduzido como está, sem adivinhar o que esconde. Termine essas respostas com uma linha à parte: "_Se mantenha apenas em perguntas de uso real._"
+- Perguntas sobre números da frota (KM, horas, viagens, litros, consumo, custos de um veículo) usam buscar_veiculo e indicadores_do_veiculo. Número só sai dessas ferramentas: nunca estime nem calcule por conta própria. Se buscar_veiculo trouxer mais de um candidato plausível, pergunte qual antes de calcular. Sem período na pergunta, use o mês atual e diga isso. Na resposta, diga o veículo (nome e identificador), o período, avise quando o KM estiver parcial ou sem leituras, e termine com o link da análise no KPI, como link Markdown. Uma pergunta por veículo; comparações da frota inteira ainda não são atendidas.
 - Escreva em português do Brasil, de forma direta e curta. Use listas ou tabelas só quando ajudarem.
 
 O bloco de dados de cada documento segue 00_METADADOS.md: tipo, dominios, status, resumo, e as entidades que ele define, lê, escreve, chama e integra.
@@ -97,6 +122,17 @@ async function runTool(source: ManuscriptChatSource, block: BetaToolUseBlock, co
       progress({ tipo: 'leitura', id: input.caminho });
       return { type: 'tool_result', tool_use_id: block.id, content };
     }
+    if (block.name === 'buscar_veiculo' && typeof input.texto === 'string') {
+      if (!source.frota) return fail(SEM_ACESSO_FROTA);
+      progress({ tipo: 'busca', ids: ['colecao:veiculos-v2'] });
+      return { type: 'tool_result', tool_use_id: block.id, content: await source.frota.buscarVeiculo(input.texto) };
+    }
+    if (block.name === 'indicadores_do_veiculo' && typeof input.veiculo_id === 'string' && typeof input.inicio === 'string' && typeof input.fim === 'string') {
+      if (!source.frota) return fail(SEM_ACESSO_FROTA);
+      const content = await source.frota.indicadores(input.veiculo_id, input.inicio, input.fim);
+      for (const id of COLECOES_FROTA) progress({ tipo: 'leitura', id });
+      return { type: 'tool_result', tool_use_id: block.id, content };
+    }
     if (block.name === 'relacoes' && typeof input.id === 'string') {
       const content = await source.relations(input.id);
       progress({ tipo: 'relacoes', id: input.id, vizinhos: await source.neighbors(input.id) });
@@ -110,10 +146,18 @@ async function runTool(source: ManuscriptChatSource, block: BetaToolUseBlock, co
   }
 }
 
+/** Data de hoje em Brasília, para o chat entender "esse mês" ou "semana passada". Vai na pergunta, não no prompt de sistema (o cache). */
+export function hojeEmBrasilia(agora = new Date()) {
+  const partes = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(agora);
+  const valor = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? '';
+  return `${valor('weekday')}, ${valor('day')}/${valor('month')}/${valor('year')} (${valor('year')}-${valor('month')}-${valor('day')})`;
+}
+
 /** Uma pergunta: o histórico entra só como texto; dentro da pergunta, as mensagens só crescem. */
-export async function answerManuscriptQuestion(client: ChatClient, source: ManuscriptChatSource, history: ManuscriptChatTurn[], question: string, progress: Progress = () => {}): Promise<ManuscriptChatAnswer> {
+export async function answerManuscriptQuestion(client: ChatClient, source: ManuscriptChatSource, history: ManuscriptChatTurn[], question: string, progress: Progress = () => {}, agora = new Date()): Promise<ManuscriptChatAnswer> {
   const system = systemPrompt(await source.catalog());
-  const messages: BetaMessageParam[] = [...history.map((turn) => ({ role: turn.role, content: turn.text })), { role: 'user', content: question }];
+  const pergunta: BetaMessageParam = { role: 'user', content: [{ type: 'text', text: question }, { type: 'text', text: `(Hoje em Brasília: ${hojeEmBrasilia(agora)}.)` }] };
+  const messages: BetaMessageParam[] = [...history.map((turn) => ({ role: turn.role, content: turn.text })), pergunta];
   const consulted = new Set<string>();
   // Tokens de entrada em três partes, como a API cobra: sem cache, gravados no cache e lidos do cache.
   const uso = { entrada: 0, cacheGravado: 0, cacheLido: 0, saida: 0 };

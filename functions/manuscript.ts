@@ -5,6 +5,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { db } from './firebaseAdmin.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { answerManuscriptQuestion, type ManuscriptChatSource, validateChatInput } from './manuscriptChat.js';
+import { buscarVeiculos, dadosDoVeiculo, indicadoresDoVeiculo, periodoDeDatas, veiculoDeV2, type VeiculoFrota } from './frotaConsultas.js';
 import { MANUSCRIPT_NAO_CORPUS, type ManuscriptSystemGraph, buildManuscriptSystemGraph, extractMarkdownLinks, manuscriptTitle, parseManuscriptDocument, resolveManuscriptLink } from './manuscriptMetadata.js';
 
 export { extractMarkdownLinks, manuscriptTitle, resolveManuscriptLink };
@@ -233,9 +234,10 @@ export class ManuscriptService {
     this.systemGraph = { headSha: tree.headSha, ...buildManuscriptSystemGraph(documents) };
     return this.systemGraph;
   }
-  /** Leitura do Manuscript usada pelo chat. */
-  chatSource(): ManuscriptChatSource {
+  /** Leitura do Manuscript usada pelo chat; `frota` só para quem tem a área Logística. */
+  chatSource(frota?: ManuscriptChatSource['frota']): ManuscriptChatSource {
     return {
+      ...(frota ? { frota } : {}),
       catalog: async () => {
         const tree = await this.listTree();
         const lines = await Promise.all(tree.documents.filter((document) => !MANUSCRIPT_NAO_CORPUS.includes(document.path)).map(async (document) => {
@@ -300,7 +302,43 @@ export const manuscriptGetBacklinks = onCall(callableOptions, async (request) =>
 export const manuscriptGetDocumentGraph = onCall(callableOptions, async (request) => { try { await assertReader(request.auth?.uid); return await service.getDocumentGraph(request.data?.path); } catch (error) { throw cleanError(error); } });
 export const manuscriptGetDocumentHistory = onCall(callableOptions, async (request) => { try { await assertReader(request.auth?.uid); return await service.getDocumentHistory(request.data?.path, request.data?.limit); } catch (error) { throw cleanError(error); } });
 export const manuscriptGetSystemGraph = onCall(callableOptions, async (request) => { try { await assertReader(request.auth?.uid); return await service.getSystemGraph(); } catch (error) { throw cleanError(error); } });
-/** Chat do Manuscript: área manuscript em editar (ou adm2) ou a credencial retr0, pago com os créditos de API. */
+// ---------------------------------------------------------------- dados da frota para o chat (2026-12-07)
+// Mesmo cálculo do KPI (functions/frota). Lê só o histórico do veículo pedido (~300 a 1.200 documentos por consulta);
+// o cadastro de veículos (~100 leituras) fica em memória por 5 minutos.
+const VEICULOS_TTL_MS = 5 * 60_000;
+let veiculosCache: { expira: number; veiculos: VeiculoFrota[] } | null = null;
+async function veiculosDaFrota(): Promise<VeiculoFrota[]> {
+  if (veiculosCache && veiculosCache.expira > Date.now()) return veiculosCache.veiculos;
+  const snapshot = await db.collection('veiculos-v2').get();
+  const veiculos = snapshot.docs.map((d) => veiculoDeV2(d.id, d.data())).filter((v): v is VeiculoFrota => v !== null);
+  veiculosCache = { expira: Date.now() + VEICULOS_TTL_MS, veiculos };
+  return veiculos;
+}
+const fonteFrota: NonNullable<ManuscriptChatSource['frota']> = {
+  buscarVeiculo: async (texto) => {
+    const lista = buscarVeiculos(await veiculosDaFrota(), texto);
+    return lista.length ? JSON.stringify(lista) : 'Nenhum veículo ou máquina com esse nome ou identificador.';
+  },
+  indicadores: async (veiculoId, inicio, fim) => {
+    const veiculo = (await veiculosDaFrota()).find((v) => v.id === veiculoId);
+    if (!veiculo) return 'Veículo não encontrado: use o id devolvido por buscar_veiculo.';
+    const periodo = periodoDeDatas(inicio, fim);
+    if (!periodo) return 'Período inválido: use datas AAAA-MM-DD, com o início antes do fim.';
+    const [atividades, combustivel, manutencoes, erp] = await Promise.all([
+      db.collection('atividades').where('item_frota_id', '==', veiculoId).where('tipo', '==', 'saida').get(),
+      db.collection('03-combustivel').where('item_frota_id', '==', veiculoId).get(),
+      db.collection('manutencoes').where('item_frota_id', '==', veiculoId).get(),
+      db.collection('erp-veiculos').doc(veiculoId).get(),
+    ]);
+    const lista = (snap: FirebaseFirestore.QuerySnapshot) => snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+    const dados = dadosDoVeiculo(veiculo, { atividades: lista(atividades), combustivel: lista(combustivel), manutencoes: lista(manutencoes), erp: erp.exists ? erp.data() ?? null : null });
+    console.info('manuscriptChat: frota', { veiculoId, leituras: atividades.size + combustivel.size + manutencoes.size + 1 });
+    return JSON.stringify(indicadoresDoVeiculo(veiculo, dados, periodo, erp.data()?.atualizadoEm ?? null));
+  },
+};
+
+/** Chat do Manuscript: área manuscript em editar (ou adm2) ou a credencial retr0, pago com os créditos de API.
+ * Os dados da frota exigem também a área Logística (ver), a mesma do KPI. */
 export const manuscriptChat = onCall({ ...callableOptions, secrets: [...callableOptions.secrets, anthropicApiKey], timeoutSeconds: 300, memory: '512MiB' }, async (request, response) => {
   try {
     const uid = request.auth?.uid;
@@ -311,8 +349,11 @@ export const manuscriptChat = onCall({ ...callableOptions, secrets: [...callable
     const apiKey = anthropicApiKey.value();
     if (!apiKey) throw new HttpsError('failed-precondition', 'MANUSCRIPT_CHAT_NOT_CONFIGURED');
     const client = new Anthropic({ apiKey, maxRetries: 2 });
+    // O cálculo do KPI usa datas locais, como no navegador: esta Function roda no fuso de Brasília (só ela faz isso).
+    process.env.TZ = 'America/Sao_Paulo';
+    const frota = veArea(employee.data(), 'logistica') ? fonteFrota : undefined;
     // Progresso por streaming: a tela acende no mapa o que a IA busca e lê. Sem streaming, sendChunk não faz nada.
-    const answer = await answerManuscriptQuestion(client.beta.messages, service.chatSource(), history, question, (evento) => { void response?.sendChunk(evento); });
+    const answer = await answerManuscriptQuestion(client.beta.messages, service.chatSource(frota), history, question, (evento) => { void response?.sendChunk(evento); });
     console.info('manuscriptChat', { uid, ...answer.uso, consultados: answer.consultados.length });
     return answer;
   } catch (error) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { answerManuscriptQuestion, validateChatInput } from '../lib/manuscriptChat.js';
+import { answerManuscriptQuestion, hojeEmBrasilia, validateChatInput } from '../lib/manuscriptChat.js';
 
 const usage = { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 7, cache_read_input_tokens: 3 };
 const source = {
@@ -35,7 +35,8 @@ test('chat runs read-only tools, keeps the turn append-only and reports consulte
     { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: 'Grava em [bombas](01_FIRESTORE/COLECOES/bombas.md).' }] },
   ]);
   const events = [];
-  const answer = await answerManuscriptQuestion(client, source, [{ role: 'user', text: 'oi' }, { role: 'assistant', text: 'olá' }], 'Quem grava em bombas?', (evento) => events.push(evento));
+  // 2026-12-01 01:30 UTC ainda é 30/11 em Brasília.
+  const answer = await answerManuscriptQuestion(client, source, [{ role: 'user', text: 'oi' }, { role: 'assistant', text: 'olá' }], 'Quem grava em bombas?', (evento) => events.push(evento), new Date('2026-12-01T01:30:00Z'));
   // A tela acende no mapa só o que foi de fato lido ou seguido; leitura que falhou não gera aviso.
   assert.deepEqual(events, [
     { tipo: 'leitura', id: '01_FIRESTORE/COLECOES/bombas.md' },
@@ -48,7 +49,7 @@ test('chat runs read-only tools, keeps the turn append-only and reports consulte
   const [first, second] = client.calls;
   assert.equal(first.model, 'claude-opus-5-5');
   assert.equal(first.fallbacks, 'default');
-  assert.deepEqual(first.messages, [{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'olá' }, { role: 'user', content: 'Quem grava em bombas?' }]);
+  assert.deepEqual(first.messages, [{ role: 'user', content: 'oi' }, { role: 'assistant', content: 'olá' }, { role: 'user', content: [{ type: 'text', text: 'Quem grava em bombas?' }, { type: 'text', text: '(Hoje em Brasília: segunda-feira, 30/11/2026 (2026-11-30).)' }] }]);
   // A segunda chamada só acrescenta: a resposta do modelo e os resultados das ferramentas.
   assert.deepEqual(second.messages.slice(0, 3), first.messages);
   assert.deepEqual(second.system, first.system);
@@ -71,4 +72,41 @@ test('chat stops on refusal and on the round limit', async () => {
   const capped = await answerManuscriptQuestion(fakeClient(looping), source, [], 'x', (evento) => searches.push(evento));
   assert.deepEqual(searches[0], { tipo: 'busca', ids: ['01_FIRESTORE/COLECOES/bombas.md'] });
   assert.match(capped.resposta, /limite de etapas/);
+});
+
+test('fleet tools need the Logística area and light up the collections they read', async () => {
+  assert.equal(hojeEmBrasilia(new Date('2026-12-07T15:00:00Z')), 'segunda-feira, 07/12/2026 (2026-12-07)');
+  const chamadas = [];
+  const frota = {
+    buscarVeiculo: async (texto) => { chamadas.push(['busca', texto]); return JSON.stringify([{ id: 'm1', nome: 'MICRO-ÔNIBUS' }]); },
+    indicadores: async (id, inicio, fim) => { chamadas.push(['indicadores', id, inicio, fim]); return JSON.stringify({ kmRodado: 900 }); },
+  };
+  const passos = [
+    { stop_reason: 'tool_use', usage, content: [{ type: 'tool_use', id: 'v', name: 'buscar_veiculo', input: { texto: 'Micro' } }] },
+    { stop_reason: 'tool_use', usage, content: [{ type: 'tool_use', id: 'k', name: 'indicadores_do_veiculo', input: { veiculo_id: 'm1', inicio: '2026-12-01', fim: '2026-12-31' } }] },
+    { stop_reason: 'end_turn', usage, content: [{ type: 'text', text: '900 km.' }] },
+  ];
+  const events = [];
+  const client = fakeClient(structuredClone(passos));
+  const answer = await answerManuscriptQuestion(client, { ...source, frota }, [], 'Quantos KM o Micro fez esse mês?', (evento) => events.push(evento));
+  assert.equal(answer.resposta, '900 km.');
+  assert.deepEqual(chamadas, [['busca', 'Micro'], ['indicadores', 'm1', '2026-12-01', '2026-12-31']]);
+  assert.deepEqual(events, [
+    { tipo: 'busca', ids: ['colecao:veiculos-v2'] },
+    ...['colecao:atividades', 'colecao:03-combustivel', 'colecao:manutencoes', 'colecao:erp-veiculos'].map((id) => ({ tipo: 'leitura', id })),
+  ]);
+  assert.equal(client.calls[2].messages.at(-1).content[0].content, JSON.stringify({ kmRodado: 900 }));
+  assert.ok(client.calls[0].system[0].text.includes('Número só sai dessas ferramentas'));
+  assert.ok(client.calls[0].tools.some((tool) => tool.name === 'indicadores_do_veiculo'));
+
+  // Sem a área Logística, a ferramenta responde que não há acesso e nada é lido.
+  const semArea = fakeClient(structuredClone(passos));
+  const negado = [];
+  await answerManuscriptQuestion(semArea, source, [], 'Quantos KM o Micro fez esse mês?', (evento) => negado.push(evento));
+  const resultado = semArea.calls[1].messages.at(-1).content[0];
+  assert.equal(resultado.is_error, true);
+  assert.match(resultado.content, /área Logística/);
+  assert.deepEqual(negado, []);
+  // As ferramentas são as mesmas com ou sem área (o cache do prompt não muda).
+  assert.deepEqual(semArea.calls[0].tools, client.calls[0].tools);
 });
