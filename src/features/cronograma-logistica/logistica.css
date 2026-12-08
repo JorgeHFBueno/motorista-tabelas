@@ -276,6 +276,11 @@ button.lg-status, .lg-regra-status {
 .lg-cal-nome { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; padding: 0 12px; background: var(--lg-superficie); border-right: 1px solid var(--lg-borda); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
 .lg-cal-canto { grid-row: 1 / span 2; color: var(--lg-texto-2); font-weight: 400; font-size: 13px; }
 .lg-cal-semanas { display: grid; grid-template-columns: repeat(var(--lg-semanas), calc(7 * var(--lg-dia))); }
+/* Alcance recolhido num botão pequeno; aberto, mostra o alternador e o "De". */
+.lg-cal-opcoes.is-fechado { padding: 3px; }
+.lg-cal-opcoes-botao { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 4px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--lg-texto-2); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.lg-cal-opcoes-botao:hover { background: light-dark(#e7edf1, #0f151b); color: var(--lg-texto); }
+.lg-cal-opcoes-botao svg { font-size: 18px; }
 .lg-cal-de { display: inline-flex; align-items: center; gap: 6px; }
 .lg-cal-de select { min-height: 32px; padding: 4px 8px; border: 1px solid light-dark(#d4dde3, #2a3642); border-radius: 6px; background: var(--lg-superficie); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .lg-cal-semanas div { display: flex; align-items: center; justify-content: center; border-left: 2px solid var(--lg-borda); color: var(--lg-texto-2); font-size: 13px; font-weight: 600; }

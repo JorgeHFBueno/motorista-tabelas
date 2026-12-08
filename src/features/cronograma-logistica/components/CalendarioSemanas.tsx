@@ -1,3 +1,6 @@
+import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import DateRangeRounded from '@mui/icons-material/DateRangeRounded';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import Popover from '@mui/material/Popover';
 import { useMemo, useState, type CSSProperties } from 'react';
@@ -25,8 +28,12 @@ export function CalendarioSemanas({ programacoes, hoje, cadastros, conflitos, ac
   const [por, setPor] = useState<LinhasPor>('motorista');
   /** Clique direito na barra: a dica aberta e maior, ainda no calendário. */
   const [zoom, setZoom] = useState<{ ancora: HTMLElement; dica: string[]; avisos: string[] } | null>(null);
-  /** Alcance: as 4 semanas de sempre ou desde o primeiro registro, começando na semana escolhida em "De". */
-  const [historico, setHistorico] = useState(false);
+  /**
+   * Alcance: desde o primeiro registro (o padrão, pedido da logística em 2026-12-08), começando na semana escolhida em
+   * "De", ou as 4 semanas de antes. As opções ficam recolhidas no botão "Alcance".
+   */
+  const [historico, setHistorico] = useState(true);
+  const [alcanceAberto, setAlcanceAberto] = useState(false);
   const [deEscolhida, setDeEscolhida] = useState<string | null>(null);
   const semanaAtual = semanaIdDe(hoje);
   const primeira = useMemo(() => primeiraSemana(programacoes), [programacoes]);
@@ -45,19 +52,27 @@ export function CalendarioSemanas({ programacoes, hoje, cadastros, conflitos, ac
       <div className="lg-cal-barra">
         <span className="lg-cal-alcance">{ddmm(dias[0])} a {ddmm(dias.at(-1)!)}</span>
         <span className="lg-espaco" />
-        <div className="lg-cal-controles">
-          <span className="lg-cal-rotulo">Alcance</span>
-          <div className="lg-alternador" role="group" aria-label="Alcance">
-            <button type="button" className={historico ? '' : 'is-active'} aria-pressed={!historico} onClick={() => setHistorico(false)}>4 semanas</button>
-            <button type="button" className={historico ? 'is-active' : ''} aria-pressed={historico} onClick={() => setHistorico(true)}>Desde o primeiro registro</button>
-          </div>
-          {historico && (
-            <label className="lg-cal-rotulo lg-cal-de">
-              De
-              <select value={de} onChange={(event) => setDeEscolhida(event.target.value)}>
-                {opcoesDe.map((id) => <option key={id} value={id}>{`${rotuloSemana(id)}/${semanaDoId(id).fim.slice(2, 4)}`}</option>)}
-              </select>
-            </label>
+        <div className={`lg-cal-controles lg-cal-opcoes ${alcanceAberto ? '' : 'is-fechado'}`}>
+          <button type="button" className="lg-cal-opcoes-botao" aria-expanded={alcanceAberto} title={alcanceAberto ? 'Recolher o alcance' : 'Mudar o alcance'} onClick={() => setAlcanceAberto(!alcanceAberto)}>
+            <DateRangeRounded fontSize="inherit" />
+            Alcance
+            {alcanceAberto ? <ChevronLeftRounded fontSize="inherit" /> : <ChevronRightRounded fontSize="inherit" />}
+          </button>
+          {alcanceAberto && (
+            <>
+              <div className="lg-alternador" role="group" aria-label="Alcance">
+                <button type="button" className={historico ? '' : 'is-active'} aria-pressed={!historico} onClick={() => setHistorico(false)}>4 semanas</button>
+                <button type="button" className={historico ? 'is-active' : ''} aria-pressed={historico} onClick={() => setHistorico(true)}>Desde o primeiro registro</button>
+              </div>
+              {historico && (
+                <label className="lg-cal-rotulo lg-cal-de">
+                  De
+                  <select value={de} onChange={(event) => setDeEscolhida(event.target.value)}>
+                    {opcoesDe.map((id) => <option key={id} value={id}>{`${rotuloSemana(id)}/${semanaDoId(id).fim.slice(2, 4)}`}</option>)}
+                  </select>
+                </label>
+              )}
+            </>
           )}
         </div>
         <div className="lg-cal-controles">
