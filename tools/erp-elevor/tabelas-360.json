@@ -324,7 +324,9 @@
     "DebitoConta",
     "DCAgencia",
     "DCConta",
-    "DadosRequisicaoApi"
+    "DadosRequisicaoApi",
+    "PixPagamento",
+    "QRCodePIX"
    ]
   },
   {
@@ -408,7 +410,10 @@
   },
   {
    "tabela": "TAB_FinanceiroAdiantamentosFormasPagamento",
-   "modulo": "financeiro"
+   "modulo": "financeiro",
+   "cifrar": [
+    "PixCopiaCola"
+   ]
   },
   {
    "tabela": "TAB_FinanceiroRecibos",
