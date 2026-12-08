@@ -38,7 +38,7 @@ function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | nu
       if (problema) return;
       setGravando(true);
       try {
-        const item = await gravarItemCatalogo(real.catalogo, !r, itemDaFicha(real, lidos));
+        const item = await gravarItemCatalogo(real.catalogo, !r, itemDaFicha(def, lidos));
         const aviso = `${def.singular[0].toUpperCase()}${def.singular.slice(1)} ${gravado}.`;
         if (r) setMensagem(aviso);
         else navigate(`/erp/cad/${def.id}/${encodeURIComponent(item[real.campos[real.chave]])}`, { state: { mensagem: aviso } });

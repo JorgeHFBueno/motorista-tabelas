@@ -3,7 +3,6 @@
 // chega quando a persistência for ligada. Telas e campos copiados do ERP do Samuel (CD_Clientes do Elevor).
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-export const AVISO_DEMONSTRACAO = 'Demonstração: os cadastros são exemplos e nada é gravado. Os dados reais virão do Elevor.';
 
 export type Papel = 'cliente' | 'fornecedor' | 'transportador' | 'funcionario';
 

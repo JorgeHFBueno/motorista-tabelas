@@ -9,6 +9,9 @@ import { centrosCustoDoElevor, situacoesTituloDoElevor, subcentrosDoElevor, tipo
 import { bandeirasCartaoDoElevor, condicoesDoElevor, meiosPagamentoDoElevor } from './limpezaFinanceiroPagamentos';
 import { empresasDoElevor } from './limpezaEmpresas';
 import { contasBancariasDoElevor } from './limpezaContasBancarias';
+import {
+  aliquotasDoElevor, fasesObraDoElevor, mensagensDoElevor, motivosDoElevor, naturezasDoElevor, tabelasPrecoDoElevor, vendedoresDoElevor,
+} from './limpezaCadastrosBase';
 
 export type ItemUnidade = { sigla: string; descricao: string };
 
@@ -126,6 +129,8 @@ export function gruposDoElevor(linhas: Linha[]): ItemGrupo[] {
 export type Limpeza<O extends string = string> = {
   origens: Record<O, string>;
   chave?: true;
+  /** Tem dado pessoal sem cifra (o nome e o e-mail dos vendedores): o limpar.ts não mostra amostra, como na que decifra. */
+  pessoal?: true;
   converter: (fontes: Record<O, Linha[]>, ctx: { decifrar: (valor: unknown) => unknown }) => Record<string, Record<string, unknown>>;
 };
 const limpeza = <O extends string>(l: Limpeza<O>) => l;
@@ -199,4 +204,13 @@ export const LIMPEZAS = {
     origens: { bancos: '360-bancos', empresas: '360-bancos-empresas' },
     converter: (f) => ({ 'erp-catalogos/contas-bancarias': { itens: contasBancariasDoElevor(f.bancos, f.empresas) } }),
   }),
+  // Naturezas de Operação, Alíquotas Interestaduais, Motivos, Mensagens, Tabelas de Preço, Fases da Obra e Vendedores (2026-12-08;
+  // limpezaCadastrosBase.ts). Vendedores lê só as colunas claras da 360-funcionarios.
+  'naturezas-operacao': limpeza({ origens: { linhas: '360-natureza-operacao' }, converter: (f) => ({ 'erp-catalogos/naturezas-operacao': { itens: naturezasDoElevor(f.linhas) } }) }),
+  'aliquotas-interestaduais': limpeza({ origens: { linhas: '360-icm-fora' }, converter: (f) => ({ 'erp-catalogos/aliquotas-interestaduais': { itens: aliquotasDoElevor(f.linhas) } }) }),
+  motivos: limpeza({ origens: { linhas: '360-motivos' }, converter: (f) => ({ 'erp-catalogos/motivos': { itens: motivosDoElevor(f.linhas) } }) }),
+  mensagens: limpeza({ origens: { linhas: '360-mensagens-documentos' }, converter: (f) => ({ 'erp-catalogos/mensagens': { itens: mensagensDoElevor(f.linhas) } }) }),
+  'tabelas-preco': limpeza({ origens: { linhas: '360-produtos-precos-tipos' }, converter: (f) => ({ 'erp-catalogos/tabelas-preco': { itens: tabelasPrecoDoElevor(f.linhas) } }) }),
+  'fases-obra': limpeza({ origens: { linhas: '360-configurador-fases-obra' }, converter: (f) => ({ 'erp-catalogos/fases-obra': { itens: fasesObraDoElevor(f.linhas) } }) }),
+  vendedores: limpeza({ origens: { linhas: '360-funcionarios' }, pessoal: true, converter: (f) => ({ 'erp-catalogos/vendedores': { itens: vendedoresDoElevor(f.linhas) } }) }),
 } satisfies Record<string, Limpeza>;

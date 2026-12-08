@@ -166,6 +166,68 @@ const VALOR_BANCO: DefCatalogo['campos'][string] = { max: 14, padrao: /^\d{1,9}(
 const DATA: DefCatalogo['campos'][string] = { max: 10, padrao: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, invalido: 'uma data (AAAA-MM-DD)' };
 const ESCOLHA_012: DefCatalogo['campos'][string] = { obrigatorio: true, max: 1, padrao: /^[012]$/, invalido: 'uma opção da lista' };
 
+// ---------------- Naturezas de Operação e os cadastros base (2026-12-08)
+
+/** Uma escolha da lista pelo código do Elevor (vazio aceito: "não informado"). */
+const ESCOLHA = (padrao: RegExp, max = 3): DefCatalogo['campos'][string] => ({ max, padrao, invalido: 'um código da lista' });
+const marcas = (campos: string[]) => Object.fromEntries(campos.map((c) => [c, MARCA]));
+const comRegra = (campos: string[], regra: DefCatalogo['campos'][string]) => Object.fromEntries(campos.map((c) => [c, regra]));
+/** As caixas da natureza (colunas booleanas da TAB_NaturezaOperacao). */
+const MARCAS_NATUREZA = [
+  'emiteNota', 'atualizaLivrosFiscais', 'incluirIPIBaseICMS', 'emiteNFSe', 'emiteCTe', 'emiteGNRE', 'atualizaBase', 'atualizaValorContabil', 'notaComplementar',
+  'importarICMSSTDespesas', 'calcularReducaoImpostos', 'naoCalculaIPI', 'informarImpostosManualmente', 'calcularFundoReformaRS', 'transferenciaTributada',
+  'pagaDinheiro', 'pagaAPrazo', 'pagaBoleto', 'pagaCheque', 'pagaCartao', 'pagaCredito', 'pagaDevolucao', 'baixaTituloManual', 'movimentacaoFisica',
+  'movimentaEstoqueTerceirosCanal', 'baixarEstoqueComponentes', 'atualizaCusto', 'atualizaCustoMedio', 'atualizaCustoDolar', 'atualizaCustoReposicao',
+  'gravarCustoReposicaoCustoMedio', 'naoGravarCustosNF', 'considerarSTRetidoCusto', 'vendaMercadorias', 'compraMercadorias', 'vendaEntregaFutura',
+  'devolucaoNotaOrigem', 'remessaEntregaFutura', 'compraEntregaFutura', 'remessaCompraFutura', 'devolucaoRemessaEntregaFutura', 'devolucaoEntregaFutura',
+  'prestacaoServicos', 'aquisicaoServicos', 'bonificacao', 'transferencia', 'consumoProprio', 'exportacao', 'compraImobilizado', 'complementoPreco',
+  'emitePedido', 'emiteOrdemEntrega', 'emiteComprovante80mm', 'emiteAutorizacaoDescontoFolha', 'emiteDuplicata', 'emiteNotaPromissoria', 'emiteCarne',
+  'emiteEtiquetas', 'naoImprimirReferenciaDanfe', 'transmitirQuantidadeZero', 'naoImprimirTributosIBPT', 'emiteDocumentosAuxiliares', 'obrigarVeiculo',
+  'obrigarPedido', 'obrigarTransportador', 'naoValidarEstoque', 'naoValidarLimiteCredito', 'naoControlarPrecoMinimo', 'forcarValidacaoDevedor',
+  'solicitaSenhaLiberacao', 'naoBloquearQuantidadeEmbalagem', 'controlarContraNota', 'controleEntregaNF', 'atualizaFlex', 'solicitarNotaOrigem',
+  'referenciarNotaOrigemPedido', 'finalizaOrdemServico', 'permiteProdutoSemValor', 'utilizarProdutoTransferencia', 'listarEmPedidos', 'somarSaldoPedido',
+  'solicitarAgendamentoTarefa', 'solicitarClienteDestinoFinanceiro', 'solicitarLojaDestino', 'naoAtualizaPreVenda', 'atualizaPrecos', 'transferenciaMesmoCliente',
+  'inativo', 'enviarSMS', 'inativoRelatorios', 'naoEnviarEmail', 'exigeDocumentosCliente', 'naoIntegrarContabilidade', 'calculaPis', 'calculaCofins',
+  'atualizaSpedPisCofins', 'nfseCalcularISSQN', 'nfseReterISSQN', 'nfseReterPisCofins', 'nfseReterCSLL', 'nfseReterIRRF', 'nfseReterINSS', 'nfseSemDeducaoINSS',
+  'nfseSemDeducaoIRRF', 'nfseSemDeducaoCSLL', 'nfseSemDeducaoISSQN', 'nfseNaoEnviarDeducoes', 'solicitarDadosObra', 'solicitarDadosImovel',
+];
+/** Os códigos de outros cadastros na natureza (o 0 do Elevor, "nenhum", fica vazio). */
+const CODIGOS_NATUREZA = [
+  'tipoDocumentoReceber', 'tipoDocumentoPagar', 'situacaoTitulos', 'banco', 'planoContas', 'historico', 'naturezaTransferencia', 'empresaTransferencia',
+  'clienteTransferencia', 'naturezaPrestacaoServico', 'naturezaPedidoVendaFutura', 'statusPedidoVendaFutura', 'centroCusto', 'tabelaPreco', 'tabelaPrecoMinimo',
+];
+const CFOP: DefCatalogo['campos'][string] = { max: 4, padrao: /^[1-7]\d{3}$/, invalido: 'o CFOP, 4 números (5102)', digitos: true };
+const CST_ICMS = ESCOLHA(/^(00|10|20|30|40|41|50|51|60|70|90)$/);
+const CSOSN = ESCOLHA(/^(101|102|103|201|202|203|300|400|500|900)$/);
+const CST_PIS_COFINS = ESCOLHA(/^(0[1-9]|49|5[0-6]|6[0-7]|7[0-5]|98|99)$/);
+const ESTOQUE = ESCOLHA(/^[+-]$/, 1);
+
+/** Naturezas: as naturezas ligadas (transferência, prestação de serviço, venda futura) existem. */
+function conferirNatureza(item: Item, itens: Item[]): string {
+  const codigos = new Set([...itens.map((i) => i.codigo), item.codigo]);
+  for (const campo of ['naturezaTransferencia', 'naturezaPrestacaoServico', 'naturezaPedidoVendaFutura']) {
+    if (item[campo] && !codigos.has(item[campo])) return `Não existe a natureza de operação ${item[campo]}.`;
+  }
+  return '';
+}
+
+/** Alíquotas Interestaduais: a mesma origem e o mesmo destino não se repetem. */
+function conferirAliquota(item: Item, itens: Item[]): string {
+  const outra = itens.find((i) => i.codigo !== item.codigo && i.ufOrigem === item.ufOrigem && i.ufDestino === item.ufDestino);
+  return outra ? `Já existe a alíquota de ${item.ufOrigem || 'origem vazia'} para ${item.ufDestino} (${outra.codigo}).` : '';
+}
+
+/** As bases de preço do próprio Elevor ([Custo Bruto], [Custo Médio], [Custo], [Valor Comercial], [Custo Reposição]): não são tabelas. */
+const BASES_DE_PRECO = ['97', '98', '99', '99998', '99999'];
+/** Tabelas de Preço: o preço mínimo e o máximo são uma tabela que existe ou uma base de preço. */
+function conferirTabelaPreco(item: Item, itens: Item[]): string {
+  const validos = new Set([...itens.map((i) => i.codigo), item.codigo, ...BASES_DE_PRECO]);
+  for (const [campo, rotulo] of [['precoMinimo', 'Preço Mínimo'], ['precoMaximo', 'Preço Máximo']]) {
+    if (item[campo] && !validos.has(item[campo])) return `${rotulo}: não existe a tabela ${item[campo]}.`;
+  }
+  return '';
+}
+
 /** Os catálogos que já estão no ERP de verdade, com os campos de cada item (texto em maiúsculas, como no Elevor). */
 export const CATALOGOS: Record<string, DefCatalogo> = {
   // Bancos/Caixa (2026-12-08): o código do Elevor (o da conta nova vem da Function); Tipo pela letra do Elevor (C Caixa, B Banco
@@ -340,6 +402,84 @@ export const CATALOGOS: Record<string, DefCatalogo> = {
       diasCredito: DIAS_ATE_365, naoConsiderarPrazoMedio: MARCA,
       casasTaxa: { obrigatorio: true, max: 1, padrao: /^[01]$/, invalido: 'um método da lista' },
       taxasCredito: { max: 1000, padrao: /^\d{1,2}:\d{1,3}(\.\d{1,4})?(:\d{1,3})?(;\d{1,2}:\d{1,3}(\.\d{1,4})?(:\d{1,3})?)*$/, invalido: 'parcela:taxa[:dias] separadas por ; (ex.: 1:1.49:30;2:1.8)' },
+    },
+  },
+  // Naturezas de Operação (2026-12-08): um campo por coluna da TAB_NaturezaOperacao (as caixas em MARCAS_NATUREZA); CFOP só os 4
+  // números; CST, CSOSN, CST IPI e CST PIS/COFINS pelo código da tabela fiscal (vazio: segue o produto); as escolhas pelo código do
+  // Elevor (Finalidade e Frete são os da NF-e); Tipo E ou S; códigos de outros cadastros pelo código; mensagens como vieram.
+  'naturezas-operacao': {
+    chave: 'codigo', rotulo: 'a natureza de operação', gerada: true, parecida: { campo: 'descricao' }, naLista: conferirNatureza,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, tipo: { obrigatorio: true, max: 1, padrao: /^[ES]$/, invalido: 'E (Entrada) ou S (Saída)' },
+      descricao: { obrigatorio: true, max: 100 },
+      ...comRegra(['cfopDentro', 'cfopFora', 'cfopDentroServicos', 'cfopForaServicos', 'cfopDentroST', 'cfopForaST'], CFOP),
+      cstDentro: CST_ICMS, cstFora: CST_ICMS, csosnDentro: CSOSN, csosnFora: CSOSN, cstIPI: ESCOLHA(/^(0[0-5]|49|5[0-5]|99)$/),
+      cstPis: CST_PIS_COFINS, cstCofins: CST_PIS_COFINS,
+      codigoEnquadramentoIPI: { max: 3, padrao: /^\d{3}$/, invalido: '3 números' }, considerarIPI: ESCOLHA(/^[012]$/), finalidadeNFe: ESCOLHA(/^[1-6]$/),
+      indicadorPresenca: ESCOLHA(/^[0-59]$/), serie: { max: 3 }, especie: { max: 10 }, cstCBSIBS: { max: 3, padrao: /^\d{3}$/, invalido: '3 números' },
+      classificacaoCBSIBS: { max: 6, padrao: /^\d{6}$/, invalido: '6 números' }, tipoOperacaoEnteGovernamental: ESCOLHA(/^[012]$/),
+      mensagem: { max: 250, comoVeio: true }, observacao: { max: 500, comoVeio: true }, mensagemNotaFiscal: { max: 2000, comoVeio: true },
+      ...comRegra(CODIGOS_NATUREZA, CODIGO), ...comRegra(['descontoPontualidade', 'desconto', 'nfseBaseINSS', 'nfsePercentualDeducao'], PERCENTUAL),
+      estoqueProprio: ESTOQUE, estoqueFabrica: ESTOQUE, estoqueRetirado: ESTOQUE,
+      emiteListagemConferencia: ESCOLHA(/^[012]$/), comissaoRepresentante: ESCOLHA(/^[012]$/), intermediacao: ESCOLHA(/^[01]$/), tipoFrete: ESCOLHA(/^[0-49]$/),
+      agrupamento: { max: 50 }, codigoAcumulador: { max: 10 }, finalidadeNFSe: ESCOLHA(/^[012]$/), tipoOperacaoNFSe: ESCOLHA(/^[0-5]$/),
+      nfseNaturezaDentro: { max: 10 }, nfseNaturezaFora: { max: 10 },
+      nfseNaturezaDentroDescricao: { max: 100, comoVeio: true }, nfseNaturezaForaDescricao: { max: 100, comoVeio: true },
+      ...marcas(MARCAS_NATUREZA),
+    },
+  },
+  // Alíquotas Interestaduais (2026-12-08): código do Elevor; Origem vazia = a UF da empresa (as 27 do Elevor); Região S (Sul/Sudeste) ou N
+  // (Norte/Nordeste, com o Centro-Oeste e o ES).
+  'aliquotas-interestaduais': {
+    chave: 'codigo', rotulo: 'a alíquota', gerada: true, naLista: conferirAliquota,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, ufOrigem: { max: 2, padrao: /^[A-Z]{2}$/, invalido: 'a sigla do estado' },
+      ufDestino: { ...UF, obrigatorio: true }, regiao: { obrigatorio: true, max: 1, padrao: /^[NS]$/, invalido: 'S (Sul/Sudeste) ou N (Norte/Nordeste)' },
+      ...comRegra(['aliquotaInterna', 'aliquotaPF', 'aliquotaPJ', 'importadosNaoContribuinte', 'importadosContribuinte', 'aliquotaIBS'], PERCENTUAL),
+      conveniadoST: MARCA,
+    },
+  },
+  // Motivos (2026-12-08): Tipo pelo código do Elevor (1 Contrato ... 9 Cancelamento Pedido); a descrição como veio, sem repetir no tipo.
+  motivos: {
+    chave: 'codigo', rotulo: 'o motivo', gerada: true, parecida: { campo: 'descricao', entre: 'tipo' },
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 50, comoVeio: true },
+      tipo: { obrigatorio: true, max: 1, padrao: /^[1-9]$/, invalido: 'um tipo da lista' }, digitarManualmente: MARCA, obrigarObservacao: MARCA,
+    },
+  },
+  // Mensagens (2026-12-08): Finalidade pelo código do Elevor (1 Configurações Fiscais, 2 Emissão de Nota Fiscal); o texto como veio.
+  mensagens: {
+    chave: 'codigo', rotulo: 'a mensagem', gerada: true,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 2000, comoVeio: true },
+      finalidade: { obrigatorio: true, max: 1, padrao: /^[12]$/, invalido: 'uma finalidade da lista' }, giaVA: { max: 3 }, giaVB: { max: 3 },
+    },
+  },
+  // Tabelas de Preço (2026-12-08): só as tabelas (as bases de preço do Elevor ficam fora); Origem 1 Custo, 2 Custo Médio; Percentual
+  // pode ser negativo ou passar de 100; preço mínimo e máximo pelo código da tabela ou da base.
+  'tabelas-preco': {
+    chave: 'codigo', rotulo: 'a tabela de preço', gerada: true, parecida: { campo: 'descricao' }, naLista: conferirTabelaPreco,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, ativo: MARCA, descricao: { obrigatorio: true, max: 60, comoVeio: true },
+      origem: ESCOLHA(/^[12]$/, 1), percentual: { max: 12, padrao: /^-?\d{1,6}(\.\d{1,4})?$/, invalido: 'um número (ex.: 12,5)', decimal: true },
+      descontoMaximo: PERCENTUAL, prazoMaximo: { max: 4, padrao: /^\d{1,4}$/, invalido: 'os dias, só números' }, prazoMaximoData: DATA,
+      precoMinimo: CODIGO, precoMaximo: CODIGO, mesReferencia: ESCOLHA(/^([1-9]|1[0-2])$/, 2), dataBase: DATA, exclusivaApp: MARCA, precoCorrigido: MARCA,
+    },
+  },
+  // Fases da Obra (2026-12-08): Tipo pelo código do Elevor (1 Pavimento, 2 Fase, 3 SubFase); a descrição não se repete no tipo.
+  'fases-obra': {
+    chave: 'codigo', rotulo: 'a fase', gerada: true, parecida: { campo: 'descricao', entre: 'tipo' },
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 60 },
+      tipo: { obrigatorio: true, max: 1, padrao: /^[123]$/, invalido: 'Pavimento, Fase ou SubFase' },
+    },
+  },
+  // Vendedores (2026-12-08): os funcionários do Elevor, só com o necessário para pedido e comissão (sem CPF, endereço, telefone e banco).
+  vendedores: {
+    chave: 'codigo', rotulo: 'o vendedor', gerada: true, parecida: { campo: 'nome' },
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, ativo: MARCA, naoRealizaVendas: MARCA, nome: { obrigatorio: true, max: 100, comoVeio: true },
+      nomeReduzido: { max: 20, comoVeio: true }, email: EMAIL, cargo: { max: 50, comoVeio: true }, empresa: CODIGO, comissao: PERCENTUAL,
     },
   },
   unidades: { chave: 'sigla', rotulo: 'sigla', campos: { sigla: { obrigatorio: true, max: 6, padrao: /^[A-Z0-9]+$/ }, descricao: { max: 60 } } },

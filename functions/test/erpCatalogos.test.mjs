@@ -136,3 +136,36 @@ test('erpCatalogoGravar: financial catalogs — account tree from the classifica
   assert.deepEqual([(await band.service('adm', { catalogo: 'bandeiras-cartao', novo: true, item: bandeira })).item.taxaDebito, band.estado.itens[0].descricao], ['0.99', 'Vero']);
   await assert.rejects(band.service('adm', { catalogo: 'bandeiras-cartao', novo: true, item: { ...bandeira, descricao: 'Outra', taxasCredito: '2:1.8;1:1.49' } }), (e) => /em ordem de parcela/.test(e.message));
 });
+
+test('erpCatalogoGravar: base cadastros — natureza CFOP digits and fiscal codes, linked naturezas, one rate per origin/destination, price bases', async () => {
+  const nat = (extra = {}) => ({ codigo: '1', tipo: 'S', descricao: '01.VENDA', ...extra });
+  const n = conferirItem(CATALOGOS['naturezas-operacao'], nat({ cfopDentro: '5.102', cstDentro: '40', pagaBoleto: '1', estoqueProprio: '-', mensagemNotaFiscal: 'Texto  com Minúsculas' }));
+  assert.equal(n.cfopDentro, '5102');
+  assert.equal(n.mensagemNotaFiscal, 'Texto com Minúsculas', 'messages keep their case');
+  assert.match(conferirItem(CATALOGOS['naturezas-operacao'], nat({ csosnFora: '90' })), /csosnFora/, 'CSOSN 90 does not exist');
+  assert.match(conferirItem(CATALOGOS['naturezas-operacao'], nat({ tipo: 'X' })), /tipo/);
+  assert.match(conferirItem(CATALOGOS['naturezas-operacao'], nat({ inventado: '1' })), /desconhecido/);
+  const naturezas = montar([nat(), nat({ codigo: '17', descricao: '17.TRANSFERENCIA' })], 'naturezas-operacao');
+  await assert.rejects(naturezas.service('adm', { catalogo: 'naturezas-operacao', novo: true, item: nat({ codigo: '', descricao: '99.NOVA', naturezaTransferencia: '50' }) }),
+    (e) => e.code === 'invalid-argument' && /natureza de operação 50/.test(e.message));
+  const { item } = await naturezas.service('adm', { catalogo: 'naturezas-operacao', novo: true, item: nat({ codigo: '', descricao: '18.NOVA', naturezaTransferencia: '17' }) });
+  assert.equal(item.codigo, '18');
+
+  const aliq = montar([{ codigo: '1', ufOrigem: '', ufDestino: 'SC', regiao: 'S', aliquotaInterna: '17', aliquotaPF: '12', aliquotaPJ: '12' }], 'aliquotas-interestaduais');
+  await assert.rejects(aliq.service('adm', { catalogo: 'aliquotas-interestaduais', novo: true, item: { ufDestino: 'SC', regiao: 'S' } }),
+    (e) => e.code === 'invalid-argument' && /SC/.test(e.message));
+  assert.equal((await aliq.service('adm', { catalogo: 'aliquotas-interestaduais', novo: true, item: { ufDestino: 'pr', regiao: 'S', aliquotaPF: '12,5' } })).item.aliquotaPF, '12.5');
+
+  const tabelas = montar([{ codigo: '1', descricao: 'Preço Venda', ativo: '1' }], 'tabelas-preco');
+  const nova = await tabelas.service('adm', { catalogo: 'tabelas-preco', novo: true, item: { descricao: 'Revenda', percentual: '-10,5', precoMinimo: '99', precoMaximo: '1' } });
+  assert.deepEqual([nova.item.codigo, nova.item.descricao, nova.item.percentual], ['2', 'Revenda', '-10.5'], 'next code; name as typed; negative percent');
+  await assert.rejects(tabelas.service('adm', { catalogo: 'tabelas-preco', novo: true, item: { descricao: 'Outra', precoMinimo: '5' } }), (e) => /Preço Mínimo/.test(e.message));
+
+  const fases = montar([{ codigo: '1', descricao: '01 - FUNDAÇÃO', tipo: '1' }], 'fases-obra');
+  await assert.rejects(fases.service('adm', { catalogo: 'fases-obra', novo: true, item: { descricao: '01 fundacao', tipo: '1' } }), (e) => e.code === 'already-exists');
+  assert.equal((await fases.service('adm', { catalogo: 'fases-obra', novo: true, item: { descricao: '01 - FUNDAÇÃO', tipo: '2' } })).item.codigo, '2', 'same name in another type');
+
+  assert.match(conferirItem(CATALOGOS.vendedores, { codigo: '1', nome: 'Ana', email: 'nao-e-email' }), /email/);
+  assert.match(conferirItem(CATALOGOS.motivos, { codigo: '1', descricao: 'Outros', tipo: '0' }), /tipo/);
+  assert.equal(conferirItem(CATALOGOS.mensagens, { codigo: '1', descricao: 'RED. BASE 70,589%', finalidade: '1' }).descricao, 'RED. BASE 70,589%');
+});

@@ -44,13 +44,11 @@ import {
 } from '../src/features/erp/financeiro/contasBancariasExemplo';
 import { conferirEmpresa, EMPRESAS_CADASTRO, filtrarEmpresas } from '../src/features/erp/empresas/empresasExemplo';
 import {
-  conferirFase, conferirObra, FASES_EXEMPLO, filtrarFases, filtrarObras, OBRAS_EXEMPLO,
+  conferirObra, filtrarObras, OBRAS_EXEMPLO,
 } from '../src/features/erp/obras/obrasExemplo';
 import { PESSOAS_EXEMPLO } from '../src/features/erp/pessoas/pessoasExemplo';
 import { camposDe, conferirCadastro, defDoCatalogo, filtrarCadastro, filtroInicial, itemDaFicha } from '../src/features/erp/cadastros/cadastroSimples';
 import { CADASTROS_SIMPLES, cadastroSimples } from '../src/features/erp/cadastros/definicoesCadastros';
-import { MOTIVOS_ACERTO, TABELAS_PRECO } from '../src/features/erp/estoques/estoquesExemplo';
-import { NATUREZAS } from '../src/features/erp/notas/notasExemplo';
 import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
 import {
   conferirPedido, faturado, FILTRO_PEDIDOS, filtrarPedidos, painelPedidos, PEDIDOS_EXEMPLO, pendente, saldoParaPedido, STATUS_PEDIDO, valorPedido,
@@ -578,19 +576,8 @@ test('Obras: the obras of the measurement títulos are registered with their sub
   assert.equal(conferirObra({ ...ok, codigo: '10A' }), 'O Código da obra no Plannix é um número.');
 });
 
-test('Fases da Obra: type order, filters and Gravar', () => {
-  assert.deepEqual(filtrarFases('', '', 'sim').map((f) => f.tipo), ['Pavimento', 'Pavimento', 'Pavimento', 'Fase', 'Fase', 'SubFase', 'SubFase', 'SubFase']);
-  assert.deepEqual(filtrarFases('', 'Fase', 'sim').map((f) => f.descricao), ['ESTRUTURA', 'FUNDAÇÃO']);
-  assert.deepEqual(filtrarFases('', '', 'nao').map((f) => f.descricao), ['MEZANINO']);
-  assert.equal(filtrarFases('', '', '').length, FASES_EXEMPLO.length);
-  assert.deepEqual(filtrarFases('fundacao', '', '').map((f) => f.id), [4], 'without accents');
-  assert.equal(conferirFase(' '), 'Informe a Descrição.');
-  assert.equal(conferirFase('X'.repeat(61)), 'A Descrição tem até 60 letras.');
-  assert.equal(conferirFase('2º PAVIMENTO'), '');
-});
-
 test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
-  assert.equal(CADASTROS_SIMPLES.length, 16);
+  assert.equal(CADASTROS_SIMPLES.length, 17);
   for (const def of CADASTROS_SIMPLES) {
     const rotulos = camposDe(def).map((c) => c.rotulo);
     assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);
@@ -604,13 +591,10 @@ test('Cadastros simples: every definition is consistent (unique labels, sample v
 
 test('Cadastros simples: samples come from the other screens; filters and Gravar checks', () => {
   // Unidades, Marcas e Grupos de Produtos são catálogos reais: os registros vêm do Firestore (o teste abaixo).
-  for (const id of ['unidades', 'marcas', 'grupos-produtos', 'cidades']) assert.ok(cadastroSimples(id)!.real && !cadastroSimples(id)!.registros.length, id);
-  assert.deepEqual(cadastroSimples('naturezas-operacao')!.registros.map((r) => [r.id, r.valores.Descrição, r.valores.CFOP]), NATUREZAS.map((n) => [n.codigo, n.descricao, n.cfop]));
-  for (const m of MOTIVOS_ACERTO) assert.ok(cadastroSimples('motivos')!.registros.some((r) => r.valores.Descrição === m && r.valores.Tipo === 'Acerto de Estoque'), m);
-  const nat = cadastroSimples('naturezas-operacao')!;
-  assert.deepEqual(filtrarCadastro(nat, { ...filtroInicial(nat), campos: { Tipo: 'Entrada' } }).map((r) => r.id), [1, 2]);
-  assert.deepEqual(filtrarCadastro(nat, { ...filtroInicial(nat), texto: '5949' }).map((r) => r.id), [3], 'by CFOP');
-  assert.equal(nat.registros.find((r) => r.id === 4)?.valores['CFOP fora do estado'], '6101');
+  for (const id of ['unidades', 'marcas', 'grupos-produtos', 'cidades', 'naturezas-operacao', 'aliquotas-interestaduais', 'motivos', 'mensagens', 'tabelas-preco', 'fases-obra', 'vendedores']) {
+    assert.ok(cadastroSimples(id)!.real && !cadastroSimples(id)!.registros.length, id);
+  }
+  assert.equal(cadastroSimples('maquinas'), null, 'Máquinas aposentada (vazia no Elevor)');
   // Cidades é catálogo real desde 2026-12-08 (erp-catalogos/cidades): os filtros sobre itens do catálogo.
   const cid = defDoCatalogo(cadastroSimples('cidades')!, [
     { codigo: '1', nome: 'Chapecó', uf: 'SC', ibge: '4204202', cep: '89800000', tom: '', aliquotaISS: '' },
@@ -619,10 +603,6 @@ test('Cadastros simples: samples come from the other screens; filters and Gravar
   assert.deepEqual(filtrarCadastro(cid, { ...filtroInicial(cid), codigo: '1' }).map((r) => r.id), ['1'], 'code is exact');
   assert.deepEqual(filtrarCadastro(cid, { ...filtroInicial(cid), campos: { Descrição: 'chapeco', Estado: 'SC', CEP: '' } }).map((r) => r.id), ['1'], 'without accents, by UF');
   assert.deepEqual(cid.registros.find((r) => r.id === '4928')!.valores, { Código: '4928', Descrição: 'Estrela', Estado: 'RS', CEP: '', 'Alíquota ISSQN': '3', 'Código TOM': '', 'Código IBGE': '' });
-  const maq = cadastroSimples('maquinas')!;
-  assert.equal(filtrarCadastro(maq, filtroInicial(maq)).length, 5, 'no situation filter: inactive ones too');
-  const motivos = cadastroSimples('motivos')!;
-  assert.deepEqual(filtrarCadastro(motivos, filtroInicial(motivos)).map((r) => r.valores.Tipo), ['Cancelamento Pedido', 'Acerto de Estoque', 'Acerto de Estoque', 'Acerto de Estoque', 'Cancelamento Nota Fiscal']);
   const un = cadastroSimples('unidades')!;
   assert.equal(conferirCadastro(un, { Sigla: 'PECINHA' }), 'Sigla: até 6 letras.');
   assert.equal(conferirCadastro(un, { Sigla: 'PC', Descrição: 'PEÇA' }), '');
@@ -827,10 +807,10 @@ test('Controle de Entregas, Notas em Trânsito and Relação de Canhotos follow 
   assert.equal(relacaoCanhotos({ numero: '4501, 4525' }).length, 2);
 });
 
-test('Tabelas de Preços: the product price tables are registered; Percentual only has a minimum; Gravar checks like the ERP', () => {
-  const def = cadastroSimples('tabelas-preco')!;
-  assert.deepEqual(def.registros.map((r) => [r.id, r.valores.Descrição, r.valores.Percentual]), TABELAS_PRECO.map((t) => [t.codigo, t.descricao, String(t.percentual)]));
+test('Tabelas de Preços: Percentual only has a minimum; Gravar checks like the ERP', () => {
+  const def = defDoCatalogo(cadastroSimples('tabelas-preco')!, [{ codigo: '1', descricao: 'PREÇO VENDA', ativo: '1', percentual: '0' }, { codigo: '2', descricao: 'BALCÃO', ativo: '', percentual: '5.5' }]);
   assert.equal(filtrarCadastro(def, { ...filtroInicial(def), texto: 'balcao' }).length, 1);
+  assert.equal(def.registros[1].valores.Percentual, '5,5');
   assert.equal(conferirCadastro(def, { Descrição: 'TABELA REVENDA', Percentual: '-120' }), 'Percentual: no mínimo -100.');
   assert.equal(conferirCadastro(def, { Descrição: 'TABELA REVENDA', Percentual: '500' }), '');
   assert.equal(conferirCadastro(def, { Descrição: 'TABELA REVENDA', 'Desconto Máximo (%)': '120' }), 'Desconto Máximo (%): um número de 0 a 100.');
@@ -1043,8 +1023,8 @@ test('Catálogo real de Grupos: the tree path, parent and family options from th
   assert.deepEqual(filtrarCadastro(def, filtroInicial(def)).map((r) => def.colunas[1].valor(r)),
     ['PRÉ-FABRICADOS', 'PRÉ-FABRICADOS › VIGAS', 'VEÍCULOS', 'VEÍCULOS › FILTROS', 'VEÍCULOS › FILTROS › AR CABINE']);
   assert.deepEqual(filtrarCadastro(def, { ...filtroInicial(def), texto: 'filtros' }).map((r) => r.id), ['18', '24'], 'search by name or parent');
-  assert.deepEqual(itemDaFicha(def.real!, ar.valores), { codigo: '24', descricao: 'AR CABINE', pai: '18', familia: '07' });
-  assert.deepEqual(itemDaFicha(def.real!, { Código: '', Descrição: 'NOVO', 'Grupo Pai': '', Família: '04 - Produto Acabado' }), { codigo: '', descricao: 'NOVO', pai: '', familia: '04' });
+  assert.deepEqual(itemDaFicha(def, ar.valores), { codigo: '24', descricao: 'AR CABINE', pai: '18', familia: '07' });
+  assert.deepEqual(itemDaFicha(def, { Código: '', Descrição: 'NOVO', 'Grupo Pai': '', Família: '04 - Produto Acabado' }), { codigo: '', descricao: 'NOVO', pai: '', familia: '04' });
   assert.equal(conferirCadastro(def, { Descrição: 'NOVO' }), 'Informe Família.');
   const un = defDoCatalogo(cadastroSimples('unidades')!, [{ sigla: 'UN', descricao: 'UNIDADE' }]);
   assert.deepEqual(un.registros, [{ id: 'UN', valores: { Sigla: 'UN', Descrição: 'UNIDADE' } }]);

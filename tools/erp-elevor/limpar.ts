@@ -113,7 +113,7 @@ async function main() {
   const porColecao = new Map<string, number>();
   for (const [caminho] of documentos) porColecao.set(caminho.split('/')[0], (porColecao.get(caminho.split('/')[0]) ?? 0) + 1);
   for (const [c, n] of porColecao) console.log(`  ${c}: ${n}`);
-  if (!limpeza.chave) for (const [caminho, dados] of documentos.slice(0, 3)) console.log(caminho, JSON.stringify(dados, null, 1));
+  if (!limpeza.chave && !limpeza.pessoal) for (const [caminho, dados] of documentos.slice(0, 3)) console.log(caminho, JSON.stringify(dados, null, 1));
   if (!APLICAR && !EMULADOR) return;
   for (let i = 0; i < documentos.length; i += 500) {
     await chamar(`${base}/documents:commit`, 'POST', {

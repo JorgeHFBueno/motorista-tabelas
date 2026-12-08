@@ -38,11 +38,8 @@ export function conferirObra(o: { nome: string; situacao: string; sigla: string;
   return '';
 }
 
-// ---------------- Fases da Obra (cadastro "fases_obra") ----------------
-// Pavimentos, fases e subfases usados para dividir os itens do pedido e montar as cargas.
+// ---------------- Fases da Obra de exemplo (dos pedidos e expedições de demonstração; o cadastro real é /erp/cad/fases-obra) ----------------
 
-export const AJUDA_FASES = 'Pavimentos, fases e subfases usados para dividir os itens do pedido e montar as cargas.';
-export const TIPOS_FASE = ['Pavimento', 'Fase', 'SubFase'];
 export type FaseObra = { id: number; descricao: string; tipo: string; ativo: boolean };
 export const FASES_EXEMPLO: FaseObra[] = [
   { id: 1, descricao: 'TÉRREO', tipo: 'Pavimento', ativo: true }, { id: 2, descricao: '1º PAVIMENTO', tipo: 'Pavimento', ativo: true },
@@ -51,16 +48,3 @@ export const FASES_EXEMPLO: FaseObra[] = [
   { id: 7, descricao: 'VIGAS', tipo: 'SubFase', ativo: true }, { id: 8, descricao: 'LAJES', tipo: 'SubFase', ativo: true },
   { id: 9, descricao: 'MEZANINO', tipo: 'Pavimento', ativo: false },
 ];
-export const faseExemplo = (id: string | number | undefined) => FASES_EXEMPLO.find((f) => String(f.id) === String(id)) ?? null;
-/** Consulta (como a do ERP do Samuel): pesquisa na descrição, Tipo e Situação (abre em Ativos), pelo tipo e depois pela descrição. */
-export function filtrarFases(texto: string, tipo: string, situacao: '' | 'sim' | 'nao') {
-  const t = semAcento(texto.trim());
-  return FASES_EXEMPLO.filter((f) => (!tipo || f.tipo === tipo) && (!situacao || f.ativo === (situacao === 'sim')) && (!t || semAcento(f.descricao).includes(t)))
-    .sort((a, b) => TIPOS_FASE.indexOf(a.tipo) - TIPOS_FASE.indexOf(b.tipo) || a.descricao.localeCompare(b.descricao, 'pt-BR'));
-}
-/** Conferência do Gravar: Descrição obrigatória (até 60 letras). */
-export function conferirFase(descricao: string): string {
-  if (!descricao.trim()) return 'Informe a Descrição.';
-  if (descricao.trim().length > 60) return 'A Descrição tem até 60 letras.';
-  return '';
-}

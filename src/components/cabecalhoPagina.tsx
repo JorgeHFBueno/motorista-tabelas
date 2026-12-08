@@ -60,7 +60,6 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   // Títulos das telas do Elevor.
   { padrao: '/erp/pessoas', titulo: 'Consulta de Clientes e Fornecedores' },
   { padrao: '/erp/pessoas/:codigo', titulo: 'Cadastro de Clientes e Fornecedores' },
-  { padrao: '/erp/vendedores', titulo: 'Consulta de Vendedores' },
   { padrao: '/erp/produtos', titulo: 'Consulta de Produtos' },
   { padrao: '/erp/produtos/:codigo', titulo: 'Cadastro de Produtos' },
   { padrao: '/erp/estoques', titulo: 'Conferência de Estoques' },
@@ -104,8 +103,6 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/erp/empresas/:id', titulo: 'Cadastro de Empresas' },
   { padrao: '/erp/obras', titulo: 'Consulta de Obras' },
   { padrao: '/erp/obras/:id', titulo: 'Cadastro de Obras' },
-  { padrao: '/erp/fases-obra', titulo: 'Fases da Obra' },
-  { padrao: '/erp/fases-obra/:id', titulo: 'Cadastro de Fases da Obra' },
   { padrao: '/erp/cad/:cadastro', titulo: 'Cadastros do ERP' },
   { padrao: '/erp/cad/:cadastro/:id', titulo: 'Cadastro do ERP' },
   { padrao: '/erp/financeiro/relatorios/:relatorio', titulo: 'Relatórios do Financeiro' },

@@ -4,7 +4,7 @@ import { PLANO_CONTAS_EXEMPLO } from '../financeiro/planoContasExemplo';
 import { EXPEDICOES_EXEMPLO, expedicoesDoPedido } from '../pedidos/expedicoesDados';
 import { lerValor, pedidoExemplo, PEDIDOS_EXEMPLO, totalItem, valorPedido, type PedidoExemplo } from '../pedidos/pedidosExemplo';
 import { PESSOAS_EXEMPLO } from '../pessoas/pessoasExemplo';
-import { chaveNfe, naturezaExemplo, NOTAS_EXEMPLO, type NotaExemplo } from './notasExemplo';
+import { chaveNfe, naturezaExemplo, NATUREZAS, NOTAS_EXEMPLO, type NotaExemplo } from './notasExemplo';
 
 // Notas de saída do ERP em demonstração (2026-12-02): Emissão de Nota Fiscal (CD_Notas), Controle de Entregas (CL_NotasEntregas), Notas
 // em Trânsito (CL_NotasEmTransito) e Relação de Canhotos (RL_RelacaoCanhotos), como o ERP do Samuel (web/src/erp/fiscal/EmissaoNota.tsx e
@@ -31,8 +31,19 @@ const A_VISTA = ['dinheiro', 'cheque'];
 /** Plano de contas dos títulos a receber: as contas analíticas. */
 export const PLANOS_NOTA = PLANO_CONTAS_EXEMPLO.filter((c) => c.analitica).map((c) => `${c.classificacao} - ${c.descricao}`);
 
-/** Os valores da natureza no cadastro (Série, Espécie, Indicador Presença, Mensagem, Permite..., Plano de Contas, CST e CFOP). */
-export const valoresNatureza = (codigo: string | number) => cadastroSimples('naturezas-operacao')?.registros.find((r) => String(r.id) === String(codigo))?.valores ?? {};
+/**
+ * Os valores da natureza de exemplo, pelos rótulos da ficha de Naturezas de Operação (Tipo, CFOP, Próprio, Permite...). O cadastro de
+ * Naturezas tem dados reais desde 2026-12-08; a emissão de demonstração continua nas naturezas de exemplo das notas (notasExemplo.ts).
+ */
+export function valoresNatureza(codigo: string | number): Record<string, string> {
+  const n = NATUREZAS.find((x) => String(x.codigo) === String(codigo));
+  if (!n) return {};
+  return {
+    Tipo: n.tipo === 'E' ? 'Entrada' : 'Saída', Descrição: n.descricao, CFOP: n.cfop, 'CFOP fora do estado': ({ 1: '2', 5: '6' } as Record<string, string>)[n.cfop[0]] + n.cfop.slice(1),
+    Próprio: n.compra ? 'Soma' : n.tipo === 'S' ? 'Diminui' : '',
+    ...(n.tipo === 'S' ? { 'Emite Nota Fiscal': 'Sim' } : {}), ...(n.venda ? { 'Venda de Mercadorias': 'Sim', 'Permite Boleto': 'Sim', 'Permite a Prazo': 'Sim' } : {}),
+  };
+}
 /** Formas de pagamento que a natureza permite (como o ERP: se nenhuma está marcada, todas). */
 export function formasPermitidas(natureza: string) {
   const v = valoresNatureza(natureza);

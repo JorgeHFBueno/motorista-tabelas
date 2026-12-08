@@ -55,7 +55,6 @@ const ErpLayout = lazy(() => import('./features/erp/ErpLayout'));
 const ErpInicioPage = lazy(() => import('./features/erp/ErpInicioPage'));
 const ErpPessoasPage = lazy(() => import('./features/erp/pessoas/ErpPessoasPage'));
 const ErpPessoaFichaPage = lazy(() => import('./features/erp/pessoas/ErpPessoaFichaPage'));
-const ErpVendedoresPage = lazy(() => import('./features/erp/pessoas/ErpVendedoresPage'));
 const ErpConferenciaEstoquesPage = lazy(() => import('./features/erp/estoques/ErpConferenciaEstoquesPage'));
 const ErpKardexPage = lazy(() => import('./features/erp/estoques/ErpKardexPage'));
 const ErpContagensPage = lazy(() => import('./features/erp/estoques/ErpContagensPage'));
@@ -98,8 +97,6 @@ const ErpEmpresasPage = lazy(() => import('./features/erp/empresas/ErpEmpresasPa
 const ErpEmpresaPage = lazy(() => import('./features/erp/empresas/ErpEmpresaPage'));
 const ErpObrasPage = lazy(() => import('./features/erp/obras/ErpObrasPage'));
 const ErpObraPage = lazy(() => import('./features/erp/obras/ErpObraPage'));
-const ErpFasesObraPage = lazy(() => import('./features/erp/obras/ErpFasesObraPage'));
-const ErpFaseObraPage = lazy(() => import('./features/erp/obras/ErpFaseObraPage'));
 const ErpPedidosPage = lazy(() => import('./features/erp/pedidos/ErpPedidosPage'));
 const ErpPedidoPage = lazy(() => import('./features/erp/pedidos/ErpPedidoPage'));
 const ErpPainelPedidosPage = lazy(() => import('./features/erp/pedidos/ErpPainelPedidosPage'));
@@ -272,7 +269,6 @@ export default function App() {
                 <Route path="erp" element={<ErpInicioPage />} />
                 <Route path="erp/pessoas" element={<ErpPessoasPage />} />
                 <Route path="erp/pessoas/:codigo" element={<ErpPessoaFichaPage />} />
-                <Route path="erp/vendedores" element={<ErpVendedoresPage />} />
                 <Route path="erp/produtos" element={<ErpProdutosPage />} />
                 <Route path="erp/produtos/:codigo" element={<ErpProdutoFichaPage />} />
                 <Route path="erp/estoques" element={<ErpConferenciaEstoquesPage />} />
@@ -316,8 +312,6 @@ export default function App() {
                 <Route path="erp/empresas/:id" element={<ErpEmpresaPage />} />
                 <Route path="erp/obras" element={<ErpObrasPage />} />
                 <Route path="erp/obras/:id" element={<ErpObraPage />} />
-                <Route path="erp/fases-obra" element={<ErpFasesObraPage />} />
-                <Route path="erp/fases-obra/:id" element={<ErpFaseObraPage />} />
                 <Route path="erp/cad/:cadastro" element={<ErpCadastroConsultaPage />} />
                 <Route path="erp/cad/:cadastro/:id" element={<ErpCadastroFichaPage />} />
                 <Route path="erp/financeiro/relatorios/:relatorio" element={<ErpRelatorioEstoquePage modulo="financeiro" />} />

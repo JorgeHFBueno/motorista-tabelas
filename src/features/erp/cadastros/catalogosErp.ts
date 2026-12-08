@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../../firebase';
-import { defDoCatalogo, type DefCadastro } from './cadastroSimples';
+import { catalogosDaDefinicao, defDoCatalogo, type DefCadastro } from './cadastroSimples';
 
 // Catálogos reais do ERP (erp-catalogos/{catálogo}, The Manuscript 01_FIRESTORE/COLECOES/erp-catalogos.md): a consulta e a ficha
 // de /erp/cad/:cadastro leem o documento inteiro (uma leitura, e as mudanças chegam sozinhas) e gravam pela Function
@@ -13,21 +13,29 @@ if (import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true') {
 
 export type EstadoCatalogo = { def: DefCadastro; carregando: boolean; erro: string };
 
-/** A definição com os registros do catálogo real (ou a própria definição, se é demonstração). */
+/**
+ * A definição com os registros do catálogo real (ou a própria definição, se é demonstração). Lê também os catálogos de onde vêm as
+ * opções da ficha (`deOutros`: uma leitura por catálogo).
+ */
 export function useCadastro(def: DefCadastro | null): EstadoCatalogo | null {
   const real = def?.real;
-  const [estado, setEstado] = useState<{ catalogo: string; itens: unknown; erro: string } | null>(null);
+  const nomes = useMemo(() => (def ? catalogosDaDefinicao(def) : []), [def]);
+  const [estado, setEstado] = useState<{ chave: string; lidos: Record<string, unknown>; erro: string } | null>(null);
+  const chave = nomes.join('|');
   useEffect(() => {
-    if (!real) return undefined;
-    return onSnapshot(doc(db, 'erp-catalogos', real.catalogo),
-      (snap) => setEstado({ catalogo: real.catalogo, itens: snap.get('itens'), erro: '' }),
-      (e) => setEstado({ catalogo: real.catalogo, itens: [], erro: e.code === 'permission-denied' ? 'Sem acesso a este cadastro.' : 'Não foi possível ler o cadastro.' }));
-  }, [real]);
-  const atual = real && estado?.catalogo === real.catalogo ? estado : null;
-  const montada = useMemo(() => (def && real ? defDoCatalogo(def, atual?.itens) : def), [def, real, atual]);
+    if (!nomes.length) return undefined;
+    const lidos: Record<string, unknown> = {};
+    const paradas = nomes.map((nome) => onSnapshot(doc(db, 'erp-catalogos', nome),
+      (snap) => { lidos[nome] = snap.get('itens') ?? []; setEstado({ chave, lidos: { ...lidos }, erro: '' }); },
+      (e) => setEstado({ chave, lidos: {}, erro: e.code === 'permission-denied' ? 'Sem acesso a este cadastro.' : 'Não foi possível ler o cadastro.' })));
+    return () => paradas.forEach((parar) => parar());
+  }, [nomes, chave]);
+  const atual = real && estado?.chave === chave ? estado : null;
+  const completo = Boolean(atual && (atual.erro || nomes.every((n) => n in atual.lidos)));
+  const montada = useMemo(() => (def && real ? defDoCatalogo(def, atual?.lidos[real.catalogo], atual?.lidos) : def), [def, real, atual]);
   if (!def || !montada) return null;
   if (!real) return { def, carregando: false, erro: '' };
-  return { def: montada, carregando: !atual, erro: atual?.erro ?? '' };
+  return { def: montada, carregando: !completo, erro: atual?.erro ?? '' };
 }
 
 /** Os itens de um catálogo (texto), para as fichas que escolhem dele (Produtos: grupos, marcas e unidades). */

@@ -48,7 +48,7 @@ export const MENU_ERP: ModuloErp[] = [
       { rotulo: 'Clientes', icone: PersonOutline, filhos: [
         { rotulo: 'Consulta de Clientes e Fornecedores', para: '/erp/pessoas' },
         { rotulo: 'Cadastro de Clientes e Fornecedores', para: '/erp/pessoas/novo' },
-        { rotulo: 'Vendedores', para: '/erp/vendedores' },
+        { rotulo: 'Vendedores', para: '/erp/cad/vendedores' },
       ] },
       { rotulo: 'Produtos', icone: Inventory2Outlined, filhos: [
         { rotulo: 'Consulta de Produtos', para: '/erp/produtos' },
@@ -71,9 +71,8 @@ export const MENU_ERP: ModuloErp[] = [
       { rotulo: 'Empresas', icone: BusinessOutlined, filhos: [{ rotulo: 'Consulta de Empresas', para: '/erp/empresas' }] },
       { rotulo: 'Cidades', icone: PlaceOutlined, filhos: [{ rotulo: 'Cidades', para: '/erp/cad/cidades' }] },
       { rotulo: 'Obras', icone: ApartmentOutlined, filhos: [
-        { rotulo: 'Consulta de Obras', para: '/erp/obras' }, { rotulo: 'Cadastro de Obras', para: '/erp/obras/novo' }, { rotulo: 'Fases da Obra', para: '/erp/fases-obra' },
+        { rotulo: 'Consulta de Obras', para: '/erp/obras' }, { rotulo: 'Cadastro de Obras', para: '/erp/obras/novo' }, { rotulo: 'Fases da Obra', para: '/erp/cad/fases-obra' },
       ] },
-      { rotulo: 'Produção', icone: FactoryOutlined, filhos: [{ rotulo: 'Máquinas', para: '/erp/cad/maquinas' }] },
       { rotulo: 'Motivos', icone: LocalOfferOutlined, filhos: [{ rotulo: 'Motivos', para: '/erp/cad/motivos' }] },
       { rotulo: 'Mensagens', icone: ChatOutlined, filhos: [{ rotulo: 'Mensagens', para: '/erp/cad/mensagens' }] },
     ],
@@ -99,7 +98,7 @@ export const MENU_ERP: ModuloErp[] = [
       { rotulo: 'Preços', icone: AttachMoneyOutlined, filhos: [{ rotulo: 'Tabelas de Preços', para: '/erp/cad/tabelas-preco' }] },
       { rotulo: 'Comissões', icone: PeopleOutline, filhos: [
         { rotulo: 'Relatório de Comissões', para: '/erp/comercial/relatorios/comissoes' },
-        { rotulo: 'Vendedores (percentual)', para: '/erp/vendedores' },
+        { rotulo: 'Vendedores (percentual)', para: '/erp/cad/vendedores' },
       ] },
       { rotulo: 'Expedição', icone: LocalShippingOutlined, filhos: [
         { rotulo: 'Expedições', para: '/erp/expedicoes' },

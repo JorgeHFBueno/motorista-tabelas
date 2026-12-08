@@ -51,11 +51,15 @@ export type DefCadastro = {
    * (lista `itens`) e o Gravar vai para a Function erpCatalogoGravar. `chave`: o rótulo do campo que identifica o registro (não
    * muda depois de gravado e aparece no lugar do Código); `campos`: o rótulo na ficha → o campo do item. `codigos`: os campos de
    * opções "código - texto" de que o item guarda só o código (a Família do grupo); `opcoes`: as opções que vêm do próprio catálogo
-   * (o Grupo Pai), pelo rótulo.
+   * (o Grupo Pai), pelo rótulo. `mapas`: as opções pelo código do Elevor (o item guarda o código, a ficha mostra o texto).
+   * `deOutros`: opções "código - descrição" de outro catálogo (o item guarda o código; `filtro` escolhe os itens). Sem configurar:
+   * a caixa vai para o item como '1' ou vazio, e a porcentagem e o valor com ponto (na ficha, com vírgula).
    */
   real?: {
     catalogo: string; chave: string; campos: Record<string, string>; codigos?: string[];
     opcoes?: (itens: Array<Record<string, string>>) => Record<string, string[]>;
+    mapas?: Record<string, Record<string, string>>;
+    deOutros?: Record<string, { catalogo: string; filtro?: (item: Record<string, string>) => boolean }>;
   };
 };
 
@@ -128,38 +132,82 @@ export function lerCampos(form: HTMLFormElement, campos: Campo[]): Valores {
 
 /** O código de um valor "código - texto" (ou o próprio valor). */
 const codigoDe = (valor: string) => valor.split(' - ')[0].trim();
+type ItemTexto = Record<string, string>;
+const comoTexto = (lidos: unknown): ItemTexto[] => (Array.isArray(lidos) ? lidos : []).filter((i): i is Record<string, unknown> => Boolean(i) && typeof i === 'object')
+  .map((i) => Object.fromEntries(Object.entries(i).map(([k, v]) => [k, String(v ?? '')])));
+const numerico = (c: Campo | undefined) => c?.tipo === 'percentual' || c?.tipo === 'moeda';
+/** A opção "código - descrição" de um item de outro catálogo. */
+const opcaoDeOutro = (i: ItemTexto) => [i.codigo, i.descricao].filter(Boolean).join(' - ');
+
+/** Os catálogos que a definição lê: o dela e os das opções de outros catálogos. */
+export const catalogosDaDefinicao = (def: DefCadastro): string[] =>
+  (def.real ? [...new Set([def.real.catalogo, ...Object.values(def.real.deOutros ?? {}).map((o) => o.catalogo)])] : []);
 
 /**
- * A definição de um catálogo real com os itens do documento: as opções que vêm do catálogo (`opcoes`) e um registro por item,
- * identificado pela chave (os rótulos da ficha a partir dos campos do item; nos `codigos`, a opção "código - texto" do código).
+ * A definição de um catálogo real com os itens do documento: as opções que vêm do catálogo (`opcoes`), dos `mapas` e dos outros
+ * catálogos (`outros`, os itens lidos pelo nome do catálogo) e um registro por item, identificado pela chave (os rótulos da ficha a
+ * partir dos campos do item: nos `codigos` e nos `deOutros`, a opção "código - texto" do código; nos `mapas`, o texto do código;
+ * caixa 'Sim'; porcentagem e valor com vírgula). O valor que não está nas opções (um código que sumiu do outro catálogo, um código
+ * fora da tabela) entra como opção, para a ficha mostrar o que está gravado e gravar de novo sem perder.
  */
-export function defDoCatalogo(def: DefCadastro, lidos: unknown): DefCadastro {
+export function defDoCatalogo(def: DefCadastro, lidos: unknown, outros: Record<string, unknown> = {}): DefCadastro {
   const real = def.real;
   if (!real) return def;
-  const itens = (Array.isArray(lidos) ? lidos : []).filter((i): i is Record<string, unknown> => Boolean(i) && typeof i === 'object')
-    .map((i) => Object.fromEntries(Object.entries(i).map(([k, v]) => [k, String(v ?? '')])));
-  const opcoes = real.opcoes?.(itens) ?? {};
+  const itens = comoTexto(lidos);
+  const opcoes: Record<string, string[]> = {
+    ...real.opcoes?.(itens),
+    ...Object.fromEntries(Object.entries(real.mapas ?? {}).map(([rotulo, mapa]) => [rotulo, Object.values(mapa)])),
+    ...Object.fromEntries(Object.entries(real.deOutros ?? {}).map(([rotulo, o]) => [rotulo,
+      comoTexto(o.catalogo === real.catalogo ? lidos : outros[o.catalogo]).filter((i) => !o.filtro || o.filtro(i))
+        .sort((a, b) => Number(a.codigo) - Number(b.codigo)).map(opcaoDeOutro)])),
+  };
   const comOpcoes = <T extends Item>(lista: T[]) => lista.map((i) => (!ehLista(i) && opcoes[i.rotulo] ? { ...i, opcoes: opcoes[i.rotulo] } : i));
   const montada: DefCadastro = {
     ...def,
     campos: def.campos && comOpcoes(def.campos), topo: def.topo && comOpcoes(def.topo),
     abas: def.abas?.map(([nome, lista]) => [nome, comOpcoes(lista)] as [string, Item[]]),
   };
-  const opcoesDe = Object.fromEntries(camposDe(montada).map((c) => [c.rotulo, c.opcoes ?? []]));
+  const campos = new Map(camposDe(montada).map((c) => [c.rotulo, c]));
+  const porCodigo = new Set([...(real.codigos ?? []), ...Object.keys(real.deOutros ?? {})]);
+  const foraDaLista = new Map<string, Set<string>>();
   const registros = itens.map((i) => {
     const valores = Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => {
       const valor = i[campo] ?? '';
-      const opcao = real.codigos?.includes(rotulo) && valor ? opcoesDe[rotulo].find((o) => codigoDe(o) === valor) : undefined;
-      return [rotulo, opcao ?? valor];
+      const c = campos.get(rotulo);
+      if (!valor) return [rotulo, ''];
+      if (c?.tipo === 'caixa') return [rotulo, valor === '1' ? 'Sim' : ''];
+      if (numerico(c)) return [rotulo, valor.replace('.', ',')];
+      const mapa = real.mapas?.[rotulo];
+      const texto = mapa ? mapa[valor] : porCodigo.has(rotulo) ? c?.opcoes?.find((o) => codigoDe(o) === valor) : valor;
+      if (texto !== undefined) return [rotulo, texto];
+      foraDaLista.set(rotulo, (foraDaLista.get(rotulo) ?? new Set<string>()).add(valor));
+      return [rotulo, valor];
     }));
     return { id: valores[real.chave], valores };
   }).filter((r) => r.id);
-  return { ...montada, registros };
+  if (!foraDaLista.size) return { ...montada, registros };
+  const comFora = <T extends Item>(lista: T[]) => lista.map((i) => (!ehLista(i) && foraDaLista.has(i.rotulo) ? { ...i, opcoes: [...(i.opcoes ?? []), ...foraDaLista.get(i.rotulo)!] } : i));
+  return {
+    ...montada, registros, campos: montada.campos && comFora(montada.campos), topo: montada.topo && comFora(montada.topo),
+    abas: montada.abas?.map(([nome, lista]) => [nome, comFora(lista)] as [string, Item[]]),
+  };
 }
 
-/** O item a gravar no catálogo real, a partir dos valores da ficha (rótulo → campo do item; nos `codigos`, só o código). */
-export const itemDaFicha = (real: NonNullable<DefCadastro['real']>, v: Valores): Record<string, string> =>
-  Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => {
+/**
+ * O item a gravar no catálogo real, a partir dos valores da ficha (rótulo → campo do item): nos `codigos` e nos `deOutros`, só o
+ * código; nos `mapas`, o código da opção (o valor fora da lista fica como está); a caixa '1' ou vazio; porcentagem e valor com ponto.
+ */
+export function itemDaFicha(def: DefCadastro, v: Valores): Record<string, string> {
+  const real = def.real!;
+  const campos = new Map(camposDe(def).map((c) => [c.rotulo, c]));
+  const porCodigo = new Set([...(real.codigos ?? []), ...Object.keys(real.deOutros ?? {})]);
+  return Object.fromEntries(Object.entries(real.campos).map(([rotulo, campo]) => {
     const valor = (v[rotulo] ?? '').trim();
-    return [campo, real.codigos?.includes(rotulo) ? codigoDe(valor) : valor];
+    const c = campos.get(rotulo);
+    if (c?.tipo === 'caixa') return [campo, valor === 'Sim' ? '1' : ''];
+    if (numerico(c)) return [campo, valor.includes(',') ? valor.replace(/\./g, '').replace(',', '.') : valor];
+    const mapa = real.mapas?.[rotulo];
+    if (mapa && valor) return [campo, Object.keys(mapa).find((k) => mapa[k] === valor) ?? valor];
+    return [campo, porCodigo.has(rotulo) ? codigoDe(valor) : valor];
   }));
+}
