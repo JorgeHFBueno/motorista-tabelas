@@ -8,16 +8,22 @@
 #
 # Uso, na máquina onde o ElevorBkp está restaurado (a mesma do colunas-elevor.ps1), com tabelas-360.json na mesma pasta do script:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File extrair-360.ps1
+#   powershell -NoProfile -ExecutionPolicy Bypass -File extrair-360.ps1 -Modulo financeiro
+# Sem -Modulo, extrai as tabelas dos Cadastros base (as sem "modulo" em tabelas-360.json); com -Modulo, só as daquele módulo
+# (2026-12-08: financeiro), na pasta elevor-360-<modulo>.
 # Gera a pasta elevor-360 na Área de Trabalho: <tabela>.jsonl e _manifesto.json (data do backup, linhas e colunas de cada tabela).
 param(
   [string]$Servidor = 'lpc:.\SQLEXPRESS',
   [string]$Banco = 'ElevorBkp',
-  [string]$Saida = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'elevor-360')
+  [string]$Modulo = '',
+  [string]$Saida = (Join-Path ([Environment]::GetFolderPath('Desktop')) $(if ($Modulo) { "elevor-360-$Modulo" } else { 'elevor-360' }))
 )
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
 
 $lista = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot 'tabelas-360.json') | ConvertFrom-Json
+$tabelas = @($lista.tabelas | Where-Object { if ($Modulo) { $_.modulo -eq $Modulo } else { -not $_.modulo } })
+if (-not $tabelas.Count) { throw "Nenhuma tabela do módulo '$Modulo' em tabelas-360.json." }
 New-Item -ItemType Directory -Force -Path $Saida | Out-Null
 
 function Texto-Json([string]$s) {
@@ -60,7 +66,7 @@ try {
   try { $manifesto.backup_de = $cmd.ExecuteScalar() } catch { }
 
   $utf8 = New-Object System.Text.UTF8Encoding $false
-  foreach ($t in $lista.tabelas) {
+  foreach ($t in $tabelas) {
     $nome = [string]$t.tabela
     if ($nome -notmatch '^[A-Za-z0-9_]+$') { throw "Nome de tabela inválido: $nome" }
     $cmd.CommandText = "SELECT * FROM dbo.[$nome]"
@@ -84,4 +90,4 @@ try {
 } finally { $cn.Close() }
 
 [IO.File]::WriteAllText((Join-Path $Saida '_manifesto.json'), ($manifesto | ConvertTo-Json -Depth 5), $utf8)
-Write-Host "Pronto: $Saida ($($lista.tabelas.Count) tabelas). Backup de: $(if ($manifesto.backup_de) { $manifesto.backup_de } else { 'não encontrado no histórico' })"
+Write-Host "Pronto: $Saida ($($tabelas.Count) tabelas). Backup de: $(if ($manifesto.backup_de) { $manifesto.backup_de } else { 'não encontrado no histórico' })"

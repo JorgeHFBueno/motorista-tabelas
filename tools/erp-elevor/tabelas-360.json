@@ -1,5 +1,5 @@
 {
- "_leia": "Tabelas do Elevor da puxada bruta dos Cadastros base (360-*). cifrar: colunas gravadas cifradas; claras: todas as outras colunas vão cifradas. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md.",
+ "_leia": "Tabelas do Elevor da puxada bruta (360-*): sem modulo, as dos Cadastros base; modulo financeiro, as do Financeiro (2026-12-08; o extrair-360.ps1 escolhe com -Modulo). cifrar: colunas gravadas cifradas; claras: todas as outras colunas vão cifradas. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md.",
  "tabelas": [
   {
    "tabela": "TAB_Bancos",
@@ -316,6 +316,127 @@
   },
   {
    "tabela": "TAB_TipoArquivos"
+  },
+  {
+   "tabela": "TAB_FinanceiroTitulos",
+   "modulo": "financeiro",
+   "cifrar": [
+    "DebitoConta",
+    "DCAgencia",
+    "DCConta",
+    "DadosRequisicaoApi"
+   ]
+  },
+  {
+   "tabela": "TAB_FinanceiroTitulosCentrosCusto",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroTitulosPagamentos",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroTitulosPagamentosCheques",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroTitulosArquivos",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroTitulosRenegociacao",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroTitulosRenegociacaoTitulos",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroOcorrencias",
+   "modulo": "financeiro",
+   "cifrar": [
+    "DadosRequestApi",
+    "DadosResponseApi"
+   ]
+  },
+  {
+   "tabela": "TAB_FinanceiroBancosCaixa",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroBancosCaixaCentrosCusto",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroBancosCaixaExtratos",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroBancosCaixaExtratosConciliacao",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroBancosCaixaExtratosConfig",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroBancosCaixaArquivos",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_Cheques",
+   "modulo": "financeiro",
+   "cifrar": [
+    "TitularCPFCNPJ"
+   ]
+  },
+  {
+   "tabela": "TAB_ChequesMovimentacoes",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_ChequesStatus",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_ChequesArquivos",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroAdiantamentos",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroAdiantamentosFormasPagamento",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroRecibos",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroOrcamento",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FluxoCaixa",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FluxoCaixaCentrosCusto",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroDre",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroDreContas",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_FinanceiroDreItens",
+   "modulo": "financeiro"
   }
  ]
 }

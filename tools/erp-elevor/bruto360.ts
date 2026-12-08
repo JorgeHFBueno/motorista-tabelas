@@ -4,8 +4,8 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 export type Linha = Record<string, unknown>;
-/** Uma tabela de tabelas-360.json: `cifrar` = colunas gravadas cifradas; `claras` = só elas vão em claro, as outras cifradas. */
-export type TabelaCfg = { tabela: string; cifrar?: string[]; claras?: string[] };
+/** Uma tabela de tabelas-360.json: `cifrar` = colunas gravadas cifradas; `claras` = só elas vão em claro, as outras cifradas; `modulo` = o módulo da puxada (sem ele, Cadastros base). */
+export type TabelaCfg = { tabela: string; modulo?: string; cifrar?: string[]; claras?: string[] };
 export type ValorRest =
   | { nullValue: null } | { booleanValue: boolean } | { integerValue: string } | { doubleValue: number } | { stringValue: string };
 
