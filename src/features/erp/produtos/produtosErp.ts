@@ -4,7 +4,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../../firebase';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
 import { caminhosDosGrupos } from '../cadastros/definicoesCadastros';
-import { PARTES_INDICE, type CatalogosProduto, type EntradaProduto, type ProdutoErp } from './produtosRegras';
+import { PARTES_INDICE, type CatalogosProduto, type EntradaFormulacoes, type EntradaProduto, type ProdutoErp } from './produtosRegras';
 
 // Produtos do ERP com dados reais (2026-12-07; The Manuscript, 01_FIRESTORE/COLECOES/erp-produtos.md): a consulta de /erp/produtos
 // lê só o índice compacto (erp-indices/produtos-0..3, 4 leituras) e filtra no navegador; a ficha lê o produto (1 leitura) e grava
@@ -26,6 +26,19 @@ export function useIndiceProdutos(): { entradas: EntradaProduto[]; carregando: b
   }, []);
   const carregando = !erro && Object.keys(partes).length < PARTES_INDICE;
   return { entradas: carregando ? [] : Object.values(partes).flat(), carregando, erro };
+}
+
+/** O índice das formulações (1 leitura): o filtro Componente da consulta e o "usado em" da ficha. */
+export function useIndiceFormulacoes(ligado = true): { formulacoes: EntradaFormulacoes[]; carregando: boolean } {
+  const [formulacoes, setFormulacoes] = useState<EntradaFormulacoes[] | null>(null);
+  useEffect(() => {
+    if (!ligado) return undefined;
+    return onSnapshot(doc(db, 'erp-indices', 'formulacoes'), (snap) => {
+      const itens = snap.get('itens');
+      setFormulacoes(Array.isArray(itens) ? (itens as EntradaFormulacoes[]) : []);
+    }, () => setFormulacoes([]));
+  }, [ligado]);
+  return { formulacoes: formulacoes ?? [], carregando: ligado && formulacoes === null };
 }
 
 /** Um produto (null no novo). */

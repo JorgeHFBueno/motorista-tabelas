@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { caminhosDosGrupos } from '../src/features/erp/cadastros/definicoesCadastros';
 import {
-  FILTROS_PADRAO, filtrarProdutos, gruposDentro, produtoDaFicha, R, valoresDoProduto, type EntradaProduto, type ProdutoErp,
+  comComponente, FILTROS_PADRAO, filtrarProdutos, gruposDentro, produtoDaFicha, R, usadoEm, valoresDoProduto, type EntradaProduto, type ProdutoErp,
 } from '../src/features/erp/produtos/produtosRegras';
 
 // Produtos do ERP com dados reais (The Manuscript, 01_FIRESTORE/COLECOES/erp-produtos.md): a consulta sobre o índice compacto e o
@@ -14,23 +14,24 @@ const grupos = [
   { codigo: '10', descricao: 'PILARES', pai: '6', familia: '04' },
 ];
 const entrada = (codigo: string, descricao: string, extra: Partial<EntradaProduto> = {}): EntradaProduto => ({
-  codigo, descricao, reduzida: '', referencia: '', ncm: '', unidade: 'UN', grupo: '18', marca: '', tipo: 'uso_consumo', ativo: true, custo: 0, preco: 0, ...extra,
+  codigo, descricao, reduzida: '', referencia: '', ncm: '', unidade: 'UN', grupo: '18', marca: '', tipo: 'uso_consumo', ativo: true, custo: 0, preco: 0, estoque: 0, ...extra,
 });
 const entradas = [
-  entrada('71617', 'PEL 2004 - TECFIL', { marca: 'TECFIL' }), entrada('38709', 'DAF 800 - WEGA', { grupo: '24' }),
+  entrada('71617', 'PEL 2004 - TECFIL', { marca: 'TECFIL', estoque: 3 }), entrada('38709', 'DAF 800 - WEGA', { grupo: '24', estoque: -1 }),
+  entrada('35', 'CIMENTO CP V-ARI [GRANEL]', { tipo: 'insumo', grupo: '6', estoque: 1200.5 }),
   entrada('10589', 'Pilar P01', { grupo: '10', tipo: 'peca', referencia: 'SACOLÃO FRANCIELI' }), entrada('50', 'COD DISPONIVEL', { ativo: false }),
   entrada('1163', 'CALÇA UNIFORME GG', { grupo: '16', reduzida: 'Calça GG' }),
 ];
 
 test('Produtos consulta: search without accents in code, description, short description and reference; exact code', () => {
   const busca = (b: string, extra = {}) => filtrarProdutos(entradas, { ...FILTROS_PADRAO, busca: b, ...extra }, grupos).map((p) => p.codigo);
-  assert.deepEqual(busca(''), ['1163', '38709', '71617', '10589'], 'active ones, by description');
+  assert.deepEqual(busca(''), ['1163', '35', '38709', '71617', '10589'], 'active ones, by description');
   assert.deepEqual(busca('calca'), ['1163']);
   assert.deepEqual(busca('sacolao'), ['10589'], 'reference');
   assert.deepEqual(busca('709'), ['38709'], 'code contains in the search box');
   assert.deepEqual(filtrarProdutos(entradas, { ...FILTROS_PADRAO, codigo: '709' }, grupos), [], 'the Código filter is exact');
   assert.deepEqual(busca('', { situacao: 'inativos' }), ['50']);
-  assert.equal(busca('', { situacao: 'todos' }).length, 5);
+  assert.equal(busca('', { situacao: 'todos' }).length, 6);
 });
 
 test('Produtos consulta: the group filter brings the groups inside it; brand and type', () => {
@@ -78,4 +79,18 @@ test('Produtos ficha: new product defaults, required fields, numbers and the ser
   assert.deepEqual([servico.tipo, servico.servico], ['servico', { listaLC116: '07.02', calcularISS: true, aliquotaISS: 3, cnae: '', calcularIRRF: false, aliquotaIRRF: 0, reterCSLL: false }]);
   const comServico = valoresDoProduto({ ...produto, servico: { listaLC116: '17.12', calcularISS: false, aliquotaISS: 0, cnae: '4399199', calcularIRRF: true, aliquotaIRRF: 1.5, reterCSLL: true } }, cat);
   assert.deepEqual([comServico[R.lc116], comServico[R.cnae], comServico[R.aliquotaIRRF], comServico[R.reterCSLL]], ['17.12', '4399199', '1,5', 'Sim']);
+});
+
+test('Produtos consulta: own stock sign and the component filter; where a product is used', () => {
+  const f = (extra: object, formulacoes = [] as Array<{ produto: string; componentes: string[] }>) =>
+    filtrarProdutos(entradas, { ...FILTROS_PADRAO, ...extra }, grupos, formulacoes).map((p) => p.codigo);
+  assert.deepEqual(f({ estoque: 'positivo' }), ['35', '71617']);
+  assert.deepEqual(f({ estoque: 'negativo' }), ['38709']);
+  assert.deepEqual(f({ estoque: 'zerado' }), ['1163', '10589']);
+  const formulacoes = [{ produto: '10589', componentes: ['35', '71617'] }, { produto: '1163', componentes: ['71617'] }];
+  assert.deepEqual(f({ componente: 'cimento' }, formulacoes), ['10589'], 'by component description, without accents');
+  assert.deepEqual(f({ componente: '71617' }, formulacoes), ['1163', '10589'], 'by component code');
+  assert.deepEqual([...comComponente('nada disso', entradas, formulacoes)], []);
+  assert.deepEqual(usadoEm('71617', formulacoes), ['10589', '1163']);
+  assert.deepEqual(usadoEm('10589', formulacoes), []);
 });

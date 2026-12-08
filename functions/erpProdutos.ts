@@ -6,8 +6,8 @@ import { temCredencial } from './credenciais.js';
 // Gravação do produto do ERP (erp-produtos/{codigo}), pela ficha de /erp/produtos/:codigo. O cliente não grava a coleção (Rules):
 // esta Function confere adm2 (no começo só adm2 usa o ERP) e os campos, e grava numa transação o produto, a entrada dele no
 // índice compacto (erp-indices/produtos-N, que a consulta lê) e o histórico (erp-historico). O produto novo recebe o código pelo
-// contador (erp-contadores/produtos), com o dígito verificador do Elevor. As listas (ICMS, fornecedores e códigos no fornecedor)
-// ainda não se editam pela ficha: a gravação as mantém. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/erp-produtos.md e
+// contador (erp-contadores/produtos), com o dígito verificador do Elevor. As listas (ICMS, fornecedores, códigos no fornecedor, a
+// posição de estoque e as formulações, desde 2026-12-08) ainda não se editam pela ficha: a gravação as mantém. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/erp-produtos.md e
 // 02_APIS_FUNCTIONS/01_FUNCTIONS_VIGENTES.md. A conversão do Elevor (tools/erp-elevor/limpezaProdutos.ts) monta o mesmo formato.
 type AnyRecord = Record<string, unknown>;
 
@@ -100,11 +100,16 @@ export function conferirProduto(entrada: unknown, cat: Catalogos): AnyRecord | s
   return p;
 }
 
+/** O estoque próprio (tipo 1) somado nas empresas, como na limpeza (estoqueProprio em limpezaProdutos.ts). */
+export const estoqueProprio = (estoques: unknown) => Math.round((Array.isArray(estoques) ? (estoques as AnyRecord[]) : [])
+  .filter((e) => String(e.tipo) === '1').reduce((t, e) => t + Number(e.saldo ?? 0), 0) * 10000) / 10000;
+
 /** A entrada do produto no índice compacto (a limpeza monta a mesma, em limpezaProdutos.ts). */
 export const entradaIndice = (p: AnyRecord) => ({
   codigo: String(p.codigo), descricao: String(p.descricao ?? ''), reduzida: String(p.descricaoReduzida ?? ''), referencia: String(p.referencia ?? ''),
   ncm: String(p.ncm ?? ''), unidade: String(p.unidadeVenda ?? ''), grupo: String(p.grupo ?? ''), marca: String(p.marca ?? ''),
   tipo: String(p.tipo ?? 'outro'), ativo: p.ativo === true, custo: Number(p.custoCotacao ?? 0), preco: Number(p.precoVenda ?? 0),
+  estoque: estoqueProprio(p.estoques),
 });
 
 /** O que mudou: campo → { antes, depois } (na inclusão, só o depois). */
@@ -166,7 +171,7 @@ export function createErpProdutosService(store: ErpProdutosStore, hoje = hojeBra
       const parte = parteDoIndice(codigo);
       const indice = await t.lerIndice(parte);
       const depois: AnyRecord = novo
-        ? { codigo, ...campos, dataCadastro: hoje(), icms: [], fornecedores: [], codigosFornecedor: [] }
+        ? { codigo, ...campos, dataCadastro: hoje(), icms: [], fornecedores: [], codigosFornecedor: [], estoques: [], formulacoes: [] }
         : { ...antes, ...campos };
       if (!novo && campos.servico === undefined) delete depois.servico;
       const entrada = entradaIndice(depois);

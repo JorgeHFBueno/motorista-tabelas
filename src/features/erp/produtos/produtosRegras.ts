@@ -6,7 +6,7 @@ import type { Valores } from '../cadastros/cadastroSimples';
 // Function erpProdutoGravar. Os hooks e a gravação ficam em produtosErp.ts.
 
 /** O aviso das telas de Produtos enquanto a erp-* é teste. */
-export const AVISO_PRODUTOS = 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for alterado aqui é teste e será substituído na puxada real. Estoques e formulações virão com as fichas próprias.';
+export const AVISO_PRODUTOS = 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for alterado aqui é teste e será substituído na puxada real. O estoque é a posição do backup: os movimentos virão com o módulo de Estoques.';
 
 export type TipoProduto = 'peca' | 'insumo' | 'uso_consumo' | 'servico' | 'outro';
 export const TIPOS: Record<TipoProduto, string> = { peca: 'Peça', insumo: 'Insumo', uso_consumo: 'Uso e consumo', servico: 'Serviço', outro: 'Outro' };
@@ -14,8 +14,18 @@ export const PARTES_INDICE = 4;
 
 export type EntradaProduto = {
   codigo: string; descricao: string; reduzida: string; referencia: string; ncm: string; unidade: string; grupo: string; marca: string;
-  tipo: TipoProduto; ativo: boolean; custo: number; preco: number;
+  tipo: TipoProduto; ativo: boolean; custo: number; preco: number; estoque: number;
 };
+/** Uma entrada do índice das formulações (erp-indices/formulacoes): o produto e os componentes de todas as fórmulas dele. */
+export type EntradaFormulacoes = { produto: string; componentes: string[] };
+/** Os tipos de estoque do Elevor (o 3 vem sempre com o cliente). */
+export const TIPOS_ESTOQUE: Record<string, string> = { 1: 'Próprio', 2: 'Fábrica', 3: 'Retirado' };
+export type EstoqueProduto = {
+  empresa: string; tipo: string; cliente: string; saldo: number; custo: number; custoMedio: number; minimo: number; maximo: number;
+  ultimaEntrada: string; ultimaSaida: string; ultimaCompra: string;
+};
+export type ItemFormulacao = { componente: string; quantidade: number; perda: number; ordem: number; porUnidade: boolean; arredondar: boolean };
+export type FormulacaoProduto = { codigo: string; descricao: string; padrao: boolean; observacao: string; itens: ItemFormulacao[] };
 export type ServicoProduto = {
   listaLC116: string; calcularISS: boolean; aliquotaISS: number; cnae: string; calcularIRRF: boolean; aliquotaIRRF: number; reterCSLL: boolean;
 };
@@ -26,6 +36,7 @@ export type ProdutoErp = {
   custoCotacao: number; precoVenda: number; servico?: ServicoProduto;
   icms: Array<{ empresa: string; uf: string; cst: string; csosn: string; base: number; aliquota: number; mva: number }>;
   fornecedores: string[]; codigosFornecedor: Array<{ fornecedor: string; codigo: string; multiplicador: number; divisor: number; codigoBarras: string }>;
+  estoques?: EstoqueProduto[]; formulacoes?: FormulacaoProduto[];
 };
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -38,8 +49,24 @@ export type CatalogosProduto = { grupos: Array<Record<string, string>>; marcas: 
 
 export type FiltrosProdutos = {
   busca: string; codigo: string; referencia: string; grupo: string; marca: string; tipo: string; situacao: 'ativos' | 'inativos' | 'todos';
+  /** O estoque próprio: '' (todos), 'positivo', 'zerado' ou 'negativo'. */
+  estoque: string;
+  /** Código ou parte da descrição de um componente: os produtos em cuja formulação ele entra. */
+  componente: string;
 };
-export const FILTROS_PADRAO: FiltrosProdutos = { busca: '', codigo: '', referencia: '', grupo: '', marca: '', tipo: '', situacao: 'ativos' };
+export const FILTROS_PADRAO: FiltrosProdutos = { busca: '', codigo: '', referencia: '', grupo: '', marca: '', tipo: '', situacao: 'ativos', estoque: '', componente: '' };
+export const SINAIS_ESTOQUE = [{ valor: 'positivo', rotulo: 'Maior que zero' }, { valor: 'zerado', rotulo: 'Igual a zero' }, { valor: 'negativo', rotulo: 'Menor que zero' }];
+const sinal = (v: number, s: string) => !s || (s === 'positivo' ? v > 0 : s === 'negativo' ? v < 0 : v === 0);
+
+/** Os produtos em cuja formulação entra algum dos componentes (código exato ou parte da descrição, sem acento). */
+export function comComponente(texto: string, entradas: EntradaProduto[], formulacoes: EntradaFormulacoes[]): Set<string> {
+  const t = semAcento(texto.trim());
+  const componentes = new Set(entradas.filter((p) => p.codigo === texto.trim() || semAcento(p.descricao).includes(t)).map((p) => p.codigo));
+  return new Set(formulacoes.filter((f) => f.componentes.some((c) => componentes.has(c))).map((f) => f.produto));
+}
+
+/** Onde o produto entra como componente (os produtos, pelo índice das formulações). */
+export const usadoEm = (codigo: string, formulacoes: EntradaFormulacoes[]) => formulacoes.filter((f) => f.componentes.includes(codigo)).map((f) => f.produto);
 
 /** O grupo e todos os que estão dentro dele (o filtro por FILTROS traz também AR CABINE etc.). */
 export function gruposDentro(grupos: Array<Record<string, string>>, codigo: string): Set<string> {
@@ -53,10 +80,14 @@ export function gruposDentro(grupos: Array<Record<string, string>>, codigo: stri
 
 /**
  * A consulta, como a do Elevor: Pesquisa (contém, sem acento, em código, descrição, descrição reduzida e referência), Código exato,
- * Referência (contém), Grupo (com os de dentro), Marca, Tipo e Situação; em ordem da descrição.
+ * Referência (contém), Grupo (com os de dentro), Marca, Tipo, Situação, Estoque (o próprio: maior, igual ou menor que zero) e
+ * Componente (as peças em cuja formulação ele entra); em ordem da descrição.
  */
-export function filtrarProdutos(entradas: EntradaProduto[], f: FiltrosProdutos, grupos: Array<Record<string, string>>): EntradaProduto[] {
+export function filtrarProdutos(
+  entradas: EntradaProduto[], f: FiltrosProdutos, grupos: Array<Record<string, string>>, formulacoes: EntradaFormulacoes[] = [],
+): EntradaProduto[] {
   const busca = semAcento(f.busca.trim());
+  const usam = f.componente.trim() ? comComponente(f.componente, entradas, formulacoes) : null;
   const referencia = semAcento(f.referencia.trim());
   const dentro = f.grupo ? gruposDentro(grupos, f.grupo) : null;
   return entradas.filter((p) => (!busca || [p.codigo, p.descricao, p.reduzida, p.referencia].some((v) => semAcento(v).includes(busca)))
@@ -65,7 +96,9 @@ export function filtrarProdutos(entradas: EntradaProduto[], f: FiltrosProdutos, 
     && (!dentro || dentro.has(p.grupo))
     && (!f.marca || p.marca === f.marca)
     && (!f.tipo || p.tipo === f.tipo)
-    && (f.situacao === 'todos' || p.ativo === (f.situacao === 'ativos')))
+    && (f.situacao === 'todos' || p.ativo === (f.situacao === 'ativos'))
+    && sinal(p.estoque ?? 0, f.estoque)
+    && (!usam || usam.has(p.codigo)))
     .sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR') || Number(a.codigo) - Number(b.codigo));
 }
 

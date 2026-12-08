@@ -168,8 +168,20 @@ test('limpeza Produtos: the product document, its lists, the compact index by co
     associar: [{ CodProdutos: 7161, CodClientes: '1672', CodProdutosAssociar: 'PEL2004', Multiplicador: '1', Divisor: '0', CodigoBarras: '7891342506601' },
       { CodProdutos: 7161, CodClientes: '1683', CodProdutosAssociar: '', Multiplicador: '1' }],
     precos: [{ CodProdutos: 7161, CodEmpresas: 0, CodProdutosPrecosTipos: 1, Preco: '17' }, { CodProdutos: 7161, CodEmpresas: 0, CodProdutosPrecosTipos: 97, Preco: '9' }],
+    estoque: [
+      { CodProdutos: 7161, CodEmpresas: '3', TipoEstoque: '1', CodClientes: '0', EstoqueAtual: '-1', Custo: '125.9', CustoMedio: '120', DataUltimaEntrada: '2025-10-29T00:00:00.000', DataUltimaSaida: null },
+      { CodProdutos: 7161, CodEmpresas: '1', TipoEstoque: '1', CodClientes: '0', EstoqueAtual: '4', Custo: '125.9', CustoMedio: '118.5', EstoqueMinimo: '2', DataUltimaCompra: '1900-01-01T00:00:00.000' },
+      { CodProdutos: 7161, CodEmpresas: '1', TipoEstoque: '3', CodClientes: '509', EstoqueAtual: '2' },
+      { CodProdutos: 7161, CodEmpresas: '2', TipoEstoque: '1', CodClientes: null, EstoqueAtual: '0', Custo: '0', CustoMedio: '0' },
+    ],
+    formulacoes: [{ Cod: '145', CodProdutos: '10589', Descricao: 'PILAR', Padrao: false, Observacao: '' }, { Cod: '100', CodProdutos: '10589', Descricao: ' Padrao ', Padrao: true }],
+    componentes: [
+      { CodProdutosFormulacoes: '100', CodProdutos: '10589', CodComponentes: '7161', Quantidade: '0.4', Ordem: '2', PercentualPerda: '0' },
+      { CodProdutosFormulacoes: '100', CodProdutos: '10589', CodComponentes: '4944', Quantidade: '525', Ordem: '1', PercentualPerda: '10', CalcularQuantidadePorUnidade: true },
+      { CodProdutosFormulacoes: '145', CodProdutos: '10589', CodComponentes: '7161', Quantidade: '1', Ordem: '1', ArredondarQuantidade: true },
+    ],
   });
-  assert.deepEqual(Object.keys(docs).sort(), ['erp-contadores/produtos', 'erp-indices/produtos-0', 'erp-indices/produtos-1', 'erp-indices/produtos-2', 'erp-indices/produtos-3',
+  assert.deepEqual(Object.keys(docs).sort(), ['erp-contadores/produtos', 'erp-indices/formulacoes', 'erp-indices/produtos-0', 'erp-indices/produtos-1', 'erp-indices/produtos-2', 'erp-indices/produtos-3',
     'erp-produtos/10589', 'erp-produtos/4944', 'erp-produtos/50', 'erp-produtos/7161', 'erp-produtos/900']);
   const pilar = docs['erp-produtos/10589'], filtro = docs['erp-produtos/7161'], servico = docs['erp-produtos/4944'];
   assert.equal(pilar.descricao, 'Pilar P01');
@@ -190,10 +202,33 @@ test('limpeza Produtos: the product document, its lists, the compact index by co
   assert.deepEqual((docs['erp-indices/produtos-2'].itens as Array<{ codigo: string }>).map((e) => e.codigo), ['50']);
   assert.deepEqual((docs['erp-indices/produtos-1'].itens as unknown[])[0], {
     codigo: '7161', descricao: 'PEL 2004 - TECFIL', reduzida: '', referencia: '', ncm: '', unidade: 'UN', grupo: '8', marca: 'TRAMONTINA', tipo: 'uso_consumo', ativo: true, custo: 125.9, preco: 17,
+    estoque: 3,
   });
+  // Stock: only rows with data, by company/type/client; own stock (type 1) adds up in the index.
+  assert.deepEqual(filtro.estoques, [
+    { empresa: '1', tipo: '1', cliente: '', saldo: 4, custo: 125.9, custoMedio: 118.5, minimo: 2, maximo: 0, ultimaEntrada: '', ultimaSaida: '', ultimaCompra: '' },
+    { empresa: '1', tipo: '3', cliente: '509', saldo: 2, custo: 0, custoMedio: 0, minimo: 0, maximo: 0, ultimaEntrada: '', ultimaSaida: '', ultimaCompra: '' },
+    { empresa: '3', tipo: '1', cliente: '', saldo: -1, custo: 125.9, custoMedio: 120, minimo: 0, maximo: 0, ultimaEntrada: '2025-10-29', ultimaSaida: '', ultimaCompra: '' },
+  ]);
+  // Formulations: the default first, items by order; the formulations index has the components of all of the product's formulas.
+  assert.deepEqual(pilar.formulacoes, [
+    { codigo: '100', descricao: 'Padrao', padrao: true, observacao: '', itens: [
+      { componente: '4944', quantidade: 525, perda: 10, ordem: 1, porUnidade: true, arredondar: false },
+      { componente: '7161', quantidade: 0.4, perda: 0, ordem: 2, porUnidade: false, arredondar: false }] },
+    { codigo: '145', descricao: 'PILAR', padrao: false, observacao: '', itens: [{ componente: '7161', quantidade: 1, perda: 0, ordem: 1, porUnidade: false, arredondar: true }] },
+  ]);
+  assert.deepEqual(docs['erp-indices/formulacoes'], { itens: [{ produto: '10589', componentes: ['4944', '7161'] }] });
+  assert.deepEqual([filtro.formulacoes, servico.estoques], [[], []]);
   // 7161 and 4944 have the check digit (bases 716 and 494); 10589, 900 and 50 do not.
   assert.deepEqual(docs['erp-contadores/produtos'], { proximaBase: 717 });
-  assert.throws(() => LIMPEZAS.produtos.converter({ grupos: [], marcas, produtos: [{ Cod: 1, CodProdutosGrupos: '99' }], icms: [], fornecedores: [], associar: [], precos: [] }), /grupo 99/);
+  const vazio = { icms: [], fornecedores: [], associar: [], precos: [], estoque: [], formulacoes: [], componentes: [] };
+  assert.throws(() => LIMPEZAS.produtos.converter({ ...vazio, grupos: [], marcas, produtos: [{ Cod: 1, CodProdutosGrupos: '99' }] }), /grupo 99/);
+  const dois = [{ Cod: 27, CodProdutosGrupos: '6' }, { Cod: 35, CodProdutosGrupos: '6' }];
+  const grupo6 = [{ Cod: 6, CodGrupoPai: '0' }];
+  assert.throws(() => LIMPEZAS.produtos.converter({ ...vazio, grupos: grupo6, marcas, produtos: dois, formulacoes: [{ Cod: 1, CodProdutos: 27 }],
+    componentes: [{ CodProdutosFormulacoes: 1, CodComponentes: 99 }] }), /componente 99, que não existe/);
+  assert.throws(() => LIMPEZAS.produtos.converter({ ...vazio, grupos: grupo6, marcas, produtos: dois, formulacoes: [{ Cod: 1, CodProdutos: 27 }, { Cod: 2, CodProdutos: 35 }],
+    componentes: [{ CodProdutosFormulacoes: 1, CodComponentes: 35 }, { CodProdutosFormulacoes: 2, CodComponentes: 27 }] }), /usa o próprio produto/);
 });
 
 test('limpeza Produtos: HTML to text, the LC 116 item format and the Elevor code check digit', () => {

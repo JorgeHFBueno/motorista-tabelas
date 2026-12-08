@@ -1,21 +1,22 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import '../erpElevor.css';
 import { LinhaFicha } from '../FichaCampos';
 import { montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
 import { mensagemDoErro } from '../cadastros/catalogosErp';
 import { data, num, ORIGENS } from '../estoques/estoquesExemplo';
-import { gravarProduto, useCatalogosProduto, useProdutoErp } from './produtosErp';
+import { gravarProduto, useCatalogosProduto, useIndiceFormulacoes, useIndiceProdutos, useProdutoErp } from './produtosErp';
 import {
-  AVISO_PRODUTOS, opcaoGrupo, opcaoUnidade, produtoDaFicha, R, TIPOS, valoresDoProduto, type CatalogosProduto, type ProdutoErp,
+  AVISO_PRODUTOS, opcaoGrupo, opcaoUnidade, produtoDaFicha, R, TIPOS, TIPOS_ESTOQUE, usadoEm, valoresDoProduto, type CatalogosProduto, type ProdutoErp,
 } from './produtosRegras';
 
 // /erp/produtos/:codigo e /erp/produtos/novo: Cadastro de Produtos com dados reais (2026-12-07), nas abas do Elevor que o ERP
 // guarda: Principal, Detalhes, Fiscais (NCM, CEST, origem, serviço e o ICMS por UF), Fornecedores (e os códigos do produto em cada
-// um), Preços, Estoques e Formulações (estas duas virão com as fichas próprias) e Imagens e Arquivos (os arquivos ficaram no
-// Elevor). Gravar vai para a Function erpProdutoGravar; o produto novo recebe o código ao gravar, com o dígito verificador do Elevor.
-// As listas ainda não se editam aqui (a gravação as mantém). The Manuscript, 01_FIRESTORE/COLECOES/erp-produtos.md.
+// um), Preços, Estoques (a posição do backup do Elevor por empresa, tipo e cliente), Formulações (as fórmulas com os componentes e
+// onde o produto entra como componente) e Imagens e Arquivos (os arquivos ficaram no Elevor). Gravar vai para a Function
+// erpProdutoGravar; o produto novo recebe o código ao gravar, com o dígito verificador do Elevor. As listas ainda não se editam
+// aqui (a gravação as mantém). The Manuscript, 01_FIRESTORE/COLECOES/erp-produtos.md.
 
 const t = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, largura: 'medio', ...extra });
 const nume = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'numero', ...extra });
@@ -98,10 +99,60 @@ function listasDe(p: ProdutoErp | null): Record<string, ReactNode> {
         <p className="muted small">O nome do fornecedor virá com o cadastro de Pessoas. As listas ainda não se editam aqui; a gravação as mantém.</p>
       </div>
     ),
-    Estoques: aviso('O estoque, o custo médio e o mínimo e máximo por empresa virão com a ficha de Estoques.'),
-    Formulações: aviso('As formulações (os componentes da peça) virão com a ficha de Formulações.'),
+    Estoques: (
+      <div className="fc-propria">
+        <div className="fc-secao">Posição de estoque em 18/03/2026 (backup do Elevor)</div>
+        <table className="grade compacta">
+          <thead><tr><th>Empresa</th><th>Tipo</th><th>Cliente</th><th className="num">Estoque</th><th className="num">Custo</th><th className="num">Custo Médio</th>
+            <th className="num">Mínimo</th><th className="num">Máximo</th><th>Última entrada</th><th>Última saída</th><th>Última compra</th></tr></thead>
+          <tbody>
+            {(p?.estoques ?? []).map((e, n) => (
+              <tr key={n}><td>{e.empresa}</td><td>{TIPOS_ESTOQUE[e.tipo] ?? e.tipo}</td><td>{e.cliente}</td>
+                <td className={`num${e.saldo < 0 ? ' negativo' : ''}`}>{num(e.saldo)}</td><td className="num">{num(e.custo)}</td><td className="num">{num(e.custoMedio)}</td>
+                <td className="num">{e.minimo ? num(e.minimo) : ''}</td><td className="num">{e.maximo ? num(e.maximo) : ''}</td>
+                <td>{data(e.ultimaEntrada)}</td><td>{data(e.ultimaSaida)}</td><td>{data(e.ultimaCompra)}</td></tr>
+            ))}
+            {!p?.estoques?.length && <tr><td colSpan={11} className="vazio">Sem estoque nem custo.</td></tr>}
+          </tbody>
+        </table>
+        <p className="muted small">Só leitura: os movimentos (entradas, saídas e acertos) virão com o módulo de Estoques, e na virada a posição da puxada real vira o saldo inicial. O nome da empresa e do cliente virá com os cadastros de Empresas e Pessoas.</p>
+      </div>
+    ),
     'Imagens e Arquivos': aviso('As imagens e os arquivos dos produtos ficaram no servidor do Elevor; entram quando os arquivos forem extraídos.'),
   };
+}
+
+/** Formulações: as fórmulas do produto (a padrão primeiro) com os componentes, e onde ele entra como componente. Lê os índices de
+ * produtos (para os nomes) e de formulações só quando a aba é aberta. */
+function AbaFormulacoes({ p }: { p: ProdutoErp | null }) {
+  const { entradas, carregando } = useIndiceProdutos();
+  const { formulacoes } = useIndiceFormulacoes();
+  const nomes = useMemo(() => new Map(entradas.map((e) => [e.codigo, e])), [entradas]);
+  const usa = p ? usadoEm(p.codigo, formulacoes) : [];
+  const produto = (codigo: string) => <Link className="linha-link" to={`/erp/produtos/${codigo}`}>{codigo} - {nomes.get(codigo)?.descricao ?? (carregando ? '…' : '?')}</Link>;
+  return (
+    <div className="fc-propria">
+      {(p?.formulacoes ?? []).map((f) => (
+        <div key={f.codigo}>
+          <div className="fc-secao">Formulação {f.codigo} - {f.descricao}{f.padrao ? ' (padrão)' : ''}{f.observacao ? ` · ${f.observacao}` : ''}</div>
+          <table className="grade compacta">
+            <thead><tr><th className="num">Ordem</th><th>Componente</th><th>UN</th><th className="num">Quantidade</th><th className="num">Perda %</th><th>Por unidade</th><th>Arredondar</th></tr></thead>
+            <tbody>
+              {f.itens.map((i) => (
+                <tr key={`${i.ordem}-${i.componente}`}><td className="num">{i.ordem}</td><td>{produto(i.componente)}</td><td>{nomes.get(i.componente)?.unidade}</td>
+                  <td className="num">{num(i.quantidade)}</td><td className="num">{i.perda ? num(i.perda) : ''}</td><td>{i.porUnidade ? 'Sim' : ''}</td><td>{i.arredondar ? 'Sim' : ''}</td></tr>
+              ))}
+              {!f.itens.length && <tr><td colSpan={7} className="vazio">Sem componentes.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {!p?.formulacoes?.length && <p className="muted">Nenhuma formulação.</p>}
+      <div className="fc-secao">Usado em (formulações em que este produto entra como componente)</div>
+      {usa.length ? <ul className="lista-simples">{usa.map((c) => <li key={c}>{produto(c)}</li>)}</ul> : <p className="muted">Nenhuma formulação usa este produto.</p>}
+      <p className="muted small">As formulações ainda não se editam aqui; a gravação do produto as mantém.</p>
+    </div>
+  );
 }
 
 function Ficha({ produto: p, copia, catalogos }: { produto: ProdutoErp | null; copia: ProdutoErp | null; catalogos: CatalogosProduto }) {
@@ -157,7 +208,7 @@ function Ficha({ produto: p, copia, catalogos }: { produto: ProdutoErp | null; c
             {montar(porAba[nome] ?? [], undefined, nome === 'Detalhes' ? 3 : 2).map((linha, n) => (Array.isArray(linha)
               ? <LinhaFicha key={linha[0][0].rotulo + n} linha={linha} valores={valores} especiais={{}} />
               : null))}
-            {listas[nome]}
+            {nome === 'Formulações' ? aba === nome && <AbaFormulacoes p={p} /> : listas[nome]}
           </div>
         ))}
         {erro && <div className="mensagem erro">{erro}</div>}

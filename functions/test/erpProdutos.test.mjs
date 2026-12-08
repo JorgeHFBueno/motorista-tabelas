@@ -60,21 +60,25 @@ test('erpProdutoGravar: a new product gets the next code with the check digit, e
   assert.equal(estado.proximaBase, 7008);
   const p = estado.produtos['70076'];
   assert.deepEqual([p.codigo, p.descricao, p.unidadeVenda, p.dataCadastro, p.atualizadoPor], ['70076', 'Pilar P01', 'PC', '2026-12-07', 'adm']);
-  assert.deepEqual([p.icms, p.fornecedores, p.codigosFornecedor], [[], [], []]);
+  assert.deepEqual([p.icms, p.fornecedores, p.codigosFornecedor, p.estoques, p.formulacoes], [[], [], [], [], []]);
   assert.deepEqual(estado.indice['produtos-0'].map((i) => i.codigo), ['10006', '70076']);
   assert.deepEqual(estado.indice['produtos-0'][1], {
     codigo: '70076', descricao: 'Pilar P01', reduzida: '', referencia: 'OBRA X', ncm: '68109100', unidade: 'PC', grupo: '10', marca: '', tipo: 'peca', ativo: true, custo: 0, preco: 0,
+    estoque: 0,
   });
   assert.deepEqual([estado.historico[0].acao, estado.historico[0].codigo, estado.historico[0].uid, estado.historico[0].mudancas.descricao], ['inclusao', '70076', 'adm', { depois: 'Pilar P01' }]);
 });
 
 test('erpProdutoGravar: editing keeps the lists and Elevor fields, updates the index entry and records only what changed', async () => {
-  const existente = { ...base, codigo: '10006', dataCadastro: '2023-05-02', icms: [{ uf: 'I', csosn: '102' }], fornecedores: ['1672'], codigosFornecedor: [], importadoEm: 'T' };
+  const estoques = [{ empresa: '1', tipo: '1', saldo: 4 }, { empresa: '3', tipo: '1', saldo: -1.5 }, { empresa: '1', tipo: '3', cliente: '509', saldo: 2 }];
+  const formulacoes = [{ codigo: '100', padrao: true, itens: [{ componente: '35', quantidade: 525 }] }];
+  const existente = { ...base, codigo: '10006', dataCadastro: '2023-05-02', icms: [{ uf: 'I', csosn: '102' }], fornecedores: ['1672'], codigosFornecedor: [], estoques, formulacoes, importadoEm: 'T' };
   const { estado, service } = montar({ produtos: { 10006: existente }, indice: { 'produtos-2': [{ codigo: '10006', descricao: 'Pilar P01' }, { codigo: '10014' }] } });
   assert.deepEqual(await service('adm', { codigo: '10006', produto: { ...base, descricao: 'Pilar P01 novo', ativo: false, marca: 'MULT' } }), { codigo: '10006' });
   const p = estado.produtos['10006'];
   assert.deepEqual([p.descricao, p.ativo, p.marca, p.dataCadastro, p.importadoEm], ['Pilar P01 novo', false, 'MULT', '2023-05-02', 'T']);
-  assert.deepEqual([p.icms, p.fornecedores], [[{ uf: 'I', csosn: '102' }], ['1672']]);
+  assert.deepEqual([p.icms, p.fornecedores, p.estoques, p.formulacoes], [[{ uf: 'I', csosn: '102' }], ['1672'], estoques, formulacoes]);
+  assert.equal(estado.indice['produtos-2'][0].estoque, 2.5, 'own stock (type 1) in the index');
   assert.deepEqual(estado.indice['produtos-2'].map((i) => [i.codigo, i.descricao ?? '', i.ativo ?? null]), [['10006', 'Pilar P01 novo', false], ['10014', '', null]]);
   assert.deepEqual(estado.historico[0].mudancas, { descricao: { antes: 'Pilar P01', depois: 'Pilar P01 novo' }, ativo: { antes: true, depois: false }, marca: { antes: '', depois: 'MULT' } });
   assert.equal(estado.proximaBase, 7006, 'editing does not touch the counter');

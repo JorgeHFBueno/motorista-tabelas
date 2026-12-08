@@ -126,11 +126,12 @@ export const LIMPEZAS = {
   'grupos-produtos': limpeza({
     origens: { linhas: '360-produtos-grupos' }, converter: (f) => ({ 'erp-catalogos/grupos-produtos': { itens: gruposDoElevor(f.linhas) } }),
   }),
-  // Produtos (2026-12-07): o documento de cada produto, o índice compacto e o contador (limpezaProdutos.ts).
+  // Produtos (2026-12-07; estoques e formulações em 2026-12-08): o documento de cada produto, os índices e o contador (limpezaProdutos.ts).
   produtos: limpeza({
     origens: {
       produtos: '360-produtos', marcas: '360-produtos-marcas', grupos: '360-produtos-grupos', icms: '360-produtos-icms',
       fornecedores: '360-produtos-fornecedores', associar: '360-produtos-fornecedores-associar', precos: '360-produtos-precos',
+      estoque: '360-produtos-estoque', formulacoes: '360-produtos-formulacoes', componentes: '360-produtos-formulacoes-componentes',
     },
     converter: produtosDoElevor,
   }),

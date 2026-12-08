@@ -1,7 +1,8 @@
 /* Limpeza de Produtos (ficha de 2026-12-07; The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md, "Limpeza de 360 para erp"):
- * 360-produtos e as filhas que vivem dentro do produto (ICMS, fornecedores, códigos no fornecedor e o preço de venda) →
- * erp-produtos/{codigo}, o índice compacto erp-indices/produtos-0..3 (a consulta lê só ele) e o contador erp-contadores/produtos.
- * Funções puras: o limpar.ts lê as 360-*, chama produtosDoElevor e grava. Estoque, Formulações e ICMS ST retido têm fichas próprias. */
+ * 360-produtos e as filhas que vivem dentro do produto (ICMS, fornecedores, códigos no fornecedor, preço de venda e, desde a ficha de
+ * Estoques e Formulações de 2026-12-08, a posição de estoque e as formulações) → erp-produtos/{codigo}, o índice compacto
+ * erp-indices/produtos-0..3 (a consulta lê só ele), o índice das formulações erp-indices/formulacoes ("usado em" e ciclo) e o
+ * contador erp-contadores/produtos. Funções puras: o limpar.ts lê as 360-*, chama produtosDoElevor e grava. O ICMS ST retido fica para Notas. */
 import type { Linha } from './bruto360';
 import { mapaDeMarcas } from './limpeza';
 
@@ -38,18 +39,35 @@ export type CodigoFornecedor = { fornecedor: string; codigo: string; multiplicad
 export type ServicoProduto = {
   listaLC116: string; calcularISS: boolean; aliquotaISS: number; cnae: string; calcularIRRF: boolean; aliquotaIRRF: number; reterCSLL: boolean;
 };
+/**
+ * A posição de estoque do Elevor (360-produtos-estoque, backup de 18/03/2026) por empresa, tipo (1 Próprio, 2 Fábrica, 3 Retirado,
+ * este sempre com o cliente) e cliente. Só leitura até o módulo de Estoques: na virada, a posição da puxada real vira o saldo inicial.
+ */
+export type EstoqueProduto = {
+  empresa: string; tipo: string; cliente: string; saldo: number; custo: number; custoMedio: number; minimo: number; maximo: number;
+  ultimaEntrada: string; ultimaSaida: string; ultimaCompra: string;
+};
+/** Um item da formulação: o componente (código do produto), a quantidade por unidade produzida, a perda e as duas caixas do Elevor. */
+export type ItemFormulacao = { componente: string; quantidade: number; perda: number; ordem: number; porUnidade: boolean; arredondar: boolean };
+export type FormulacaoProduto = { codigo: string; descricao: string; padrao: boolean; observacao: string; itens: ItemFormulacao[] };
 export type ProdutoErp = {
   codigo: string; descricao: string; descricaoReduzida: string; tipo: TipoProduto; grupo: string; marca: string; referencia: string;
   unidadeVenda: string; unidadeCompra: string; pesoBruto: number; pesoLiquido: number; largura: number; altura: number; comprimento: number;
   permiteVendaFracionada: boolean; ncm: string; cest: string; origem: string; observacoes: string; ativo: boolean; dataCadastro: string;
   custoCotacao: number; precoVenda: number; servico?: ServicoProduto;
   icms: IcmsProduto[]; fornecedores: string[]; codigosFornecedor: CodigoFornecedor[];
+  estoques: EstoqueProduto[]; formulacoes: FormulacaoProduto[];
 };
 /** Uma entrada do índice compacto: o que a consulta mostra e filtra. */
 export type EntradaIndiceProduto = {
   codigo: string; descricao: string; reduzida: string; referencia: string; ncm: string; unidade: string; grupo: string; marca: string;
-  tipo: TipoProduto; ativo: boolean; custo: number; preco: number;
+  tipo: TipoProduto; ativo: boolean; custo: number; preco: number; estoque: number;
 };
+/** Uma entrada do índice das formulações: o produto e os componentes de todas as fórmulas dele. */
+export type EntradaFormulacoes = { produto: string; componentes: string[] };
+
+/** O estoque próprio (tipo 1) somado nas empresas: a coluna Estoque da consulta (a Function erpProdutoGravar faz a mesma conta). */
+export const estoqueProprio = (estoques: EstoqueProduto[]) => Math.round(estoques.filter((e) => e.tipo === '1').reduce((t, e) => t + e.saldo, 0) * 10000) / 10000;
 
 const texto = (v: unknown) => String(v ?? '').trim().replace(/\s+/g, ' ');
 const numero = (v: unknown) => { const n = Number(v ?? 0); return Number.isFinite(n) ? n : 0; };
@@ -97,11 +115,36 @@ function raizes(grupos: Linha[]): Map<string, string> {
 
 export type FontesProdutos = {
   produtos: Linha[]; marcas: Linha[]; grupos: Linha[]; icms: Linha[]; fornecedores: Linha[]; associar: Linha[]; precos: Linha[];
+  estoque: Linha[]; formulacoes: Linha[]; componentes: Linha[];
 };
+
+const dataDe = (v: unknown) => { const d = String(v ?? '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) && !d.startsWith('1900') ? d : ''; };
+
+/** As linhas de estoque do produto com algum dado (saldo, custo, mínimo/máximo), em ordem de empresa, tipo e cliente. */
+export function estoquesDe(linhas: Linha[]): EstoqueProduto[] {
+  return linhas.map((e) => ({
+    empresa: String(e.CodEmpresas ?? ''), tipo: String(e.TipoEstoque ?? ''), cliente: ['0', '', 'null'].includes(String(e.CodClientes ?? '')) ? '' : String(e.CodClientes),
+    saldo: numero(e.EstoqueAtual), custo: numero(e.Custo), custoMedio: numero(e.CustoMedio), minimo: numero(e.EstoqueMinimo), maximo: numero(e.EstoqueMaximo),
+    ultimaEntrada: dataDe(e.DataUltimaEntrada), ultimaSaida: dataDe(e.DataUltimaSaida), ultimaCompra: dataDe(e.DataUltimaCompra),
+  })).filter((e) => e.saldo || e.custo || e.custoMedio || e.minimo || e.maximo)
+    .sort((a, b) => Number(a.empresa) - Number(b.empresa) || Number(a.tipo) - Number(b.tipo) || Number(a.cliente || 0) - Number(b.cliente || 0));
+}
+
+/** As formulações do produto (a padrão primeiro), cada uma com os itens em ordem. */
+export function formulacoesDe(formulacoes: Linha[], itensPorFormulacao: Map<string, Linha[]>): FormulacaoProduto[] {
+  return formulacoes.map((f) => ({
+    codigo: String(f.Cod), descricao: texto(f.Descricao), padrao: verdade(f.Padrao), observacao: texto(f.Observacao),
+    itens: (itensPorFormulacao.get(String(f.Cod)) ?? []).map((i) => ({
+      componente: String(i.CodComponentes ?? ''), quantidade: numero(i.Quantidade), perda: numero(i.PercentualPerda), ordem: numero(i.Ordem),
+      porUnidade: verdade(i.CalcularQuantidadePorUnidade), arredondar: verdade(i.ArredondarQuantidade),
+    })).filter((i) => i.componente).sort((a, b) => a.ordem - b.ordem || Number(a.componente) - Number(b.componente)),
+  })).sort((a, b) => Number(b.padrao) - Number(a.padrao) || Number(a.codigo) - Number(b.codigo));
+}
 
 /** Um produto do Elevor (com as filhas dele) no formato do ERP. */
 export function produtoDoElevor(p: Linha, ctx: {
   marcas: Map<string, string>; raiz: Map<string, string>; icms: Linha[]; fornecedores: Linha[]; associar: Linha[]; precos: Linha[];
+  estoque?: Linha[]; formulacoes?: Linha[]; itensPorFormulacao?: Map<string, Linha[]>;
 }): ProdutoErp {
   const codigo = String(p.Cod);
   const grupo = String(p.CodProdutosGrupos ?? '');
@@ -128,25 +171,44 @@ export function produtoDoElevor(p: Linha, ctx: {
       fornecedor: String(a.CodClientes ?? ''), codigo: texto(a.CodProdutosAssociar), multiplicador: numero(a.Multiplicador), divisor: numero(a.Divisor),
       codigoBarras: texto(a.CodigoBarras),
     })).filter((a) => a.fornecedor && a.codigo),
+    estoques: estoquesDe(ctx.estoque ?? []),
+    formulacoes: formulacoesDe(ctx.formulacoes ?? [], ctx.itensPorFormulacao ?? new Map()),
   };
   const servico = servicoDe(p);
   if (servico) produto.servico = servico;
   return produto;
 }
 
+/** O produto entra, por algum caminho, nos próprios componentes (a Function erpProdutoGravar faz a mesma conferência). */
+export function formaCiclo(produto: string, componentesDe: Map<string, string[]>): boolean {
+  const vistos = new Set<string>();
+  const pilha = [...(componentesDe.get(produto) ?? [])];
+  while (pilha.length) {
+    const c = pilha.pop()!;
+    if (c === produto) return true;
+    if (vistos.has(c)) continue;
+    vistos.add(c);
+    pilha.push(...(componentesDe.get(c) ?? []));
+  }
+  return false;
+}
+
 /** A entrada do produto no índice compacto (a Function erpProdutoGravar monta a mesma). */
 export const entradaIndiceProduto = (p: ProdutoErp): EntradaIndiceProduto => ({
   codigo: p.codigo, descricao: p.descricao, reduzida: p.descricaoReduzida, referencia: p.referencia, ncm: p.ncm, unidade: p.unidadeVenda,
-  grupo: p.grupo, marca: p.marca, tipo: p.tipo, ativo: p.ativo, custo: p.custoCotacao, preco: p.precoVenda,
+  grupo: p.grupo, marca: p.marca, tipo: p.tipo, ativo: p.ativo, custo: p.custoCotacao, preco: p.precoVenda, estoque: estoqueProprio(p.estoques),
 });
 
 /**
  * 360-produtos (e filhas) → os documentos do ERP, pelo caminho: erp-produtos/{codigo}, erp-indices/produtos-0..3 ({ itens }, em ordem
- * do código) e erp-contadores/produtos ({ proximaBase }: a base seguinte à maior entre os códigos com dígito verificador).
+ * do código), erp-indices/formulacoes ({ itens: [{ produto, componentes }] }, só os produtos com formulação) e erp-contadores/produtos ({ proximaBase }: a base seguinte à maior entre os códigos com dígito verificador).
  */
 export function produtosDoElevor(f: FontesProdutos): Record<string, Record<string, unknown>> {
   const ctx = { marcas: mapaDeMarcas(f.marcas), raiz: raizes(f.grupos) };
   const icms = porProduto(f.icms), fornecedores = porProduto(f.fornecedores), associar = porProduto(f.associar), precos = porProduto(f.precos);
+  const estoque = porProduto(f.estoque), formulacoes = porProduto(f.formulacoes);
+  const itensPorFormulacao = new Map<string, Linha[]>();
+  for (const i of f.componentes) itensPorFormulacao.set(String(i.CodProdutosFormulacoes), [...(itensPorFormulacao.get(String(i.CodProdutosFormulacoes)) ?? []), i]);
   const codigos = new Set<string>();
   const produtos = f.produtos.map((p) => {
     const c = String(p.Cod ?? '');
@@ -154,12 +216,23 @@ export function produtosDoElevor(f: FontesProdutos): Record<string, Record<strin
     if (codigos.has(c)) throw new Error(`Produtos: Cod repetido (${c}).`);
     codigos.add(c);
     if (!ctx.raiz.has(String(p.CodProdutosGrupos))) throw new Error(`Produtos: ${c} no grupo ${p.CodProdutosGrupos}, que não existe.`);
-    return produtoDoElevor(p, { ...ctx, icms: icms.get(c) ?? [], fornecedores: fornecedores.get(c) ?? [], associar: associar.get(c) ?? [], precos: precos.get(c) ?? [] });
+    return produtoDoElevor(p, {
+      ...ctx, icms: icms.get(c) ?? [], fornecedores: fornecedores.get(c) ?? [], associar: associar.get(c) ?? [], precos: precos.get(c) ?? [],
+      estoque: estoque.get(c) ?? [], formulacoes: formulacoes.get(c) ?? [], itensPorFormulacao,
+    });
   }).sort((a, b) => Number(a.codigo) - Number(b.codigo));
   const docs: Record<string, Record<string, unknown>> = {};
   for (const p of produtos) docs[`erp-produtos/${p.codigo}`] = p;
   for (let n = 0; n < PARTES_INDICE_PRODUTOS; n++) docs[`erp-indices/produtos-${n}`] = { itens: [] as EntradaIndiceProduto[] };
   for (const p of produtos) (docs[`erp-indices/${parteDoIndice(p.codigo)}`].itens as EntradaIndiceProduto[]).push(entradaIndiceProduto(p));
+  // Os componentes das formulações têm de existir, e nenhuma fórmula pode usar o próprio produto (nem por outra fórmula).
+  const componentesDe = new Map(produtos.filter((p) => p.formulacoes.length)
+    .map((p) => [p.codigo, [...new Set(p.formulacoes.flatMap((x) => x.itens.map((i) => i.componente)))].sort((a, b) => Number(a) - Number(b))]));
+  for (const [produto, componentes] of componentesDe) {
+    for (const c of componentes) if (!codigos.has(c)) throw new Error(`Produtos: a formulação de ${produto} usa o componente ${c}, que não existe.`);
+    if (formaCiclo(produto, componentesDe)) throw new Error(`Produtos: a formulação de ${produto} usa o próprio produto.`);
+  }
+  docs['erp-indices/formulacoes'] = { itens: [...componentesDe].map(([produto, componentes]): EntradaFormulacoes => ({ produto, componentes })) };
   docs['erp-contadores/produtos'] = { proximaBase: Math.max(0, ...produtos.filter((p) => codigoComDigito(p.codigo)).map((p) => Number(p.codigo.slice(0, -1)))) + 1 };
   return docs;
 }

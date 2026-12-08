@@ -8,12 +8,13 @@ import SearchIcon from '@mui/icons-material/Search';
 import '../erpElevor.css';
 import Paginacao from '../Paginacao';
 import { num } from '../estoques/estoquesExemplo';
-import { useCatalogosProduto, useIndiceProdutos } from './produtosErp';
-import { AVISO_PRODUTOS, FILTROS_PADRAO, filtrarProdutos, TIPOS, type FiltrosProdutos } from './produtosRegras';
+import { useCatalogosProduto, useIndiceFormulacoes, useIndiceProdutos } from './produtosErp';
+import { AVISO_PRODUTOS, FILTROS_PADRAO, filtrarProdutos, SINAIS_ESTOQUE, TIPOS, type FiltrosProdutos } from './produtosRegras';
 
 // /erp/produtos: Consulta de Produtos com dados reais (2026-12-07), no formato da CL_Produtos do Elevor: a Pesquisa com Pesquisar e
-// Novo e o "Mais Filtros" (Código, Referência, Grupo com os de dentro, Marca, Tipo e Situação). Lê só o índice compacto
-// (produtosErp.ts) e filtra no navegador. Estoque e custos por empresa virão com a ficha de Estoques. The Manuscript,
+// Novo e o "Mais Filtros" (Código, Referência, Grupo com os de dentro, Marca, Tipo, Estoque, Componente e Situação). Lê só o índice
+// compacto (produtosErp.ts) e filtra no navegador; o filtro Componente lê também o índice das formulações. O estoque é o próprio
+// (tipo 1) somado nas empresas, da posição do backup do Elevor. The Manuscript,
 // 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp e 01_FIRESTORE/COLECOES/erp-produtos.md.
 
 export default function ErpProdutosPage() {
@@ -30,7 +31,8 @@ export default function ErpProdutosPage() {
   const aplicar = (f: FiltrosProdutos) => { setForm(f); setAplicado(f); setPagina(0); };
   const lista = (chave: keyof FiltrosProdutos) => ({ value: form[chave], onChange: (e: { target: { value: string } }) => aplicar({ ...form, [chave]: e.target.value }) });
 
-  const linhas = useMemo(() => filtrarProdutos(entradas, aplicado, catalogos.grupos), [entradas, aplicado, catalogos.grupos]);
+  const { formulacoes } = useIndiceFormulacoes(Boolean(aplicado.componente.trim()));
+  const linhas = useMemo(() => filtrarProdutos(entradas, aplicado, catalogos.grupos, formulacoes), [entradas, aplicado, catalogos.grupos, formulacoes]);
   const grupos = useMemo(() => [...catalogos.caminhos].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')), [catalogos.caminhos]);
 
   return (
@@ -70,6 +72,14 @@ export default function ErpProdutosPage() {
             <select id="produtos-tipo" className="campo fp-w359" {...lista('tipo')}>
               <option value="" />{Object.entries(TIPOS).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
             </select>
+            <label className="fp-rotulo" htmlFor="produtos-estoque">Estoque:</label>
+            <select id="produtos-estoque" className="campo fp-w359" title="O estoque próprio, somado nas empresas" {...lista('estoque')}>
+              <option value="" />{SINAIS_ESTOQUE.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
+            </select>
+            <div />
+
+            <label className="fp-rotulo" htmlFor="produtos-componente">Componente:</label>
+            <input id="produtos-componente" className="campo fp-877" placeholder="código ou descrição do componente" {...campo('componente')} />
             <span className="fp-rotulo">Situação:</span>
             <div className="opcoes">
               {([['todos', 'Todos'], ['ativos', 'Ativos'], ['inativos', 'Inativos']] as const).map(([valor, rotulo]) => (
@@ -86,7 +96,7 @@ export default function ErpProdutosPage() {
           <thead>
             <tr>
               <th className="icone-linha" /><th>Código</th><th>Produto</th><th>Referência</th><th>NCM</th><th>UN</th><th>Grupo</th><th>Marca</th>
-              <th className="num">Custo</th><th className="num">Preço Venda</th>
+              <th className="num">Estoque</th><th className="num">Custo</th><th className="num">Preço Venda</th>
             </tr>
           </thead>
           <tbody>
@@ -102,11 +112,12 @@ export default function ErpProdutosPage() {
                 <td>{p.unidade}</td>
                 <td>{catalogos.caminhos.get(p.grupo) ?? p.grupo}</td>
                 <td>{p.marca}</td>
+                <td className={`num${(p.estoque ?? 0) < 0 ? ' negativo' : ''}`}>{num(p.estoque ?? 0)}</td>
                 <td className="num">{p.custo ? num(p.custo) : ''}</td>
                 <td className="num">{p.preco ? num(p.preco) : ''}</td>
               </tr>
             ))}
-            {!linhas.length && <tr><td colSpan={10} className="vazio">{erro || (carregando ? 'Carregando…' : 'Nenhum produto encontrado.')}</td></tr>}
+            {!linhas.length && <tr><td colSpan={11} className="vazio">{erro || (carregando ? 'Carregando…' : 'Nenhum produto encontrado.')}</td></tr>}
           </tbody>
         </table>
         <Paginacao total={linhas.length} pagina={pagina} porPagina={porPagina} onPagina={setPagina}
