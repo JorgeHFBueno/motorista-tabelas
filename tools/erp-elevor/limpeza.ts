@@ -7,6 +7,8 @@ import { cidadesDoElevor, pessoasDoElevor } from './limpezaPessoas';
 import { historicosDoElevor, planoContasDoElevor } from './limpezaFinanceiroContas';
 import { centrosCustoDoElevor, situacoesTituloDoElevor, subcentrosDoElevor, tiposDocumentoDoElevor } from './limpezaFinanceiroCentros';
 import { bandeirasCartaoDoElevor, condicoesDoElevor, meiosPagamentoDoElevor } from './limpezaFinanceiroPagamentos';
+import { empresasDoElevor } from './limpezaEmpresas';
+import { contasBancariasDoElevor } from './limpezaContasBancarias';
 
 export type ItemUnidade = { sigla: string; descricao: string };
 
@@ -185,5 +187,16 @@ export const LIMPEZAS = {
       bandeiras: '360-bandeiras-cartao', empresas: '360-bandeiras-cartao-empresas', credito: '360-bandeiras-cartao-taxas-credito', debito: '360-bandeiras-cartao-taxas-debito',
     },
     converter: (f) => ({ 'erp-catalogos/bandeiras-cartao': { itens: bandeirasCartaoDoElevor(f.bandeiras, f.empresas, f.credito, f.debito) } }),
+  }),
+  // Empresas (2026-12-08; limpezaEmpresas.ts). Decifra só o CPF do responsável e o do contador; credenciais e certificado ficam fora.
+  empresas: limpeza({
+    origens: { empresas: '360-empresas', naturezas: '360-empresas-natureza-operacao' },
+    chave: true,
+    converter: (f, ctx) => ({ 'erp-catalogos/empresas': { itens: empresasDoElevor(f.empresas, f.naturezas, (c) => String(ctx.decifrar(c) ?? '')) } }),
+  }),
+  // Bancos/Caixa (2026-12-08; limpezaContasBancarias.ts). Sem as credenciais de API e Pix e sem o saldo.
+  'contas-bancarias': limpeza({
+    origens: { bancos: '360-bancos', empresas: '360-bancos-empresas' },
+    converter: (f) => ({ 'erp-catalogos/contas-bancarias': { itens: contasBancariasDoElevor(f.bancos, f.empresas) } }),
   }),
 } satisfies Record<string, Limpeza>;

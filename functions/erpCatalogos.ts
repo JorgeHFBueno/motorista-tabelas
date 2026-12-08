@@ -113,8 +113,128 @@ const CAMPOS_CONTABEIS = Object.fromEntries(Array.from({ length: 11 }, (_, k) =>
   [`dc${n}`, { max: 1, padrao: /^[DC]$/, invalido: 'D ou C' }],
 ] as Array<[string, DefCatalogo['campos'][string]]>));
 
+/** Empresas: o CNPJ não se repete; a matriz e a empresa de transferência existem e não são a própria empresa. */
+function conferirEmpresa(item: Item, itens: Item[]): string {
+  const outra = item.cnpj ? itens.find((i) => i.codigo !== item.codigo && i.cnpj === item.cnpj) : undefined;
+  if (outra) return `O CNPJ ${item.cnpj} já é da empresa ${outra.codigo} - ${outra.descricao}.`;
+  for (const [campo, rotulo] of [['matriz', 'Empresa Matriz'], ['empresaTransferencia', 'Empresa Transferência']]) {
+    if (!item[campo]) continue;
+    if (item[campo] === item.codigo) return `${rotulo}: não pode ser a própria empresa.`;
+    if (!itens.some((i) => i.codigo === item[campo])) return `${rotulo}: não existe a empresa ${item[campo]}.`;
+  }
+  return '';
+}
+
+const CODIGO: DefCatalogo['campos'][string] = { max: 10, padrao: /^\d+$/, invalido: 'o código, só números' };
+const PERCENTUAL: DefCatalogo['campos'][string] = { max: 8, padrao: /^(100(\.0{1,4})?|\d{1,2}(\.\d{1,4})?)$/, invalido: 'de 0 a 100', decimal: true };
+const VALOR: DefCatalogo['campos'][string] = { max: 15, padrao: /^\d{1,12}(\.\d{1,2})?$/, invalido: 'um valor com até 2 casas', decimal: true };
+const UF: DefCatalogo['campos'][string] = { max: 2, padrao: /^[A-Z]{2}$/, invalido: 'a sigla do estado' };
+const CPF: DefCatalogo['campos'][string] = { max: 11, padrao: /^\d{11}$/, invalido: '11 números', digitos: true };
+const EMAIL: DefCatalogo['campos'][string] = {
+  max: 200, comoVeio: true, padrao: /^[^\s@;]+@[^\s@;]+\.[^\s@;]+(;[^\s@;]+@[^\s@;]+\.[^\s@;]+)*$/, invalido: 'um e-mail (ou vários separados por ;)',
+};
+const AMBIENTE: DefCatalogo['campos'][string] = { max: 1, padrao: /^[012]$/, invalido: '0, 1 ou 2' };
+const TEXTO = (max: number): DefCatalogo['campos'][string] => ({ max });
+const MARCAS_EMPRESA = [
+  'ativo', 'responsavelLegal', 'envioAssincronoNFe', 'bloquearNFeConjugada', 'nfseAmbienteNacional', 'contribuinteIPI', 'optanteROTST',
+  'diminuirICMSProprio', 'diminuirICMSProprioTransferencia', 'creditoIPIFornecedor', 'naoSomarICMSST', 'naoSomarDiminuirICMSST', 'naoSomarIPI',
+  'naoIncluirFreteBaseICMS', 'enviarHashResponsavel', 'regimeEspecifico', 'regimeFavorecido', 'naoEnviarReformaTributaria',
+  'integracaoContabilAssociados', 'bloquearFormasPagamentoDiferente', 'calcularReducaoImpostos', 'bloquearEstoqueNegativo',
+  'bloquearDisponivelPedido', 'bloquearDisponivel', 'bloquearNegativoPreVenda', 'bloquearNegativoPedido', 'bloquearDisponivelPreVenda',
+  'bloquearNegativoOS', 'bloquearDisponivelOS',
+];
+const ALIQUOTAS_EMPRESA = [
+  'aliquotaISSQN', 'aliquotaIRRF', 'aliquotaINSS', 'aliquotaPIS', 'aliquotaCOFINS', 'aliquotaCSLL', 'aliquotaPISRetencao', 'aliquotaCOFINSRetencao', 'aliquotaSimples',
+];
+const CODIGOS_EMPRESA = [
+  'cidade', 'cidadeContador', 'matriz', 'empresaTransferencia', 'bancoReferencia', 'planoContabilidade', 'bancoChequesEmitidos',
+  'bancoChequesEmitidosCompensacao', 'bancoChequesRecebidos', 'bancoChequesRecebidosCompensacao', 'precoMinimo', 'tabelaPrecoPadrao', 'consumidorFinal',
+];
+const porCampo = (campos: string[], regra: DefCatalogo['campos'][string]) => Object.fromEntries(campos.map((c) => [c, regra]));
+
+/** Bancos/Caixa: o período limite em ordem, a Empresa Padrão entre as Empresas e a conta de liquidação existe. */
+function conferirContaBancaria(item: Item, itens: Item[]): string {
+  if (item.lancamentosDe && item.lancamentosAte && item.lancamentosDe > item.lancamentosAte) return 'Período Limite Lançamentos: o início vem antes do fim.';
+  if (item.empresa && item.empresas && !item.empresas.split('/').includes(item.empresa)) return 'A Empresa Padrão precisa estar entre as Empresas.';
+  if (item.bancoLiquidacao && item.bancoLiquidacao !== item.codigo && !itens.some((i) => i.codigo === item.bancoLiquidacao)) return `Não existe a conta ${item.bancoLiquidacao} para a liquidação.`;
+  return '';
+}
+const CODIGO_DE = (invalido: string): DefCatalogo['campos'][string] => ({ max: 10, padrao: /^\d+$/, invalido });
+const DIGITO: DefCatalogo['campos'][string] = { max: 1, padrao: /^[0-9X]$/, invalido: 'um número ou X' };
+const CODIGO_COBRANCA: DefCatalogo['campos'][string] = { max: 2, padrao: /^\d{1,2}$/, invalido: 'o código do banco (até 2 números)' };
+const VALOR_BANCO: DefCatalogo['campos'][string] = { max: 14, padrao: /^\d{1,9}(\.\d{1,4})?$/, invalido: 'um valor (ex.: 0,03)', decimal: true };
+const DATA: DefCatalogo['campos'][string] = { max: 10, padrao: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, invalido: 'uma data (AAAA-MM-DD)' };
+const ESCOLHA_012: DefCatalogo['campos'][string] = { obrigatorio: true, max: 1, padrao: /^[012]$/, invalido: 'uma opção da lista' };
+
 /** Os catálogos que já estão no ERP de verdade, com os campos de cada item (texto em maiúsculas, como no Elevor). */
 export const CATALOGOS: Record<string, DefCatalogo> = {
+  // Bancos/Caixa (2026-12-08): o código do Elevor (o da conta nova vem da Function); Tipo pela letra do Elevor (C Caixa, B Banco
+  // corrente, A Banco aplicação, H Cheques, O Outros); empresa, plano de contas, conta de liquidação e avalista pelos códigos;
+  // `empresas` as da conta ('1/3'; vazio = todas); as escolhas pelo código (comunicação 1 CNAB, 2 API; conciliação, emissor e
+  // extensão 0, 1 ou 2); a cobrança da família que o Elevor usa na conta. Sem saldo (vem dos movimentos) e sem credenciais de API
+  // e Pix (fora do ERP, decisão do responsável em 2026-12-08).
+  'contas-bancarias': {
+    chave: 'codigo', rotulo: 'a conta', gerada: true, parecida: { campo: 'descricao' }, naLista: conferirContaBancaria,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 60 },
+      tipo: { obrigatorio: true, max: 1, padrao: /^[CBAHO]$/, invalido: 'um tipo da lista' },
+      empresa: CODIGO_DE('o código da empresa'), empresas: EMPRESAS,
+      banco: { max: 3, padrao: /^\d{1,3}$/, invalido: 'o número do banco (até 3 números)' }, bancoDigito: DIGITO,
+      agencia: { max: 10, padrao: /^\d+$/, invalido: 'só números (o dígito vai à parte)' }, agenciaDigito: DIGITO,
+      conta: { max: 20, padrao: /^\d+$/, invalido: 'só números (o dígito vai à parte)' }, contaDigito: DIGITO,
+      planoContas: CODIGO_DE('o código da conta'), lancamentosDe: DATA, lancamentosAte: DATA,
+      texto: { max: 500, comoVeio: true }, mensagemRecibo: { max: 500, comoVeio: true },
+      nossoNumero: { max: 20, padrao: /^\d+$/, invalido: 'só números' }, convenioFebraban: { max: 20 },
+      integrarPdv: MARCA, planoContasIntegracao: CODIGO_DE('o código da conta'), emiteBoleto: MARCA, controlarFechamentoCaixa: MARCA,
+      dadosConciliacao: ESCOLHA_012, utilizarPix: MARCA, ativo: MARCA,
+      descricaoCedente: { max: 100 }, cnpjCedente: { max: 14, padrao: /^\d{14}$/, invalido: '14 números', digitos: true }, enderecoCedente: { max: 150 },
+      bancoLiquidacao: CODIGO_DE('o código da conta de Bancos/Caixa'),
+      comunicacao: { obrigatorio: true, max: 1, padrao: /^[12]$/, invalido: 'uma opção da lista' }, downloadXmlNfe: MARCA,
+      aceite: { max: 1, padrao: /^[SN]$/, invalido: 'S ou N' }, codigoCedente: { max: 20 }, posto: CODIGO_DE('só números'),
+      codigoDesconto: CODIGO_COBRANCA, desconto: PERCENTUAL, codigoJurosMora: CODIGO_COBRANCA, jurosMoraDia: VALOR_BANCO, multa: PERCENTUAL,
+      codigoProtesto: CODIGO_COBRANCA, diasProtesto: DIAS_ATE_365, carteira: { max: 10 }, convenio: { max: 20 },
+      sequenciaArquivo: CODIGO_DE('só números'), versaoLayout: { max: 3, padrao: /^\d{3}$/, invalido: 'três números (ex.: 040)' },
+      versaoLayoutLote: { max: 3, padrao: /^\d{3}$/, invalido: 'três números (ex.: 020)' }, codigoLiquidacao: { max: 10 },
+      taxaBoleto: VALOR_BANCO, emissorBoleto: ESCOLHA_012, extensaoArquivo: ESCOLHA_012, emissaoProtesto: MARCA,
+      avalista: CODIGO_DE('o código do cliente'),
+    },
+  },
+  // Empresas (2026-12-08): o código do Elevor (o da empresa nova vem da Function); tipo F/J; as escolhas pelo código do Elevor
+  // (ambientes 0 Não utiliza, 1 Produção, 2 Homologação; tipo de emissão o tpEmis; regime o CRT; regime especial o da NFS-e);
+  // cidade, empresas, bancos, plano, tabelas de preço e consumidor final pelo código; CNPJ, CPFs, CEP e CNPJ do contador só os
+  // números; CPFs do responsável e do contador em claro (protegidos pelas Rules); naturezas bloqueadas em códigos separados por
+  // vírgula. Credenciais e certificado digital ficam fora do ERP (não são campos do item).
+  empresas: {
+    chave: 'codigo', rotulo: 'a empresa', gerada: true, parecida: { campo: 'descricao' }, naLista: conferirEmpresa,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, tipo: { obrigatorio: true, max: 1, padrao: /^[FJ]$/, invalido: 'F (Física) ou J (Jurídica)' },
+      descricao: { obrigatorio: true, max: 100 }, abreviatura: TEXTO(50), razaoSocial: TEXTO(150),
+      cnpj: { max: 14, padrao: /^(\d{11}|\d{14})$/, invalido: 'o CNPJ (14 números) ou o CPF (11)', digitos: true },
+      inscricaoEstadual: TEXTO(20), inscricaoMunicipal: TEXTO(20), bairro: TEXTO(60), cep: { max: 8, padrao: /^\d{8}$/, invalido: '8 números', digitos: true },
+      endereco: TEXTO(100), numero: TEXTO(10), telefone: TEXTO(30), email: EMAIL, site: { max: 200, comoVeio: true },
+      responsavel: TEXTO(100), cpfResponsavel: CPF, contador: TEXTO(100), cpfContador: CPF,
+      cnpjContador: { max: 14, padrao: /^\d{14}$/, invalido: '14 números', digitos: true },
+      crc: TEXTO(20), ufCrc: UF, sequencialCrc: TEXTO(20), validadeCrc: { max: 10, padrao: /^\d{4}-\d{2}-\d{2}$/, invalido: 'a data (AAAA-MM-DD)' },
+      telefoneContador: TEXTO(30), emailContador: EMAIL, bairroContador: TEXTO(60),
+      ambienteNFe: AMBIENTE, serieNota: { max: 3, padrao: /^\d{1,3}$/, invalido: 'até 3 números' },
+      tipoEmissao: { max: 1, padrao: /^[1-9]$/, invalido: 'um tipo da lista' }, bloquearNFeAcimaValor: VALOR,
+      ambienteNFSe: AMBIENTE, serieNFSe: TEXTO(5),
+      regimeTributario: { max: 1, padrao: /^[1-4]$/, invalido: 'um regime da lista' }, cnae: { max: 7, padrao: /^\d{7}$/, invalido: '7 números', digitos: true },
+      ufST: UF, inscricaoST: TEXTO(20), ufST2: UF, inscricaoST2: TEXTO(20),
+      listaServico: TEXTO(10), codigoTributacaoMunicipio: TEXTO(20), nbs: TEXTO(20), codigoTributacaoNacional: TEXTO(20),
+      naturezaDentro: TEXTO(10), naturezaFora: TEXTO(10),
+      naturezaDentroDescricao: { max: 200, comoVeio: true }, naturezaForaDescricao: { max: 200, comoVeio: true },
+      regimeEspecial: { max: 1, padrao: /^[1-6]$/, invalido: 'um regime da lista' }, valorIRDispensado: VALOR, valorPisCofinsCsllDispensado: VALOR,
+      mirc: TEXTO(20),
+      cstCBSIBS: { max: 3, padrao: /^\d{1,3}$/, invalido: 'até 3 números' }, classificacaoCBSIBS: { max: 6, padrao: /^\d{1,6}$/, invalido: 'até 6 números' },
+      fusoHorario: { max: 6, padrao: /^-0[2-5]:00$/, invalido: 'um fuso da lista' }, horasVariacao: { max: 3, padrao: /^-?\d{1,2}$/, invalido: 'as horas (ex.: 1 ou -1)' },
+      nire: TEXTO(20), tipoComissao: { max: 2, padrao: /^\d{1,2}$/, invalido: 'o código do Elevor' },
+      sequenciaRecibo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, especieTransportador: TEXTO(30), mensagemNF: { max: 1000, comoVeio: true },
+      descricaoCarta: TEXTO(100), telefoneCarta: TEXTO(30), emailCarta: EMAIL, mensagemOrdemEntrega: { max: 1000, comoVeio: true },
+      naturezasBloqueadas: LISTA_DE_CODIGOS, codigoBmaPonto: TEXTO(20), codigoFolha: TEXTO(20),
+      ...porCampo(MARCAS_EMPRESA, MARCA), ...porCampo(ALIQUOTAS_EMPRESA, PERCENTUAL), ...porCampo(CODIGOS_EMPRESA, CODIGO),
+    },
+  },
   // Plano de Contas (2026-12-08): o código do Elevor (o da conta nova vem da Function); a árvore sai da classificação (conferirConta);
   // descrição como veio (o Elevor tem minúsculas, como "DCTFWeb"); Tipo Despesa é o código do Elevor; marcas '1' ou ''.
   'plano-contas': {
