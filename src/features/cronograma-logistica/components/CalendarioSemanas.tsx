@@ -3,12 +3,12 @@ import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import DateRangeRounded from '@mui/icons-material/DateRangeRounded';
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import Popover from '@mui/material/Popover';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { barrasDaLinha, dicaDaBarra, linhasDoCalendario, primeiraSemana, type LinhasPor } from '../domain/calendario';
 import { textoConflito } from '../domain/conflitos';
 import { feriadoEm, fimDeSemana } from '../domain/feriados';
 import type { CivilDate, Programacao } from '../domain/models';
-import { ddmm, deslocarSemana, diasDoCalendario, inicioDaSemanaId, rotuloSemana, semanaDoId, semanaIdDe, semanasEntre } from '../domain/semanas';
+import { ddmm, deslocarSemana, diasDoCalendario, inicioDaSemanaId, rotuloSemana, segundaDaSemana, semanaDoId, semanaIdDe, semanasEntre, somarDias } from '../domain/semanas';
 import { COR_SEM_STATUS, statusExibido, textoEscuro } from '../domain/status';
 import type { AcoesLogistica, CadastrosLogistica, ConflitosLogistica } from './contexto';
 
@@ -46,6 +46,19 @@ export function CalendarioSemanas({ programacoes, hoje, cadastros, conflitos, ac
   const linhas = useMemo(() => linhasDoCalendario(programacoes, dias, por, cadastros), [programacoes, dias, por, cadastros]);
   const semanas = dias.filter((_, indice) => indice % 7 === 0).map((dia) => semanaDoId(semanaIdDe(dia)));
   const grade = { '--lg-dias': dias.length, '--lg-semanas': semanas.length } as CSSProperties;
+  const rolagem = useRef<HTMLDivElement>(null);
+  /**
+   * Abre na data atual, como as 4 semanas (2026-12-08): a rolagem começa na segunda da semana anterior, com o histórico
+   * à esquerda. Com uma semana escolhida em "De", começa nela.
+   */
+  const inicioVisivel = deEscolhida ? dias[0] : segundaDaSemana(somarDias(hoje, -7));
+  useLayoutEffect(() => {
+    const caixa = rolagem.current;
+    const dia = caixa?.querySelector<HTMLElement>(`[data-dia="${inicioVisivel}"]`);
+    const nomes = caixa?.querySelector<HTMLElement>('.lg-cal-canto');
+    if (!caixa || !dia) return;
+    caixa.scrollLeft += dia.getBoundingClientRect().left - caixa.getBoundingClientRect().left - caixa.clientLeft - (nomes?.offsetWidth ?? 0);
+  }, [inicioVisivel, dias]);
 
   return (
     <div className="lg-calendario">
@@ -84,7 +97,7 @@ export function CalendarioSemanas({ programacoes, hoje, cadastros, conflitos, ac
           </div>
         </div>
       </div>
-      <div className="lg-cal-rolagem">
+      <div className="lg-cal-rolagem" ref={rolagem}>
         <div className="lg-cal-grade" style={grade}>
           <div className="lg-cal-cab">
             <div className="lg-cal-nome lg-cal-canto">{MODOS.find(([valor]) => valor === por)![1]}</div>
@@ -100,7 +113,7 @@ export function CalendarioSemanas({ programacoes, hoje, cadastros, conflitos, ac
                 const diaSemana = new Date(`${dia}T00:00:00Z`).getUTCDay();
                 const feriado = feriadoEm(dia);
                 return (
-                  <div key={dia} className={`${dia === hoje ? 'is-hoje ' : ''}${classeDoDia(dia)}`} title={feriado ? `Feriado: ${feriado}` : undefined}>
+                  <div key={dia} data-dia={dia} className={`${dia === hoje ? 'is-hoje ' : ''}${classeDoDia(dia)}`} title={feriado ? `Feriado: ${feriado}` : undefined}>
                     <small>{DIAS_SEMANA[diaSemana]}</small>{dia.slice(8, 10)}
                   </div>
                 );
