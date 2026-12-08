@@ -3,6 +3,7 @@
  * chama a conversão e grava. Roda de novo na puxada real (a mesma conversão sobre a extração nova), então nada aqui é manual. */
 import type { Linha } from './bruto360';
 import { produtosDoElevor } from './limpezaProdutos';
+import { cidadesDoElevor, pessoasDoElevor } from './limpezaPessoas';
 
 export type ItemUnidade = { sigla: string; descricao: string };
 
@@ -112,10 +113,15 @@ export function gruposDoElevor(linhas: Linha[]): ItemGrupo[] {
   return itens.sort((a, b) => Number(a.codigo) - Number(b.codigo));
 }
 
-/** Uma limpeza: as coleções 360-* que ela lê (pelo nome que a conversão usa) e a conversão, que devolve os documentos erp-* pelo caminho. */
+/**
+ * Uma limpeza: as coleções 360-* que ela lê (pelo nome que a conversão usa) e a conversão, que devolve os documentos erp-* pelo
+ * caminho. `chave`: a conversão decifra uma coluna da 360 (o CPF de Pessoas) e recebe `decifrar`; o limpar.ts busca a chave dos
+ * dados (ERP_CHAVE_DADOS) no Secret Manager e a mantém só na memória.
+ */
 export type Limpeza<O extends string = string> = {
   origens: Record<O, string>;
-  converter: (fontes: Record<O, Linha[]>) => Record<string, Record<string, unknown>>;
+  chave?: true;
+  converter: (fontes: Record<O, Linha[]>, ctx: { decifrar: (valor: unknown) => unknown }) => Record<string, Record<string, unknown>>;
 };
 const limpeza = <O extends string>(l: Limpeza<O>) => l;
 
@@ -134,5 +140,15 @@ export const LIMPEZAS = {
       estoque: '360-produtos-estoque', formulacoes: '360-produtos-formulacoes', componentes: '360-produtos-formulacoes-componentes',
     },
     converter: produtosDoElevor,
+  }),
+  // Cidades e Pessoas (2026-12-08; limpezaPessoas.ts). Pessoas decifra só o CPF.
+  cidades: limpeza({ origens: { linhas: '360-cidades' }, converter: (f) => ({ 'erp-catalogos/cidades': { itens: cidadesDoElevor(f.linhas) } }) }),
+  pessoas: limpeza({
+    origens: {
+      clientes: '360-clientes', telefones: '360-telefones', tiposTelefone: '360-telefones-tipos', emails: '360-clientes-email',
+      veiculos: '360-clientes-veiculos', cidades: '360-cidades',
+    },
+    chave: true,
+    converter: (f, ctx) => pessoasDoElevor(f, (cifrado) => String(ctx.decifrar(cifrado) ?? '')),
   }),
 } satisfies Record<string, Limpeza>;

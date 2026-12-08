@@ -243,20 +243,26 @@ const aliquotas: DefCadastro = {
 };
 
 // ---------------- Cidades ----------------
-const CIDADES = [...new Map(PESSOAS_EXEMPLO.filter((p) => p.cidade).map((p) => [`${p.cidade}-${p.uf}`, p])).values()]
-  .sort((a, b) => a.cidade.localeCompare(b.cidade, 'pt-BR'));
+// Com dados reais desde 2026-12-08: erp-catalogos/cidades (as 5.573 do Elevor, um documento só). O código da cidade nova vem da Function;
+// o nome fica como veio (com maiúsculas e minúsculas). Saíram da ficha o "Enviar Alíquota ISSQN" e a Alíquota IBS, sem uso no Elevor.
 const cidades: DefCadastro = {
   id: 'cidades', titulo: 'Consulta de Cidades', tituloFicha: 'Cadastro de Cidades', singular: 'cidade', feminino: true, elevor: 'CD_Cidades', negrito: true,
-  aviso: AVISO('as cidades são as dos clientes e fornecedores de exemplo'), pesquisa: null, filtroCodigo: true, emLinha: true,
-  filtros: [{ rotulo: 'Descrição', campo: 'Descrição', tipo: 'texto', largura: 178 }, { rotulo: 'Estado', campo: 'Estado', tipo: 'opcoes', opcoes: UFS.map((u) => ({ valor: u, rotulo: u })), largura: 80 },
+  aviso: 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for alterado aqui é teste e será substituído na puxada real.',
+  ajuda: 'O código da cidade nova é dado ao gravar. Excluir cidade virá com Pessoas e Empresas no ERP, para conferir o uso.',
+  pesquisa: null, filtroCodigo: true, emLinha: true,
+  filtros: [{ rotulo: 'Descrição', campo: 'Descrição', tipo: 'texto', largura: 178 }, { rotulo: 'Estado', campo: 'Estado', tipo: 'opcoes', opcoes: [...UFS, 'EX'].map((u) => ({ valor: u, rotulo: u })), largura: 80 },
     { rotulo: 'CEP', campo: 'CEP', tipo: 'texto', largura: 110 }],
   colunas: [{ rotulo: 'Cod', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }, { rotulo: 'Estado', valor: v('Estado') },
     { rotulo: 'CEP', valor: v('CEP') }],
-  campos: [t('Descrição', 'cheio'), op('Estado', UFS, 'medio'), t('CEP', 'medio', { junto: true }), pc('Alíquota ISSQN'), cx('Enviar Alíquota ISSQN', { junto: true }),
-    t('Código TOM', 'cheio'), t('Código IBGE', 'medio', { secao: 'Relação com o IBGE' }), pc('Alíquota IBS (%)', { secao: 'Reforma Tributária' })],
-  novo: {}, registros: CIDADES.map((p, i) => reg(i + 1, { Descrição: p.cidade, Estado: p.uf, CEP: p.cep })),
-  ordem: porId, obrigatorios: ['Descrição', 'Estado'], tamanhos: { Descrição: 80, CEP: 9, 'Código TOM': 10 },
-  faixas: { 'Alíquota ISSQN': [0, 10], 'Alíquota IBS (%)': [0, 100], 'Código IBGE': [0, 9999999] },
+  campos: [t('Código', 'curto', { desabilitado: true }), t('Descrição', 'cheio'), op('Estado', [...UFS, 'EX'], 'medio'), t('CEP', 'medio', { junto: true }),
+    pc('Alíquota ISSQN'), t('Código TOM', 'medio', { junto: true }), t('Código IBGE', 'medio', { secao: 'Relação com o IBGE' })],
+  novo: {}, registros: [],
+  ordem: porId, obrigatorios: ['Descrição', 'Estado'], tamanhos: { Descrição: 100, CEP: 9, 'Código TOM': 10 },
+  faixas: { 'Alíquota ISSQN': [0, 10] },
+  real: {
+    catalogo: 'cidades', chave: 'Código',
+    campos: { Código: 'codigo', Descrição: 'nome', Estado: 'uf', CEP: 'cep', 'Alíquota ISSQN': 'aliquotaISS', 'Código TOM': 'tom', 'Código IBGE': 'ibge' },
+  },
 };
 
 // ---------------- Máquinas ----------------

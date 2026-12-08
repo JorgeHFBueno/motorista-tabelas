@@ -2232,6 +2232,12 @@ service cloud.firestore {
       allow read: if isAdm2();
       allow write: if false;
     }
+    // ERP, pessoas (Manuscript 01_FIRESTORE/COLECOES/erp-pessoas.md, 2026-12-08): Clientes e Fornecedores, com CPF, endereço, telefones
+    // e e-mails em claro (dado pessoal comum, pelos níveis aprovados): só adm2 lê; grava a Function erpPessoaGravar (e a limpeza).
+    match /erp-pessoas/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
 
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {

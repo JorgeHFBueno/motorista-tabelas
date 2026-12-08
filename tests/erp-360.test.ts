@@ -5,6 +5,7 @@ import {
 } from '../tools/erp-elevor/bruto360';
 import { FAMILIAS_GRUPO, LIMPEZAS, MARCAS_UNIFICADAS, gruposDoElevor, mapaDeMarcas, marcasDoElevor, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
 import { codigoComDigito, digitoVerificador, itemLC116, textoDoHtml } from '../tools/erp-elevor/limpezaProdutos';
+import { cidadesDoElevor, cnpjValido, cpfValido, emailsDe, pessoasDoElevor, soFuncionario, telefonesDe } from '../tools/erp-elevor/limpezaPessoas';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -236,4 +237,58 @@ test('limpeza Produtos: HTML to text, the LC 116 item format and the Elevor code
   assert.deepEqual(['10006', '70050', '999999', '7', '10007'].map(codigoComDigito), [true, true, false, false, false]);
   assert.equal(textoDoHtml('<div>Equivalente a 48/50</div><br><p>A&#233; &lt;x&gt;</p>'), 'Equivalente a 48/50\nAé <x>');
   assert.deepEqual(['0702', '702', '07.02', '1712', '', null].map(itemLC116), ['07.02', '07.02', '07.02', '17.12', '', '']);
+});
+
+test('limpeza Cidades: code, name, UF, IBGE, CEP digits, TOM and ISS rate', () => {
+  assert.deepEqual(cidadesDoElevor([
+    { Cod: 4928, Descricao: ' Estrela ', Estado: 'rs', CodCidadeIBGE: '4307807', CEP: '95880-000', CodigoTOM: '8743', AliquotaISSQN: '3' },
+    { Cod: 10, Descricao: 'Porto Alegre', Estado: 'RS', CodCidadeIBGE: 4314902, CEP: null, CodigoTOM: null, AliquotaISSQN: '0' },
+  ]), [
+    { codigo: '10', nome: 'Porto Alegre', uf: 'RS', ibge: '4314902', cep: '', tom: '', aliquotaISS: '' },
+    { codigo: '4928', nome: 'Estrela', uf: 'RS', ibge: '4307807', cep: '95880000', tom: '8743', aliquotaISS: '3' },
+  ]);
+  assert.throws(() => cidadesDoElevor([{ Cod: 1, Descricao: 'X', Estado: '' }]), /sem código, nome ou UF/);
+});
+
+test('limpeza Pessoas: only the CPF is decrypted; only-employees stay out; phones, e-mails and vehicles inside; index and counter', () => {
+  const cidades = [{ Cod: 4928, Descricao: 'Estrela', Estado: 'RS', CodCidadeIBGE: '4307807' }];
+  const base = { Ativo: true, CodCidades: 4928, CEP: '95880-000', Endereco: ' Rua  A ', EnderecoNumero: '10', Bairro: 'Centro', DataCadastro: '2024-03-12T10:00:00.000' };
+  const docs = pessoasDoElevor({
+    cidades,
+    clientes: [
+      { ...base, Cod: 7, TipoPessoa: false, Descricao: 'Fulano de Tal', CPF: 'cifra:v1:A', RG: 'cifra:v1:B', DataNascimento: 'cifra:v1:C', Cliente: true, Telefone: '(51) 3712-0000', Email: 'Fulano@Ex.com; outro@ex.com' },
+      { ...base, Cod: 12610, TipoPessoa: true, Descricao: 'Ledur Pré-Moldados', NomeFantasia: 'LEDUR', CNPJ: '00.000.000/0001-91', CPF: 'cifra:v1:VAZIO', Cliente: true, Fornecedor: true,
+        InscricaoEstadual: '0123', ContribuinteICMS: 1, OptantePeloSimples: 4, CodVendedores: 7, CodEmpresasPadrao: 1, CodPedidosStatus: -1, Ativo: false },
+      { ...base, Cod: 8, TipoPessoa: false, Descricao: 'Só Funcionário', CPF: 'cifra:v1:D', Funcionario: true },
+    ],
+    telefones: [{ Tabela: 'TAB_Clientes', CodCadastro: 7, CodTelefonesTipos: 3, Descricao: '(51) 99999-0000', DescricaoTelefone: 'celular dele' },
+      { Tabela: 'TAB_Clientes', CodCadastro: 7, CodTelefonesTipos: 2, Descricao: '51 3712 0000' }, { Tabela: 'TAB_AgendaTelefones', CodCadastro: 7, Descricao: '1' }],
+    tiposTelefone: [{ Cod: 2, Descricao: 'Comercial' }, { Cod: 3, Descricao: 'Celular' }],
+    emails: [{ CodClientes: 7, Email: 'fulano@ex.com', Tipo: 1, Descricao: '&nbsp;' }, { CodClientes: 12610, Email: 'nf@ledur.com', Tipo: 2, Descricao: 'Notas' }],
+    veiculos: [{ CodClientes: 12610, Placa: 'iqm-6971', UF: 'RS', DescricaoVeiculos: 'VEICULO', CPFMotorista: 'cifra:v1:E', Ativo: true }],
+  }, (cifrado) => ({ 'cifra:v1:A': '529.982.247-25', 'cifra:v1:VAZIO': '' } as Record<string, string>)[String(cifrado)] ?? (() => { throw new Error(`decifrou ${String(cifrado)}`); })());
+  assert.deepEqual(Object.keys(docs).sort(), ['erp-contadores/pessoas', 'erp-indices/pessoas-0', 'erp-indices/pessoas-1', 'erp-pessoas/12610', 'erp-pessoas/7']);
+  const pf = docs['erp-pessoas/7'], pj = docs['erp-pessoas/12610'];
+  assert.deepEqual([pf.tipo, pf.documento, pf.endereco, pf.cep, pf.cidade, pf.uf, pf.dataCadastro], ['F', '52998224725', 'Rua A', '95880000', '4928', 'RS', '2024-03-12']);
+  for (const fora of ['RG', 'rg', 'dataNascimento', 'DataNascimento']) assert.equal(fora in pf, false);
+  assert.deepEqual(pf.telefones, [{ tipo: '', numero: '(51) 3712-0000', descricao: '' }, { tipo: 'Celular', numero: '(51) 99999-0000', descricao: 'celular dele' }]);
+  assert.deepEqual(pf.emails, [{ email: 'fulano@ex.com', tipo: '', descricao: '' }, { email: 'outro@ex.com', tipo: '', descricao: '' }]);
+  assert.deepEqual([pj.tipo, pj.documento, pj.fantasia, pj.cliente, pj.fornecedor, pj.contribuinteICMS, pj.optanteSimples, pj.vendedor, pj.ativo],
+    ['J', '00000000000191', 'LEDUR', true, true, '1', '4', '7', false]);
+  assert.deepEqual(pj.veiculos, [{ placa: 'IQM6971', uf: 'RS', modelo: 'VEICULO' }]);
+  assert.deepEqual(pj.emails, [{ email: 'nf@ledur.com', tipo: '2', descricao: 'Notas' }]);
+  assert.deepEqual((docs['erp-indices/pessoas-1'].itens as unknown[])[0], {
+    codigo: '7', nome: 'Fulano de Tal', fantasia: '', tipo: 'F', documento: '52998224725', cidade: 'Estrela', uf: 'RS', telefone: '(51) 3712-0000',
+    cliente: true, fornecedor: false, transportador: false, ativo: true,
+  });
+  assert.deepEqual((docs['erp-indices/pessoas-0'].itens as Array<{ codigo: string }>).map((e) => e.codigo), ['12610']);
+  assert.deepEqual(docs['erp-contadores/pessoas'], { proximo: 12611 });
+  assert.equal(soFuncionario({ Funcionario: true, Cliente: true }), false);
+  assert.deepEqual(telefonesDe('51 1111-2222 / 51 3333-4444', [], new Map()).map((t) => t.numero), ['51 1111-2222', '51 3333-4444']);
+  assert.deepEqual(emailsDe('', [{ Email: ' ', Tipo: 1 }]), []);
+});
+
+test('limpeza Pessoas: CPF and CNPJ check digits', () => {
+  assert.deepEqual(['52998224725', '52998224724', '11111111111', '123'].map(cpfValido), [true, false, false, false]);
+  assert.deepEqual(['00000000000191', '00000000000192', '11111111111111'].map(cnpjValido), [true, false, false]);
 });

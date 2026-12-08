@@ -604,19 +604,21 @@ test('Cadastros simples: every definition is consistent (unique labels, sample v
 
 test('Cadastros simples: samples come from the other screens; filters and Gravar checks', () => {
   // Unidades, Marcas e Grupos de Produtos são catálogos reais: os registros vêm do Firestore (o teste abaixo).
-  for (const id of ['unidades', 'marcas', 'grupos-produtos']) assert.ok(cadastroSimples(id)!.real && !cadastroSimples(id)!.registros.length, id);
+  for (const id of ['unidades', 'marcas', 'grupos-produtos', 'cidades']) assert.ok(cadastroSimples(id)!.real && !cadastroSimples(id)!.registros.length, id);
   assert.deepEqual(cadastroSimples('naturezas-operacao')!.registros.map((r) => [r.id, r.valores.Descrição, r.valores.CFOP]), NATUREZAS.map((n) => [n.codigo, n.descricao, n.cfop]));
   for (const m of MOTIVOS_ACERTO) assert.ok(cadastroSimples('motivos')!.registros.some((r) => r.valores.Descrição === m && r.valores.Tipo === 'Acerto de Estoque'), m);
-  for (const p of PESSOAS_EXEMPLO.filter((x) => x.cidade)) {
-    assert.ok(cadastroSimples('cidades')!.registros.some((r) => r.valores.Descrição === p.cidade && r.valores.Estado === p.uf), p.cidade);
-  }
   const nat = cadastroSimples('naturezas-operacao')!;
   assert.deepEqual(filtrarCadastro(nat, { ...filtroInicial(nat), campos: { Tipo: 'Entrada' } }).map((r) => r.id), [1, 2]);
   assert.deepEqual(filtrarCadastro(nat, { ...filtroInicial(nat), texto: '5949' }).map((r) => r.id), [3], 'by CFOP');
   assert.equal(nat.registros.find((r) => r.id === 4)?.valores['CFOP fora do estado'], '6101');
-  const cid = cadastroSimples('cidades')!;
-  assert.deepEqual(filtrarCadastro(cid, { ...filtroInicial(cid), codigo: '1' }).map((r) => r.id), [1], 'code is exact');
-  assert.ok(filtrarCadastro(cid, { ...filtroInicial(cid), campos: { Descrição: 'chapeco', Estado: '', CEP: '' } }).every((r) => r.valores.Descrição === 'Chapecó'), 'without accents');
+  // Cidades é catálogo real desde 2026-12-08 (erp-catalogos/cidades): os filtros sobre itens do catálogo.
+  const cid = defDoCatalogo(cadastroSimples('cidades')!, [
+    { codigo: '1', nome: 'Chapecó', uf: 'SC', ibge: '4204202', cep: '89800000', tom: '', aliquotaISS: '' },
+    { codigo: '10', nome: 'Chapecó', uf: 'RS', ibge: '', cep: '', tom: '', aliquotaISS: '' }, { codigo: '4928', nome: 'Estrela', uf: 'RS', ibge: '', cep: '', tom: '', aliquotaISS: '3' },
+  ]);
+  assert.deepEqual(filtrarCadastro(cid, { ...filtroInicial(cid), codigo: '1' }).map((r) => r.id), ['1'], 'code is exact');
+  assert.deepEqual(filtrarCadastro(cid, { ...filtroInicial(cid), campos: { Descrição: 'chapeco', Estado: 'SC', CEP: '' } }).map((r) => r.id), ['1'], 'without accents, by UF');
+  assert.deepEqual(cid.registros.find((r) => r.id === '4928')!.valores, { Código: '4928', Descrição: 'Estrela', Estado: 'RS', CEP: '', 'Alíquota ISSQN': '3', 'Código TOM': '', 'Código IBGE': '' });
   const maq = cadastroSimples('maquinas')!;
   assert.equal(filtrarCadastro(maq, filtroInicial(maq)).length, 5, 'no situation filter: inactive ones too');
   const motivos = cadastroSimples('motivos')!;

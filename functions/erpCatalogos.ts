@@ -18,8 +18,11 @@ type Item = Record<string, string>;
  */
 type DefCatalogo = {
   chave: string; rotulo: string; gerada?: true; parecida?: { campo: string; entre?: string };
-  /** `invalido`: o que o campo aceita, na mensagem quando foge do `padrao`. */
-  campos: Record<string, { obrigatorio?: true; max: number; padrao?: RegExp; invalido?: string }>;
+  /**
+   * `invalido`: o que o campo aceita, na mensagem quando foge do `padrao`. `comoVeio`: sem passar para maiúsculas (nome de cidade).
+   * `digitos`: guarda só os números (CEP). `decimal`: aceita a vírgula e guarda com ponto (alíquota).
+   */
+  campos: Record<string, { obrigatorio?: true; max: number; padrao?: RegExp; invalido?: string; comoVeio?: true; digitos?: true; decimal?: true }>;
   naLista?: (item: Item, itens: Item[]) => string;
 };
 
@@ -42,6 +45,18 @@ export const CATALOGOS: Record<string, DefCatalogo> = {
   marcas: { chave: 'descricao', rotulo: 'a marca', parecida: { campo: 'descricao' }, campos: { descricao: { obrigatorio: true, max: 80 } } },
   // Grupos de Produtos (2026-12-07): a árvore pelo código (o Cod do Elevor; os produtos apontam por ele), `pai` vazio no primeiro
   // nível; Família é o Tipo do Item do SPED, que o produto herda.
+  // Cidades (2026-12-08): o código do Elevor (o da cidade nova vem da Function), nome (como veio, sem maiúsculas), UF, IBGE, CEP,
+  // código TOM e alíquota do ISS; nome parecido só é recusado na mesma UF.
+  cidades: {
+    chave: 'codigo', rotulo: 'a cidade', gerada: true, parecida: { campo: 'nome', entre: 'uf' },
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, nome: { obrigatorio: true, max: 100, comoVeio: true },
+      uf: { obrigatorio: true, max: 2, padrao: /^[A-Z]{2}$/, invalido: 'a sigla do estado' },
+      ibge: { max: 7, padrao: /^\d{7}$/, invalido: '7 números', digitos: true }, cep: { max: 8, padrao: /^\d{8}$/, invalido: '8 números', digitos: true },
+      tom: { max: 10, padrao: /^\d+$/, invalido: 'só números', digitos: true },
+      aliquotaISS: { max: 6, padrao: /^(10|\d)(\.\d{1,2})?$/, invalido: 'de 0 a 10', decimal: true },
+    },
+  },
   'grupos-produtos': {
     chave: 'codigo', rotulo: 'o grupo', gerada: true, parecida: { campo: 'descricao', entre: 'pai' }, naLista: conferirPai,
     campos: {
@@ -52,7 +67,7 @@ export const CATALOGOS: Record<string, DefCatalogo> = {
   },
 };
 
-const semSinais = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '');
+const semSinais = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /** Confere e normaliza o item (espaços fora, maiúsculas); devolve o item ou a mensagem do problema. */
 export function conferirItem(def: DefCatalogo, entrada: unknown): Item | string {
@@ -63,7 +78,8 @@ export function conferirItem(def: DefCatalogo, entrada: unknown): Item | string 
   for (const [campo, regra] of Object.entries(def.campos)) {
     const valor = bruto[campo] ?? '';
     if (typeof valor !== 'string') return `${campo}: texto.`;
-    const limpo = valor.trim().replace(/\s+/g, ' ').toUpperCase();
+    const espacos = valor.trim().replace(/\s+/g, ' ');
+    const limpo = regra.digitos ? espacos.replace(/\D/g, '') : regra.decimal ? espacos.replace(',', '.') : regra.comoVeio ? espacos : espacos.toUpperCase();
     if (regra.obrigatorio && !limpo) return `Informe ${campo}.`;
     if (limpo.length > regra.max) return `${campo}: até ${regra.max} letras.`;
     if (limpo && regra.padrao && !regra.padrao.test(limpo)) return `${campo}: ${regra.invalido ?? 'só letras e números, sem espaço'}.`;

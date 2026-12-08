@@ -12,7 +12,7 @@
  * Usa a sessão do Firebase CLI (firebase login) da conta do responsável; a REST com essa conta não passa pelas Rules. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { valorRest, type Linha } from './bruto360';
+import { decifrar, lerChave, valorRest, type Linha } from './bruto360';
 import { LIMPEZAS, type Limpeza } from './limpeza';
 
 const args = process.argv.slice(2);
@@ -27,16 +27,20 @@ if (EMULADOR && !ORIGEM) throw new Error('No emulador, informe --origem <pasta> 
 
 const DB = 'projects/app-motor-api/databases/(default)';
 const CLI_ROOT = 'C:/Users/TI_R3TR0/AppData/Roaming/npm/node_modules/firebase-tools/lib';
-let token = async () => 'owner';
-if (!EMULADOR) {
-  const req = createRequire(import.meta.url);
-  const auth = req(`${CLI_ROOT}/auth`);
-  const api = req(`${CLI_ROOT}/apiv2`);
-  const conta = auth.getGlobalDefaultAccount();
-  if (!conta?.tokens?.refresh_token) throw new Error('Sem sessão do Firebase CLI (rode firebase login).');
-  api.setRefreshToken(conta.tokens.refresh_token);
-  token = async () => (await api.getAccessToken()) as string;
+/** O token da conta do responsável no Firebase CLI (Firestore da produção e Secret Manager). */
+let api: { setRefreshToken(t: string): void; getAccessToken(): Promise<string> } | null = null;
+async function tokenDaConta(): Promise<string> {
+  if (!api) {
+    const req = createRequire(import.meta.url);
+    const auth = req(`${CLI_ROOT}/auth`);
+    api = req(`${CLI_ROOT}/apiv2`);
+    const conta = auth.getGlobalDefaultAccount();
+    if (!conta?.tokens?.refresh_token) throw new Error('Sem sessão do Firebase CLI (rode firebase login).');
+    api!.setRefreshToken(conta.tokens.refresh_token);
+  }
+  return api!.getAccessToken();
 }
+const token = EMULADOR ? async () => 'owner' : tokenDaConta;
 const base = EMULADOR ? `http://${EMULADOR}/v1/${DB}` : `https://firestore.googleapis.com/v1/${DB}`;
 
 async function chamar(url: string, metodo: 'GET' | 'POST', corpo?: unknown) {
@@ -78,20 +82,38 @@ function valorErp(v: unknown): unknown {
   return valorRest(v);
 }
 
+/** A chave dos dados (ERP_CHAVE_DADOS) do Secret Manager, só na memória; ou a da variável de ambiente, se houver. */
+async function chaveDosDados(): Promise<Buffer> {
+  if (process.env.ERP_CHAVE_DADOS) return lerChave(process.env.ERP_CHAVE_DADOS);
+  const r = await fetch('https://secretmanager.googleapis.com/v1/projects/app-motor-api/secrets/ERP_CHAVE_DADOS/versions/latest:access', {
+    headers: { Authorization: `Bearer ${await tokenDaConta()}` },
+  });
+  if (!r.ok) throw new Error(`Sem acesso à chave dos dados (${r.status}).`);
+  const corpo = await r.json() as { payload: { data: string } };
+  return lerChave(Buffer.from(corpo.payload.data, 'base64').toString('utf8'));
+}
+
 async function main() {
   const limpeza = LIMPEZAS[CADASTRO!] as Limpeza;
+  let chave: Buffer | null = limpeza.chave ? await chaveDosDados() : null;
+  const ctx = { decifrar: (v: unknown) => {
+    if (!chave) throw new Error('Esta limpeza não pediu a chave.');
+    return typeof v === 'string' && v.startsWith('cifra:v1:') ? decifrar(v, chave) : v;
+  } };
   const fontes: Record<string, Linha[]> = {};
   for (const [nome, colecao] of Object.entries(limpeza.origens)) {
     fontes[nome] = ORIGEM ? JSON.parse(readFileSync(`${ORIGEM}/${colecao}.json`, 'utf8')) as Linha[] : await lerColecao(colecao);
   }
-  const documentos = Object.entries(limpeza.converter(fontes));
+  const documentos = Object.entries(limpeza.converter(fontes, ctx));
+  chave = null;
   console.log(`${APLICAR ? 'PRODUÇÃO' : EMULADOR ? `emulador ${EMULADOR}` : 'Simulação (nada é gravado)'}: ${
     Object.entries(limpeza.origens).map(([nome, colecao]) => `${colecao} (${fontes[nome].length})`).join(', ')} → ${documentos.length} documento(s)`);
-  // Na simulação, os 3 primeiros documentos inteiros e a contagem por coleção.
+  // A contagem por coleção e, nas limpezas sem dado pessoal, os 3 primeiros documentos inteiros (em Pessoas, nada de nome, CPF ou
+  // endereço no terminal).
   const porColecao = new Map<string, number>();
   for (const [caminho] of documentos) porColecao.set(caminho.split('/')[0], (porColecao.get(caminho.split('/')[0]) ?? 0) + 1);
   for (const [c, n] of porColecao) console.log(`  ${c}: ${n}`);
-  for (const [caminho, dados] of documentos.slice(0, 3)) console.log(caminho, JSON.stringify(dados, null, 1));
+  if (!limpeza.chave) for (const [caminho, dados] of documentos.slice(0, 3)) console.log(caminho, JSON.stringify(dados, null, 1));
   if (!APLICAR && !EMULADOR) return;
   for (let i = 0; i < documentos.length; i += 500) {
     await chamar(`${base}/documents:commit`, 'POST', {

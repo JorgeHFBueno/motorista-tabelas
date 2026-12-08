@@ -101,3 +101,15 @@ test('erpCatalogoGravar: a new group gets the next code; same-parent near-duplic
   await assert.rejects(service('adm', { catalogo: 'grupos-produtos', novo: false, item: { descricao: 'X', familia: '07' } }), (e) => e.code === 'invalid-argument');
   assert.equal(estado.itens.length, 7);
 });
+
+test('erpCatalogoGravar: cities keep the name case, digits-only CEP/IBGE, comma rate; near-duplicate only in the same UF', async () => {
+  const { estado, service } = montar([{ codigo: '4928', nome: 'Estrela', uf: 'RS', ibge: '4307807', cep: '', tom: '', aliquotaISS: '' }], 'cidades');
+  assert.deepEqual(await service('adm', { catalogo: 'cidades', novo: true, item: { nome: ' Bom  Jesus ', uf: 'rs', ibge: '4302', cep: '', tom: '', aliquotaISS: '' } }).catch((e) => e.message),
+    'ibge: 7 números.');
+  assert.deepEqual(await service('adm', { catalogo: 'cidades', novo: true, item: { nome: ' Bom  Jesus ', uf: 'rs', ibge: '4302303', cep: '95290-000', tom: '', aliquotaISS: '2,5' } }),
+    { item: { codigo: '4929', nome: 'Bom Jesus', uf: 'RS', ibge: '4302303', cep: '95290000', tom: '', aliquotaISS: '2.5' } });
+  await assert.rejects(service('adm', { catalogo: 'cidades', novo: true, item: { nome: 'ESTRELA', uf: 'RS' } }), (e) => e.code === 'already-exists');
+  await service('adm', { catalogo: 'cidades', novo: true, item: { nome: 'Estrela', uf: 'SC' } });
+  await assert.rejects(service('adm', { catalogo: 'cidades', novo: true, item: { nome: 'X', uf: 'RS', aliquotaISS: '12' } }), (e) => e.code === 'invalid-argument');
+  assert.deepEqual(estado.itens.map((i) => `${i.codigo} ${i.nome} ${i.uf}`), ['4928 Estrela RS', '4929 Bom Jesus RS', '4930 Estrela SC']);
+});
