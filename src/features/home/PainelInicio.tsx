@@ -15,6 +15,8 @@ import { marcarAvisoComoLido, observarAvisos } from '../../services/avisos';
 import { tempoRelativo, type Aviso } from '../../services/avisosCore';
 import { entraNoFriday } from '../friday-gestao-interna/acesso';
 import { novidadesPara, type Novidade } from './novidadesCore';
+import { COR_LANCAMENTO, LANCAMENTOS, lancamentosPara, marcarVisto, semCommitsDeLancamentos, type Lancamento } from './lancamentos';
+import TutorialLancamento from './TutorialLancamento';
 import { prazosProximos, type Prazo } from './prazosCore';
 import { claroEscuro, fundoSuave, TEXTO_MARINHO } from '../../theme/cores';
 
@@ -185,19 +187,32 @@ function Prazos({ uid }: { uid: string }) {
 
 const ROTULO_TIPO: Record<Novidade['tipo'], string> = { novo: 'Novo', correcao: 'Correção', melhoria: 'Melhoria' };
 
-function Novidades({ lista }: { lista: Novidade[] }) {
+// Lançamentos (2026-12-08) ficam fixos no topo, com a etiqueta laranja "Novo recurso" e o "Como usar"; abaixo, menores,
+// as novidades automáticas dos commits (correções e melhorias incluídas).
+function Novidades({ lista, lancamentos, onComoUsar }: { lista: Novidade[]; lancamentos: Lancamento[]; onComoUsar: (l: Lancamento) => void }) {
   return (
     <Secao icone={<AutoAwesomeOutlinedIcon />} titulo="Novidades">
-      {!lista.length ? <Vazio>Sem novidades por enquanto.</Vazio> : (
+      {!lista.length && !lancamentos.length ? <Vazio>Sem novidades por enquanto.</Vazio> : (
         <Box sx={{ maxHeight: 236, overflowY: 'auto', pr: 0.5 }}>
+          {lancamentos.map((l) => (
+            <Box key={l.id} sx={{ px: 1, py: 1, mb: 0.5, borderRadius: 1.5, borderLeft: `3px solid ${COR_LANCAMENTO}`, bgcolor: fundoSuave('#FDF6EA', '#E79A25', 14) }}>
+              <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.25 }}>
+                <Typography variant="caption" color="text.secondary">{dataCurta(l.data)}</Typography>
+                <Chip size="small" label="Novo recurso" sx={{ height: 18, fontSize: 11, fontWeight: 700, bgcolor: COR_LANCAMENTO, color: '#1F1300' }} />
+              </Stack>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>{l.titulo}</Typography>
+              <Typography variant="caption" color="text.secondary" sx={{ ...duasLinhas, display: '-webkit-box' }}>{l.resumo}</Typography>
+              <Link component="button" underline="hover" onClick={() => onComoUsar(l)} sx={{ fontSize: 13, fontWeight: 700, mt: 0.25 }}>Como usar</Link>
+            </Box>
+          ))}
           {lista.map((n, i) => (
-            <Box key={i} sx={{ px: 1, py: 0.75, borderTop: i ? '1px solid' : 'none', borderColor: 'divider' }}>
+            <Box key={i} sx={{ px: 1, py: 0.6, borderTop: i || lancamentos.length ? '1px solid' : 'none', borderColor: 'divider' }}>
               <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.25 }}>
                 <Typography variant="caption" color="text.secondary">{dataCurta(n.data)}</Typography>
                 <Chip size="small" label={n.etiqueta} sx={{ height: 18, fontSize: 11 }} />
                 {n.tipo !== 'novo' && <Typography variant="caption" color="text.secondary">{ROTULO_TIPO[n.tipo]}</Typography>}
               </Stack>
-              <Typography variant="body2" sx={duasLinhas} title={n.texto}>{n.texto}</Typography>
+              <Typography variant="body2" sx={{ ...duasLinhas, fontSize: 13 }} title={n.texto}>{n.texto}</Typography>
             </Box>
           ))}
         </Box>
@@ -210,7 +225,10 @@ export default function PainelInicio() {
   const { currentUser, authorizationProfile } = useAuth();
   const uid = currentUser?.uid;
   const friday = entraNoFriday(authorizationProfile);
-  const minhas = useMemo(() => novidadesPara(novidades, (area) => veArea(authorizationProfile, area)), [authorizationProfile]);
+  const meusLancamentos = useMemo(() => lancamentosPara(LANCAMENTOS, (area) => veArea(authorizationProfile, area)), [authorizationProfile]);
+  const minhas = useMemo(() => semCommitsDeLancamentos(novidadesPara(novidades, (area) => veArea(authorizationProfile, area)), LANCAMENTOS), [authorizationProfile]);
+  const [tutorial, setTutorial] = useState<Lancamento | null>(null);
+  const comoUsar = (l: Lancamento) => { marcarVisto(l.id); setTutorial(l); };
   const [aberto, setAberto] = useState(lerAberto);
   const alternar = () => setAberto((a) => {
     try { localStorage.setItem(CHAVE_ABERTO, a ? '0' : '1'); } catch { /* só nesta visita */ }
@@ -238,10 +256,11 @@ export default function PainelInicio() {
             </Stack>
           </Card>
           <Card variant="outlined" sx={{ p: 1.5, borderColor: COR.borda, borderRadius: 2 }}>
-            <Novidades lista={minhas} />
+            <Novidades lista={minhas} lancamentos={meusLancamentos} onComoUsar={comoUsar} />
           </Card>
         </Box>
       </Collapse>
+      <TutorialLancamento lancamento={tutorial} onClose={() => setTutorial(null)} />
     </Card>
   );
 }

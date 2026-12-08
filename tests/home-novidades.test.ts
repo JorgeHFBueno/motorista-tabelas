@@ -56,7 +56,7 @@ test('Home: painel acima das áreas (no celular, embaixo); novidades do build pe
   assert.match(painel, /<Collapse in=\{aberto\} timeout="auto" unmountOnExit>/);
   // Barra no estilo dos cards das áreas, na largura toda; aberto, o conteúdo fica dentro do mesmo quadro.
   assert.match(painel, /<Card elevation=\{1\}>\s*<CardActionArea onClick=\{alternar\}[^>]*borderTop: `3px solid \$\{COR\.destaque\}`/);
-  assert.match(painel, /<\/Collapse>\s*<\/Card>/);
+  assert.match(painel, /<\/Collapse>\s*(<TutorialLancamento[\s\S]*?\/>\s*)?<\/Card>/);
   assert.match(painel, /localStorage\.setItem\(CHAVE_ABERTO, a \? '0' : '1'\)/);
   // Sem escolha salva: recolhido no celular (abaixo de 600 px), aberto no computador.
   assert.match(painel, /matchMedia\('\(max-width: 599\.95px\)'\)/);
@@ -65,4 +65,36 @@ test('Home: painel acima das áreas (no celular, embaixo); novidades do build pe
   for (const f of ['firebase-hosting-merge.yml', 'firebase-hosting-pull-request.yml']) {
     assert.match(source(`.github/workflows/${f}`), /actions\/checkout@v4\n[^\n]*\n\s+with:\n\s+fetch-depth: 300/, f);
   }
+});
+
+test('lançamentos (2026-12-08): por área, destaque só do não visto até 30 dias, e o commit sai da lista automática', async () => {
+  const { LANCAMENTOS, lancamentosPara, lancamentoEmDestaque, semCommitsDeLancamentos } = await import('../src/features/home/lancamentos');
+  const l = (id: string, data: string, areas: string[] = [], commit?: string) => ({ id, data, titulo: id, resumo: '', areas, commit, passos: [{ titulo: 'a', texto: 'b' }] }) as never;
+  const lista = [l('novo', '2026-12-08', ['erp']), l('geral', '2026-12-01', [], 'Marcação')];
+  assert.deepEqual(lancamentosPara(lista, () => false).map((x: { id: string }) => x.id), ['geral']);
+  assert.deepEqual(lancamentosPara(lista, (a) => a === 'erp').map((x: { id: string }) => x.id), ['novo', 'geral']);
+  const hoje = new Date('2026-12-10T12:00:00');
+  assert.equal(lancamentoEmDestaque(lista, [], hoje)?.id, 'novo');
+  assert.equal(lancamentoEmDestaque(lista, ['novo'], hoje)?.id, 'geral');
+  assert.equal(lancamentoEmDestaque(lista, ['novo', 'geral'], hoje), null);
+  assert.equal(lancamentoEmDestaque(lista, [], new Date('2027-02-01T12:00:00')), null);
+  const itens = [{ texto: 'Marcação por página (piloto)' }, { texto: 'Outra coisa' }];
+  assert.deepEqual(semCommitsDeLancamentos(itens, lista).map((n) => n.texto), ['Outra coisa']);
+  // Todo lançamento tem id único, data, resumo e de 2 a 4 passos.
+  assert.equal(new Set(LANCAMENTOS.map((x) => x.id)).size, LANCAMENTOS.length);
+  for (const x of LANCAMENTOS) {
+    assert.match(x.data, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(x.resumo && x.passos.length >= 2 && x.passos.length <= 4, x.id);
+  }
+});
+
+test('lançamentos na tela: fixos no topo das Novidades com "Novo recurso" e "Como usar"; destaque no topo da Home', () => {
+  const painel = source('src/features/home/PainelInicio.tsx');
+  assert.match(painel, /label="Novo recurso"/);
+  assert.match(painel, /onClick=\{\(\) => onComoUsar\(l\)\}[^>]*>Como usar</);
+  assert.match(painel, /semCommitsDeLancamentos\(novidadesPara\(/);
+  assert.match(source('src/pages/HomeDashboard.tsx'), /<DestaqueLancamento \/>\s*\{\/\* Para você/);
+  const destaque = source('src/features/home/DestaqueLancamento.tsx');
+  assert.match(destaque, /Novo recurso: \{destaque\.titulo\}/);
+  assert.match(destaque, /aria-label="Dispensar"/);
 });

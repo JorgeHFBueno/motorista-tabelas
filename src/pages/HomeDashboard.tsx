@@ -7,6 +7,7 @@ import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
 import { filtrarMenuPrincipal, type MenuPrincipalItem } from '../components/menuPrincipal';
 import { useOrdemMenu } from '../components/ordemMenu';
 import PainelInicio from '../features/home/PainelInicio';
+import DestaqueLancamento from '../features/home/DestaqueLancamento';
 import { claroEscuro, fundoSuave, TEXTO_MARINHO } from '../theme/cores';
 
 // Modo noturno: o destaque do card fica mais claro (o azul-marinho vira o azul claro do tema) e o fundo pastel vira um tom
@@ -55,6 +56,8 @@ export default function HomeDashboard() {
       }}
     >
       <Box component="main" maxWidth={960} width="100%" sx={{ display: 'flex', flexDirection: 'column' }}>
+        {/* Lançamento novo ainda não visto: sempre no topo, também no celular (2026-12-08). */}
+        <DestaqueLancamento />
         {/* Para você (avisos e prazos do Friday) e Novidades: acima das áreas; no celular, embaixo, para as áreas
             continuarem na primeira tela. */}
         <Box sx={{ order: { xs: 1, sm: 0 }, mt: { xs: 3, sm: 0 }, mb: { xs: 0, sm: 3 } }}>

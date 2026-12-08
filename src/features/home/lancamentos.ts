@@ -1,0 +1,76 @@
+// Lançamentos (2026-12-08): funcionalidades que mudam o jeito de trabalhar e merecem um tutorial. Escritos à mão aqui,
+// no mesmo commit da funcionalidade, e publicados junto com ela. Aparecem fixos no topo das Novidades com "Como usar" e,
+// uma vez, como destaque no topo da Home. As correções e melhorias continuam vindo dos commits (novidadesCore.ts).
+// Regras puras; teste em tests/home-novidades.test.ts. O JS do site é público: nada de dado sensível nos textos.
+import type { Area } from '../../services/areasWeb';
+import { claroEscuro } from '../../theme/cores';
+
+// Laranja da Ledur (o do aviso do tema): marca os lançamentos, nas Novidades e no destaque.
+export const COR_LANCAMENTO = claroEscuro('#E79A25', '#F0AE45');
+
+export type PassoTutorial = { titulo: string; texto: string };
+
+export type Lancamento = {
+  id: string; // fixo: é o que fica marcado como visto
+  data: string; // AAAA-MM-DD da publicação
+  titulo: string;
+  resumo: string; // uma frase, para a lista e o destaque
+  areas: Area[]; // vazio = todos que usam a WEB
+  rota?: string; // tela que o botão do fim do tutorial abre
+  passos: PassoTutorial[]; // 2 a 4 passos curtos
+  // Começo do resumo do commit da funcionalidade nas Novidades automáticas: ele sai da lista, para não aparecer duas vezes.
+  commit?: string;
+};
+
+// O mais novo primeiro.
+export const LANCAMENTOS: Lancamento[] = [
+  {
+    id: 'marcacao-por-pagina',
+    data: '2026-12-08',
+    titulo: 'Marcação por página',
+    resumo: 'Marque uma pessoa na tela em que você está: ela recebe o aviso e abre a mesma página.',
+    areas: [],
+    commit: 'Marcação por página',
+    passos: [
+      { titulo: 'Abra a tela que quer mostrar', texto: 'Vá até a página do assunto (um título, uma obra, um cadastro…) e clique no sino, no alto à direita.' },
+      { titulo: 'Marcar alguém nesta página', texto: 'No topo do painel de Avisos, clique em "Marcar alguém nesta página". Escolha as pessoas, diga o campo se quiser (ex.: Preço de venda) e escreva o recado.' },
+      { titulo: 'A pessoa recebe e abre a página', texto: 'Quem foi marcado recebe no sino e no celular. O aviso abre exatamente a página em que você estava.' },
+      { titulo: 'Piloto de 15 dias', texto: 'Use no lugar do print no WhatsApp. Ao fim do piloto, vemos quanto foi usado e se a marcação fica.' },
+    ],
+  },
+];
+
+// Os lançamentos que a pessoa vê: os de todos e os de alguma área que ela vê.
+export const lancamentosPara = (lista: Lancamento[], ve: (area: Area) => boolean) =>
+  lista.filter((l) => !l.areas.length || l.areas.some(ve));
+
+// Tira das Novidades automáticas o commit de cada lançamento (o lançamento já aparece no topo).
+export const semCommitsDeLancamentos = <T extends { texto: string }>(novidades: T[], lancamentos: Lancamento[]) =>
+  novidades.filter((n) => !lancamentos.some((l) => l.commit && n.texto.startsWith(l.commit)));
+
+// Lançamentos já vistos (tutorial aberto ou destaque dispensado): neste navegador. Sem localStorage, tudo conta como não
+// visto, e o destaque volta a aparecer na próxima visita.
+const CHAVE_VISTOS = 'ledur:lancamentos-vistos';
+export const EVENTO_VISTOS = 'ledur:lancamentos-vistos';
+export function lerVistos(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE_VISTOS) ?? '[]');
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch { return []; }
+}
+export function marcarVisto(id: string): string[] {
+  const vistos = lerVistos();
+  if (vistos.includes(id)) return vistos;
+  const novos = [...vistos, id];
+  try { localStorage.setItem(CHAVE_VISTOS, JSON.stringify(novos)); } catch { /* só nesta visita */ }
+  // O destaque da Home escuta, para sumir também quando o tutorial é aberto pelas Novidades.
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_VISTOS));
+  return novos;
+}
+
+const DIA = 86_400_000;
+// Destaque na Home: o lançamento mais novo ainda não visto, publicado há no máximo 30 dias (quem chega depois não é
+// interrompido por lançamento velho; ele continua nas Novidades).
+export function lancamentoEmDestaque(lista: Lancamento[], vistos: string[], hoje = new Date()): Lancamento | null {
+  return lista.find((l) => !vistos.includes(l.id) && hoje.getTime() - Date.parse(`${l.data}T12:00:00`) <= 30 * DIA) ?? null;
+}
