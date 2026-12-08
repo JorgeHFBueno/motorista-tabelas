@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState, type MouseEvent, type TouchEvent } from 'react';
-import { Avatar, Box, Button, ButtonBase, FormControlLabel, IconButton, InputAdornment, Menu, MenuItem, Popover, Switch, TextField, Tooltip, Typography } from '@mui/material';
-import { AtSign, Bell, Building2, CheckCheck, ExternalLink, LayoutGrid, Mail, MailOpen, MoreHorizontal, Search, X } from 'lucide-react';
+import { Avatar, Box, Button, ButtonBase, FormControlLabel, IconButton, InputAdornment, Menu, MenuItem, Popover, Snackbar, Switch, TextField, Tooltip, Typography } from '@mui/material';
+import { AtSign, Bell, Building2, CheckCheck, ExternalLink, LayoutGrid, Mail, MailOpen, MapPin, MoreHorizontal, Search, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { marcarAvisoComoLido, marcarAvisoComoNaoLido, marcarTodosComoLidos, observarAvisos, reagirAoAviso } from '../services/avisos';
 import { agruparAvisos, EMOJIS_REACAO, filtrarAvisos, resumoReacoes, tempoRelativo, type Aviso } from '../services/avisosCore';
+import { registrarAberturaDaMarcacao } from '../services/marcacoes';
+import { rotaDaPagina, usaWeb } from '../services/marcacoesCore';
 import { estadoPush, ligarPush, registrarAparelho, type EstadoPush } from '../services/push';
+import { ehAppMotorista } from '../features/saida-chegada/appMotorista';
 import { fundoSuave } from '../theme/cores';
+import { useCabecalhoPagina } from './cabecalhoPagina';
+import MarcarPaginaDialog from './MarcarPaginaDialog';
 
 // Sino do sistema, no cabeçalho de todas as telas: os avisos da pessoa (avisos/{uid}/itens), de qualquer área, em tempo
 // real. O painel segue o do monday: busca, "Só não lidos", grupos por período e, em cada cartão, o tempo e a bolinha de
 // não lido à direita. Clicar marca como lido e abre a tela do aviso (rota). Com o push ligado neste navegador, o aviso
 // também vira notificação do sistema operacional; o clique nela abre a rota com ?aviso=<id>, que aqui marca como lido.
 // Botão direito (ou toque longo) num aviso: marcar como lido/não lido, abrir em nova guia e reagir (avisosReagir).
+// No topo do painel, "Marcar alguém nesta página" (piloto de 2026-12-08, marcacoes): o aviso de quem foi marcado abre a
+// página com ?marcacao=<id>, que aqui grava a abertura (abertoEm) e sai do endereço, como o ?aviso=.
 
 const CORES = ['#579bfc', '#00c875', '#fdab3d', '#e2445c', '#a25ddc', '#037f4c', '#ff642e', '#0086c0'];
 const corDe = (nome: string) => CORES[[...nome].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % CORES.length];
@@ -26,10 +33,14 @@ const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2)
 type Props = { botaoSx: object };
 
 export default function BotaoAvisos({ botaoSx }: Props) {
-  const { currentUser } = useAuth();
+  const { currentUser, authorizationProfile } = useAuth();
   const uid = currentUser?.uid;
   const navigate = useNavigate();
   const local = useLocation();
+  const pagina = useCabecalhoPagina();
+  const podeMarcar = usaWeb(authorizationProfile) && !ehAppMotorista();
+  const [marcando, setMarcando] = useState<{ titulo: string; rota: string } | null>(null);
+  const [marcacaoEnviada, setMarcacaoEnviada] = useState<string | null>(null);
   const [push, setPush] = useState<EstadoPush | null>(null);
   const [lista, setLista] = useState<Aviso[]>([]);
   const [ancora, setAncora] = useState<HTMLElement | null>(null);
@@ -56,13 +67,17 @@ export default function BotaoAvisos({ botaoSx }: Props) {
     return () => { vivo = false; };
   }, [uid]);
 
-  // Veio de uma notificação do sistema: marca o aviso como lido e tira o ?aviso= do endereço.
+  // Veio de uma notificação do sistema: marca o aviso como lido e tira o ?aviso= do endereço. Veio de uma marcação
+  // (pelo sino, pela notificação ou numa nova guia): grava a abertura (só a primeira conta) e tira o ?marcacao=.
   useEffect(() => {
     const params = new URLSearchParams(local.search);
     const id = params.get('aviso');
-    if (!id || !uid) return;
-    marcarAvisoComoLido(uid, id).catch(e => console.warn('[avisos] não marcado como lido', e));
+    const marcacao = params.get('marcacao');
+    if ((!id && !marcacao) || !uid) return;
+    if (id) marcarAvisoComoLido(uid, id).catch(e => console.warn('[avisos] não marcado como lido', e));
+    if (marcacao) registrarAberturaDaMarcacao(marcacao, uid).catch(() => { /* já aberta antes, ou não é de quem foi marcado */ });
     params.delete('aviso');
+    params.delete('marcacao');
     const resto = params.toString();
     navigate({ pathname: local.pathname, search: resto ? `?${resto}` : '', hash: local.hash }, { replace: true });
   }, [local.search, local.pathname, local.hash, uid, navigate]);
@@ -99,6 +114,11 @@ export default function BotaoAvisos({ botaoSx }: Props) {
       console.warn('[avisos] reação não gravada', e);
       setErroReacao('Não foi possível reagir. Tente de novo.');
     });
+  };
+  const abrirMarcacao = () => {
+    fechar();
+    const titulo = pagina?.titulo?.trim() || (local.pathname === '/' ? 'Início' : local.pathname);
+    setMarcando({ titulo, rota: rotaDaPagina(local.pathname, local.search) });
   };
   const marcarTodos = () => {
     setAncoraMais(null);
@@ -143,6 +163,13 @@ export default function BotaoAvisos({ botaoSx }: Props) {
             <MenuItem onClick={marcarTodos} sx={{ gap: 1, fontSize: 14 }}><CheckCheck size={15} />Marcar todos como lidos</MenuItem>
           </Menu>
         </Box>
+        {podeMarcar && (
+          <Box sx={{ px: 2.25, pt: 0.5 }}>
+            <Button fullWidth variant="outlined" startIcon={<AtSign size={16} />} onClick={abrirMarcacao} sx={{ justifyContent: 'flex-start' }}>
+              Marcar alguém nesta página
+            </Button>
+          </Box>
+        )}
         {(push === 'desligado' || push === 'bloqueado') && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mx: 2.25, mt: 0.5, px: 1.5, py: 1, borderRadius: 2, bgcolor: FUNDO_AVISO, fontSize: 13 }}>
             <Box component="span" sx={{ flex: 1 }}>
@@ -214,6 +241,16 @@ export default function BotaoAvisos({ botaoSx }: Props) {
           </Box>,
         ]}
       </Menu>
+      {marcando && (
+        <MarcarPaginaDialog
+          aberto titulo={marcando.titulo} rota={marcando.rota} onFechar={() => setMarcando(null)}
+          onEnviada={(n) => { setMarcando(null); setMarcacaoEnviada(n === 1 ? 'Marcação enviada para 1 pessoa.' : `Marcação enviada para ${n} pessoas.`); }}
+        />
+      )}
+      <Snackbar
+        open={Boolean(marcacaoEnviada)} autoHideDuration={4000} onClose={() => setMarcacaoEnviada(null)} message={marcacaoEnviada}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
     </>
   );
 }
@@ -251,7 +288,7 @@ function Cartao({ aviso: n, onAbrir, onMenu }: { aviso: Aviso; onAbrir: () => vo
     >
       <Box sx={{ position: 'relative', flex: 'none', display: 'inline-flex' }}>
         <Avatar sx={{ width: 34, height: 34, fontSize: 13, bgcolor: nome ? corDe(nome) : 'primary.main' }}>{nome ? iniciais(nome) : <Bell size={16} />}</Avatar>
-        {n.tipo === 'mencao' && (
+        {(n.tipo === 'mencao' || n.tipo === 'marcacao') && (
           <Box component="span" sx={{ position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: '50%', bgcolor: AZUL, color: '#fff', display: 'grid', placeItems: 'center', border: '2px solid', borderColor: 'background.paper' }}>
             <AtSign size={11} />
           </Box>
@@ -262,7 +299,7 @@ function Cartao({ aviso: n, onAbrir, onMenu }: { aviso: Aviso; onAbrir: () => vo
         {n.mensagem && <Box component="span" sx={{ ...duasLinhas, color: 'text.secondary' }}>{n.mensagem}</Box>}
         {n.local && (
           <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', '& svg': { flex: 'none' } }}>
-            {n.area === 'friday' ? <LayoutGrid size={13} /> : <Building2 size={13} />}{n.local}
+            {n.area === 'friday' ? <LayoutGrid size={13} /> : n.tipo === 'marcacao' ? <MapPin size={13} /> : <Building2 size={13} />}{n.local}
           </Box>
         )}
         {reacoes.length > 0 && (

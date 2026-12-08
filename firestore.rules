@@ -415,6 +415,21 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Page tags (pilot of 2026-12-08, Manuscript marcacoes.md): written only by the Function marcacaoCriar. adm2 reads
+    // them (Cadastros → Uso do sistema → Marcações). A tagged person records only their own first opening, with the
+    // server time (abertoEm.{uid}), when arriving through the notice; nothing else changes and nobody deletes.
+    match /marcacoes/{marcacaoId} {
+      allow read: if isAdm2();
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.para
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['abertoEm'])
+        && request.resource.data.abertoEm is map
+        && request.resource.data.abertoEm.diff(resource.data.abertoEm).affectedKeys().hasOnly([request.auth.uid])
+        && !(request.auth.uid in resource.data.abertoEm)
+        && request.resource.data.abertoEm[request.auth.uid] == request.time;
+      allow create, delete: if false;
+    }
+
     // Devices that receive the notices as system notifications (push, Function avisosPush): one per browser, written
     // by its owner when push is turned on. Only the owner reads, writes and deletes them; the Function drops dead ones.
     match /avisos/{uid}/dispositivos/{dispositivoId} {

@@ -23,6 +23,8 @@ import {
 } from '@mui/material';
 import { useTituloPagina } from '../../components/cabecalhoPagina';
 import { listFuncionariosAtivos } from '../../services/funcionarios-selecao.service';
+import { listarMarcacoes } from '../../services/marcacoes';
+import { resumirMarcacoes, tempoLegivel, type Marcacao } from '../../services/marcacoesCore';
 import { listarUso } from './usoWeb';
 import { diasDoPeriodo, GRUPOS, resumirUso, type PessoaDoUso, type RegistroDeUso } from './usoWebCore';
 
@@ -30,8 +32,11 @@ import { diasDoPeriodo, GRUPOS, resumirUso, type PessoaDoUso, type RegistroDeUso
 // entra. Contrato: The Manuscript, 03_APLICACAO_WEB/05_CADASTROS.md (Uso do sistema) e 01_FIRESTORE/COLECOES/uso-web.md.
 // Dia em que a contagem foi publicada (dias antes dele aparecem zerados).
 const INICIO_DA_CONTAGEM = '2026-11-23';
-const PERIODOS = [7, 30, 90] as const;
-const ABAS = ['Telas', 'Áreas', 'Pessoas', 'Por dia'] as const;
+// 15 dias: o piloto da marcação por página (2026-12-08).
+const PERIODOS = [7, 15, 30, 90] as const;
+const ABAS = ['Telas', 'Áreas', 'Pessoas', 'Por dia', 'Marcações'] as const;
+const ABA_MARCACOES = 4;
+const porcentagem = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
 const dataBr = (dia: string | null) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : '—');
 const numero = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const rotuloGrupo = (chave: string) => GRUPOS.find((g) => g.chave === chave)?.rotulo ?? chave;
@@ -86,7 +91,24 @@ export default function UsoDoSistemaPage() {
     return () => { cancelado = true; };
   }, [dias]);
 
+  // Marcações: lidas só quando a aba abre (uma leitura por marcação do período).
+  const [marcacoes, setMarcacoes] = useState<Marcacao[] | null>(null);
+  const [erroMarcacoes, setErroMarcacoes] = useState<string | null>(null);
+  useEffect(() => {
+    if (aba !== ABA_MARCACOES) return undefined;
+    let cancelado = false;
+    setMarcacoes(null);
+    setErroMarcacoes(null);
+    listarMarcacoes(dias[0])
+      .then((lista) => { if (!cancelado) setMarcacoes(lista); })
+      .catch((e: unknown) => { if (!cancelado) setErroMarcacoes(e instanceof Error ? e.message : 'Erro ao ler as marcações.'); });
+    return () => { cancelado = true; };
+  }, [aba, dias]);
+
   const resumo = useMemo(() => (registros ? resumirUso(registros, pessoas, dias, contarAdm2) : null), [registros, pessoas, dias, contarAdm2]);
+  const resumoMarcacoes = useMemo(() => (marcacoes
+    ? resumirMarcacoes(marcacoes, new Set(pessoas.filter((p) => p.adm2).map((p) => p.uid)), contarAdm2)
+    : null), [marcacoes, pessoas, contarAdm2]);
 
   return (
     <Container maxWidth="lg" sx={{ py: 3 }}>
@@ -165,9 +187,57 @@ export default function UsoDoSistemaPage() {
                 ))}
               </Tabela>
             )}
+            {aba === ABA_MARCACOES && (
+              <Stack spacing={2}>
+                <Typography color="text.secondary" sx={{ maxWidth: '80ch' }}>
+                  Piloto da marcação por página (Avisos → Marcar alguém nesta página). Aberta = a pessoa marcada chegou à
+                  página pelo aviso (no sino, na notificação ou numa nova guia); "Marcar como lido" não conta.
+                </Typography>
+                {erroMarcacoes && <Alert severity="error">{erroMarcacoes}</Alert>}
+                {!resumoMarcacoes && !erroMarcacoes && <Box sx={{ py: 4, textAlign: 'center' }}><CircularProgress /></Box>}
+                {resumoMarcacoes && (
+                  <>
+                    <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                      <Numero rotulo="Pessoas que marcaram" valor={numero(resumoMarcacoes.pessoasQueMarcaram)} />
+                      <Numero rotulo="Marcações" valor={numero(resumoMarcacoes.marcacoes)} />
+                      <Numero rotulo="Pessoas que abriram" valor={numero(resumoMarcacoes.pessoasQueAbriram)} />
+                      <Numero rotulo="Abertas" valor={`${numero(resumoMarcacoes.abertos)} de ${numero(resumoMarcacoes.marcados)} (${porcentagem(resumoMarcacoes.taxaAbertura)})`} />
+                      <Numero rotulo="Tempo típico até abrir" valor={tempoLegivel(resumoMarcacoes.tempoTipicoMin)} />
+                    </Stack>
+                    <Typography variant="subtitle2">Por semana (segunda a domingo)</Typography>
+                    <Tabela colunas={['Semana de', 'Pessoas que marcaram', 'Marcações', 'Pessoas que abriram', 'Abertas', 'Tempo típico']}>
+                      {resumoMarcacoes.porSemana.map((s) => (
+                        <TableRow key={s.semana} hover>
+                          <TableCell>{dataBr(s.semana)}</TableCell>
+                          <TableCell align="right">{numero(s.pessoasQueMarcaram)}</TableCell>
+                          <TableCell align="right">{numero(s.marcacoes)}</TableCell>
+                          <TableCell align="right">{numero(s.pessoasQueAbriram)}</TableCell>
+                          <TableCell align="right">{numero(s.abertos)} de {numero(s.marcados)} ({porcentagem(s.taxaAbertura)})</TableCell>
+                          <TableCell align="right">{tempoLegivel(s.tempoTipicoMin)}</TableCell>
+                        </TableRow>
+                      ))}
+                      {!resumoMarcacoes.porSemana.length && <TableRow><TableCell colSpan={6}>Nenhuma marcação no período.</TableCell></TableRow>}
+                    </Tabela>
+                    <Typography variant="subtitle2">Quem marcou</Typography>
+                    <Tabela colunas={['Pessoa', 'Marcações', 'Pessoas marcadas', 'Abertas']}>
+                      {resumoMarcacoes.porPessoa.map((p) => (
+                        <TableRow key={p.uid} hover>
+                          <TableCell>{p.nome}</TableCell>
+                          <TableCell align="right">{numero(p.marcacoes)}</TableCell>
+                          <TableCell align="right">{numero(p.marcados)}</TableCell>
+                          <TableCell align="right">{numero(p.abertos)} ({porcentagem(p.taxaAbertura)})</TableCell>
+                        </TableRow>
+                      ))}
+                      {!resumoMarcacoes.porPessoa.length && <TableRow><TableCell colSpan={4}>Ninguém marcou no período.</TableCell></TableRow>}
+                    </Tabela>
+                  </>
+                )}
+              </Stack>
+            )}
             <Typography variant="caption" color="text.secondary">
               Pessoas: quem abriu a WEB no período e quem tem área da WEB e não abriu. Quem só usa o app não aparece.
               A contagem começou em {dataBr(INICIO_DA_CONTAGEM)}; antes disso não há dados.
+              {aba === ABA_MARCACOES && ` Marcações: sem "Contar quem tem adm2", as feitas por quem tem adm2 ficam de fora.`}
             </Typography>
           </>
         )}

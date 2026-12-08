@@ -60,6 +60,7 @@
     "test:corvo": "esbuild tests/corvo.test.ts --bundle --platform=node --format=esm --outfile=.tmp-corvo.test.mjs && node --test .tmp-corvo.test.mjs",
     "test:dev-toys": "esbuild tests/dev-toys.test.ts --bundle --platform=node --format=esm --outfile=.tmp-dev-toys.test.mjs && node --test .tmp-dev-toys.test.mjs",
     "test:uso-web": "esbuild tests/uso-web.test.ts --bundle --platform=node --format=esm --outfile=.tmp-uso-web.test.mjs && node --test .tmp-uso-web.test.mjs",
+    "test:marcacoes": "esbuild tests/marcacoes.test.ts --bundle --platform=node --format=esm --outfile=.tmp-marcacoes.test.mjs && node --test .tmp-marcacoes.test.mjs",
     "test:rede-aba-escondida": "esbuild tests/rede-aba-escondida.test.ts --bundle --platform=node --format=esm --outfile=.tmp-rede-aba-escondida.test.mjs && node --test .tmp-rede-aba-escondida.test.mjs",
     "test:erp-360": "esbuild tests/erp-360.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-360.test.mjs && node --test .tmp-erp-360.test.mjs",
     "test:erp-produtos": "esbuild tests/erp-produtos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-produtos.test.mjs && node --test .tmp-erp-produtos.test.mjs",

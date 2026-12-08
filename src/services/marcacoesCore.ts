@@ -1,0 +1,137 @@
+// Marcação por página (piloto de 2026-12-08): regras puras, sem Firebase; teste em tests/marcacoes.test.ts.
+// No painel de Avisos, quem usa a WEB marca pessoas na página em que está; o aviso abre a página com ?marcacao=<id>,
+// que grava a abertura (abertoEm). Os números saem em Cadastros → Uso do sistema → Marcações.
+// Contrato: The Manuscript, 01_FIRESTORE/COLECOES/marcacoes.md.
+import type { AuthorizationProfile } from './authorizationProfileCore';
+
+export const MAX_PARA = 20;
+export const MAX_MENSAGEM = 300;
+export const MAX_CAMPO = 100;
+
+/** Usa a WEB (o mesmo da Function): ativo, com adm2 ou alguma área. Motorista e frentista sozinhos, não. */
+export function usaWeb(profile: AuthorizationProfile | null): boolean {
+  return profile?.ativo === true && (profile.adm2 || Object.keys(profile.areas).length > 0);
+}
+
+/** A página como rota: caminho e busca, sem o ?aviso= e o ?marcacao= de quem chegou por um aviso. */
+export function rotaDaPagina(caminho: string, busca: string): string {
+  const params = new URLSearchParams(busca);
+  params.delete('aviso');
+  params.delete('marcacao');
+  const resto = params.toString();
+  return resto ? `${caminho}?${resto}` : caminho;
+}
+
+// ---------------------------------------------------------------- números do piloto
+
+export type Marcacao = { id: string; deUid: string; deNome: string; para: string[]; criadoEm: Date | null; abertoEm: Record<string, Date> };
+
+const comoData = (v: unknown): Date | null => {
+  if (v instanceof Date) return v;
+  const t = v as { toDate?: () => Date } | null;
+  return t && typeof t.toDate === 'function' ? t.toDate() : null;
+};
+
+/** Marcação lida de marcacoes (campos inválidos saem; abertura sem hora não conta). */
+export function lerMarcacao(id: string, d: Record<string, unknown>): Marcacao | null {
+  if (typeof d.deUid !== 'string' || !Array.isArray(d.para)) return null;
+  const abertoEm: Record<string, Date> = {};
+  const bruto = d.abertoEm && typeof d.abertoEm === 'object' ? (d.abertoEm as Record<string, unknown>) : {};
+  for (const [uid, v] of Object.entries(bruto)) {
+    const data = comoData(v);
+    if (data) abertoEm[uid] = data;
+  }
+  return {
+    id, deUid: d.deUid, deNome: typeof d.deNome === 'string' && d.deNome ? d.deNome : d.deUid,
+    para: d.para.filter((u): u is string => typeof u === 'string'), criadoEm: comoData(d.criadoEm), abertoEm,
+  };
+}
+
+export type NumerosDeMarcacao = {
+  pessoasQueMarcaram: number;
+  marcacoes: number;
+  /** Cada pessoa de cada marcação conta uma vez. */
+  marcados: number;
+  /** Desses, quantos chegaram à página pelo aviso. */
+  abertos: number;
+  pessoasQueAbriram: number;
+  /** abertos / marcados (0 a 1); null sem marcados. */
+  taxaAbertura: number | null;
+  /** Mediana do tempo entre marcar e abrir, em minutos; null sem abertura. */
+  tempoTipicoMin: number | null;
+};
+
+export type ResumoDeMarcacoes = NumerosDeMarcacao & {
+  porSemana: (NumerosDeMarcacao & { semana: string })[];
+  porPessoa: { uid: string; nome: string; marcacoes: number; marcados: number; abertos: number; taxaAbertura: number | null }[];
+};
+
+const mediana = (v: number[]) => {
+  if (!v.length) return null;
+  const o = [...v].sort((a, b) => a - b);
+  const m = Math.floor(o.length / 2);
+  return o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2;
+};
+
+function numeros(lista: Marcacao[]): NumerosDeMarcacao {
+  const autores = new Set<string>();
+  const abriram = new Set<string>();
+  const tempos: number[] = [];
+  let marcados = 0;
+  let abertos = 0;
+  for (const m of lista) {
+    autores.add(m.deUid);
+    marcados += m.para.length;
+    for (const uid of m.para) {
+      const em = m.abertoEm[uid];
+      if (!em) continue;
+      abertos += 1;
+      abriram.add(uid);
+      if (m.criadoEm) tempos.push(Math.max(0, (em.getTime() - m.criadoEm.getTime()) / 60_000));
+    }
+  }
+  return {
+    pessoasQueMarcaram: autores.size, marcacoes: lista.length, marcados, abertos, pessoasQueAbriram: abriram.size,
+    taxaAbertura: marcados ? abertos / marcados : null, tempoTipicoMin: mediana(tempos),
+  };
+}
+
+/** Segunda-feira (AAAA-MM-DD) da semana do dia, em Brasília. */
+export function semanaDe(data: Date): string {
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(data);
+  const base = Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)) - 1, Number(dia.slice(8, 10)));
+  const desdeSegunda = (new Date(base).getUTCDay() + 6) % 7;
+  return new Date(base - desdeSegunda * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Números do piloto: no período inteiro, por semana (Brasília, de segunda a domingo) e por quem marcou. Sem
+ * `contarAdm2`, as marcações feitas por quem tem adm2 ficam de fora (como no resto de Uso do sistema).
+ */
+export function resumirMarcacoes(lista: Marcacao[], adm2: ReadonlySet<string>, contarAdm2: boolean): ResumoDeMarcacoes {
+  const validas = lista.filter((m) => m.criadoEm && (contarAdm2 || !adm2.has(m.deUid)));
+  const semanas = new Map<string, Marcacao[]>();
+  const pessoas = new Map<string, Marcacao[]>();
+  for (const m of validas) {
+    const s = semanaDe(m.criadoEm as Date);
+    semanas.set(s, [...(semanas.get(s) ?? []), m]);
+    pessoas.set(m.deUid, [...(pessoas.get(m.deUid) ?? []), m]);
+  }
+  return {
+    ...numeros(validas),
+    porSemana: [...semanas.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([semana, l]) => ({ semana, ...numeros(l) })),
+    porPessoa: [...pessoas.entries()].map(([uid, l]) => {
+      const n = numeros(l);
+      return { uid, nome: l[0].deNome, marcacoes: n.marcacoes, marcados: n.marcados, abertos: n.abertos, taxaAbertura: n.taxaAbertura };
+    }).sort((a, b) => b.marcacoes - a.marcacoes || a.nome.localeCompare(b.nome, 'pt-BR')),
+  };
+}
+
+/** "12 min", "3 h", "2,5 dias". */
+export function tempoLegivel(min: number | null): string {
+  if (min === null) return '—';
+  const n = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  if (min < 60) return `${Math.round(min)} min`;
+  if (min < 48 * 60) return `${n(min / 60)} h`;
+  return `${n(min / 1440)} dias`;
+}
