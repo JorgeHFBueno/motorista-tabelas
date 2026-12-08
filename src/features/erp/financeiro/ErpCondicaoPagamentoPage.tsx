@@ -1,35 +1,80 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { ehLista, montar, type Item } from '../camposFicha';
-import { EMPRESAS } from '../estoques/estoquesExemplo';
+import { ehLista, montar, type Campo } from '../camposFicha';
+import { lerCampos } from '../cadastros/cadastroSimples';
+import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
-import { AJUDA_CONDICOES, AVISO_CONDICOES, condicaoExemplo, conferirCondicao } from './condicoesPagamentoExemplo';
+import {
+  AVISO_PAGAMENTOS_REAL, CATALOGO_CONDICOES, conferirCondicaoReal, itemDaCondicao, ROTULOS_CONDICAO as R, valoresCondicao, type ItemCatalogo,
+} from './pagamentosReal';
 
-// /erp/condicoes-pagamento/:id: Cadastro de Condições de Pagamento (CD_Condicoes do Elevor), como a ficha do cadastro
-// "condicoes_pagamento" do ERP do Samuel: Código e Ativo, Descrição, Empresa (vazio = vale para as três), Parcelas, Intervalo de
-// Dias e Primeira Parcela (dias; campo do ERP). `novo` abre com os padrões do ERP (1 parcela, 30 e 30 dias, ativo). Gravar
-// confere como o ERP e só avisa; Excluir só avisa. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/condicoes-pagamento/:id: Cadastro de Condições de Pagamento (CD_Condicoes do Elevor), com os dados reais do catálogo
+// erp-catalogos/condicoes-pagamento (pagamentosReal.ts): Código (o do Elevor; a condição nova recebe o seguinte ao gravar) e
+// Ativo, Descrição, Empresas (os códigos; vazio = Geral, vale para todas), Parcelas e Intervalo de Dias (um número, ou os dias de
+// cada parcela separados por /) e os Vencimentos que saem deles. A "Primeira Parcela" da demonstração saiu: no Elevor a primeira
+// vence no intervalo. Gravar vai para a Function erpCatalogoGravar; Excluir ainda não existe.
+// The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-const CAMPOS: Item[] = [
-  { rotulo: 'Código', largura: 'curto', desabilitado: true },
-  { rotulo: 'Ativo', tipo: 'caixa', junto: true },
-  { rotulo: 'Descrição', largura: 'medio', ajuda: 'ex.: 30/60/90' },
-  { rotulo: 'Empresa', tipo: 'opcoes', opcoes: EMPRESAS.map((e) => e.nome), largura: 'medio', ajuda: 'vazio = vale para as três' },
-  { rotulo: 'Parcelas', largura: 'curto', ajuda: AJUDA_CONDICOES },
-  { rotulo: 'Intervalo de Dias', largura: 'medio' },
-  { rotulo: 'Primeira Parcela (dias)', largura: 'curto', ajuda: 'campo do ERP (no Elevor a primeira parcela vence no intervalo)' },
+const CAMPOS: Campo[] = [
+  { rotulo: R.codigo, largura: 'curto', desabilitado: true },
+  { rotulo: R.ativo, tipo: 'caixa', junto: true },
+  { rotulo: R.descricao, largura: 'medio', ajuda: 'ex.: Boleto 28 Dias' },
+  { rotulo: R.empresas, largura: 'curto', ajuda: 'Os códigos das empresas no Elevor, separados por / (ex.: 1/3). Vazio = Geral, vale para todas.' },
+  { rotulo: R.parcelas, largura: 'curto' },
+  { rotulo: R.intervalo, largura: 'medio', ajuda: 'Um número (a primeira parcela vence nele e as outras a cada tanto: 30 em 3 parcelas = 30/60/90) ou os dias de cada parcela, separados por / e em ordem (7/15/21).' },
+  { rotulo: R.vencimentos, largura: 'medio', desabilitado: true, ajuda: 'Os dias de vencimento de cada parcela, contados da emissão (sai de Parcelas e Intervalo de Dias gravados).' },
 ];
+
+function Ficha({ condicao: c }: { condicao: ItemCatalogo | null }) {
+  const navigate = useNavigate();
+  const vindo = useLocation().state as { mensagem?: string } | null;
+  const [mensagem, setMensagem] = useState(vindo?.mensagem ?? '');
+  const [erro, setErro] = useState('');
+  const [gravando, setGravando] = useState(false);
+  const valores = valoresCondicao(c);
+  const gravar = async (form: HTMLFormElement) => {
+    const item = itemDaCondicao(lerCampos(form, CAMPOS));
+    const problema = conferirCondicaoReal(item);
+    setErro(problema);
+    setMensagem('');
+    if (problema) return;
+    setGravando(true);
+    try {
+      const gravado = await gravarItemCatalogo(CATALOGO_CONDICOES, !c, item);
+      if (c) setMensagem('Condição gravada.');
+      else navigate(`/erp/condicoes-pagamento/${encodeURIComponent(gravado.codigo)}`, { state: { mensagem: 'Condição gravada.' } });
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    } finally {
+      setGravando(false);
+    }
+  };
+
+  return (
+    <form className="ficha-cad" onSubmit={(e) => { e.preventDefault(); void gravar(e.currentTarget); }}>
+      {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
+      {erro && <div className="mensagem erro">{erro}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
+      <div className="botoes">
+        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/condicoes-pagamento/novo')}>Novo</button>
+        <button className="btn" type="button" disabled={!c} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/condicoes-pagamento')}>Consultar</button>
+      </div>
+    </form>
+  );
+}
 
 export default function ErpCondicaoPagamentoPage() {
   const { id = 'novo' } = useParams();
   const navigate = useNavigate();
-  const novo = id === 'novo';
-  const c = novo ? null : condicaoExemplo(id);
-  const [mensagem, setMensagem] = useState('');
-  const [erro, setErro] = useState('');
+  const { itens, carregando, erro } = useItensCatalogo(CATALOGO_CONDICOES);
   useTituloPagina('Cadastro de Condições de Pagamento');
+  const novo = id === 'novo';
+  const c = novo ? null : itens.find((i) => i.codigo === id) ?? null;
+  if (carregando || erro) return <div className="erp-elevor"><div className="mensagem">{erro || 'Carregando…'}</div></div>;
   if (!novo && !c) {
     return (
       <div className="erp-elevor">
@@ -38,32 +83,11 @@ export default function ErpCondicaoPagamentoPage() {
       </div>
     );
   }
-  const valores: Record<string, string> = c ? {
-    Código: String(c.id), Ativo: c.ativo ? 'Sim' : '', Descrição: c.descricao, Empresa: EMPRESAS.find((e) => e.id === c.empresa)?.nome ?? '',
-    Parcelas: String(c.parcelas), 'Intervalo de Dias': String(c.intervalo), 'Primeira Parcela (dias)': String(c.primeira),
-  } : { Ativo: 'Sim', Parcelas: '1', 'Intervalo de Dias': '30', 'Primeira Parcela (dias)': '30' };
-  const gravar = (form: HTMLFormElement) => {
-    const campo = (rotulo: string) => (form.querySelector(`[aria-label="${rotulo}"]`) as HTMLInputElement | null)?.value ?? '';
-    const problema = conferirCondicao({ descricao: campo('Descrição'), parcelas: campo('Parcelas'), intervalo: campo('Intervalo de Dias'), primeira: campo('Primeira Parcela (dias)') });
-    setErro(problema);
-    setMensagem(problema ? '' : `Demonstração: nada foi gravado. No ERP, ${novo ? 'a condição nova entraria' : 'a condição seria gravada'} no cadastro.`);
-  };
-
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_CONDICOES}</div>
+      <div className="erp-aviso">{AVISO_PAGAMENTOS_REAL}</div>
       {/* key: trocar de condição (ou Novo) recomeça os campos. */}
-      <form key={id} className="ficha-cad" onSubmit={(e) => { e.preventDefault(); gravar(e.currentTarget); }}>
-        {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
-        {erro && <div className="mensagem erro">{erro}</div>}
-        {mensagem && <div className="mensagem">{mensagem}</div>}
-        <div className="botoes">
-          <button className="btn primario" type="submit">Gravar</button>
-          <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/condicoes-pagamento/novo'); }}>Novo</button>
-          <button className="btn" type="button" disabled={novo} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/condicoes-pagamento')}>Consultar</button>
-        </div>
-      </form>
+      <Ficha key={id} condicao={c} />
     </div>
   );
 }

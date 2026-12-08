@@ -4,33 +4,37 @@ import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
+import { useItensCatalogo } from '../cadastros/catalogosErp';
 import { Opcoes } from '../estoques/campos';
-import { EMPRESAS } from '../estoques/estoquesExemplo';
-import { AVISO_CONDICOES, FILTRO_CONDICOES, filtrarCondicoes, type FiltroCondicoes } from './condicoesPagamentoExemplo';
+import {
+  AVISO_PAGAMENTOS_REAL, CATALOGO_CONDICOES, empresasDasCondicoes, FILTRO_CONDICOES_REAL, filtrarCondicoesReal, type FiltroCondicoesReal,
+} from './pagamentosReal';
 
-// /erp/condicoes-pagamento: Consulta Condições de Pagamento (CL_Condicoes do Elevor), como a consulta do cadastro
-// "condicoes_pagamento" do ERP do Samuel: Empresa, Pesquisa e Situação (Inativos, Ativos ou Ambos; abre em Ativos), com
-// Pesquisar e Novo embaixo, e a grade Cod, Parcelas, Descrição e Intervalo; Cod e Descrição abrem o cadastro.
-// The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/condicoes-pagamento: Consulta Condições de Pagamento (CL_Condicoes do Elevor), com os dados reais do catálogo
+// erp-catalogos/condicoes-pagamento (pagamentosReal.ts): Empresa (o código; a condição Geral vale para todas), Pesquisa e
+// Situação (Inativos, Ativos ou Ambos; abre em Ativos), com Pesquisar e Novo embaixo, e a grade Cod, Parcelas, Descrição e
+// Intervalo; Cod e Descrição abrem o cadastro. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const SITUACOES = [{ valor: 'nao' as const, rotulo: 'Inativos' }, { valor: 'sim' as const, rotulo: 'Ativos' }, { valor: '' as const, rotulo: 'Ambos' }];
 
 export default function ErpCondicoesPagamentoPage() {
   useTituloPagina('Consulta Condições de Pagamento');
   const navigate = useNavigate();
-  const [f, setF] = useState<FiltroCondicoes>(FILTRO_CONDICOES);
-  const [aplicado, setAplicado] = useState<FiltroCondicoes>(FILTRO_CONDICOES);
-  const lista = useMemo(() => filtrarCondicoes(aplicado), [aplicado]);
+  const { itens, carregando, erro } = useItensCatalogo(CATALOGO_CONDICOES);
+  const [f, setF] = useState<FiltroCondicoesReal>(FILTRO_CONDICOES_REAL);
+  const [aplicado, setAplicado] = useState<FiltroCondicoesReal>(FILTRO_CONDICOES_REAL);
+  const lista = useMemo(() => filtrarCondicoesReal(itens, aplicado), [itens, aplicado]);
+  const empresas = useMemo(() => empresasDasCondicoes(itens), [itens]);
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_CONDICOES}</div>
+      <div className="erp-aviso">{AVISO_PAGAMENTOS_REAL}</div>
       <div className="consulta-cad">
         <form className="consulta-cad-filtros" onSubmit={(e) => { e.preventDefault(); setAplicado(f); }}>
           <span className="cc-rotulo">Empresa:</span>
           <div className="cc-controle">
-            <select className="campo" style={{ width: 448, maxWidth: '100%' }} aria-label="Empresa" value={f.empresa} onChange={(e) => setF((x) => ({ ...x, empresa: e.target.value }))}>
-              <option value="" />{EMPRESAS.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            <select className="campo" style={{ width: 120, maxWidth: '100%' }} aria-label="Empresa" title="O código da empresa no Elevor" value={f.empresa} onChange={(e) => setF((x) => ({ ...x, empresa: e.target.value }))}>
+              <option value="" />{empresas.map((e) => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
           <div />
@@ -54,14 +58,14 @@ export default function ErpCondicoesPagamentoPage() {
           <thead><tr><th className="num">Cod</th><th className="num">Parcelas</th><th>Descrição</th><th className="num">Intervalo</th></tr></thead>
           <tbody>
             {lista.map((c) => (
-              <tr key={c.id}>
-                <td className="num"><Link className="linha-link" to={`/erp/condicoes-pagamento/${c.id}`}>{c.id}</Link></td>
+              <tr key={c.codigo}>
+                <td className="num"><Link className="linha-link" to={`/erp/condicoes-pagamento/${c.codigo}`}>{c.codigo}</Link></td>
                 <td className="num">{c.parcelas}</td>
-                <td><Link className="linha-link" to={`/erp/condicoes-pagamento/${c.id}`}>{c.descricao}</Link></td>
+                <td><Link className="linha-link" to={`/erp/condicoes-pagamento/${c.codigo}`}>{c.descricao}</Link></td>
                 <td className="num">{c.intervalo}</td>
               </tr>
             ))}
-            {!lista.length && <tr><td colSpan={4} className="vazio">Nenhum registro encontrado.</td></tr>}
+            {!lista.length && <tr><td colSpan={4} className="vazio">{erro || (carregando ? 'Carregando…' : 'Nenhum registro encontrado.')}</td></tr>}
           </tbody>
         </table>
       </div>

@@ -1,52 +1,72 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { ehLista, montar, type Item } from '../camposFicha';
+import { ehLista, montar, type Campo } from '../camposFicha';
 import { LinhaFicha } from '../FichaCampos';
-import { AVISO_PLANO, conferirConta, contaPlanoExemplo, ESPECIFICOS, MARCAS_PLANO, TIPOS_CONTA, TIPOS_DESPESA, type ContaPlano } from './planoContasExemplo';
+import { lerCampos } from '../cadastros/cadastroSimples';
+import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
+import { AVISO_DADOS_REAIS, camposDaConta, conferirContaNoPlano, contaDaFicha, valoresDaConta, type Conta } from './planoContasReal';
 
 // /erp/plano-contas/:id: Cadastro de Plano de Contas (CD_ContabilidadePlanoContas do Elevor), como a ficha do cadastro
-// "plano_contas" do ERP do Samuel: Código, Conta (a classificação), Descrição, Referenciais, Graus, Destino, Tipo Despesa,
-// Tipo Conta, Plano Conta (Devedora/Credora), Análise (Sintética/Analítica), Específico, Agrupamento, Conta Integração e as
-// dez marcas do Elevor. `novo` abre vazia; Copiar abre um novo com os valores desta conta. Gravar confere como o ERP (Conta e
-// Descrição obrigatórias, classificação sem repetir) e só avisa; Excluir só avisa. Fora, como no ERP do Samuel: "Mostrar
-// Centros de Custo". The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// "plano_contas" do ERP do Samuel: Código, Conta (a classificação), Descrição, Graus e Conta Acima (saem da classificação), Destino
+// (Resultado), Tipo Despesa, Tipo Conta, Plano Conta (Devedora/Credora), Análise (Sintética/Analítica), Específico e as marcas do
+// Elevor. Dados reais desde 2026-12-08 (erp-catalogos/plano-contas, planoContasReal.ts): Gravar confere com o plano e grava pela
+// Function erpCatalogoGravar (o código da conta nova vem dela); Excluir ainda não existe. `novo` abre com os padrões; Copiar abre
+// um novo com os valores desta conta. Saíram os campos vazios em todas as contas do Elevor (referenciais, Agrupamento Financeiro e
+// Conta Integração) e as marcas nunca ligadas. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-const CAMPOS: Item[] = [
-  { rotulo: 'Código', largura: 'curto', desabilitado: true },
-  { rotulo: 'Conta', largura: 'medio' },
-  { rotulo: 'Descrição', largura: 'medio' },
-  { rotulo: 'Plano Contas Referencial', largura: 'medio' },
-  { rotulo: 'Plano Contas Referencial ECD', largura: 'medio' },
-  { rotulo: 'Graus', largura: 60 },
-  { rotulo: 'Destino (Resultado)', largura: 'curto' },
-  { rotulo: 'Tipo Despesa', tipo: 'radio', opcoes: TIPOS_DESPESA },
-  { rotulo: 'Tipo Conta', tipo: 'opcoes', opcoes: TIPOS_CONTA, largura: 'medio' },
-  { rotulo: 'Plano Conta', tipo: 'radio', opcoes: ['Devedora', 'Credora'] },
-  { rotulo: 'Análise', tipo: 'radio', opcoes: ['Sintética', 'Analítica'] },
-  { rotulo: 'Específico', tipo: 'radio', opcoes: ESPECIFICOS },
-  { rotulo: 'Agrupamento Financeiro', largura: 'medio' },
-  { rotulo: 'Conta Integração', largura: 'curto', ajuda: 'código da conta na contabilidade (Planacon)' },
-  ...MARCAS_PLANO.map((rotulo): Item => ({ rotulo, tipo: 'caixa' })),
-];
+function Ficha({ conta, modelo, contas, mensagemInicial }: { conta: Conta | null; modelo: Conta | null; contas: Conta[]; mensagemInicial: string }) {
+  const navigate = useNavigate();
+  const [mensagem, setMensagem] = useState(mensagemInicial);
+  const [erro, setErro] = useState('');
+  const [gravando, setGravando] = useState(false);
+  const campos = useMemo(() => camposDaConta(contas), [contas]);
+  const valores = valoresDaConta(modelo, contas, !conta);
+  const gravar = async (form: HTMLFormElement) => {
+    const item = { ...contaDaFicha(lerCampos(form, campos.filter((c): c is Campo => !ehLista(c)))), codigo: conta?.codigo ?? '' };
+    setMensagem('');
+    const problema = conferirContaNoPlano(item, contas);
+    setErro(problema);
+    if (problema) return;
+    setGravando(true);
+    try {
+      const gravada = await gravarItemCatalogo('plano-contas', !conta, item);
+      if (conta) setMensagem('Conta gravada.');
+      else navigate(`/erp/plano-contas/${encodeURIComponent(gravada.codigo)}`, { state: { mensagem: 'Conta gravada.' } });
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    } finally {
+      setGravando(false);
+    }
+  };
 
-const valoresDe = (c: ContaPlano | null, copia: boolean): Record<string, string> => (c ? {
-  Código: copia ? '' : String(c.id), Conta: c.classificacao, Descrição: c.descricao, 'Plano Contas Referencial': c.referencial,
-  'Plano Contas Referencial ECD': c.referencialEcd, Graus: String(c.grau), 'Destino (Resultado)': c.destino, 'Tipo Despesa': c.tipoDespesa,
-  'Tipo Conta': c.tipoConta, 'Plano Conta': c.natureza, Análise: c.analitica ? 'Analítica' : 'Sintética', Específico: c.especifico,
-  'Agrupamento Financeiro': c.agrupamento, 'Conta Integração': c.contaIntegracao, ...Object.fromEntries(c.marcas.map((m) => [m, 'Sim'])),
-} : { 'Tipo Despesa': 'Nenhum', 'Tipo Conta': 'Conta de Resultado', 'Plano Conta': 'Devedora', Análise: 'Analítica', Específico: 'N/D' });
+  return (
+    <form className="ficha-cad plano-conta-ficha" onSubmit={(e) => { e.preventDefault(); void gravar(e.currentTarget); }}>
+      {montar(campos).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
+      {erro && <div className="mensagem erro">{erro}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
+      <div className="botoes">
+        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/plano-contas/novo'); }}>Novo</button>
+        <button className="btn" type="button" disabled={!conta} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/plano-contas')}>Consultar</button>
+        {conta && <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/plano-contas/novo', { state: { copia: conta.codigo } }); }}>Copiar</button>}
+      </div>
+    </form>
+  );
+}
 
 export default function ErpContaPlanoPage() {
   const { id = 'novo' } = useParams();
   const navigate = useNavigate();
-  const copiaDe = (useLocation().state as { copia?: number } | null)?.copia;
-  const novo = id === 'novo';
-  const conta = novo ? contaPlanoExemplo(copiaDe) : contaPlanoExemplo(id);
-  const [mensagem, setMensagem] = useState('');
-  const [erro, setErro] = useState('');
+  // Copiar manda o código da conta modelo; a conta recém-criada abre com a mensagem do Gravar.
+  const vindo = useLocation().state as { copia?: string; mensagem?: string } | null;
+  const { itens, carregando, erro } = useItensCatalogo('plano-contas');
   useTituloPagina('Cadastro de Plano de Contas');
+  if (carregando || erro) return <div className="erp-elevor"><div className="mensagem">{erro || 'Carregando…'}</div></div>;
+  const novo = id === 'novo';
+  const conta = novo ? null : itens.find((c) => c.codigo === id) ?? null;
   if (!novo && !conta) {
     return (
       <div className="erp-elevor">
@@ -55,30 +75,12 @@ export default function ErpContaPlanoPage() {
       </div>
     );
   }
-  const valores = valoresDe(conta, novo);
-  const gravar = (form: HTMLFormElement) => {
-    const campo = (rotulo: string) => (form.querySelector(`[aria-label="${rotulo}"]`) as HTMLInputElement | null)?.value ?? '';
-    const problema = conferirConta({ id: novo ? null : conta!.id, classificacao: campo('Conta'), descricao: campo('Descrição') });
-    setErro(problema);
-    setMensagem(problema ? '' : `Demonstração: nada foi gravado. No ERP, ${novo ? 'a conta nova entraria' : 'a conta seria gravada'} no plano de contas.`);
-  };
-
+  const modelo = novo ? itens.find((c) => c.codigo === vindo?.copia) ?? null : conta;
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_PLANO}</div>
+      <div className="erp-aviso">{AVISO_DADOS_REAIS}</div>
       {/* key: trocar de conta (ou Novo/Copiar) recomeça os campos. */}
-      <form key={`${id}-${copiaDe ?? ''}`} className="ficha-cad plano-conta-ficha" onSubmit={(e) => { e.preventDefault(); gravar(e.currentTarget); }}>
-        {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
-        {erro && <div className="mensagem erro">{erro}</div>}
-        {mensagem && <div className="mensagem">{mensagem}</div>}
-        <div className="botoes">
-          <button className="btn primario" type="submit">Gravar</button>
-          <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/plano-contas/novo'); }}>Novo</button>
-          <button className="btn" type="button" disabled={novo} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/plano-contas')}>Consultar</button>
-          {!novo && <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/plano-contas/novo', { state: { copia: conta!.id } }); }}>Copiar</button>}
-        </div>
-      </form>
+      <Ficha key={`${id}-${vindo?.copia ?? ''}`} conta={conta} modelo={modelo} contas={itens} mensagemInicial={vindo?.mensagem ?? ''} />
     </div>
   );
 }

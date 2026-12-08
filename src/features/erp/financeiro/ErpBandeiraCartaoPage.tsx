@@ -1,55 +1,97 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { ehLista, montar, type Item } from '../camposFicha';
-import { EMPRESAS } from '../estoques/estoquesExemplo';
+import { ehLista, montar, type Campo } from '../camposFicha';
+import { lerCampos } from '../cadastros/cadastroSimples';
+import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
-import { PESSOAS_EXEMPLO } from '../pessoas/pessoasExemplo';
 import {
-  AVISO_BANDEIRAS, bandeiraExemplo, CASAS_TAXA, conferirBandeira, MARCAS_BANDEIRA, SITUACOES_BANDEIRA, TIPOS_CONTAS_RECEBER, TIPOS_TRANSACAO,
-} from './bandeirasCartaoExemplo';
-import { PLANO_CONTAS_EXEMPLO } from './planoContasExemplo';
-import { BANCOS } from './titulosExemplo';
+  AVISO_PAGAMENTOS_REAL, CASAS_TAXA_REAL, CATALOGO_BANDEIRAS, conferirBandeiraReal, CONTAS_RECEBER_REAL, itemDaBandeira, ROTULOS_BANDEIRA as R,
+  SITUACOES_BANDEIRA_REAL, TRANSACOES_REAL, valoresBandeira, type ItemCatalogo,
+} from './pagamentosReal';
 
-// /erp/bandeiras-cartao/:id: Cadastro de Bandeiras de Cartão (CD_BandeirasCartao do Elevor), como a ficha do cadastro
-// "bandeiras_cartao" do ERP do Samuel (rótulos em negrito): Código e Situação, Nome do Cartão, Integrador, Empresa,
-// Administradora, as marcas, Tipo de Contas a Receber, Tipo de Transação Permitida, Banco Vinculado, Plano de Contas das Taxas
-// e as seções Débito e Crédito. `novo` abre com os padrões do ERP (Ativo, Gerar Financeiro, Todos, Truncar). Gravar confere
-// como o ERP e só avisa; Excluir só avisa. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/bandeiras-cartao/:id: Cadastro de Bandeiras de Cartão (CD_BandeirasCartao do Elevor), com os dados reais do catálogo
+// erp-catalogos/bandeiras-cartao (pagamentosReal.ts), rótulos em negrito: Código (o do Elevor; a bandeira nova recebe o seguinte
+// ao gravar) e Situação, Nome do Cartão, Empresas, Administradora (o código do cliente), as marcas, Tipo de Contas a Receber,
+// Tipo de Transação Permitida, Banco Vinculado e Plano de Contas das Taxas (os códigos do Elevor) e as seções Débito e Crédito;
+// no Crédito, a taxa é por parcela, como no Elevor (no lugar do % único da demonstração). O Integrador saiu (nenhuma bandeira
+// do Elevor usa). `novo` abre com os padrões do ERP (Ativo, Gerar Financeiro, Todos, Truncar). Gravar vai para a Function
+// erpCatalogoGravar; Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-const fmt = (v: number | null) => (v === null ? '' : v.toLocaleString('pt-BR', { maximumFractionDigits: 4 }));
-const CAMPOS: Item[] = [
-  { rotulo: 'Código', largura: 'curto', desabilitado: true },
-  { rotulo: 'Situação', tipo: 'opcoes', opcoes: SITUACOES_BANDEIRA, largura: 'medio', junto: true },
-  { rotulo: 'Nome do Cartão', largura: 'cheio' },
-  { rotulo: 'Integrador', tipo: 'opcoes', opcoes: ['Pix'], largura: 'cheio' },
-  { rotulo: 'Empresa', tipo: 'opcoes', opcoes: EMPRESAS.map((e) => e.nome), largura: 'cheio' },
-  { rotulo: 'Administradora do Cartão', tipo: 'opcoes', opcoes: [...PESSOAS_EXEMPLO].sort((a, b) => a.nome.localeCompare(b.nome)).map((p) => p.nome), largura: 'cheio' },
-  { rotulo: MARCAS_BANDEIRA[0], tipo: 'caixa' },
-  { rotulo: MARCAS_BANDEIRA[1], tipo: 'caixa', junto: true },
-  { rotulo: MARCAS_BANDEIRA[2], tipo: 'caixa' },
-  { rotulo: 'Tipo de Contas a Receber', tipo: 'radio', opcoes: TIPOS_CONTAS_RECEBER },
-  { rotulo: 'Tipo de Transação Permitida', tipo: 'radio', opcoes: TIPOS_TRANSACAO },
-  { rotulo: MARCAS_BANDEIRA[3], tipo: 'caixa' },
-  { rotulo: 'Banco Vinculado', tipo: 'opcoes', opcoes: BANCOS, largura: 'cheio' },
-  { rotulo: 'Plano de Contas das Taxas', tipo: 'opcoes', opcoes: PLANO_CONTAS_EXEMPLO.filter((c) => c.analitica).map((c) => `${c.classificacao} - ${c.descricao}`), largura: 'cheio' },
-  { rotulo: 'Dias para Recebimento', largura: 'cheio', secao: 'Débito' },
-  { rotulo: '% Taxa Adm.', tipo: 'percentual', largura: 'curto' },
-  { rotulo: 'Dias para Recebimento (Intervalo Parcelas)', largura: 'cheio', secao: 'Crédito' },
-  { rotulo: MARCAS_BANDEIRA[4], tipo: 'caixa' },
-  { rotulo: 'Método para Limitação de Casas Decimais da Taxa', tipo: 'radio', opcoes: CASAS_TAXA },
-  { rotulo: '% Taxa Adm. Crédito', tipo: 'percentual', largura: 'curto' },
+const CAMPOS: Campo[] = [
+  { rotulo: R.codigo, largura: 'curto', desabilitado: true },
+  { rotulo: R.situacao, tipo: 'opcoes', opcoes: Object.values(SITUACOES_BANDEIRA_REAL), largura: 'medio', junto: true },
+  { rotulo: R.descricao, largura: 'cheio' },
+  { rotulo: R.empresas, largura: 'curto', ajuda: 'Os códigos das empresas no Elevor, separados por / (ex.: 1/3).' },
+  { rotulo: R.administradora, largura: 'curto', ajuda: 'O código da administradora em Clientes e Fornecedores.' },
+  { rotulo: R.gerarFinanceiroAdministradora, tipo: 'caixa' },
+  { rotulo: R.obrigarIdTransacao, tipo: 'caixa', junto: true },
+  { rotulo: R.formaPix, tipo: 'caixa' },
+  { rotulo: R.contasReceber, tipo: 'radio', opcoes: Object.values(CONTAS_RECEBER_REAL) },
+  { rotulo: R.transacao, tipo: 'radio', opcoes: Object.values(TRANSACOES_REAL) },
+  { rotulo: R.naoConsiderarDiasUteis, tipo: 'caixa' },
+  { rotulo: R.banco, largura: 'curto', ajuda: 'O código da conta em Bancos/Caixa.' },
+  { rotulo: R.planoContasTaxas, largura: 'curto', ajuda: 'O código da conta no Plano de Contas.' },
+  { rotulo: R.diasDebito, largura: 'curto', secao: 'Débito' },
+  { rotulo: R.taxaDebito, tipo: 'percentual', largura: 'curto' },
+  { rotulo: R.diasCredito, largura: 'curto', secao: 'Crédito' },
+  { rotulo: R.naoConsiderarPrazoMedio, tipo: 'caixa' },
+  { rotulo: R.casasTaxa, tipo: 'radio', opcoes: Object.values(CASAS_TAXA_REAL) },
+  {
+    rotulo: R.taxasCredito, largura: 'cheio',
+    ajuda: 'A % da taxa de cada parcela, como no Elevor: parcela:taxa, e :dias quando a faixa tem dias próprios para o recebimento; separadas por ; e em ordem de parcela (ex.: 1:1,49:30;2:1,8).',
+  },
 ];
+
+function Ficha({ bandeira: b }: { bandeira: ItemCatalogo | null }) {
+  const navigate = useNavigate();
+  const vindo = useLocation().state as { mensagem?: string } | null;
+  const [mensagem, setMensagem] = useState(vindo?.mensagem ?? '');
+  const [erro, setErro] = useState('');
+  const [gravando, setGravando] = useState(false);
+  const valores = valoresBandeira(b);
+  const gravar = async (form: HTMLFormElement) => {
+    const item = itemDaBandeira(lerCampos(form, CAMPOS));
+    const problema = conferirBandeiraReal(item);
+    setErro(problema);
+    setMensagem('');
+    if (problema) return;
+    setGravando(true);
+    try {
+      const gravado = await gravarItemCatalogo(CATALOGO_BANDEIRAS, !b, item);
+      if (b) setMensagem('Bandeira gravada.');
+      else navigate(`/erp/bandeiras-cartao/${encodeURIComponent(gravado.codigo)}`, { state: { mensagem: 'Bandeira gravada.' } });
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    } finally {
+      setGravando(false);
+    }
+  };
+
+  return (
+    <form className="ficha-cad negrito bandeira-ficha" onSubmit={(e) => { e.preventDefault(); void gravar(e.currentTarget); }}>
+      {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
+      {erro && <div className="mensagem erro">{erro}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
+      <div className="botoes">
+        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/bandeiras-cartao/novo')}>Novo</button>
+        <button className="btn" type="button" disabled={!b} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/bandeiras-cartao')}>Consultar</button>
+      </div>
+    </form>
+  );
+}
 
 export default function ErpBandeiraCartaoPage() {
   const { id = 'novo' } = useParams();
   const navigate = useNavigate();
-  const novo = id === 'novo';
-  const b = novo ? null : bandeiraExemplo(id);
-  const [mensagem, setMensagem] = useState('');
-  const [erro, setErro] = useState('');
+  const { itens, carregando, erro } = useItensCatalogo(CATALOGO_BANDEIRAS);
   useTituloPagina('Cadastro de Bandeiras de Cartão');
+  const novo = id === 'novo';
+  const b = novo ? null : itens.find((i) => i.codigo === id) ?? null;
+  if (carregando || erro) return <div className="erp-elevor"><div className="mensagem">{erro || 'Carregando…'}</div></div>;
   if (!novo && !b) {
     return (
       <div className="erp-elevor">
@@ -58,42 +100,11 @@ export default function ErpBandeiraCartaoPage() {
       </div>
     );
   }
-  const valores: Record<string, string> = b ? {
-    Código: String(b.id), Situação: b.situacao, 'Nome do Cartão': b.descricao, Integrador: b.integrador, Empresa: EMPRESAS.find((e) => e.id === b.empresa)?.nome ?? '',
-    'Administradora do Cartão': b.administradora, ...Object.fromEntries(b.marcas.map((m) => [m, 'Sim'])), 'Tipo de Contas a Receber': b.contasReceber,
-    'Tipo de Transação Permitida': b.transacao, 'Banco Vinculado': b.banco, 'Plano de Contas das Taxas': b.planoTaxas,
-    'Dias para Recebimento': b.diasDebito === null ? '' : String(b.diasDebito), '% Taxa Adm.': fmt(b.taxaDebito),
-    'Dias para Recebimento (Intervalo Parcelas)': b.diasCredito === null ? '' : String(b.diasCredito), '% Taxa Adm. Crédito': fmt(b.taxaCredito),
-    'Método para Limitação de Casas Decimais da Taxa': b.casasTaxa,
-  } : {
-    Situação: 'Ativo', 'Tipo de Contas a Receber': 'Gerar Financeiro', 'Tipo de Transação Permitida': 'Todos',
-    'Método para Limitação de Casas Decimais da Taxa': 'Truncar no segundo dígito decimal',
-  };
-  const gravar = (form: HTMLFormElement) => {
-    const campo = (rotulo: string) => (form.querySelector(`[aria-label="${rotulo}"]`) as HTMLInputElement | null)?.value ?? '';
-    const problema = conferirBandeira({
-      descricao: campo('Nome do Cartão'), diasDebito: campo('Dias para Recebimento'), taxaDebito: campo('% Taxa Adm.'),
-      diasCredito: campo('Dias para Recebimento (Intervalo Parcelas)'), taxaCredito: campo('% Taxa Adm. Crédito'),
-    });
-    setErro(problema);
-    setMensagem(problema ? '' : `Demonstração: nada foi gravado. No ERP, ${novo ? 'a bandeira nova entraria' : 'a bandeira seria gravada'} no cadastro.`);
-  };
-
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_BANDEIRAS}</div>
+      <div className="erp-aviso">{AVISO_PAGAMENTOS_REAL}</div>
       {/* key: trocar de bandeira (ou Novo) recomeça os campos. */}
-      <form key={id} className="ficha-cad negrito bandeira-ficha" onSubmit={(e) => { e.preventDefault(); gravar(e.currentTarget); }}>
-        {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
-        {erro && <div className="mensagem erro">{erro}</div>}
-        {mensagem && <div className="mensagem">{mensagem}</div>}
-        <div className="botoes">
-          <button className="btn primario" type="submit">Gravar</button>
-          <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/bandeiras-cartao/novo'); }}>Novo</button>
-          <button className="btn" type="button" disabled={novo} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/bandeiras-cartao')}>Consultar</button>
-        </div>
-      </form>
+      <Ficha key={id} bandeira={b} />
     </div>
   );
 }

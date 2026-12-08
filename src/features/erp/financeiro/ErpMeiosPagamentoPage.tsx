@@ -4,22 +4,24 @@ import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { AVISO_MEIOS, filtrarMeios } from './meiosPagamentoExemplo';
+import { useItensCatalogo } from '../cadastros/catalogosErp';
+import { AVISO_PAGAMENTOS_REAL, CATALOGO_MEIOS, filtrarMeiosReal } from './pagamentosReal';
 
-// /erp/meios-pagamento: Consulta de Meios de Pagamento (CL_MeiosPagamento do Elevor), como a consulta do cadastro
-// "meios_pagamento" do ERP do Samuel: Descrição, Pesquisar e Novo, e a grade Descrição e Abreviatura, na ordem da descrição;
-// a Descrição abre o cadastro. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/meios-pagamento: Consulta de Meios de Pagamento (CL_MeiosPagamento do Elevor), com os dados reais do catálogo
+// erp-catalogos/meios-pagamento (pagamentosReal.ts): Descrição, Pesquisar e Novo, e a grade Descrição e Abreviatura, na ordem
+// da descrição; a Descrição abre o cadastro. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export default function ErpMeiosPagamentoPage() {
   useTituloPagina('Consulta de Meios de Pagamento');
   const navigate = useNavigate();
+  const { itens, carregando, erro } = useItensCatalogo(CATALOGO_MEIOS);
   const [texto, setTexto] = useState('');
   const [busca, setBusca] = useState('');
-  const lista = useMemo(() => filtrarMeios(busca), [busca]);
+  const lista = useMemo(() => filtrarMeiosReal(itens, busca), [itens, busca]);
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_MEIOS}</div>
+      <div className="erp-aviso">{AVISO_PAGAMENTOS_REAL}</div>
       <div className="consulta-cad">
         <form className="consulta-cad-filtros" onSubmit={(e) => { e.preventDefault(); setBusca(texto); }}>
           <label className="cc-rotulo" htmlFor="meios-pesquisa">Descrição:</label>
@@ -33,12 +35,12 @@ export default function ErpMeiosPagamentoPage() {
           <thead><tr><th>Descrição</th><th>Abreviatura</th></tr></thead>
           <tbody>
             {lista.map((m) => (
-              <tr key={m.id}>
-                <td><Link className="linha-link" to={`/erp/meios-pagamento/${m.id}`}>{m.descricao}</Link></td>
+              <tr key={m.codigo}>
+                <td><Link className="linha-link" to={`/erp/meios-pagamento/${m.codigo}`}>{m.descricao}</Link></td>
                 <td>{m.abreviatura}</td>
               </tr>
             ))}
-            {!lista.length && <tr><td colSpan={2} className="vazio">Nenhum registro encontrado.</td></tr>}
+            {!lista.length && <tr><td colSpan={2} className="vazio">{erro || (carregando ? 'Carregando…' : 'Nenhum registro encontrado.')}</td></tr>}
           </tbody>
         </table>
       </div>

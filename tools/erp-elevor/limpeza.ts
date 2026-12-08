@@ -4,6 +4,9 @@
 import type { Linha } from './bruto360';
 import { produtosDoElevor } from './limpezaProdutos';
 import { cidadesDoElevor, pessoasDoElevor } from './limpezaPessoas';
+import { historicosDoElevor, planoContasDoElevor } from './limpezaFinanceiroContas';
+import { centrosCustoDoElevor, situacoesTituloDoElevor, subcentrosDoElevor, tiposDocumentoDoElevor } from './limpezaFinanceiroCentros';
+import { bandeirasCartaoDoElevor, condicoesDoElevor, meiosPagamentoDoElevor } from './limpezaFinanceiroPagamentos';
 
 export type ItemUnidade = { sigla: string; descricao: string };
 
@@ -150,5 +153,37 @@ export const LIMPEZAS = {
     },
     chave: true,
     converter: (f, ctx) => pessoasDoElevor(f, (cifrado) => String(ctx.decifrar(cifrado) ?? '')),
+  }),
+  // Plano de Contas e Históricos (2026-12-08; limpezaFinanceiroContas.ts).
+  'plano-contas': limpeza({
+    origens: { linhas: '360-contabilidade-plano-contas' }, converter: (f) => ({ 'erp-catalogos/plano-contas': { itens: planoContasDoElevor(f.linhas) } }),
+  }),
+  historicos: limpeza({ origens: { linhas: '360-historicos' }, converter: (f) => ({ 'erp-catalogos/historicos': { itens: historicosDoElevor(f.linhas) } }) }),
+  // Centros e Sub Centros de Custo, Situações de Títulos e Tipos de Documentos (2026-12-08; limpezaFinanceiroCentros.ts).
+  'centros-custo': limpeza({
+    origens: { centros: '360-centros-custo', vinculos: '360-centros-custo-sub-centros-custo', subcentros: '360-sub-centros-custo' },
+    converter: (f) => ({ 'erp-catalogos/centros-custo': { itens: centrosCustoDoElevor(f.centros, f.vinculos, f.subcentros) } }),
+  }),
+  'subcentros-custo': limpeza({ origens: { linhas: '360-sub-centros-custo' }, converter: (f) => ({ 'erp-catalogos/subcentros-custo': { itens: subcentrosDoElevor(f.linhas) } }) }),
+  'situacoes-titulo': limpeza({
+    origens: { linhas: '360-financeiro-titulos-situacao' }, converter: (f) => ({ 'erp-catalogos/situacoes-titulo': { itens: situacoesTituloDoElevor(f.linhas) } }),
+  }),
+  'tipos-documento': limpeza({
+    origens: { linhas: '360-financeiro-tipo-documentos' }, converter: (f) => ({ 'erp-catalogos/tipos-documento': { itens: tiposDocumentoDoElevor(f.linhas) } }),
+  }),
+  // Condições, Meios de Pagamento e Bandeiras de Cartão (2026-12-08; limpezaFinanceiroPagamentos.ts).
+  'condicoes-pagamento': limpeza({
+    origens: { condicoes: '360-condicoes', empresas: '360-condicoes-empresas' },
+    converter: (f) => ({ 'erp-catalogos/condicoes-pagamento': { itens: condicoesDoElevor(f.condicoes, f.empresas) } }),
+  }),
+  'meios-pagamento': limpeza({
+    origens: { meios: '360-meios-pagamentos', formas: '360-meios-pagamentos-formas' },
+    converter: (f) => ({ 'erp-catalogos/meios-pagamento': { itens: meiosPagamentoDoElevor(f.meios, f.formas) } }),
+  }),
+  'bandeiras-cartao': limpeza({
+    origens: {
+      bandeiras: '360-bandeiras-cartao', empresas: '360-bandeiras-cartao-empresas', credito: '360-bandeiras-cartao-taxas-credito', debito: '360-bandeiras-cartao-taxas-debito',
+    },
+    converter: (f) => ({ 'erp-catalogos/bandeiras-cartao': { itens: bandeirasCartaoDoElevor(f.bandeiras, f.empresas, f.credito, f.debito) } }),
   }),
 } satisfies Record<string, Limpeza>;

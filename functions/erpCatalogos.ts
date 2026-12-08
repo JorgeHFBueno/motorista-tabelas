@@ -38,8 +38,190 @@ function conferirPai(item: Item, itens: Item[]): string {
   return '';
 }
 
+/**
+ * Plano de Contas: a conta (classificação) não se repete; a árvore sai dela: a conta acima mais próxima existe (fora do primeiro
+ * grau) e é sintética; conta com contas abaixo não fica analítica nem muda de classificação; o destino é uma conta que existe.
+ */
+function conferirConta(item: Item, itens: Item[]): string {
+  const outras = itens.filter((i) => i.codigo !== item.codigo);
+  const igual = outras.find((i) => i.conta === item.conta);
+  if (igual) return `A conta ${item.conta} já existe (${igual.codigo} - ${igual.descricao}).`;
+  const partes = item.conta.split('.');
+  let acima: Item | undefined;
+  for (let n = partes.length - 1; n > 0 && !acima; n--) acima = outras.find((i) => i.conta === partes.slice(0, n).join('.'));
+  if (partes.length > 1 && !acima) return `Não existe a conta ${partes[0]}, acima da ${item.conta}.`;
+  if (acima?.analitica) return `A conta ${acima.conta} é analítica: não pode ter contas abaixo.`;
+  const abaixo = (conta: string) => outras.some((i) => i.conta.startsWith(`${conta}.`));
+  const antes = itens.find((i) => i.codigo === item.codigo);
+  if (antes && antes.conta !== item.conta && abaixo(antes.conta)) return `A conta ${antes.conta} tem contas abaixo: a classificação não muda.`;
+  if (item.analitica && abaixo(item.conta)) return `A conta ${item.conta} tem contas abaixo: fica sintética.`;
+  if (item.destino && !outras.some((i) => i.codigo === item.destino)) return `Não existe a conta de destino ${item.destino}.`;
+  return '';
+}
+
+/** Uma marca (caixa) do catálogo: '1' ou vazio. */
+const MARCA: DefCatalogo['campos'][string] = { max: 1, padrao: /^1$/, invalido: "'1' ou vazio" };
+
+/** Lista de códigos guardada em texto ("10,42,43"). */
+const codigosDoTexto = (texto: string) => (texto ? texto.split(',') : []);
+const LISTA_DE_CODIGOS: DefCatalogo['campos'][string] = { max: 2000, padrao: /^\d+(,\d+)*$/, invalido: 'códigos separados por vírgula' };
+
+/** Centros de Custo: o subcentro não se repete no centro (nem fica ativo e desativado ao mesmo tempo). */
+function conferirSubcentrosDoCentro(item: Item): string {
+  const todos = [...codigosDoTexto(item.subcentros), ...codigosDoTexto(item.subcentrosDesativados)];
+  const repetido = todos.find((c, i) => todos.indexOf(c) !== i);
+  return repetido ? `O subcentro ${repetido} está repetido no centro.` : '';
+}
+
+/** Situações de Títulos: cada tipo especial (97, 98, 99) fica numa situação só. */
+function conferirTipoDaSituacao(item: Item, itens: Item[]): string {
+  if (item.tipo === '0') return '';
+  const outra = itens.find((i) => i.codigo !== item.codigo && i.tipo === item.tipo);
+  return outra ? `O tipo ${item.tipo} já é da situação ${outra.codigo}.` : '';
+}
+
+/** Tipos de Documentos: a abreviatura não se repete no mesmo Tipo (Pagar ou Receber), e o tipo para adiantamento existe e é outro. */
+function conferirTipoDocumento(item: Item, itens: Item[]): string {
+  const outro = itens.find((i) => i.codigo !== item.codigo && i.tipo === item.tipo && i.abreviatura === item.abreviatura);
+  if (outro) return `A abreviatura ${item.abreviatura} já é do tipo de documento ${outro.codigo}.`;
+  if (!item.tipoAdiantamento) return '';
+  if (item.tipoAdiantamento === item.codigo) return 'O tipo de documento não pode ser o tipo para adiantamento dele mesmo.';
+  return itens.some((i) => i.codigo === item.tipoAdiantamento) ? '' : `Não existe o tipo de documento ${item.tipoAdiantamento}.`;
+}
+
+/** Condições de Pagamento: o intervalo com um dia por parcela, em ordem crescente, quando é lista ('7/15/21'). */
+function conferirCondicaoPagamento(item: Item): string {
+  const dias = item.intervalo.split('/').map(Number);
+  if (dias.length > 1 && (dias.length !== Number(item.parcelas) || dias.some((d, k) => k > 0 && d <= dias[k - 1]))) return 'Intervalo de Dias: um dia por parcela, em ordem crescente.';
+  return '';
+}
+
+/** Bandeiras de Cartão: as taxas de crédito ('parcela:taxa[:dias]' separadas por ';') em ordem de parcela, sem repetir, até 100 %. */
+function conferirTaxasCredito(item: Item): string {
+  const taxas = item.taxasCredito ? item.taxasCredito.split(';').map((t) => t.split(':').map(Number)) : [];
+  if (taxas.some(([p, t], k) => p < 1 || t > 100 || (k > 0 && p <= taxas[k - 1][0]))) return 'Taxas de crédito: em ordem de parcela, sem repetir, até 100 %.';
+  return '';
+}
+
+const DIAS_ATE_365: DefCatalogo['campos'][string] = { max: 3, padrao: /^(36[0-5]|3[0-5]\d|[12]\d\d|\d{1,2})$/, invalido: 'de 0 a 365' };
+const EMPRESAS: DefCatalogo['campos'][string] = { max: 60, padrao: /^\d+(\/\d+)*$/, invalido: 'códigos de empresa separados por /' };
+
+/** Os 11 valores do título na Integração Contabilidade do tipo de documento: conta, histórico e D/C de cada um. */
+const CAMPOS_CONTABEIS = Object.fromEntries(Array.from({ length: 11 }, (_, k) => k + 1).flatMap((n) => [
+  [`conta${n}`, { max: 10, padrao: /^\d+$/, invalido: 'o código da conta' }],
+  [`historico${n}`, { max: 10, padrao: /^\d+$/, invalido: 'o código do histórico' }],
+  [`dc${n}`, { max: 1, padrao: /^[DC]$/, invalido: 'D ou C' }],
+] as Array<[string, DefCatalogo['campos'][string]]>));
+
 /** Os catálogos que já estão no ERP de verdade, com os campos de cada item (texto em maiúsculas, como no Elevor). */
 export const CATALOGOS: Record<string, DefCatalogo> = {
+  // Plano de Contas (2026-12-08): o código do Elevor (o da conta nova vem da Function); a árvore sai da classificação (conferirConta);
+  // descrição como veio (o Elevor tem minúsculas, como "DCTFWeb"); Tipo Despesa é o código do Elevor; marcas '1' ou ''.
+  'plano-contas': {
+    chave: 'codigo', rotulo: 'a conta', gerada: true, naLista: conferirConta,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' },
+      conta: { obrigatorio: true, max: 11, padrao: /^\d(\.\d(\.\d(\.\d{2}(\.\d{2})?)?)?)?$/, invalido: 'a classificação na máscara 9.9.9.99.99' },
+      descricao: { obrigatorio: true, max: 100, comoVeio: true },
+      analitica: MARCA,
+      tipoConta: { max: 2, padrao: /^0[1-6]$/, invalido: 'um código de 01 a 06' },
+      natureza: { obrigatorio: true, max: 1, padrao: /^[DC]$/, invalido: 'D (Devedora) ou C (Credora)' },
+      tipoDespesa: { obrigatorio: true, max: 1, padrao: /^\d$/, invalido: 'um código de 0 a 9' },
+      especifico: { obrigatorio: true, max: 1, padrao: /^[NCB]$/, invalido: 'N, C ou B' },
+      destino: { max: 10, padrao: /^\d+$/, invalido: 'o código da conta de destino' },
+      bloquearFinanceiro: MARCA, bloquearContabilidade: MARCA, foraFluxoCaixa: MARCA, foraAnaliseDespesas: MARCA,
+      foraPainelFinanceiro: MARCA, foraOrcamento: MARCA, foraLivroCaixa: MARCA, foraECD: MARCA,
+    },
+  },
+  // Históricos (2026-12-08): o código do Elevor (o do histórico novo vem da Function), a descrição (até 200, como no ERP do Samuel) e o
+  // Ativo do ERP ('1' ou ''; o Elevor não tem, todos vieram ativos).
+  historicos: {
+    chave: 'codigo', rotulo: 'o histórico', gerada: true, parecida: { campo: 'descricao' },
+    campos: { codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 200 }, ativo: MARCA },
+  },
+  // Centros de Custo (2026-12-08): código do Elevor, descrição, Situação (0 Ativo, 1 desativado para novos lançamentos, 2 também
+  // para relatórios) e os subcentros ligados (">> Adicionar" do Elevor), em duas listas de códigos: vínculo ativo e desativado.
+  // A Function não confere se os códigos existem em subcentros-custo (a ficha só oferece os que existem).
+  'centros-custo': {
+    chave: 'codigo', rotulo: 'o centro de custo', gerada: true, parecida: { campo: 'descricao' }, naLista: conferirSubcentrosDoCentro,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 50 },
+      situacao: { obrigatorio: true, max: 1, padrao: /^[012]$/, invalido: '0, 1 ou 2' },
+      subcentros: LISTA_DE_CODIGOS, subcentrosDesativados: LISTA_DE_CODIGOS,
+    },
+  },
+  // Sub Centros de Custo (2026-12-08): código do Elevor, descrição e Situação (a do centro); os centros ficam no centro. Sem a
+  // recusa de nome parecido: os nomes são de obras, e o Elevor tem parecidos (166 "TQY2C44" e 173 "TQY-2C44") que precisam continuar
+  // gravando.
+  'subcentros-custo': {
+    chave: 'codigo', rotulo: 'o subcentro de custo', gerada: true,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 50 },
+      situacao: { obrigatorio: true, max: 1, padrao: /^[012]$/, invalido: '0, 1 ou 2' },
+    },
+  },
+  // Situações de Títulos (2026-12-08): código do Elevor, descrição, abreviatura, Tipo (0 normal; 97 liquidação duvidosa, 98 título
+  // descontado e 99 crédito/adiantamento, cada um numa situação só) e ativo.
+  'situacoes-titulo': {
+    chave: 'codigo', rotulo: 'a situação', gerada: true, parecida: { campo: 'descricao' }, naLista: conferirTipoDaSituacao,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 50 }, abreviatura: { max: 6 },
+      tipo: { obrigatorio: true, max: 2, padrao: /^(0|97|98|99)$/, invalido: '0, 97, 98 ou 99' }, ativo: MARCA,
+    },
+  },
+  // Tipos de Documentos (2026-12-08): código do Elevor, Tipo (P Pagar, R Receber), abreviatura, descrição, ativo, a Integração
+  // Contabilidade (conta e histórico pelo código, D/C) dos 11 valores do título e a conta 1CP, as duas marcas "Não Gerar
+  // Contabilidade…" e o tipo de documento para adiantamento.
+  'tipos-documento': {
+    chave: 'codigo', rotulo: 'o tipo de documento', gerada: true, naLista: conferirTipoDocumento,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, tipo: { obrigatorio: true, max: 1, padrao: /^[PR]$/, invalido: 'P ou R' },
+      abreviatura: { obrigatorio: true, max: 6 }, descricao: { obrigatorio: true, max: 50 }, ativo: MARCA,
+      ...CAMPOS_CONTABEIS,
+      conta1CP: { max: 10, padrao: /^\d+$/, invalido: 'o código da conta' }, historico1CP: { max: 10, padrao: /^\d+$/, invalido: 'o código do histórico' },
+      naoGerarApropriacao: MARCA, naoGerarBaixa: MARCA,
+      tipoAdiantamento: { max: 10, padrao: /^\d+$/, invalido: 'o código do tipo de documento' },
+    },
+  },
+  // Condições de Pagamento (2026-12-08): código do Elevor; intervalo em dias ('30') ou um dia por parcela ('7/15/21'); empresas
+  // pelos códigos separados por '/' (vazio = Geral, vale para todas).
+  'condicoes-pagamento': {
+    chave: 'codigo', rotulo: 'a condição', gerada: true, parecida: { campo: 'descricao' }, naLista: conferirCondicaoPagamento,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 60, comoVeio: true },
+      parcelas: { obrigatorio: true, max: 3, padrao: /^(360|3[0-5]\d|[12]\d\d|[1-9]\d?)$/, invalido: 'de 1 a 360' },
+      intervalo: { obrigatorio: true, max: 300, padrao: /^\d{1,4}(\/\d{1,4})*$/, invalido: 'os dias (30) ou os dias de cada parcela separados por / (30/60/90)' },
+      empresas: EMPRESAS, ativo: MARCA,
+    },
+  },
+  // Meios de Pagamento (2026-12-08): forma pelo código fixo do Elevor (1 Dinheiro, 2 Cheque, 3 Cartão, 4 Boleto, 5 A Prazo; o 5 a
+  // confirmar, usado por Depósito e Débito em conta).
+  'meios-pagamento': {
+    chave: 'codigo', rotulo: 'o meio de pagamento', gerada: true, parecida: { campo: 'descricao' },
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 60, comoVeio: true },
+      abreviatura: { max: 6 }, forma: { obrigatorio: true, max: 1, padrao: /^[1-5]$/, invalido: 'uma forma da lista' }, ativo: MARCA,
+    },
+  },
+  // Bandeiras de Cartão (2026-12-08): escolhas pelos códigos do Elevor; administradora, banco e plano de contas pelo código; taxas de
+  // crédito por parcela em 'parcela:taxa[:dias]' separadas por ';' (o Elevor tem uma taxa por parcela; a demonstração tinha um % só).
+  'bandeiras-cartao': {
+    chave: 'codigo', rotulo: 'a bandeira', gerada: true, parecida: { campo: 'descricao' }, naLista: conferirTaxasCredito,
+    campos: {
+      codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, descricao: { obrigatorio: true, max: 60, comoVeio: true },
+      situacao: { obrigatorio: true, max: 1, padrao: /^[123]$/, invalido: 'uma situação da lista' }, empresas: EMPRESAS,
+      administradora: { max: 10, padrao: /^\d+$/, invalido: 'o código do cliente' },
+      gerarFinanceiroAdministradora: MARCA, obrigarIdTransacao: MARCA, formaPix: MARCA,
+      contasReceber: { obrigatorio: true, max: 1, padrao: /^[012]$/, invalido: 'um tipo da lista' },
+      transacao: { obrigatorio: true, max: 1, padrao: /^[123]$/, invalido: 'um tipo da lista' },
+      naoConsiderarDiasUteis: MARCA,
+      banco: { max: 10, padrao: /^\d+$/, invalido: 'o código do banco' }, planoContasTaxas: { max: 10, padrao: /^\d+$/, invalido: 'o código da conta' },
+      diasDebito: DIAS_ATE_365, taxaDebito: { max: 8, padrao: /^(100(\.0{1,4})?|\d{1,2}(\.\d{1,4})?)$/, invalido: 'de 0 a 100', decimal: true },
+      diasCredito: DIAS_ATE_365, naoConsiderarPrazoMedio: MARCA,
+      casasTaxa: { obrigatorio: true, max: 1, padrao: /^[01]$/, invalido: 'um método da lista' },
+      taxasCredito: { max: 1000, padrao: /^\d{1,2}:\d{1,3}(\.\d{1,4})?(:\d{1,3})?(;\d{1,2}:\d{1,3}(\.\d{1,4})?(:\d{1,3})?)*$/, invalido: 'parcela:taxa[:dias] separadas por ; (ex.: 1:1.49:30;2:1.8)' },
+    },
+  },
   unidades: { chave: 'sigla', rotulo: 'sigla', campos: { sigla: { obrigatorio: true, max: 6, padrao: /^[A-Z0-9]+$/ }, descricao: { max: 60 } } },
   // Marcas (2026-12-07): só o nome, que é a chave; os produtos guardam o nome.
   marcas: { chave: 'descricao', rotulo: 'a marca', parecida: { campo: 'descricao' }, campos: { descricao: { obrigatorio: true, max: 80 } } },

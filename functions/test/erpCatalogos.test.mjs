@@ -113,3 +113,26 @@ test('erpCatalogoGravar: cities keep the name case, digits-only CEP/IBGE, comma 
   await assert.rejects(service('adm', { catalogo: 'cidades', novo: true, item: { nome: 'X', uf: 'RS', aliquotaISS: '12' } }), (e) => e.code === 'invalid-argument');
   assert.deepEqual(estado.itens.map((i) => `${i.codigo} ${i.nome} ${i.uf}`), ['4928 Estrela RS', '4929 Bom Jesus RS', '4930 Estrela SC']);
 });
+
+test('erpCatalogoGravar: financial catalogs — account tree from the classification, one special type per situação, ordered card rates', async () => {
+  const conta = (codigo, c, analitica = '') => ({ codigo, conta: c, descricao: `CONTA ${c}`, analitica, tipoConta: '', natureza: 'D', tipoDespesa: '2', especifico: 'N', destino: '',
+    bloquearFinanceiro: '', bloquearContabilidade: '', foraFluxoCaixa: '', foraAnaliseDespesas: '', foraPainelFinanceiro: '', foraOrcamento: '', foraLivroCaixa: '', foraECD: '' });
+  const plano = montar([conta('1', '1'), conta('2', '1.1'), conta('3', '1.1.1', '1')], 'plano-contas');
+  const { codigo: _c, ...nova } = conta('', '1.1.2', '1');
+  assert.equal((await plano.service('adm', { catalogo: 'plano-contas', novo: true, item: nova })).item.codigo, '4');
+  for (const [item, msg] of [[{ ...nova, conta: '1.1.1.01' }, /analítica/], [{ ...nova, conta: '1.1.2' }, /já existe/], [{ ...nova, conta: '2.1' }, /Não existe a conta 2/],
+    [{ ...nova, conta: '1.1.3', destino: '99' }, /destino 99/], [{ ...nova, conta: '1.1.3', natureza: 'X' }, /natureza/]]) {
+    await assert.rejects(plano.service('adm', { catalogo: 'plano-contas', novo: true, item }), (e) => e.code === 'invalid-argument' && msg.test(e.message), item.conta);
+  }
+  await assert.rejects(plano.service('adm', { catalogo: 'plano-contas', novo: false, item: { ...conta('2', '1.1'), analitica: '1' } }), (e) => /fica sintética/.test(e.message));
+
+  const sit = montar([{ codigo: '1', descricao: 'TÍTULO NORMAL', abreviatura: 'TN', tipo: '0', ativo: '1' }, { codigo: '2', descricao: 'CRÉDITO', abreviatura: 'CD', tipo: '99', ativo: '1' }], 'situacoes-titulo');
+  await assert.rejects(sit.service('adm', { catalogo: 'situacoes-titulo', novo: true, item: { descricao: 'OUTRO', abreviatura: 'OT', tipo: '99', ativo: '1' } }), (e) => /tipo 99 já é da situação 2/.test(e.message));
+  assert.equal((await sit.service('adm', { catalogo: 'situacoes-titulo', novo: true, item: { descricao: 'OUTRO', abreviatura: 'OT', tipo: '0', ativo: '1' } })).item.codigo, '3');
+
+  const band = montar([], 'bandeiras-cartao');
+  const bandeira = { descricao: 'Vero', situacao: '1', empresas: '1', administradora: '', gerarFinanceiroAdministradora: '', obrigarIdTransacao: '', formaPix: '', contasReceber: '1',
+    transacao: '1', naoConsiderarDiasUteis: '', banco: '', planoContasTaxas: '', diasDebito: '1', taxaDebito: '0,99', diasCredito: '30', naoConsiderarPrazoMedio: '', casasTaxa: '0', taxasCredito: '1:1.49:30;2:1.8' };
+  assert.deepEqual([(await band.service('adm', { catalogo: 'bandeiras-cartao', novo: true, item: bandeira })).item.taxaDebito, band.estado.itens[0].descricao], ['0.99', 'Vero']);
+  await assert.rejects(band.service('adm', { catalogo: 'bandeiras-cartao', novo: true, item: { ...bandeira, descricao: 'Outra', taxasCredito: '2:1.8;1:1.49' } }), (e) => /em ordem de parcela/.test(e.message));
+});

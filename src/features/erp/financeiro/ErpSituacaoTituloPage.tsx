@@ -1,32 +1,86 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { ehLista, montar, type Item } from '../camposFicha';
+import { ehLista, montar, type Campo } from '../camposFicha';
+import { lerCampos } from '../cadastros/cadastroSimples';
+import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
-import { AVISO_SITUACOES, conferirSituacao, situacaoTituloExemplo } from './situacoesTituloExemplo';
+import { AVISO_REAL, conferirTipoSituacao, rotuloTipoSituacao, TIPOS_SITUACAO_TITULO, type ItemReal } from './cadastrosFinanceiroReal';
+import { conferirSituacao } from './situacoesTituloExemplo';
 
-// /erp/situacoes-titulo/:id: Cadastro de Situação de Títulos, como a ficha do cadastro "situacoes_titulo" do ERP do Samuel:
-// Código, Descrição, Abreviatura, "Situação padrão do título novo" (o título novo nasce com ela) e Ativo. `novo` abre vazio
-// (ativo). Gravar confere como o ERP (Descrição obrigatória, Abreviatura até 6) e só avisa; Excluir só avisa.
-// The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/situacoes-titulo/:id: Cadastro de Situação de Títulos (FN_SituacaoTitulos do Elevor), como a ficha do cadastro
+// "situacoes_titulo" do ERP do Samuel: Código, Descrição, Abreviatura, Tipo (o comportamento especial do Elevor: Normal, Liquidação
+// duvidosa, Título descontado ou Crédito/adiantamento; cada especial numa situação só) e Ativo. Dados reais (2026-12-08): lê
+// erp-catalogos/situacoes-titulo e grava pela Function erpCatalogoGravar (o código da situação nova vem dela). A "Situação padrão
+// do título novo" da demonstração saiu (o Elevor não tem). Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-const CAMPOS: Item[] = [
+const CAMPOS: Campo[] = [
   { rotulo: 'Código', largura: 'curto', desabilitado: true },
   { rotulo: 'Descrição', largura: 'medio' },
   { rotulo: 'Abreviatura', largura: 'curto' },
-  { rotulo: 'Situação padrão do título novo', tipo: 'caixa' },
+  { rotulo: 'Tipo', tipo: 'opcoes', opcoes: TIPOS_SITUACAO_TITULO.map((t) => t.rotulo), largura: 'medio' },
   { rotulo: 'Ativo', tipo: 'caixa' },
 ];
+
+function Ficha({ situacao: s, itens }: { situacao: ItemReal | null; itens: ItemReal[] }) {
+  const navigate = useNavigate();
+  const vindo = useLocation().state as { mensagem?: string } | null;
+  const [mensagem, setMensagem] = useState(vindo?.mensagem ?? '');
+  const [erro, setErro] = useState('');
+  const [gravando, setGravando] = useState(false);
+  const valores: Record<string, string> = s
+    ? { Código: s.codigo, Descrição: s.descricao, Abreviatura: s.abreviatura, Tipo: rotuloTipoSituacao(s.tipo), Ativo: s.ativo ? 'Sim' : '' }
+    : { Tipo: rotuloTipoSituacao('0'), Ativo: 'Sim' };
+  const gravar = async (form: HTMLFormElement) => {
+    const v = lerCampos(form, CAMPOS);
+    const tipo = TIPOS_SITUACAO_TITULO.find((t) => t.rotulo === v.Tipo)?.codigo ?? '';
+    const problema = conferirSituacao({ descricao: v.Descrição, abreviatura: v.Abreviatura })
+      || (tipo ? conferirTipoSituacao(itens, s?.codigo ?? '', tipo) : 'Escolha o Tipo.');
+    setErro(problema);
+    setMensagem('');
+    if (problema) return;
+    setGravando(true);
+    try {
+      const item = await gravarItemCatalogo('situacoes-titulo', !s, {
+        codigo: s?.codigo ?? '', descricao: v.Descrição, abreviatura: v.Abreviatura, tipo, ativo: v.Ativo ? '1' : '',
+      });
+      if (s) setMensagem('Situação gravada.');
+      else navigate(`/erp/situacoes-titulo/${item.codigo}`, { state: { mensagem: 'Situação gravada.' } });
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    } finally {
+      setGravando(false);
+    }
+  };
+
+  return (
+    <form className="ficha-cad" onSubmit={(e) => { e.preventDefault(); void gravar(e.currentTarget); }}>
+      {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
+      {erro && <div className="mensagem erro">{erro}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
+      <div className="botoes">
+        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/situacoes-titulo/novo')}>Novo</button>
+        <button className="btn" type="button" disabled={!s} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/situacoes-titulo')}>Consultar</button>
+      </div>
+    </form>
+  );
+}
 
 export default function ErpSituacaoTituloPage() {
   const { id = 'novo' } = useParams();
   const navigate = useNavigate();
-  const novo = id === 'novo';
-  const s = novo ? null : situacaoTituloExemplo(id);
-  const [mensagem, setMensagem] = useState('');
-  const [erro, setErro] = useState('');
+  const recemCriado = Boolean((useLocation().state as { mensagem?: string } | null)?.mensagem);
+  const { itens, carregando, erro } = useItensCatalogo('situacoes-titulo');
   useTituloPagina('Cadastro de Situação de Títulos');
+  const novo = id === 'novo';
+  const s = novo ? null : itens.find((x) => x.codigo === id) ?? null;
+  // A situação recém-criada pode chegar à lista um instante depois da Function responder.
+  if (carregando || erro || (!novo && !s && recemCriado)) {
+    return <div className="erp-elevor"><div className="erp-aviso">{AVISO_REAL}</div><div className="mensagem">{erro || 'Carregando…'}</div></div>;
+  }
   if (!novo && !s) {
     return (
       <div className="erp-elevor">
@@ -35,31 +89,11 @@ export default function ErpSituacaoTituloPage() {
       </div>
     );
   }
-  const valores: Record<string, string> = s
-    ? { Código: String(s.id), Descrição: s.descricao, Abreviatura: s.abreviatura, 'Situação padrão do título novo': s.padrao ? 'Sim' : '', Ativo: s.ativo ? 'Sim' : '' }
-    : { Ativo: 'Sim' };
-  const gravar = (form: HTMLFormElement) => {
-    const campo = (rotulo: string) => (form.querySelector(`[aria-label="${rotulo}"]`) as HTMLInputElement | null)?.value ?? '';
-    const problema = conferirSituacao({ descricao: campo('Descrição'), abreviatura: campo('Abreviatura') });
-    setErro(problema);
-    setMensagem(problema ? '' : `Demonstração: nada foi gravado. No ERP, ${novo ? 'a situação nova entraria' : 'a situação seria gravada'} no cadastro.`);
-  };
-
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_SITUACOES}</div>
-      {/* key: trocar de situação (ou Novo) recomeça os campos. */}
-      <form key={id} className="ficha-cad" onSubmit={(e) => { e.preventDefault(); gravar(e.currentTarget); }}>
-        {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
-        {erro && <div className="mensagem erro">{erro}</div>}
-        {mensagem && <div className="mensagem">{mensagem}</div>}
-        <div className="botoes">
-          <button className="btn primario" type="submit">Gravar</button>
-          <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/situacoes-titulo/novo'); }}>Novo</button>
-          <button className="btn" type="button" disabled={novo} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/situacoes-titulo')}>Consultar</button>
-        </div>
-      </form>
+      <div className="erp-aviso">{AVISO_REAL}</div>
+      {/* key: trocar de situação (ou Novo) recomeça a ficha. */}
+      <Ficha key={id} situacao={s} itens={itens} />
     </div>
   );
 }

@@ -1,31 +1,77 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { ehLista, montar, type Item } from '../camposFicha';
+import { ehLista, montar, type Campo } from '../camposFicha';
+import { lerCampos } from '../cadastros/cadastroSimples';
+import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
-import { AVISO_MEIOS, conferirMeio, FORMAS_PAGAMENTO, meioExemplo } from './meiosPagamentoExemplo';
+import {
+  AVISO_PAGAMENTOS_REAL, CATALOGO_MEIOS, conferirMeioReal, itemDoMeio, OPCOES_FORMA, ROTULOS_MEIO as R, valoresMeio, type ItemCatalogo,
+} from './pagamentosReal';
 
-// /erp/meios-pagamento/:id: Cadastro de Meios de Pagamento (CD_MeiosPagamento do Elevor), como a ficha do cadastro
-// "meios_pagamento" do ERP do Samuel (rótulos em negrito): Ativo, Descrição, Abreviatura e Forma de Pagamento. `novo` abre com
-// Boleto e ativo, os padrões do ERP. Gravar confere como o ERP e só avisa; Excluir só avisa.
-// The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/meios-pagamento/:id: Cadastro de Meios de Pagamento (CD_MeiosPagamento do Elevor), com os dados reais do catálogo
+// erp-catalogos/meios-pagamento (pagamentosReal.ts), rótulos em negrito: Código (o do Elevor; o meio novo recebe o seguinte ao
+// gravar), Ativo, Descrição, Abreviatura e Forma de Pagamento (as cinco formas do Elevor, pelo código; PIX, Transferência/TED,
+// Depósito e Débito em conta da demonstração não têm código no Elevor). `novo` abre com Boleto e ativo. Gravar vai para a
+// Function erpCatalogoGravar; Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-const CAMPOS: Item[] = [
-  { rotulo: 'Ativo', tipo: 'caixa' },
-  { rotulo: 'Descrição', largura: 'cheio' },
-  { rotulo: 'Abreviatura', largura: 'cheio' },
-  { rotulo: 'Forma de Pagamento', tipo: 'opcoes', opcoes: FORMAS_PAGAMENTO, largura: 'cheio' },
+const CAMPOS: Campo[] = [
+  { rotulo: R.codigo, largura: 'curto', desabilitado: true },
+  { rotulo: R.ativo, tipo: 'caixa' },
+  { rotulo: R.descricao, largura: 'cheio' },
+  { rotulo: R.abreviatura, largura: 'cheio' },
+  { rotulo: R.forma, tipo: 'opcoes', opcoes: OPCOES_FORMA, largura: 'cheio' },
 ];
+
+function Ficha({ meio: m }: { meio: ItemCatalogo | null }) {
+  const navigate = useNavigate();
+  const vindo = useLocation().state as { mensagem?: string } | null;
+  const [mensagem, setMensagem] = useState(vindo?.mensagem ?? '');
+  const [erro, setErro] = useState('');
+  const [gravando, setGravando] = useState(false);
+  const valores = valoresMeio(m);
+  const gravar = async (form: HTMLFormElement) => {
+    const item = itemDoMeio(lerCampos(form, CAMPOS));
+    const problema = conferirMeioReal(item);
+    setErro(problema);
+    setMensagem('');
+    if (problema) return;
+    setGravando(true);
+    try {
+      const gravado = await gravarItemCatalogo(CATALOGO_MEIOS, !m, item);
+      if (m) setMensagem('Meio de pagamento gravado.');
+      else navigate(`/erp/meios-pagamento/${encodeURIComponent(gravado.codigo)}`, { state: { mensagem: 'Meio de pagamento gravado.' } });
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    } finally {
+      setGravando(false);
+    }
+  };
+
+  return (
+    <form className="ficha-cad negrito meio-pagamento-ficha" onSubmit={(e) => { e.preventDefault(); void gravar(e.currentTarget); }}>
+      {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
+      {erro && <div className="mensagem erro">{erro}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
+      <div className="botoes">
+        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/meios-pagamento/novo')}>Novo</button>
+        <button className="btn" type="button" disabled={!m} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/meios-pagamento')}>Consultar</button>
+      </div>
+    </form>
+  );
+}
 
 export default function ErpMeioPagamentoPage() {
   const { id = 'novo' } = useParams();
   const navigate = useNavigate();
-  const novo = id === 'novo';
-  const m = novo ? null : meioExemplo(id);
-  const [mensagem, setMensagem] = useState('');
-  const [erro, setErro] = useState('');
+  const { itens, carregando, erro } = useItensCatalogo(CATALOGO_MEIOS);
   useTituloPagina('Cadastro de Meios de Pagamento');
+  const novo = id === 'novo';
+  const m = novo ? null : itens.find((i) => i.codigo === id) ?? null;
+  if (carregando || erro) return <div className="erp-elevor"><div className="mensagem">{erro || 'Carregando…'}</div></div>;
   if (!novo && !m) {
     return (
       <div className="erp-elevor">
@@ -34,31 +80,11 @@ export default function ErpMeioPagamentoPage() {
       </div>
     );
   }
-  const valores: Record<string, string> = m
-    ? { Ativo: m.ativo ? 'Sim' : '', Descrição: m.descricao, Abreviatura: m.abreviatura, 'Forma de Pagamento': m.forma }
-    : { Ativo: 'Sim', 'Forma de Pagamento': 'Boleto' };
-  const gravar = (form: HTMLFormElement) => {
-    const campo = (rotulo: string) => (form.querySelector(`[aria-label="${rotulo}"]`) as HTMLInputElement | null)?.value ?? '';
-    const problema = conferirMeio({ descricao: campo('Descrição'), abreviatura: campo('Abreviatura'), forma: campo('Forma de Pagamento') });
-    setErro(problema);
-    setMensagem(problema ? '' : `Demonstração: nada foi gravado. No ERP, ${novo ? 'o meio de pagamento novo entraria' : 'o meio de pagamento seria gravado'} no cadastro.`);
-  };
-
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_MEIOS}</div>
+      <div className="erp-aviso">{AVISO_PAGAMENTOS_REAL}</div>
       {/* key: trocar de meio (ou Novo) recomeça os campos. */}
-      <form key={id} className="ficha-cad negrito meio-pagamento-ficha" onSubmit={(e) => { e.preventDefault(); gravar(e.currentTarget); }}>
-        {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
-        {erro && <div className="mensagem erro">{erro}</div>}
-        {mensagem && <div className="mensagem">{mensagem}</div>}
-        <div className="botoes">
-          <button className="btn primario" type="submit">Gravar</button>
-          <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/meios-pagamento/novo'); }}>Novo</button>
-          <button className="btn" type="button" disabled={novo} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/meios-pagamento')}>Consultar</button>
-        </div>
-      </form>
+      <Ficha key={id} meio={m} />
     </div>
   );
 }

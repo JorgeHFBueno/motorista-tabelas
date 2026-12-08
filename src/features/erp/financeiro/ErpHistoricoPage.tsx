@@ -1,29 +1,76 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { ehLista, montar, type Item } from '../camposFicha';
+import { ehLista, montar, type Campo } from '../camposFicha';
 import { LinhaFicha } from '../FichaCampos';
-import { AVISO_HISTORICOS, conferirHistorico, historicoExemplo } from './historicosExemplo';
+import { lerCampos } from '../cadastros/cadastroSimples';
+import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
+import { conferirHistoricoReal, type HistoricoReal } from './historicosReal';
+import { AVISO_DADOS_REAIS } from './planoContasReal';
 
 // /erp/historicos/:id: Cadastro de Históricos (CD_Historicos do Elevor), como a ficha do cadastro "historicos" do ERP do Samuel:
-// Código, Descrição e Ativo (o Ativo é do ERP; o Elevor só mostra Cod e Descrição). `novo` abre ativo. Gravar confere como o ERP
-// (Descrição obrigatória, até 200 letras) e só avisa; Excluir só avisa. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// Código, Descrição e Ativo (o Ativo é do ERP; o Elevor só mostra Cod e Descrição, e todos vieram ativos). `novo` abre ativo. Dados
+// reais desde 2026-12-08 (erp-catalogos/historicos, historicosReal.ts): Gravar confere (Descrição obrigatória, até 200 letras) e grava
+// pela Function erpCatalogoGravar (o código do histórico novo vem dela); Excluir ainda não existe.
+// The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-const CAMPOS: Item[] = [
+const CAMPOS: Campo[] = [
   { rotulo: 'Código', largura: 'curto', desabilitado: true },
   { rotulo: 'Descrição', largura: 'cheio' },
   { rotulo: 'Ativo', tipo: 'caixa' },
 ];
 
+function Ficha({ h, mensagemInicial }: { h: HistoricoReal | null; mensagemInicial: string }) {
+  const navigate = useNavigate();
+  const [mensagem, setMensagem] = useState(mensagemInicial);
+  const [erro, setErro] = useState('');
+  const [gravando, setGravando] = useState(false);
+  const valores: Record<string, string> = h ? { Código: h.codigo, Descrição: h.descricao, Ativo: h.ativo === '1' ? 'Sim' : '' } : { Ativo: 'Sim' };
+  const gravar = async (form: HTMLFormElement) => {
+    const lidos = lerCampos(form, CAMPOS);
+    setMensagem('');
+    const problema = conferirHistoricoReal(lidos.Descrição ?? '');
+    setErro(problema);
+    if (problema) return;
+    setGravando(true);
+    try {
+      const item = { codigo: h?.codigo ?? '', descricao: (lidos.Descrição ?? '').trim(), ativo: lidos.Ativo === 'Sim' ? '1' : '' };
+      const gravado = await gravarItemCatalogo('historicos', !h, item);
+      if (h) setMensagem('Histórico gravado.');
+      else navigate(`/erp/historicos/${encodeURIComponent(gravado.codigo)}`, { state: { mensagem: 'Histórico gravado.' } });
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    } finally {
+      setGravando(false);
+    }
+  };
+
+  return (
+    <form className="ficha-cad" onSubmit={(e) => { e.preventDefault(); void gravar(e.currentTarget); }}>
+      {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
+      {erro && <div className="mensagem erro">{erro}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
+      <div className="botoes">
+        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/historicos/novo'); }}>Novo</button>
+        <button className="btn" type="button" disabled={!h} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button className="btn" type="button" onClick={() => navigate('/erp/historicos')}>Consultar</button>
+      </div>
+    </form>
+  );
+}
+
 export default function ErpHistoricoPage() {
   const { id = 'novo' } = useParams();
   const navigate = useNavigate();
-  const novo = id === 'novo';
-  const h = novo ? null : historicoExemplo(id);
-  const [mensagem, setMensagem] = useState('');
-  const [erro, setErro] = useState('');
+  // O histórico recém-criado abre com a mensagem do Gravar.
+  const vindo = useLocation().state as { mensagem?: string } | null;
+  const { itens, carregando, erro } = useItensCatalogo('historicos');
   useTituloPagina('Cadastro de Históricos');
+  if (carregando || erro) return <div className="erp-elevor"><div className="mensagem">{erro || 'Carregando…'}</div></div>;
+  const novo = id === 'novo';
+  const h = novo ? null : itens.find((x) => x.codigo === id) ?? null;
   if (!novo && !h) {
     return (
       <div className="erp-elevor">
@@ -32,28 +79,11 @@ export default function ErpHistoricoPage() {
       </div>
     );
   }
-  const valores: Record<string, string> = h ? { Código: String(h.id), Descrição: h.descricao, Ativo: h.ativo ? 'Sim' : '' } : { Ativo: 'Sim' };
-  const gravar = (form: HTMLFormElement) => {
-    const problema = conferirHistorico((form.querySelector('[aria-label="Descrição"]') as HTMLInputElement | null)?.value ?? '');
-    setErro(problema);
-    setMensagem(problema ? '' : `Demonstração: nada foi gravado. No ERP, ${novo ? 'o histórico novo entraria' : 'o histórico seria gravado'} no cadastro.`);
-  };
-
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_HISTORICOS}</div>
+      <div className="erp-aviso">{AVISO_DADOS_REAIS}</div>
       {/* key: trocar de histórico (ou Novo) recomeça os campos. */}
-      <form key={id} className="ficha-cad" onSubmit={(e) => { e.preventDefault(); gravar(e.currentTarget); }}>
-        {montar(CAMPOS).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={n} linha={linha} valores={valores} especiais={{}} />))}
-        {erro && <div className="mensagem erro">{erro}</div>}
-        {mensagem && <div className="mensagem">{mensagem}</div>}
-        <div className="botoes">
-          <button className="btn primario" type="submit">Gravar</button>
-          <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/historicos/novo'); }}>Novo</button>
-          <button className="btn" type="button" disabled={novo} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/historicos')}>Consultar</button>
-        </div>
-      </form>
+      <Ficha key={id} h={h} mensagemInicial={vindo?.mensagem ?? ''} />
     </div>
   );
 }

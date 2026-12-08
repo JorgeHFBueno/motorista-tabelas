@@ -65,6 +65,7 @@
     "test:erp-360": "esbuild tests/erp-360.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-360.test.mjs && node --test .tmp-erp-360.test.mjs",
     "test:erp-produtos": "esbuild tests/erp-produtos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-produtos.test.mjs && node --test .tmp-erp-produtos.test.mjs",
     "test:erp-pessoas": "esbuild tests/erp-pessoas.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-pessoas.test.mjs && node --test .tmp-erp-pessoas.test.mjs",
+    "test:erp-financeiro-cadastros": "esbuild tests/erp-financeiro-cadastros.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-financeiro-cadastros.test.mjs && node --test .tmp-erp-financeiro-cadastros.test.mjs",
     "test:erp-titulos": "esbuild tests/erp-titulos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-titulos.test.mjs && node --test .tmp-erp-titulos.test.mjs",
     "test:erp-notas": "esbuild tests/erp-notas.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-notas.test.mjs && node --test .tmp-erp-notas.test.mjs",
     "test:erp-aprovacoes": "esbuild tests/erp-aprovacoes.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-aprovacoes.test.mjs && node --test .tmp-erp-aprovacoes.test.mjs",
