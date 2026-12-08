@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lerMarcacao, resumirMarcacoes, rotaDaPagina, semanaDe, tempoLegivel, usaWeb, type Marcacao } from '../src/services/marcacoesCore';
+import { lerMarcacao, lerMensagem, podeConcluir, resumirMarcacoes, rotaDaPagina, semanaDe, tempoLegivel, usaWeb, type Marcacao } from '../src/services/marcacoesCore';
 import type { AuthorizationProfile } from '../src/services/authorizationProfileCore';
 
 // Marcação por página (piloto de 2026-12-08). Só dados fictícios.
@@ -21,6 +21,7 @@ test('rota da página: caminho e busca, sem ?aviso= nem ?marcacao=', () => {
   assert.equal(rotaDaPagina('/erp/produtos/70068', ''), '/erp/produtos/70068');
   assert.equal(rotaDaPagina('/friday/quadros/1', '?item=2&aviso=a&marcacao=m'), '/friday/quadros/1?item=2');
   assert.equal(rotaDaPagina('/x', '?marcacao=m'), '/x');
+  assert.equal(rotaDaPagina('/x', '?marcacao=m&via=updog&a=1'), '/x?a=1');
 });
 
 test('marcação lida: abertura sem hora não conta; nome cai no uid', () => {
@@ -38,10 +39,11 @@ test('semana: a segunda-feira em Brasília (domingo à noite em Brasília ainda 
 });
 
 const em = (iso: string) => new Date(iso);
-const marcacao = (id: string, deUid: string, para: string[], criado: string, abertos: Record<string, string> = {}): Marcacao => ({
-  id, deUid, deNome: deUid.toUpperCase(), para, criadoEm: em(criado),
-  abertoEm: Object.fromEntries(Object.entries(abertos).map(([u, d]) => [u, em(d)])),
-});
+const marcacao = (id: string, deUid: string, para: string[], criado: string, abertos: Record<string, string> = {}, extra: Record<string, unknown> = {}): Marcacao =>
+  lerMarcacao(id, {
+    deUid, deNome: deUid.toUpperCase(), para, criadoEm: em(criado),
+    abertoEm: Object.fromEntries(Object.entries(abertos).map(([u, d]) => [u, em(d)])), ...extra,
+  }) as Marcacao;
 
 test('números: quem marcou, quem abriu, taxa, tempo típico (mediana), por semana e por pessoa; adm2 de fora por padrão', () => {
   const lista = [
@@ -75,4 +77,47 @@ test('tempo legível', () => {
   assert.equal(tempoLegivel(12.4), '12 min');
   assert.equal(tempoLegivel(90), '1,5 h');
   assert.equal(tempoLegivel(3 * 1440), '3 dias');
+});
+
+// ---------------------------------------------------------------- versão 2 (UpDog): tarefa com conversa e canais
+
+test('tarefa lida: a versão 1 vira tarefa aberta da WEB, com quem iniciou e os marcados como participantes', () => {
+  const v1 = lerMarcacao('m1', { deUid: 'eu', para: ['ana'], criadoEm: em('2026-12-08T12:00:00Z'), rota: '/erp', titulo: 'ERP', mensagem: 'Confere?' }) as Marcacao;
+  assert.deepEqual(v1.participantes, ['eu', 'ana']);
+  assert.equal(v1.situacao, 'aberta');
+  assert.equal(v1.origem, 'web');
+  assert.equal(v1.mensagens, 0);
+  const v2 = lerMarcacao('m2', { deUid: 'eu', para: ['ana'], participantes: ['eu', 'ana', 'caio'], origem: 'updog', situacao: 'concluida', abertoVia: { ana: 'updog', caio: 'x' } }) as Marcacao;
+  assert.deepEqual(v2.participantes, ['eu', 'ana', 'caio']);
+  assert.equal(v2.origem, 'updog');
+  assert.deepEqual(v2.abertoVia, { ana: 'updog', caio: 'aviso' });
+  assert.equal(podeConcluir(v1, 'eu'), true);
+  assert.equal(podeConcluir(v1, 'ana'), false);
+  assert.equal(podeConcluir(v2, 'eu'), false);
+  assert.equal(podeConcluir(v1, undefined), false);
+});
+
+test('mensagem lida: sem autor ou texto sai; canal WEB por padrão', () => {
+  assert.deepEqual(lerMensagem('x', { deUid: 'ana', deNome: 'Ana', texto: 'Feito', marcou: ['caio', 3], via: 'updog', criadoEm: em('2026-12-08T12:00:00Z') }),
+    { id: 'x', deUid: 'ana', deNome: 'Ana', texto: 'Feito', marcou: ['caio'], via: 'updog', criadoEm: em('2026-12-08T12:00:00Z') });
+  assert.equal(lerMensagem('x', { deUid: 'ana', texto: 'ok' })?.via, 'web');
+  assert.equal(lerMensagem('x', { texto: 'ok' }), null);
+});
+
+test('números por canal: criadas, aberturas, mensagens e pessoas de cada um; conversas e conclusões', () => {
+  const lista = [
+    marcacao('a', 'ana', ['bia', 'caio'], '2026-12-08T12:00:00Z', { bia: '2026-12-08T12:10:00Z', caio: '2026-12-08T12:20:00Z' }, {
+      abertoVia: { bia: 'updog', caio: 'aviso' }, mensagens: 3, mensagensVia: { web: 1, updog: 2 }, autoresVia: { web: ['caio'], updog: ['bia', 'ana'] },
+      situacao: 'concluida', concluidaEm: em('2026-12-08T14:00:00Z'),
+    }),
+    marcacao('b', 'bia', ['ana'], '2026-12-09T12:00:00Z', {}, { origem: 'updog' }),
+  ];
+  const r = resumirMarcacoes(lista, new Set(), true);
+  assert.deepEqual(r.porCanal, [
+    { canal: 'web', pessoas: 2, criadas: 1, aberturas: 1, mensagens: 1 },
+    { canal: 'updog', pessoas: 2, criadas: 1, aberturas: 1, mensagens: 2 },
+  ]);
+  assert.equal(r.conversas, 1);
+  assert.equal(r.concluidas, 1);
+  assert.equal(r.tempoTipicoConclusaoMin, 120);
 });

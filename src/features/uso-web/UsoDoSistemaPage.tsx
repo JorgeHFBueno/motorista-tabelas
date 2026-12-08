@@ -190,8 +190,9 @@ export default function UsoDoSistemaPage() {
             {aba === ABA_MARCACOES && (
               <Stack spacing={2}>
                 <Typography color="text.secondary" sx={{ maxWidth: '80ch' }}>
-                  Piloto da marcação por página (Avisos → Marcar alguém nesta página). Aberta = a pessoa marcada chegou à
-                  página pelo aviso (no sino, na notificação ou numa nova guia); "Marcar como lido" não conta.
+                  Piloto da marcação por página (Avisos → Marcar alguém nesta página) e do app UpDog, em paralelo: cada
+                  marcação é uma tarefa com conversa, que quem iniciou conclui. Aberta = a pessoa marcada chegou à tarefa
+                  pelo aviso (no sino, na notificação ou numa nova guia) ou pelo UpDog; "Marcar como lido" não conta.
                 </Typography>
                 {erroMarcacoes && <Alert severity="error">{erroMarcacoes}</Alert>}
                 {!resumoMarcacoes && !erroMarcacoes && <Box sx={{ py: 4, textAlign: 'center' }}><CircularProgress /></Box>}
@@ -203,7 +204,22 @@ export default function UsoDoSistemaPage() {
                       <Numero rotulo="Pessoas que abriram" valor={numero(resumoMarcacoes.pessoasQueAbriram)} />
                       <Numero rotulo="Abertas" valor={`${numero(resumoMarcacoes.abertos)} de ${numero(resumoMarcacoes.marcados)} (${porcentagem(resumoMarcacoes.taxaAbertura)})`} />
                       <Numero rotulo="Tempo típico até abrir" valor={tempoLegivel(resumoMarcacoes.tempoTipicoMin)} />
+                      <Numero rotulo="Viraram conversa" valor={numero(resumoMarcacoes.conversas)} />
+                      <Numero rotulo="Concluídas" valor={numero(resumoMarcacoes.concluidas)} />
+                      <Numero rotulo="Tempo típico até concluir" valor={tempoLegivel(resumoMarcacoes.tempoTipicoConclusaoMin)} />
                     </Stack>
+                    <Typography variant="subtitle2">Por canal (WEB × UpDog)</Typography>
+                    <Tabela colunas={['Canal', 'Pessoas que usaram', 'Tarefas criadas', 'Aberturas', 'Mensagens']}>
+                      {resumoMarcacoes.porCanal.map((c) => (
+                        <TableRow key={c.canal} hover>
+                          <TableCell>{c.canal === 'updog' ? 'UpDog' : 'WEB'}</TableCell>
+                          <TableCell align="right">{numero(c.pessoas)}</TableCell>
+                          <TableCell align="right">{numero(c.criadas)}</TableCell>
+                          <TableCell align="right">{numero(c.aberturas)}</TableCell>
+                          <TableCell align="right">{numero(c.mensagens)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </Tabela>
                     <Typography variant="subtitle2">Por semana (segunda a domingo)</Typography>
                     <Tabela colunas={['Semana de', 'Pessoas que marcaram', 'Marcações', 'Pessoas que abriram', 'Abertas', 'Tempo típico']}>
                       {resumoMarcacoes.porSemana.map((s) => (

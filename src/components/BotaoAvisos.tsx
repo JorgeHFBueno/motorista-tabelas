@@ -12,6 +12,7 @@ import { ehAppMotorista } from '../features/saida-chegada/appMotorista';
 import { fundoSuave } from '../theme/cores';
 import { useCabecalhoPagina } from './cabecalhoPagina';
 import MarcarPaginaDialog from './MarcarPaginaDialog';
+import ConversaMarcacao from './ConversaMarcacao';
 
 // Sino do sistema, no cabeçalho de todas as telas: os avisos da pessoa (avisos/{uid}/itens), de qualquer área, em tempo
 // real. O painel segue o do monday: busca, "Só não lidos", grupos por período e, em cada cartão, o tempo e a bolinha de
@@ -19,7 +20,8 @@ import MarcarPaginaDialog from './MarcarPaginaDialog';
 // também vira notificação do sistema operacional; o clique nela abre a rota com ?aviso=<id>, que aqui marca como lido.
 // Botão direito (ou toque longo) num aviso: marcar como lido/não lido, abrir em nova guia e reagir (avisosReagir).
 // No topo do painel, "Marcar alguém nesta página" (piloto de 2026-12-08, marcacoes): o aviso de quem foi marcado abre a
-// página com ?marcacao=<id>, que aqui grava a abertura (abertoEm) e sai do endereço, como o ?aviso=.
+// página com ?marcacao=<id>, que aqui grava a abertura (abertoEm; com ?via=updog, vinda do app UpDog) e sai do endereço,
+// como o ?aviso=; e abre a conversa da tarefa ao lado da página (ConversaMarcacao, versão 2).
 
 const CORES = ['#579bfc', '#00c875', '#fdab3d', '#e2445c', '#a25ddc', '#037f4c', '#ff642e', '#0086c0'];
 const corDe = (nome: string) => CORES[[...nome].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % CORES.length];
@@ -41,6 +43,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
   const podeMarcar = usaWeb(authorizationProfile) && !ehAppMotorista();
   const [marcando, setMarcando] = useState<{ titulo: string; rota: string } | null>(null);
   const [marcacaoEnviada, setMarcacaoEnviada] = useState<string | null>(null);
+  const [conversa, setConversa] = useState<string | null>(null);
   const [push, setPush] = useState<EstadoPush | null>(null);
   const [lista, setLista] = useState<Aviso[]>([]);
   const [ancora, setAncora] = useState<HTMLElement | null>(null);
@@ -75,9 +78,14 @@ export default function BotaoAvisos({ botaoSx }: Props) {
     const marcacao = params.get('marcacao');
     if ((!id && !marcacao) || !uid) return;
     if (id) marcarAvisoComoLido(uid, id).catch(e => console.warn('[avisos] não marcado como lido', e));
-    if (marcacao) registrarAberturaDaMarcacao(marcacao, uid).catch(() => { /* já aberta antes, ou não é de quem foi marcado */ });
+    if (marcacao) {
+      const via = params.get('via') === 'updog' ? 'updog' : 'aviso';
+      registrarAberturaDaMarcacao(marcacao, uid, via).catch(() => { /* já aberta antes, ou não é de quem foi marcado */ });
+      setConversa(marcacao);
+    }
     params.delete('aviso');
     params.delete('marcacao');
+    if (marcacao) params.delete('via');
     const resto = params.toString();
     navigate({ pathname: local.pathname, search: resto ? `?${resto}` : '', hash: local.hash }, { replace: true });
   }, [local.search, local.pathname, local.hash, uid, navigate]);
@@ -247,6 +255,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
           onEnviada={(n) => { setMarcando(null); setMarcacaoEnviada(n === 1 ? 'Marcação enviada para 1 pessoa.' : `Marcação enviada para ${n} pessoas.`); }}
         />
       )}
+      {conversa && uid && <ConversaMarcacao id={conversa} uid={uid} onFechar={() => setConversa(null)} />}
       <Snackbar
         open={Boolean(marcacaoEnviada)} autoHideDuration={4000} onClose={() => setMarcacaoEnviada(null)} message={marcacaoEnviada}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}

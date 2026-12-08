@@ -25,6 +25,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'marcacao-conversa-updog',
+    data: '2026-12-08',
+    titulo: 'Conversa na marcação e app UpDog',
+    resumo: 'A marcação virou tarefa com conversa: responda, marque mais gente e, quando estiver feito, quem marcou conclui.',
+    areas: [],
+    commit: 'Conversa na marcação e app UpDog',
+    passos: [
+      { titulo: 'Abra a marcação pelo aviso', texto: 'Ao clicar no aviso de uma marcação, a página abre com a conversa ao lado: o recado e as respostas de todos.' },
+      { titulo: 'Responda e marque mais gente', texto: 'Escreva na caixa de baixo e clique em Enviar (ou Ctrl+Enter). O @ marca mais pessoas: elas entram na conversa e recebem o aviso.' },
+      { titulo: 'Quem marcou conclui', texto: 'Quando estiver feito, quem iniciou clica em Concluir. A conversa fecha e todos são avisados.' },
+      { titulo: 'UpDog na lateral da tela', texto: 'O app UpDog mostra as suas tarefas e conversas fixadas no canto da tela, com a mesma conta da WEB. Peça a instalação ao TI.' },
+    ],
+  },
+  {
     id: 'marcacao-por-pagina',
     data: '2026-12-08',
     titulo: 'Marcação por página',

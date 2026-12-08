@@ -27,7 +27,7 @@ test('rota: só caminho interno, sem ?aviso= nem ?marcacao=, sem âncora, até 3
 
 test('pedido: pessoas sem repetir, sem o autor e sem caminhos; recado obrigatório até 300; título e campo limpos', () => {
   const p = d.lerPedido({ para: ['ana', 'ana', 'eu', '', 'a/b', 7, 'bia'], rota: '/logistica/cronograma?aviso=z', titulo: '  Cronograma   Logístico ', campo: ' Preço de venda ', mensagem: ' Confere? ' }, 'eu');
-  assert.deepEqual(p, { para: ['ana', 'bia'], rota: '/logistica/cronograma', titulo: 'Cronograma Logístico', campo: 'Preço de venda', mensagem: 'Confere?' });
+  assert.deepEqual(p, { para: ['ana', 'bia'], rota: '/logistica/cronograma', titulo: 'Cronograma Logístico', campo: 'Preço de venda', mensagem: 'Confere?', origem: 'web' });
   assert.equal(d.lerPedido({ para: ['ana'], rota: '/x', mensagem: 'oi' }, 'eu').titulo, 'uma página');
   assert.equal(d.lerPedido({ para: ['ana'], rota: '/x', mensagem: 'oi', campo: '  ' }, 'eu').campo, null);
   assert.equal(d.lerPedido({ para: ['eu'], rota: '/x', mensagem: 'oi' }, 'eu'), 'Escolha ao menos uma pessoa.');
@@ -54,4 +54,48 @@ test('id do aviso: estável por marcação e pessoa', () => {
   assert.equal(d.idAvisoMarcacao('m1', 'ana'), d.idAvisoMarcacao('m1', 'ana'));
   assert.notEqual(d.idAvisoMarcacao('m1', 'ana'), d.idAvisoMarcacao('m1', 'bia'));
   assert.match(d.idAvisoMarcacao('m1', 'ana'), /^mpg_[0-9a-f]{28}$/);
+});
+
+// ---------------------------------------------------------------- versão 2 (UpDog): tarefa com conversa
+
+test('origem: WEB por padrão; no UpDog a tarefa pode nascer sem página (abre o Início)', () => {
+  const semPagina = d.lerPedido({ para: ['ana'], mensagem: 'Faz isso?', titulo: 'Conferir notas', origem: 'updog' }, 'eu');
+  assert.deepEqual(semPagina, { para: ['ana'], rota: '/', titulo: 'Conferir notas', campo: null, mensagem: 'Faz isso?', origem: 'updog' });
+  assert.equal(d.lerPedido({ para: ['ana'], mensagem: 'x', origem: 'updog' }, 'eu').titulo, 'uma tarefa');
+  assert.equal(d.lerPedido({ para: ['ana'], rota: '/erp?x=1', mensagem: 'x', origem: 'updog' }, 'eu').rota, '/erp?x=1');
+  assert.equal(d.lerPedido({ para: ['ana'], mensagem: 'x' }, 'eu'), 'Página inválida.');
+  assert.equal(d.lerPedido({ para: ['ana'], rota: '/x', mensagem: 'x', origem: 'outra' }, 'eu').origem, 'web');
+});
+
+test('resposta: id sem barra, texto de 1 a 1000, marcados sem repetir e sem o autor, até 20; canal', () => {
+  assert.deepEqual(d.lerResposta({ id: ' m1 ', texto: ' Feito ', marcar: ['bia', 'bia', 'eu', 3], via: 'updog' }, 'eu'), { id: 'm1', texto: 'Feito', marcar: ['bia'], via: 'updog' });
+  assert.deepEqual(d.lerResposta({ id: 'm1', texto: 'ok' }, 'eu'), { id: 'm1', texto: 'ok', marcar: [], via: 'web' });
+  assert.equal(d.lerResposta({ id: 'a/b', texto: 'ok' }, 'eu'), 'Tarefa inválida.');
+  assert.equal(d.lerResposta({ id: 'm1', texto: '  ' }, 'eu'), 'Escreva a mensagem.');
+  assert.match(d.lerResposta({ id: 'm1', texto: 'a'.repeat(1001) }, 'eu'), /1000/);
+  assert.match(d.lerResposta({ id: 'm1', texto: 'ok', marcar: Array.from({ length: 21 }, (_, i) => `u${i}`) }, 'eu'), /no máximo 20/);
+});
+
+test('participantes: quem iniciou, os marcados e quem entrou depois, sem repetir (a versão 1 não tinha a lista)', () => {
+  assert.deepEqual(d.participantesDe({ deUid: 'eu', para: ['ana', 'bia'] }), ['eu', 'ana', 'bia']);
+  assert.deepEqual(d.participantesDe({ deUid: 'eu', para: ['ana'], participantes: ['eu', 'ana', 'caio'] }), ['eu', 'ana', 'caio']);
+  assert.equal(d.estaAberta({}), true);
+  assert.equal(d.estaAberta({ situacao: 'aberta' }), true);
+  assert.equal(d.estaAberta({ situacao: 'concluida' }), false);
+});
+
+test('avisos da conversa: resposta, marcado agora e conclusão abrem a página com ?marcacao=', () => {
+  const m = { rota: '/erp', titulo: 'ERP', campo: 'Preço', mensagem: 'Confere?' };
+  const resp = d.avisoDeResposta({ marcacaoId: 'm1', marcacao: m, texto: 'Conferi', deUid: 'ana', deNome: 'Ana', novo: false });
+  assert.equal(resp.titulo, 'respondeu em ERP');
+  assert.equal(resp.mensagem, 'Conferi');
+  assert.equal(resp.rota, '/erp?marcacao=m1');
+  assert.equal(resp.local, 'ERP · Preço');
+  assert.equal(d.avisoDeResposta({ marcacaoId: 'm1', marcacao: m, texto: 'Olha', deUid: 'ana', deNome: 'Ana', novo: true }).titulo, 'marcou você em ERP');
+  const fim = d.avisoDeConclusao({ marcacaoId: 'm1', marcacao: m, deUid: 'eu', deNome: 'Jorge' });
+  assert.equal(fim.titulo, 'concluiu a tarefa de ERP');
+  assert.equal(fim.mensagem, 'Confere?');
+  assert.equal(d.avisoDeResposta({ marcacaoId: 'm1', marcacao: {}, texto: 'x', deUid: 'a', deNome: 'A', novo: false }).rota, '/?marcacao=m1');
+  assert.match(d.idAvisoConversa('m1', 'ana', 'x1'), /^mpr_[0-9a-f]{28}$/);
+  assert.notEqual(d.idAvisoConversa('m1', 'ana', 'x1'), d.idAvisoConversa('m1', 'ana', 'x2'));
 });

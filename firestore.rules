@@ -415,19 +415,43 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Page tags (pilot of 2026-12-08, Manuscript marcacoes.md): written only by the Function marcacaoCriar. adm2 reads
-    // them (Cadastros → Uso do sistema → Marcações). A tagged person records only their own first opening, with the
-    // server time (abertoEm.{uid}), when arriving through the notice; nothing else changes and nobody deletes.
+    // Page tags (pilot of 2026-12-08, Manuscript marcacoes.md): written only by the Functions marcacaoCriar,
+    // marcacaoResponder and marcacaoConcluir. Since version 2 (UpDog) a tag is a task with a conversation: adm2 reads
+    // all of them (Cadastros → Uso do sistema → Marcações), and each participant (who started it, who was tagged, who
+    // joined later) reads their own and its messages. A tagged person records only their own first opening, with the
+    // server time (abertoEm.{uid}) and, optionally, the channel (abertoVia.{uid}: aviso or updog); nothing else
+    // changes and nobody deletes.
+    function marcacaoDe(data) {
+      return request.auth.uid == data.deUid
+        || request.auth.uid in data.para
+        || request.auth.uid in data.get('participantes', []);
+    }
+
     match /marcacoes/{marcacaoId} {
-      allow read: if isAdm2();
+      allow read: if isAdm2() || (signedIn() && marcacaoDe(resource.data));
       allow update: if signedIn()
         && request.auth.uid in resource.data.para
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['abertoEm'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['abertoEm', 'abertoVia'])
         && request.resource.data.abertoEm is map
         && request.resource.data.abertoEm.diff(resource.data.abertoEm).affectedKeys().hasOnly([request.auth.uid])
         && !(request.auth.uid in resource.data.abertoEm)
-        && request.resource.data.abertoEm[request.auth.uid] == request.time;
+        && request.resource.data.abertoEm[request.auth.uid] == request.time
+        && (
+          !('abertoVia' in request.resource.data)
+          || request.resource.data.abertoVia.diff(resource.data.get('abertoVia', {})).affectedKeys().size() == 0
+          || (
+            request.resource.data.abertoVia.diff(resource.data.get('abertoVia', {})).affectedKeys().hasOnly([request.auth.uid])
+            && request.resource.data.abertoVia[request.auth.uid] in ['aviso', 'updog']
+          )
+        );
       allow create, delete: if false;
+
+      // The conversation of the task: read by adm2 and the participants; written only by marcacaoResponder.
+      match /mensagens/{mensagemId} {
+        allow read: if isAdm2()
+          || (signedIn() && marcacaoDe(get(/databases/$(database)/documents/marcacoes/$(marcacaoId)).data));
+        allow write: if false;
+      }
     }
 
     // Devices that receive the notices as system notifications (push, Function avisosPush): one per browser, written
