@@ -1,0 +1,68 @@
+/* Desenhos dos avisos (Ilustracao.tsx). As cores seguem o tema: o azul-marinho e o azul vêm da paleta do MUI, que troca no
+   modo noturno; o concreto escurece no modo noturno para não brilhar no fundo escuro. */
+.aviso-ilustracao {
+  --av-e: var(--mui-palette-primary-main, #12293B);
+  --av-a: var(--mui-palette-secondary-main, #2F6B98);
+  --av-p: var(--mui-palette-background-paper, #FFFFFF);
+  --av-v: var(--mui-palette-error-main, #C13B3B);
+  --av-am: var(--mui-palette-warning-main, #E79A25);
+  --av-c1: #C5CCD3;
+  --av-c2: #E4E8EC;
+  --av-cm: #8A949E;
+  --av-cl: #9AA3AE;
+  --av-ag: #9CC7E8;
+  display: block;
+  flex-shrink: 0;
+}
+
+[data-tema="dark"] .aviso-ilustracao {
+  --av-c1: #5B6672;
+  --av-c2: #3A4550;
+  --av-cm: #7D8794;
+  --av-cl: #6B7684;
+  --av-ag: #3F7DB3;
+}
+
+.aviso-ilustracao .f-e { fill: var(--av-e); }
+.aviso-ilustracao .f-a { fill: var(--av-a); }
+.aviso-ilustracao .f-p { fill: var(--av-p); }
+.aviso-ilustracao .f-v { fill: var(--av-v); }
+.aviso-ilustracao .f-am { fill: var(--av-am); }
+.aviso-ilustracao .f-c1 { fill: var(--av-c1); }
+.aviso-ilustracao .f-c2 { fill: var(--av-c2); }
+.aviso-ilustracao .f-cm { fill: var(--av-cm); }
+.aviso-ilustracao .f-cl { fill: var(--av-cl); }
+.aviso-ilustracao .s-e { stroke: var(--av-e); }
+.aviso-ilustracao .s-a { stroke: var(--av-a); }
+.aviso-ilustracao .s-p { stroke: var(--av-p); }
+.aviso-ilustracao .s-c1 { stroke: var(--av-c1); }
+.aviso-ilustracao .s-cm { stroke: var(--av-cm); }
+.aviso-ilustracao .s-cl { stroke: var(--av-cl); }
+.aviso-ilustracao .s-ag { stroke: var(--av-ag); }
+
+/* Carregando: cada cena roda uma vez e o componente troca de ponte para galpão e de volta. */
+.aviso-ilustracao .av-surge { animation: av-surge 3.2s both; }
+.aviso-ilustracao .av-ergue { animation: av-ergue 3.2s both; transform-box: fill-box; transform-origin: bottom; }
+.aviso-ilustracao .av-traca { stroke-dasharray: 90; animation: av-traca 3.2s both; }
+.aviso-ilustracao .av-enche { animation: av-enche 3.2s both; }
+/* Os outros avisos repetem sem parar. */
+.aviso-ilustracao .av-lupa { animation: av-lupa 3s ease-in-out infinite; }
+.aviso-ilustracao .av-braco { animation: av-braco 2.6s ease-in-out infinite; transform-origin: 20px 36px; }
+.aviso-ilustracao .av-racha { stroke-dasharray: 60; animation: av-racha 3s infinite; }
+.aviso-ilustracao .av-lasca { animation: av-lasca 3s infinite; }
+.aviso-ilustracao .av-balanca { animation: av-balanca 2.6s ease-in-out infinite; transform-origin: 68px 64px; }
+
+@keyframes av-surge { 0%, 5% { transform: translateY(-16px); opacity: 0; } 15%, 85% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(0); opacity: 0; } }
+@keyframes av-ergue { 0%, 5% { transform: scaleY(0); } 15%, 85% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+@keyframes av-traca { 0%, 25% { stroke-dashoffset: 90; opacity: 1; } 45%, 85% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes av-enche { 0%, 8% { opacity: 0; } 18%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes av-lupa { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-18px, 6px); } }
+@keyframes av-braco { 0%, 20% { transform: rotate(-70deg); } 45%, 100% { transform: rotate(0); } }
+@keyframes av-racha { 0%, 15% { stroke-dashoffset: 60; } 45%, 100% { stroke-dashoffset: 0; } }
+@keyframes av-lasca { 0%, 40% { transform: translateY(0); opacity: 0; } 45% { opacity: 1; } 90% { transform: translateY(14px); opacity: 1; } 100% { opacity: 0; } }
+@keyframes av-balanca { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+
+/* Movimento reduzido pedido pelo sistema: o desenho fica parado, completo. */
+@media (prefers-reduced-motion: reduce) {
+  .aviso-ilustracao * { animation: none !important; }
+}

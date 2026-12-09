@@ -1,6 +1,6 @@
 import { createTheme, type Shadows } from '@mui/material/styles';
 import type {} from '@mui/x-data-grid/themeAugmentation';
-import { SemLinhas, SemResultados } from '../components/corvo/ListaVazia';
+import { SemLinhas, SemResultados } from '../components/avisos/ListaVazia';
 import LinkRoteador from './LinkRoteador';
 
 const primary = '#12293B';
@@ -74,7 +74,7 @@ export const ledurTheme = createTheme({
         LinkComponent: LinkRoteador,
       },
     },
-    // Tabela vazia: o corvo (mascote da WEB) sobre a mensagem da tabela.
+    // Tabela vazia: a prancheta em branco (Ilustracao) sobre a mensagem da tabela.
     MuiDataGrid: {
       defaultProps: {
         slots: { noRowsOverlay: SemLinhas, noResultsOverlay: SemResultados },

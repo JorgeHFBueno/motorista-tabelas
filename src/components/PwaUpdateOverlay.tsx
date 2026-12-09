@@ -1,15 +1,15 @@
 import { Backdrop, Box, Button, Stack, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { clearPwaUpdateError, subscribePwaStatus } from '../pwa/pwaClient';
-import Corvo from './corvo/Corvo';
+import Ilustracao from './avisos/Ilustracao';
 
 type OverlayState = {
   updating: boolean;
   updateError?: string;
 };
 
-// Aviso de versão nova do painel: o corvo teclando enquanto atualiza e o corvo gritando se a atualização falhar.
-// O card é claro porque o corvo é escuro.
+// Aviso de versão nova do painel: a ponte e o galpão se montando enquanto atualiza e o bloco rachando se a atualização
+// falhar (Ilustracao).
 export default function PwaUpdateOverlay() {
   const [state, setState] = useState<OverlayState>({ updating: false });
 
@@ -38,7 +38,7 @@ export default function PwaUpdateOverlay() {
       <Box textAlign="center" px={3.5} py={2.5} bgcolor="background.paper" color="text.primary" borderRadius={3} maxWidth={320}>
         {open && (state.updateError ? (
           <Stack spacing={1} alignItems="center" role="alert">
-            <Corvo animacao="grito" pixel={3} />
+            <Ilustracao aviso="erro" pixel={3} />
             <Typography variant="h6">Falha ao atualizar</Typography>
             <Typography variant="body2" color="text.secondary">{state.updateError}</Typography>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} pt={1}>
@@ -52,7 +52,7 @@ export default function PwaUpdateOverlay() {
           </Stack>
         ) : (
           <Stack spacing={0.5} alignItems="center" role="status">
-            <Corvo animacao="teclando" pixel={3} />
+            <Ilustracao aviso="carregando" pixel={3} />
             <Typography variant="h6">Atualizando… aguarde</Typography>
             <Typography variant="body2" color="text.secondary">Chegou uma versão nova do painel.</Typography>
           </Stack>

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { enfeitar, festaDoDia } from '../src/components/corvo/festas';
 import { CENAS, MARGEM_ENFEITE, PASSOS_DA_CABECA, PASSOS_DA_PLACA, PASSOS_DO_GRITO, PASSOS_DO_TECLANDO, TECLA_ENTER, caminhos, quadro, type Animacao } from '../src/components/corvo/quadros';
+import { CHAVE_CORVO, definirCorvo, usaCorvo } from '../src/components/avisos/preferenciaCorvo';
 
 const ANIMACOES = Object.keys(CENAS) as Animacao[];
 /** Posições "x,y" dos pixels de uma cor no quadro. */
@@ -168,3 +169,28 @@ test('Festas: o gorro cabe inteiro em todo quadro de toda animação e vira para
   assert.ok(pompomMaisADireita > olhoX(deCostas));
 });
 
+
+test('Corvo nos avisos: desligado até ligar em /perfil, guardado no navegador', () => {
+  const guardado = new Map<string, string>();
+  const localStorage = {
+    getItem: (k: string) => guardado.get(k) ?? null,
+    setItem: (k: string, v: string) => { guardado.set(k, v); },
+    removeItem: (k: string) => { guardado.delete(k); },
+  };
+  Object.assign(globalThis, { window: { localStorage } });
+  try {
+    assert.equal(usaCorvo(), false);
+    definirCorvo(true);
+    assert.equal(guardado.get(CHAVE_CORVO), '1');
+    assert.equal(usaCorvo(), true);
+    definirCorvo(false);
+    assert.equal(guardado.has(CHAVE_CORVO), false);
+    assert.equal(usaCorvo(), false);
+    // Sem localStorage (ou bloqueado), fica sem o corvo e não quebra.
+    Object.assign(globalThis, { window: {} });
+    assert.equal(usaCorvo(), false);
+    definirCorvo(true);
+  } finally {
+    delete (globalThis as { window?: unknown }).window;
+  }
+});

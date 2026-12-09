@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Avatar, Box, Button, Chip, CircularProgress, Container, Divider, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, CircularProgress, Container, Divider, FormControlLabel, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { useAuth } from '../contexts/AuthContext';
 import usePerfil from '../hooks/usePerfil';
 import ReautenticarDialog from '../components/ReautenticarDialog';
 import GoogleAgendaCartao from '../components/GoogleAgendaCartao';
-import { veArea } from '../services/credenciais';
+import { temCredencial, veArea } from '../services/credenciais';
+import Ilustracao from '../components/avisos/Ilustracao';
+import { definirCorvo, usaCorvo } from '../components/avisos/preferenciaCorvo';
 import { getFuncionarioData } from '../services/authorizationProfile';
 import { areasMarcadas, camposExtrasFuncionario, iniciais, perfisMarcados } from '../services/funcionarios';
 import { descreverLogin, formatarCelular, isValidEmailIdentifier, normalizePhoneIdentifier, PHONE_LOGIN_DOMAIN, type TipoLogin } from '../services/loginIdentifier';
@@ -65,6 +67,15 @@ export default function MeuPerfilPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [reauthOpen, setReauthOpen] = useState(false);
+
+  // Corvo nos avisos: opção só de quem tem a credencial Retr0, desligada até a pessoa ligar (preferenciaCorvo.ts).
+  const retr0 = temCredencial(authorizationProfile, 'retr0');
+  const [corvo, setCorvo] = useState(usaCorvo);
+  const trocarCorvo = (ligado: boolean) => { definirCorvo(ligado); setCorvo(ligado); };
+  useEffect(() => {
+    // Quem perdeu a credencial volta aos desenhos de obra neste navegador.
+    if (authorizationProfile && !retr0 && usaCorvo()) { definirCorvo(false); setCorvo(false); }
+  }, [authorizationProfile, retr0]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -218,6 +229,19 @@ export default function MeuPerfilPage() {
         </Paper>
 
         {veArea(authorizationProfile, 'friday') && <GoogleAgendaCartao />}
+
+        {retr0 && (
+          <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+            <Typography variant="h6" gutterBottom>Avisos</Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }}>
+              <Ilustracao key={String(corvo)} aviso="carregando" pixel={3} />
+              <Box>
+                <FormControlLabel control={<Switch checked={corvo} onChange={(e) => trocarCorvo(e.target.checked)} />} label="Usar o corvo nos avisos" />
+                <Typography variant="body2" color="text.secondary">Carregando, listas vazias, acesso negado, erro e página não encontrada. Vale neste navegador.</Typography>
+              </Box>
+            </Stack>
+          </Paper>
+        )}
 
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
           <Typography variant="h6" gutterBottom>Acesso</Typography>

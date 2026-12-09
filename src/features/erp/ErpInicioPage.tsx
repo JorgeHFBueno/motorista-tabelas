@@ -13,7 +13,7 @@ import PersonOutlineOutlinedIcon from '@mui/icons-material/PersonOutlineOutlined
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
 import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import MailOutlineOutlinedIcon from '@mui/icons-material/MailOutlineOutlined';
-import Corvo from '../../components/corvo/Corvo';
+import Ilustracao from '../../components/avisos/Ilustracao';
 import { claroEscuro, TEXTO_MARINHO } from '../../theme/cores';
 
 // /erp (2026-11-24): início do ERP próprio, com o mosaico de atalhos da tela inicial do Elevor (ERP360), que inspirou o
@@ -98,7 +98,7 @@ export default function ErpInicioPage() {
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 3 }}>
-        <Corvo animacao="cabeca" pixel={3} />
+        <Ilustracao aviso="vazio" pixel={3} />
         <Box>
           <Typography variant="h6" fontWeight={700}>Estamos trabalhando nisso</Typography>
           <Typography variant="body2" color="text.secondary">O ERP da Ledur está chegando ao painel, um módulo por vez.</Typography>
@@ -124,7 +124,7 @@ export default function ErpInicioPage() {
       <Dialog open={aviso.aberto} onClose={() => setAviso((a) => ({ ...a, aberto: false }))} maxWidth="xs" fullWidth>
         <DialogContent>
           <Stack spacing={2}>
-            <Corvo animacao="cabeca" />
+            <Ilustracao aviso="vazio" />
             <Typography variant="h6" fontWeight={700}>Estamos trabalhando nisso</Typography>
             <Typography variant="body1">{aviso.rotulo} ainda não chegou ao painel. Os módulos do ERP vão chegando um por vez.</Typography>
           </Stack>

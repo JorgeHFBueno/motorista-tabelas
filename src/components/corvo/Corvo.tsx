@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { enfeitar, festaDoDia } from './festas';
 import { CENAS, caminhos, quadro, type Animacao } from './quadros';
 
-// O corvo, mascote da WEB: carregando (teclando), tabelas vazias (cabeça: procurando), página não encontrada (placa) e
-// acesso negado ou erro (grito). Com movimento reduzido pedido pelo sistema, fica parado num quadro da animação.
+// O corvo, antigo mascote dos avisos da WEB: hoje é opção de quem tem a credencial Retr0, marcada em /perfil
+// (avisos/Ilustracao.tsx escolhe a cena: carregando = teclando, vazio = cabeça, negado e erro = grito, página não
+// encontrada = placa). Com movimento reduzido pedido pelo sistema, fica parado num quadro da animação.
 // Nas datas festivas (festas.ts), usa o enfeite da festa (Natal: gorro).
 const CORES: Record<string, string> = {
   '#': '#2f3742', w: '#4f5b6d', W: '#454f5e', A: '#4f5b6d', f: '#7a8596', c: '#aab1bb', o: '#f2a33a', b: '#7d8794', s: '#c9781e', M: '#151a20', p: '#b9b2a3',
