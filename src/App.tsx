@@ -130,6 +130,7 @@ const MeuPerfilPage = lazy(() => import('./pages/MeuPerfilPage'));
 const FridayApp = lazy(() => import('./features/friday-gestao-interna/App'));
 const DevToysPage = lazy(() => import('./features/dev-toys/DevToysPage'));
 const TesteMkiPage = lazy(() => import('./features/testes/mki/TesteMkiPage'));
+const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCotacoesPage'));
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
 const HistoricoMotoristaPage = lazy(() => import('./features/saida-chegada/HistoricoMotoristaPage'));
 const ComoUsarPage = lazy(() => import('./features/saida-chegada/ComoUsarPage'));
@@ -241,6 +242,10 @@ export default function App() {
                 (2026-11-19), aberto a quem vê a Engenharia. O MKII foi para a Gestão em 2026-12-02 (hoje, a aba Edição de /gestao/projetos). */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'engenharia')} />}>
               <Route path="testes/mki" element={<TesteMkiPage />} />
+            </Route>
+            {/* Cotações (2026-12-09): protótipo para a diretoria, entre o quadro de Compras do Friday e /gestao/compras; quem vê Compras. */}
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
+              <Route path="testes/cotacoes" element={<TesteCotacoesPage />} />
             </Route>
             {/* Área DEV: só a credencial retr0, nem o adm2 entra sem ela. */}
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0')} />}>
