@@ -1,0 +1,16 @@
+{
+  "name": "ledur-ponte-whatsapp",
+  "private": true,
+  "description": "Ponte entre o WAHA (WhatsApp das Cotações) e o Firebase; instalação em ../README.md",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node ponte.mjs",
+    "test": "node --test dominio.test.mjs"
+  },
+  "dependencies": {
+    "firebase": "^11.8.1"
+  }
+}

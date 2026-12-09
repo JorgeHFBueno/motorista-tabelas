@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  RetratoInvalido, conferirRetrato, formatoChaveCompras, hashChaveCompras, pessoaDaChaveCompras,
+  RetratoInvalido, UID_PONTE_WHATSAPP, conferirRetrato, formatoChaveCompras, hashChaveCompras, marcasPonteWhatsapp, pessoaDaChaveCompras,
 } from '../lib/comprasDominio.js';
 import { retratoParaTela } from '../lib/compras.js';
 
@@ -37,6 +37,12 @@ test('a chave vale pela pessoa ativa que vê a área Compras (ou adm2), enquanto
   assert.equal(pessoaDaChaveCompras(registro, { ativo: false, perfis: {}, areas: { compras: 'editar' } }), null);
   assert.equal(pessoaDaChaveCompras({ ...registro, revogada_em: '2026-12-03 10:00:00' }, { ativo: true, perfis: { adm2: true } }), null);
   assert.equal(pessoaDaChaveCompras(registro, { ativo: true, perfis: { adm2: true } }).adm2, true);
+});
+
+test('ponte do WhatsApp: um uid só dela, com a marca e o hash da chave que as Rules conferem', () => {
+  const hash = hashChaveCompras(`cmpr_${'b'.repeat(40)}`);
+  assert.equal(UID_PONTE_WHATSAPP, 'whatsapp-ponte');
+  assert.deepEqual(marcasPonteWhatsapp(hash), { whatsappPonte: true, chave: hash });
 });
 
 test('retrato no formato 2 é aceito, com as contagens (sem valores) para o log e o robô', () => {

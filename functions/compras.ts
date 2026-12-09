@@ -3,16 +3,19 @@
 // compras/retrato-anterior.json), que só as Functions leem e gravam (storage.rules nega tudo fora das regras próprias):
 // - comprasApi (HTTP, robôs): a chave `X-Compras-Chave: cmpr_...` de uma pessoa da área Compras; GET /eu, GET /retrato (o que está
 //   guardado, sem os dados) e PUT /retrato (troca o retrato, só chave de quem edita a área; conferido antes de gravar).
+//   POST /whatsapp/entrar (2026-12-09): o token da ponte do WhatsApp das Cotações (tools/waha/ponte), só com chave de quem edita.
 // - comprasRetrato (callable, a tela): devolve o retrato a quem vê a área Compras.
 // O Admin SDK não passa pelas Rules: a área é conferida aqui.
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
+import { getAuth } from 'firebase-admin/auth';
 import { getStorage } from 'firebase-admin/storage';
 import { db } from './firebaseAdmin.js';
 import { editaArea, veArea } from './credenciais.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import {
-  RetratoInvalido, TAMANHO_MAXIMO_RETRATO, conferirRetrato, formatoChaveCompras, hashChaveCompras, pessoaDaChaveCompras, type ResumoRetrato,
+  RetratoInvalido, TAMANHO_MAXIMO_RETRATO, UID_PONTE_WHATSAPP, conferirRetrato, formatoChaveCompras, hashChaveCompras, marcasPonteWhatsapp,
+  pessoaDaChaveCompras, type ResumoRetrato,
 } from './comprasDominio.js';
 
 const REGIAO = 'southamerica-east1';
@@ -38,7 +41,7 @@ async function guardado(): Promise<Guardado | null> {
 }
 
 /** Pessoa da chave do cabeçalho; sem chave válida, 401 sem detalhes. Marca o último uso no máximo uma vez por hora. */
-async function pessoaDoPedido(chave: unknown): Promise<{ pessoa: Pessoa; chaveId: string; edita: boolean }> {
+async function pessoaDoPedido(chave: unknown): Promise<{ pessoa: Pessoa; hash: string; chaveId: string; edita: boolean }> {
   if (!formatoChaveCompras(chave)) throw new Recusa(401, 'Não autorizado.');
   const hash = hashChaveCompras(chave);
   const ref = db.collection('compras-chaves-api').doc(hash);
@@ -48,7 +51,7 @@ async function pessoaDoPedido(chave: unknown): Promise<{ pessoa: Pessoa; chaveId
   if (!pessoa) throw new Recusa(401, 'Não autorizado.');
   const agora = dataLocal();
   if (String(registro!.ultimo_uso ?? '').slice(0, 13) !== agora.slice(0, 13)) await ref.update({ ultimo_uso: agora }).catch(() => undefined);
-  return { pessoa, chaveId: hash.slice(0, 12), edita: editaArea(funcionario, 'compras') };
+  return { pessoa, hash, chaveId: hash.slice(0, 12), edita: editaArea(funcionario, 'compras') };
 }
 
 /** O corpo do PUT: o JSON já lido pelo Express ou o texto cru (robô que não manda Content-Type: application/json). */
@@ -78,8 +81,16 @@ export const comprasApi = onRequest({ region: REGIAO, timeoutSeconds: 120, memor
   try {
     const rota = req.path.split('/').filter(Boolean).join('/');
     const ehPut = req.method === 'PUT' && rota === 'retrato';
-    if (req.method !== 'GET' && !ehPut) throw new Recusa(405, 'Use GET (consulta); só PUT /retrato grava.');
-    const { pessoa, chaveId, edita } = await pessoaDoPedido(req.get('x-compras-chave'));
+    const ehPonte = req.method === 'POST' && rota === 'whatsapp/entrar';
+    if (req.method !== 'GET' && !ehPut && !ehPonte) throw new Recusa(405, 'Use GET (consulta); só PUT /retrato e POST /whatsapp/entrar gravam.');
+    const { pessoa, hash, chaveId, edita } = await pessoaDoPedido(req.get('x-compras-chave'));
+    if (ehPonte) {
+      if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Compras.');
+      const token = await getAuth().createCustomToken(UID_PONTE_WHATSAPP, marcasPonteWhatsapp(hash));
+      logger.info('compras-api: ponte do WhatsApp entrou', { uid: pessoa.uid, chave: chaveId });
+      res.status(200).json({ ok: true, token });
+      return;
+    }
     if (ehPut) {
       if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Compras.');
       const resultado = await trocarRetrato(corpoDoRetrato(req.body, req.rawBody), pessoa);
@@ -90,7 +101,7 @@ export const comprasApi = onRequest({ region: REGIAO, timeoutSeconds: 120, memor
     logger.info('compras-api', { uid: pessoa.uid, chave: chaveId, metodo: req.method, rota: req.path });
     if (rota === 'eu') { res.status(200).json({ uid: pessoa.uid, nome: pessoa.nome, adm2: pessoa.adm2, edita }); return; }
     if (rota === 'retrato') { res.status(200).json({ ok: true, guardado: await guardado() }); return; }
-    throw new Recusa(404, 'Rota desconhecida. GET: /eu, /retrato. PUT: /retrato.');
+    throw new Recusa(404, 'Rota desconhecida. GET: /eu, /retrato. PUT: /retrato. POST: /whatsapp/entrar.');
   } catch (e) {
     const status = statusDoErro(e);
     const mensagem = e instanceof Error ? e.message : String(e);

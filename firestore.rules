@@ -1624,6 +1624,116 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // WhatsApp das Cotações (Manuscript whatsapp-conversas.md, 2026-12-09): a ponte do PC de automações (tools/waha/ponte)
+    // grava o que entra e sai pelo WAHA e entrega a fila de saída. Ela entra com o token da comprasApi (POST /whatsapp/entrar,
+    // chave cmpr_ de quem edita Compras), que traz a marca whatsappPonte e o hash da chave; a chave é conferida a cada pedido
+    // (revogada = ponte parada). A área Compras lê; quem edita Compras põe mensagens na fila.
+    function ponteWhatsapp() {
+      return request.auth != null
+        && request.auth.token.get('whatsappPonte', false) == true
+        && request.auth.token.get('chave', '').matches('^[0-9a-f]{64}$')
+        && get(/databases/$(database)/documents/compras-chaves-api/$(request.auth.token.chave)).data.get('revogada_em', null) == null;
+    }
+
+    function whatsappChat(id) {
+      return id is string && id.matches('^[0-9]{5,20}@(c[.]us|lid)$');
+    }
+
+    function textoAte(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    function textoOuNulo(v, max) {
+      return v == null || textoAte(v, max);
+    }
+
+    // Foto, PDF ou áudio que veio na mensagem, já no Storage (whatsapp/{conversa}/{arquivo}).
+    function whatsappMidia(m, conversaId) {
+      return m is map
+        && m.keys().hasOnly(['caminho', 'tipo', 'nome', 'tamanho'])
+        && m.caminho is string && m.caminho.matches('^whatsapp/[^/]+/[A-Za-z0-9_@.-]{1,170}$')
+        && m.caminho.split('/')[1] == conversaId
+        && textoAte(m.tipo, 120)
+        && textoOuNulo(m.get('nome', null), 300)
+        && m.tamanho is int && m.tamanho >= 0 && m.tamanho <= 32 * 1024 * 1024;
+    }
+
+    // Estado do número no WAHA (STOPPED, SCAN_QR_CODE, WORKING, FAILED…; SEM_WAHA quando a ponte não alcança o WAHA) e o
+    // pulso da ponte, gravado a cada 5 minutos.
+    match /whatsapp-sessao/{sessao} {
+      allow read: if veArea('compras');
+      allow create, update: if ponteWhatsapp()
+        && sessao.matches('^[a-z0-9_-]{1,40}$')
+        && request.resource.data.keys().hasOnly(['estado', 'estadoEm', 'numero', 'nome', 'motor', 'pulso', 'versaoPonte'])
+        && request.resource.data.estado is string && request.resource.data.estado.matches('^[A-Z_]{2,40}$')
+        && request.resource.data.estadoEm is timestamp
+        && request.resource.data.pulso == request.time
+        && textoOuNulo(request.resource.data.get('numero', null), 20)
+        && textoOuNulo(request.resource.data.get('nome', null), 120)
+        && textoOuNulo(request.resource.data.get('motor', null), 20)
+        && textoOuNulo(request.resource.data.get('versaoPonte', null), 40);
+      allow delete: if false;
+    }
+
+    // Uma conversa por contato (id = chatId do WhatsApp), com a última mensagem e a cotação citada (COT-0000).
+    match /whatsapp-conversas/{conversaId} {
+      allow read: if veArea('compras');
+      allow create, update: if ponteWhatsapp()
+        && whatsappChat(conversaId)
+        && request.resource.data.keys().hasOnly(['chatId', 'numero', 'nome', 'cotacao', 'ultimaTexto', 'ultimaDe', 'ultimaEm', 'atualizadaEm'])
+        && request.resource.data.chatId == conversaId
+        && textoOuNulo(request.resource.data.get('numero', null), 20)
+        && textoOuNulo(request.resource.data.get('nome', null), 120)
+        && (request.resource.data.get('cotacao', null) == null || request.resource.data.cotacao.matches('^COT-[0-9]{3,6}$'))
+        && textoAte(request.resource.data.ultimaTexto, 200)
+        && request.resource.data.ultimaDe in ['fornecedor', 'nos']
+        && request.resource.data.ultimaEm is timestamp
+        && request.resource.data.atualizadaEm == request.time;
+      allow delete: if false;
+
+      // id = id da mensagem no WhatsApp (o WAHA reenvia o mesmo evento quando a ponte falha: regrava a mesma mensagem).
+      match /mensagens/{mensagemId} {
+        allow read: if veArea('compras');
+        allow create, update: if ponteWhatsapp()
+          && whatsappChat(conversaId)
+          && mensagemId.matches('^[A-Za-z0-9_@.-]{1,150}$')
+          && request.resource.data.keys().hasOnly(['id', 'de', 'texto', 'em', 'origem', 'ack', 'midia', 'midiaErro', 'recebidaEm'])
+          && textoAte(request.resource.data.id, 200)
+          && request.resource.data.de in ['fornecedor', 'nos']
+          && textoAte(request.resource.data.texto, 10000)
+          && request.resource.data.em is timestamp
+          && request.resource.data.get('origem', null) in [null, 'celular', 'api']
+          && (request.resource.data.get('ack', null) == null
+            || (request.resource.data.ack is int && request.resource.data.ack >= -1 && request.resource.data.ack <= 4))
+          && (request.resource.data.get('midia', null) == null || whatsappMidia(request.resource.data.midia, conversaId))
+          && textoOuNulo(request.resource.data.get('midiaErro', null), 300)
+          && request.resource.data.recebidaEm is timestamp;
+        allow delete: if false;
+      }
+    }
+
+    // Fila de saída: quem edita Compras põe a mensagem (pendente, assinada, na hora do servidor); a ponte a pega (enviando)
+    // e fecha (enviada ou erro). Não volta e não se apaga: o histórico fica.
+    match /whatsapp-saida/{saidaId} {
+      allow read: if ponteWhatsapp() || veArea('compras');
+      allow create: if editaArea('compras')
+        && request.resource.data.keys().hasOnly(['chatId', 'texto', 'estado', 'criadaEm', 'criadaPor'])
+        && whatsappChat(request.resource.data.chatId)
+        && request.resource.data.texto is string
+        && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 4096
+        && request.resource.data.estado == 'pendente'
+        && request.resource.data.criadaEm == request.time
+        && request.resource.data.criadaPor == request.auth.uid;
+      allow update: if ponteWhatsapp()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'enviadaEm', 'mensagemId', 'erro'])
+        && ((resource.data.estado == 'pendente' && request.resource.data.estado == 'enviando')
+          || (resource.data.estado == 'enviando' && request.resource.data.estado in ['enviada', 'erro']))
+        && (request.resource.data.estado != 'enviada' || request.resource.data.enviadaEm == request.time)
+        && textoOuNulo(request.resource.data.get('mensagemId', null), 200)
+        && textoOuNulo(request.resource.data.get('erro', null), 500);
+      allow delete: if false;
+    }
+
     // Uso do sistema (Manuscript uso-web.md, 2026-11-23): uso-web/{uid}_{AAAA-MM-DD} = { uid, dia, telas: { rota: n },
     // atualizadoEm }. A WEB soma +1 na tela aberta, no documento da própria pessoa ativa; só o adm2 lê; ninguém apaga.
     match /uso-web/{id} {

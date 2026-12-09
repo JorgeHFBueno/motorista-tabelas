@@ -1,17 +1,20 @@
-# WAHA: o WhatsApp das Cotações
+# WhatsApp das Cotações: WAHA e ponte
 
-O número novo das Cotações fica vinculado ao [WAHA](https://waha.devlike.pro/), uma API não oficial do WhatsApp,
-aberta e gratuita. Ele roda no PC de automações, dentro do Ubuntu do WSL (decisão de 2026-12-09).
+Roteiro para instalar no PC de automações. Dois programas rodam no Docker, dentro do Ubuntu do WSL, e sobem sozinhos com o
+Windows, mesmo sem ninguém logado:
+
+- `waha`: o WhatsApp do número das Cotações ([WAHA](https://waha.devlike.pro/), uma API não oficial, aberta e gratuita).
+  Só o próprio PC acessa.
+- `ponte`: grava no Firebase as mensagens que chegam (texto, fotos e PDFs) e entrega as respostas que o sistema põe na
+  fila. O código está em `ponte/`.
 
 Cuidados:
 
-- O WAHA só atende o próprio PC (`127.0.0.1:3000`). Não abra essa porta na rede nem no roteador:
-  [o WAHA pede isso](https://waha.devlike.pro/docs/how-to/security/).
-- O `.env` guarda a chave da API e a senha do painel. Ele fica só no PC.
-- No celular do chip, não crie passkey. De vez em quando, confira em WhatsApp › Aparelhos conectados se só o WAHA
-  aparece.
-- O celular precisa ficar ligado e com internet: depois de 14 dias sem uso, o WhatsApp desconecta os aparelhos
-  vinculados.
+- Não abra a porta 3000 na rede nem no roteador ([o WAHA pede isso](https://waha.devlike.pro/docs/how-to/security/)).
+- O `.env` e o `.env.ponte` guardam chaves. Ficam só no PC: nada de git, e-mail ou conversa.
+- Não rode `wsl --shutdown`: ele derruba o WhatsApp até o próximo reinício. Se rodar, veja o passo 5.
+- No celular do chip, não crie passkey. O celular fica ligado e com internet: depois de 14 dias sem uso, o WhatsApp desconecta
+  o WAHA.
 
 ## 1. Preparar o PC (uma vez)
 
@@ -31,7 +34,7 @@ O Docker precisa do systemd ([systemd no WSL](https://learn.microsoft.com/window
 `systemd=true` abaixo de `[boot]`:
 
 1. No Ubuntu, rode `printf '\n[boot]\nsystemd=true\n' | sudo tee -a /etc/wsl.conf`.
-2. No PowerShell, rode `wsl --shutdown`.
+2. No PowerShell, rode `wsl --shutdown`. Aqui pode, porque nada está rodando ainda.
 3. Abra o Ubuntu de novo.
 
 Depois instale o Docker:
@@ -43,27 +46,23 @@ sudo systemctl enable --now docker
 sudo usermod -aG docker $USER
 ```
 
-Feche o Ubuntu. No Windows, na conta que fica logada no PC, crie o arquivo `%UserProfile%\.wslconfig` com:
+Feche e abra o Ubuntu (para o `docker` funcionar sem `sudo`).
 
-```ini
-[general]
-instanceIdleTimeout=-1
-```
-
-Sem isso, o WSL desliga sozinho quando a janela do Ubuntu fecha
-([configuração do WSL](https://learn.microsoft.com/windows/wsl/wsl-config)). Para o WSL subir quando o Windows
-entrar, rode no PowerShell, na mesma conta:
+Para o WSL subir com o Windows, mesmo sem ninguém logado, crie uma tarefa agendada. Rode no PowerShell como administrador, na
+mesma conta do Windows que instalou o Ubuntu:
 
 ```powershell
-Set-Content "$([Environment]::GetFolderPath('Startup'))\waha-wsl.cmd" '@wsl.exe -d Ubuntu --exec /bin/true'
+$acao = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\wsl.exe" -Argument '-d Ubuntu -u root sleep infinity'
+$gatilho = New-ScheduledTaskTrigger -AtStartup
+$gatilho.Delay = 'PT1M'
+$conta = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Highest
+$config = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName 'WAHA (WSL)' -Action $acao -Trigger $gatilho -Principal $conta -Settings $config
+Start-ScheduledTask -TaskName 'WAHA (WSL)'
 ```
 
-```powershell
-wsl --shutdown
-```
-
-O WAHA só volta depois que alguém entra no Windows. Se o PC reinicia com a atualização do Windows e fica na tela de
-senha, o WAHA fica parado até alguém entrar.
+A tarefa deixa o Ubuntu ligado (o `sleep infinity` não gasta CPU). Ela roda sem janela e sem limite de tempo, e não guarda
+senha. O systemd sobe o Docker, e o Docker sobe o WAHA e a ponte.
 
 ## 2. Subir o WAHA
 
@@ -74,37 +73,61 @@ cd ~/waha
 docker run --rm -v "$(pwd)":/app/env devlikeapro/waha init-waha /app/env
 sudo chown "$USER" .env
 { echo; cat .env.example; } >> .env
-docker compose up -d
+touch .env.ponte
+docker compose up -d waha
 ```
 
 O `init-waha` mostra o usuário e a senha do painel e a chave da API. Guarde-os num lugar seguro.
 
-O painel abre no navegador do próprio PC, em http://localhost:3000/dashboard. A documentação da API (Swagger)
-abre em http://localhost:3000.
+O painel abre no navegador do próprio PC, em http://localhost:3000/dashboard. A documentação da API (Swagger) abre em
+http://localhost:3000.
 
-## 3. Teste de vínculo (quando o chip chegar)
+## 3. Vincular o número (quando o chip chegar)
 
-Antes do teste, o chip precisa estar no celular dedicado, com o WhatsApp comum (não o Business). Use o número
-normalmente por alguns dias e não crie passkey.
+Antes de vincular, o chip precisa estar no celular, com o WhatsApp comum (não o Business). Use o número normalmente por
+alguns dias e não crie passkey.
 
-1. No painel, crie a sessão `cotacoes` e inicie. Quando o estado for `SCAN_QR_CODE`, abra o QR (ícone da câmera) e
-   leia no celular, em WhatsApp › Aparelhos conectados › Conectar aparelho. Se o QR não der, peça um código pelo
-   Swagger: `POST /api/cotacoes/auth/request-code` com `{"phoneNumber": "5551999999999"}`. Digite esse código no
+1. No painel, crie a sessão com o nome exato `cotacoes` e inicie. Quando o estado for `SCAN_QR_CODE`, abra o QR (ícone da
+   câmera) e leia no celular, em WhatsApp › Aparelhos conectados › Conectar aparelho. Se o QR não der, peça um código pelo
+   Swagger: `POST /api/cotacoes/auth/request-code` com `{"phoneNumber": "55519…"}` (o número do chip). Digite esse código no
    celular.
 2. Com o estado em `WORKING`, mande uma mensagem de outro celular para o chip e responda pelo Swagger:
-   `POST /api/sendText` com `{"session": "cotacoes", "chatId": "5551999999999@c.us", "text": "Teste"}`. O
-   `chatId` é o número do outro celular. Confira que a resposta chega.
-3. Rode `docker compose restart`. A sessão deve voltar para `WORKING` sem pedir o QR.
-4. Reinicie o PC e entre no Windows. O WAHA deve voltar sozinho.
-5. Repita os passos 1 a 3 com o motor de navegador:
-   - Primeiro apague a sessão no painel e desconecte o aparelho no celular.
-   - No `.env`, troque para `WAHA_IMAGEM=latest` e `WHATSAPP_DEFAULT_ENGINE=WEBJS`.
-   - Rode `docker compose up -d`.
+   `POST /api/sendText` com `{"session": "cotacoes", "chatId": "55519…@c.us", "text": "Teste"}`. O `chatId` é o número do
+   outro celular. Confira que a resposta chega.
+3. Rode `docker compose restart waha`. A sessão deve voltar para `WORKING` sem pedir o QR.
 
-Anote para cada motor:
+Se não vincular, por exemplo com `PASSKEY_REQUIRED`, `FAILED` ou o erro 516 no registro (`docker compose logs waha`), tente o
+motor de navegador:
 
-- se vinculou;
-- se apareceu `PASSKEY_REQUIRED`, `FAILED` ou o erro 516 no registro (`docker compose logs waha`);
-- se voltou sozinho depois de reiniciar.
+1. Apague a sessão no painel.
+2. No `.env`, troque para `WAHA_IMAGEM=latest` e `WHATSAPP_DEFAULT_ENGINE=WEBJS`.
+3. Rode `docker compose up -d waha`.
+4. Repita os passos de 1 a 3.
 
-Se os dois funcionarem, fica o GOWS. Se nenhum funcionar, o plano B é um serviço pago (Whapi.Cloud).
+Avise o Jorge do que aconteceu com cada motor.
+
+## 4. Ligar a ponte (quando o Jorge mandar a chave)
+
+A ponte entra no Firebase com uma chave `cmpr_`, que o Jorge cria em Cadastros › APIs, seção Compras. No Ubuntu, abra o
+arquivo com `nano ~/waha/.env.ponte`, escreva a linha `COMPRAS_CHAVE=cmpr_…` com a chave inteira e salve (Ctrl+O, Enter,
+Ctrl+X). Assim a chave não fica no histórico do terminal. Depois:
+
+```bash
+cd ~/waha
+docker compose up -d --build
+docker compose logs -f ponte
+```
+
+No registro devem aparecer "Entrou no Firebase." e "Ponte esperando o WAHA.". Se aparecer "A comprasApi recusou a entrada",
+a chave está errada ou foi revogada: fale com o Jorge.
+
+## 5. Conferir e manter
+
+- Ver o que está rodando: `docker compose ps`. `waha` e `ponte` devem estar `Up`.
+- Registros: `docker compose logs --tail 100 waha` e `docker compose logs --tail 100 ponte`. A ponte registra só ids e
+  estados, sem o texto das mensagens.
+- Reiniciar o PC: depois de uns 2 minutos, `wsl -l -v` (no PowerShell) mostra o Ubuntu `Running`, e o `docker compose ps`
+  mostra os dois `Up`.
+- Se alguém rodou `wsl --shutdown`: no PowerShell, rode `Start-ScheduledTask -TaskName 'WAHA (WSL)'`.
+- Atualizar a ponte (quando o Jorge mandar uma versão nova desta pasta): copie os arquivos por cima, sem apagar `.env`,
+  `.env.ponte` e `sessions/`, e rode `docker compose up -d --build ponte`.

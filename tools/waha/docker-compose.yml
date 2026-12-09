@@ -1,5 +1,11 @@
-# WAHA (WhatsApp HTTP API) das Cotações: roda no PC de automações, dentro do Ubuntu do WSL.
-# Instalação e teste de vínculo: README.md nesta pasta.
+# WhatsApp das Cotações: o WAHA e a ponte com o Firebase, no PC de automações, dentro do Ubuntu do WSL.
+# Instalação: README.md nesta pasta.
+x-registro: &registro
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
 services:
   waha:
     # Motor GOWS: imagem "gows". Motor de navegador (WEBJS): imagem "latest".
@@ -15,8 +21,19 @@ services:
     volumes:
       # Sessão vinculada: sem esta pasta, cada reinício pede o QR de novo.
       - ./sessions:/app/.sessions
-    logging:
-      driver: json-file
-      options:
-        max-size: 20m
-        max-file: "5"
+    logging: *registro
+
+  ponte:
+    # Leva as mensagens ao Firebase e entrega as respostas (código em ponte/). Não abre porta: só o WAHA fala com ela.
+    build: ./ponte
+    container_name: ponte
+    restart: unless-stopped
+    depends_on:
+      - waha
+    env_file:
+      - .env
+      - .env.ponte
+    environment:
+      WAHA_URL: http://waha:3000
+      WAHA_SESSAO: cotacoes
+    logging: *registro

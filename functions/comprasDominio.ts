@@ -17,6 +17,14 @@ export const formatoChaveCompras = (chave: unknown): chave is string => typeof c
 /** O banco guarda só o SHA-256 da chave (id do documento em compras-chaves-api), nunca a chave. */
 export const hashChaveCompras = (chave: string) => createHash('sha256').update(chave).digest('hex');
 
+/**
+ * Ponte do WhatsApp das Cotações (tools/waha/ponte, no PC de automações): com a chave de quem edita Compras, a comprasApi
+ * (POST /whatsapp/entrar) devolve um token deste uid com estas marcas. As Rules conferem, a cada pedido, que a chave do hash
+ * não foi revogada em compras-chaves-api.
+ */
+export const UID_PONTE_WHATSAPP = 'whatsapp-ponte';
+export const marcasPonteWhatsapp = (hash: string) => ({ whatsappPonte: true as const, chave: hash });
+
 /** Quem a chave representa: chave não revogada de um funcionário ativo que vê a área Compras (ou adm2). */
 export function pessoaDaChaveCompras(registro: AnyRecord | undefined, funcionario: AnyRecord | undefined): { uid: string; nome: string; adm2: boolean } | null {
   if (!registro || registro.revogada_em || typeof registro.uid !== 'string' || !registro.uid) return null;
