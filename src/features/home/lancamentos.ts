@@ -25,6 +25,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'usar-maquina',
+    data: '2026-12-09',
+    titulo: 'Usar máquina',
+    resumo: 'O operador registra no celular o uso de uma máquina (horímetro, obra e motivo) e o fecha com Parar e o horímetro final.',
+    areas: [],
+    commit: 'Usar máquina',
+    passos: [
+      { titulo: 'Começar o uso', texto: 'No app Motorista, toque em Usar máquina. Escolha a máquina, digite o horímetro do painel (sem casas decimais), a obra e o motivo, e toque em Começar uso.' },
+      { titulo: 'Parar ao terminar', texto: 'Ao terminar, toque em Parar e digite o horímetro final. Até parar, a máquina fica Em uso no nome de quem começou.' },
+      { titulo: 'Uma máquina em uso por vez', texto: 'Se a máquina já estiver em uso, o app mostra quem está usando e oferece parar aquele uso antes de começar outro.' },
+      { titulo: 'Onde ver', texto: 'Na WEB, em Mecânica › Registros, o filtro Usos de máquina mostra cada uso com o horímetro do início e do fim. Também aparece no detalhe da máquina e no Meu histórico do operador.' },
+    ],
+  },
+  {
     id: 'marcacao-quem-ve',
     data: '2026-12-09',
     titulo: 'Tarefas da página e quem vê',
