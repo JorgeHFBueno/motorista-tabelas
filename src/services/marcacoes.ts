@@ -1,19 +1,25 @@
 // Marcação por página (piloto de 2026-12-08): as Functions marcacaoPessoas (quem pode ser marcado) e marcacaoCriar
 // (grava a marcação e os avisos); a abertura de quem foi marcado (abertoEm.{uid}, pelas Rules); a lista do adm2.
 // Versão 2 (UpDog): a conversa da tarefa (escuta só com ela aberta na tela), marcacaoResponder e marcacaoConcluir.
+// Quem vê (2026-12-09): a lista "Tarefas da página" (marcacaoTarefasDaPagina) e a escolha de aviso (notificar.{uid}).
 // Contrato: The Manuscript, 01_FIRESTORE/COLECOES/marcacoes.md.
 import { collection, doc, getDocs, onSnapshot, orderBy, query, serverTimestamp, Timestamp, updateDoc, where } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase';
-import { lerMarcacao, lerMensagem, type Marcacao, type MensagemDaTarefa } from './marcacoesCore';
+import type { Area } from './areasWeb';
+import { lerMarcacao, lerMensagem, type Marcacao, type MensagemDaTarefa, type Notificacao, type TarefaDaPagina, type Visibilidade } from './marcacoesCore';
 
 export type PessoaMarcavel = { uid: string; nome: string };
-export type PedidoDeMarcacao = { para: string[]; rota: string; titulo: string; campo: string | null; mensagem: string };
+export type PedidoDeMarcacao = {
+  para: string[]; rota: string; titulo: string; campo: string | null; mensagem: string;
+  visibilidade: Visibilidade; areas: Area[]; areasPagina: Area[];
+};
 
 const chamarPessoas = httpsCallable<void, PessoaMarcavel[]>(functions, 'marcacaoPessoas');
 const chamarCriar = httpsCallable<PedidoDeMarcacao, { id: string; avisados: number; ignorados: number }>(functions, 'marcacaoCriar');
 const chamarResponder = httpsCallable<{ id: string; texto: string; marcar: string[]; via: 'web' }, { mensagem: string; marcados: number; ignorados: number }>(functions, 'marcacaoResponder');
 const chamarConcluir = httpsCallable<{ id: string; via: 'web' }, { ok: boolean }>(functions, 'marcacaoConcluir');
+const chamarDaPagina = httpsCallable<{ caminho: string }, { tarefas: TarefaDaPagina[] }>(functions, 'marcacaoTarefasDaPagina');
 
 // A lista fica guardada enquanto a WEB está aberta: uma chamada por sessão, não uma por marcação.
 let pessoas: Promise<PessoaMarcavel[]> | null = null;
@@ -28,6 +34,13 @@ export const responderNaTarefa = (id: string, texto: string, marcar: string[]) =
   chamarResponder({ id, texto, marcar, via: 'web' }).then((r) => r.data);
 
 export const concluirTarefa = (id: string) => chamarConcluir({ id, via: 'web' }).then((r) => r.data);
+
+/** As tarefas da página (mesmo caminho) que a pessoa vê: as suas e as abertas a todos ou à área dela. */
+export const tarefasDaPagina = (caminho: string) => chamarDaPagina({ caminho }).then((r) => r.data.tarefas);
+
+/** Aviso de toda resposta ou só quando marcado (só a própria escolha, pelas Rules). */
+export const mudarNotificacao = (id: string, uid: string, valor: Notificacao) =>
+  updateDoc(doc(db, 'marcacoes', id), { [`notificar.${uid}`]: valor });
 
 /**
  * Quem foi marcado chegou à página pelo aviso (ou pelo link do UpDog, com ?via=updog): grava a primeira abertura e o

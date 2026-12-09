@@ -418,38 +418,70 @@ service cloud.firestore {
     // Page tags (pilot of 2026-12-08, Manuscript marcacoes.md): written only by the Functions marcacaoCriar,
     // marcacaoResponder and marcacaoConcluir. Since version 2 (UpDog) a tag is a task with a conversation: adm2 reads
     // all of them (Cadastros → Uso do sistema → Marcações), and each participant (who started it, who was tagged, who
-    // joined later) reads their own and its messages. A tagged person records only their own first opening, with the
-    // server time (abertoEm.{uid}) and, optionally, the channel (abertoVia.{uid}: aviso or updog); nothing else
-    // changes and nobody deletes.
+    // joined later) reads their own and its messages; since 2026-12-09 a task may also be visible to everyone with access
+    // to the page or to chosen areas. A tagged person records only their own first opening, with the server time
+    // (abertoEm.{uid}) and, optionally, the channel (abertoVia.{uid}: aviso or updog); nothing else changes and nobody deletes.
     function marcacaoDe(data) {
       return request.auth.uid == data.deUid
         || request.auth.uid in data.para
         || request.auth.uid in data.get('participantes', []);
     }
 
+    // Sees one of the WEB areas of the list (adm2 sees all of them).
+    function veAlgumaArea(lista) {
+      let f = isAuthorized() ? employee() : {};
+      return f.get('perfis', {}).get('adm2', false) == true
+        || f.get('areas', {}).keys().hasAny(lista);
+    }
+
+    // Who sees the task without taking part (2026-12-09; the same rule as veTarefaPelaArea in functions/marcacoesDominio.ts):
+    // 'todos' = whoever sees the page's area; 'areas' = whoever has access to the page (when it has an area) and one of the
+    // chosen areas. 'marcados' (or no field, version 1) = only the participants.
+    function marcacaoVisivel(data) {
+      let v = data.get('visibilidade', 'marcados');
+      let pagina = data.get('areasPagina', []);
+      let areas = data.get('areas', []);
+      return (v == 'todos' && pagina.size() > 0 && veAlgumaArea(pagina))
+        || (v == 'areas' && areas.size() > 0 && (pagina.size() == 0 || veAlgumaArea(pagina)) && veAlgumaArea(areas));
+    }
+
+    function marcacaoLegivel(data) {
+      return isAdm2() || (signedIn() && (marcacaoDe(data) || marcacaoVisivel(data)));
+    }
+
     match /marcacoes/{marcacaoId} {
-      allow read: if isAdm2() || (signedIn() && marcacaoDe(resource.data));
-      allow update: if signedIn()
-        && request.auth.uid in resource.data.para
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['abertoEm', 'abertoVia'])
-        && request.resource.data.abertoEm is map
-        && request.resource.data.abertoEm.diff(resource.data.abertoEm).affectedKeys().hasOnly([request.auth.uid])
-        && !(request.auth.uid in resource.data.abertoEm)
-        && request.resource.data.abertoEm[request.auth.uid] == request.time
-        && (
-          !('abertoVia' in request.resource.data)
-          || request.resource.data.abertoVia.diff(resource.data.get('abertoVia', {})).affectedKeys().size() == 0
-          || (
-            request.resource.data.abertoVia.diff(resource.data.get('abertoVia', {})).affectedKeys().hasOnly([request.auth.uid])
-            && request.resource.data.abertoVia[request.auth.uid] in ['aviso', 'updog']
+      allow read: if marcacaoLegivel(resource.data);
+      // A tagged person records their own first opening; a participant chooses their own notices (notificar.{uid}:
+      // every reply, or only when tagged). Nothing else changes from the screen.
+      allow update: if signedIn() && (
+        (
+          request.auth.uid in resource.data.para
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['abertoEm', 'abertoVia'])
+          && request.resource.data.abertoEm is map
+          && request.resource.data.abertoEm.diff(resource.data.abertoEm).affectedKeys().hasOnly([request.auth.uid])
+          && !(request.auth.uid in resource.data.abertoEm)
+          && request.resource.data.abertoEm[request.auth.uid] == request.time
+          && (
+            !('abertoVia' in request.resource.data)
+            || request.resource.data.abertoVia.diff(resource.data.get('abertoVia', {})).affectedKeys().size() == 0
+            || (
+              request.resource.data.abertoVia.diff(resource.data.get('abertoVia', {})).affectedKeys().hasOnly([request.auth.uid])
+              && request.resource.data.abertoVia[request.auth.uid] in ['aviso', 'updog']
+            )
           )
-        );
+        ) || (
+          marcacaoDe(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notificar'])
+          && request.resource.data.notificar is map
+          && request.resource.data.notificar.diff(resource.data.get('notificar', {})).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.notificar[request.auth.uid] in ['todas', 'marcado']
+        )
+      );
       allow create, delete: if false;
 
-      // The conversation of the task: read by adm2 and the participants; written only by marcacaoResponder.
+      // The conversation of the task: read by whoever reads the task; written only by marcacaoResponder.
       match /mensagens/{mensagemId} {
-        allow read: if isAdm2()
-          || (signedIn() && marcacaoDe(get(/databases/$(database)/documents/marcacoes/$(marcacaoId)).data));
+        allow read: if marcacaoLegivel(get(/databases/$(database)/documents/marcacoes/$(marcacaoId)).data);
         allow write: if false;
       }
     }

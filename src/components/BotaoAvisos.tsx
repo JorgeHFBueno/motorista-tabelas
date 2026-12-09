@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type TouchEvent } from 'react';
 import { Avatar, Box, Button, ButtonBase, FormControlLabel, IconButton, InputAdornment, Menu, MenuItem, Popover, Snackbar, Switch, TextField, Tooltip, Typography } from '@mui/material';
-import { AtSign, Bell, Building2, CheckCheck, ExternalLink, LayoutGrid, Mail, MailOpen, MapPin, MoreHorizontal, Search, X } from 'lucide-react';
+import { AtSign, Bell, Building2, CheckCheck, ExternalLink, LayoutGrid, ListTodo, Mail, MailOpen, MapPin, MoreHorizontal, Search, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { marcarAvisoComoLido, marcarAvisoComoNaoLido, marcarTodosComoLidos, observarAvisos, reagirAoAviso } from '../services/avisos';
@@ -13,6 +13,7 @@ import { fundoSuave } from '../theme/cores';
 import { useCabecalhoPagina } from './cabecalhoPagina';
 import MarcarPaginaDialog from './MarcarPaginaDialog';
 import ConversaMarcacao from './ConversaMarcacao';
+import TarefasDaPaginaDialog from './TarefasDaPaginaDialog';
 
 // Sino do sistema, no cabeçalho de todas as telas: os avisos da pessoa (avisos/{uid}/itens), de qualquer área, em tempo
 // real. O painel segue o do monday: busca, "Só não lidos", grupos por período e, em cada cartão, o tempo e a bolinha de
@@ -21,7 +22,8 @@ import ConversaMarcacao from './ConversaMarcacao';
 // Botão direito (ou toque longo) num aviso: marcar como lido/não lido, abrir em nova guia e reagir (avisosReagir).
 // No topo do painel, "Marcar alguém nesta página" (piloto de 2026-12-08, marcacoes): o aviso de quem foi marcado abre a
 // página com ?marcacao=<id>, que aqui grava a abertura (abertoEm; com ?via=updog, vinda do app UpDog) e sai do endereço,
-// como o ?aviso=; e abre a conversa da tarefa ao lado da página (ConversaMarcacao, versão 2).
+// como o ?aviso=; e abre a conversa da tarefa ao lado da página (ConversaMarcacao, versão 2). Ao lado, "Tarefas da
+// página" (2026-12-09) lista as tarefas desta página que a pessoa vê e abre a conversa de cada uma.
 
 const CORES = ['#579bfc', '#00c875', '#fdab3d', '#e2445c', '#a25ddc', '#037f4c', '#ff642e', '#0086c0'];
 const corDe = (nome: string) => CORES[[...nome].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % CORES.length];
@@ -44,6 +46,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
   const [marcando, setMarcando] = useState<{ titulo: string; rota: string } | null>(null);
   const [marcacaoEnviada, setMarcacaoEnviada] = useState<string | null>(null);
   const [conversa, setConversa] = useState<string | null>(null);
+  const [tarefasDaPagina, setTarefasDaPagina] = useState<{ caminho: string; titulo: string } | null>(null);
   const [push, setPush] = useState<EstadoPush | null>(null);
   const [lista, setLista] = useState<Aviso[]>([]);
   const [ancora, setAncora] = useState<HTMLElement | null>(null);
@@ -128,6 +131,11 @@ export default function BotaoAvisos({ botaoSx }: Props) {
     const titulo = pagina?.titulo?.trim() || (local.pathname === '/' ? 'Início' : local.pathname);
     setMarcando({ titulo, rota: rotaDaPagina(local.pathname, local.search) });
   };
+  const abrirTarefasDaPagina = () => {
+    fechar();
+    const titulo = pagina?.titulo?.trim() || (local.pathname === '/' ? 'Início' : local.pathname);
+    setTarefasDaPagina({ caminho: local.pathname, titulo });
+  };
   const marcarTodos = () => {
     setAncoraMais(null);
     if (uid) marcarTodosComoLidos(uid).catch(e => console.warn('[avisos] não marcados como lidos', e));
@@ -172,9 +180,12 @@ export default function BotaoAvisos({ botaoSx }: Props) {
           </Menu>
         </Box>
         {podeMarcar && (
-          <Box sx={{ px: 2.25, pt: 0.5 }}>
-            <Button fullWidth variant="outlined" startIcon={<AtSign size={16} />} onClick={abrirMarcacao} sx={{ justifyContent: 'flex-start' }}>
+          <Box sx={{ display: 'flex', gap: 1, px: 2.25, pt: 0.5 }}>
+            <Button variant="outlined" startIcon={<AtSign size={16} />} onClick={abrirMarcacao} sx={{ flex: '1 1 auto', whiteSpace: 'nowrap', fontSize: 13, px: 1.25 }}>
               Marcar alguém nesta página
+            </Button>
+            <Button variant="outlined" startIcon={<ListTodo size={16} />} onClick={abrirTarefasDaPagina} sx={{ flex: '1 1 auto', whiteSpace: 'nowrap', fontSize: 13, px: 1.25 }}>
+              Tarefas da página
             </Button>
           </Box>
         )}
@@ -253,6 +264,12 @@ export default function BotaoAvisos({ botaoSx }: Props) {
         <MarcarPaginaDialog
           aberto titulo={marcando.titulo} rota={marcando.rota} onFechar={() => setMarcando(null)}
           onEnviada={(n) => { setMarcando(null); setMarcacaoEnviada(n === 1 ? 'Marcação enviada para 1 pessoa.' : `Marcação enviada para ${n} pessoas.`); }}
+        />
+      )}
+      {tarefasDaPagina && (
+        <TarefasDaPaginaDialog
+          caminho={tarefasDaPagina.caminho} titulo={tarefasDaPagina.titulo} onFechar={() => setTarefasDaPagina(null)}
+          onAbrir={(id) => { setTarefasDaPagina(null); setConversa(id); }}
         />
       )}
       {conversa && uid && <ConversaMarcacao id={conversa} uid={uid} onFechar={() => setConversa(null)} />}

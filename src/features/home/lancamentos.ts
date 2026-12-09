@@ -25,6 +25,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'marcacao-quem-ve',
+    data: '2026-12-09',
+    titulo: 'Tarefas da página e quem vê',
+    resumo: 'Veja as tarefas da página em que você está e escolha, ao marcar, quem mais pode ver: todos da página ou algumas áreas.',
+    areas: [],
+    commit: 'Tarefas da página e quem vê',
+    passos: [
+      { titulo: 'Tarefas da página', texto: 'No sino, ao lado de "Marcar alguém nesta página", o botão "Tarefas da página" lista as tarefas desta tela que você vê. Clique numa para abrir a conversa.' },
+      { titulo: 'Escolha quem vê', texto: 'Ao marcar, em "Quem vê": Apenas marcados, Todos com acesso à página ou quem tem acesso à página e uma das áreas que você escolher (ex.: Logística).' },
+      { titulo: 'Quem vê pode responder', texto: 'Quem vê a tarefa pela área a acha em Tarefas da página e pode responder; ao responder, entra na conversa. O aviso vai só para os marcados.' },
+      { titulo: 'Seus avisos em cada tarefa', texto: 'No alto da conversa, escolha "Todas as notificações" ou "Somente quando marcado". Marcar com @ quem já está na conversa manda o aviso a essa pessoa.' },
+    ],
+  },
+  {
     id: 'marcacao-conversa-updog',
     data: '2026-12-08',
     titulo: 'Conversa na marcação e app UpDog',

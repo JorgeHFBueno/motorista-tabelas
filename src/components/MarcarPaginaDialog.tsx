@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react';
-import { Alert, Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField, Typography } from '@mui/material';
+import {
+  Alert, Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControl, FormControlLabel, FormLabel,
+  Radio, RadioGroup, TextField, Typography,
+} from '@mui/material';
+import { AREAS, type Area } from '../services/areasWeb';
 import { criarMarcacao, pessoasMarcaveis, type PessoaMarcavel } from '../services/marcacoes';
-import { MAX_CAMPO, MAX_MENSAGEM, MAX_PARA } from '../services/marcacoesCore';
+import { MAX_CAMPO, MAX_MENSAGEM, MAX_PARA, areaDaPagina, caminhoDaRota, type Visibilidade } from '../services/marcacoesCore';
 
 // Marcar alguém nesta página (piloto de 2026-12-08), aberto pelo painel de Avisos: as pessoas, o campo (opcional, à
 // mão) e o recado. A Function marcacaoCriar grava a marcação e o aviso de cada pessoa, que abre esta mesma página.
+// Quem vê (2026-12-09): só os marcados (padrão), todos com acesso à página (quem vê a área dela) ou quem tem acesso à
+// página e uma das áreas escolhidas. Quem vê acha a tarefa em "Tarefas da página"; o aviso vai só para os marcados.
 // Contrato: The Manuscript, 01_FIRESTORE/COLECOES/marcacoes.md.
 
 type Props = { aberto: boolean; titulo: string; rota: string; onFechar: () => void; onEnviada: (avisados: number) => void };
+
+type OpcaoArea = { chave: Area; rotulo: string };
+const OPCOES_AREA: OpcaoArea[] = AREAS.filter((a) => a.chave !== 'tools').map((a) => ({ chave: a.chave, rotulo: a.rotulo }));
+const rotuloDaArea = (a: Area) => AREAS.find((x) => x.chave === a)?.rotulo ?? a;
 
 const mensagemDeErro = (e: unknown) => {
   const msg = e instanceof Error ? e.message : '';
@@ -19,13 +29,16 @@ export default function MarcarPaginaDialog({ aberto, titulo, rota, onFechar, onE
   const [para, setPara] = useState<PessoaMarcavel[]>([]);
   const [campo, setCampo] = useState('');
   const [mensagem, setMensagem] = useState('');
+  const [visibilidade, setVisibilidade] = useState<Visibilidade>('marcados');
+  const [areas, setAreas] = useState<OpcaoArea[]>([]);
+  const area = areaDaPagina(caminhoDaRota(rota));
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     if (!aberto) return;
     let vivo = true;
-    setPara([]); setCampo(''); setMensagem(''); setErro(null);
+    setPara([]); setCampo(''); setMensagem(''); setErro(null); setVisibilidade('marcados'); setAreas([]);
     pessoasMarcaveis().then(
       (lista) => { if (vivo) setPessoas(lista); },
       (e) => { console.warn('[marcacao] pessoas indisponíveis', e); if (vivo) { setPessoas([]); setErro('Não foi possível carregar as pessoas.'); } },
@@ -33,13 +46,16 @@ export default function MarcarPaginaDialog({ aberto, titulo, rota, onFechar, onE
     return () => { vivo = false; };
   }, [aberto]);
 
-  const podeEnviar = para.length > 0 && mensagem.trim() !== '' && !enviando;
+  const podeEnviar = para.length > 0 && mensagem.trim() !== '' && !enviando && (visibilidade !== 'areas' || areas.length > 0);
   const enviar = async () => {
     if (!podeEnviar) return;
     setEnviando(true);
     setErro(null);
     try {
-      const r = await criarMarcacao({ para: para.map((p) => p.uid), rota, titulo, campo: campo.trim() || null, mensagem: mensagem.trim() });
+      const r = await criarMarcacao({
+        para: para.map((p) => p.uid), rota, titulo, campo: campo.trim() || null, mensagem: mensagem.trim(),
+        visibilidade, areas: visibilidade === 'areas' ? areas.map((a) => a.chave) : [], areasPagina: area ? [area] : [],
+      });
       onEnviada(r.avisados);
     } catch (e) {
       console.warn('[marcacao] não gravada', e);
@@ -75,6 +91,30 @@ export default function MarcarPaginaDialog({ aberto, titulo, rota, onFechar, onE
             onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void enviar(); }}
             helperText={`${mensagem.length}/${MAX_MENSAGEM} · quem for marcado recebe no sino e abre esta página pelo aviso`}
           />
+          <FormControl>
+            <FormLabel sx={{ fontSize: 13 }}>Quem vê</FormLabel>
+            <RadioGroup value={visibilidade} onChange={(e) => setVisibilidade(e.target.value as Visibilidade)}>
+              <FormControlLabel value="marcados" control={<Radio size="small" />} label="Apenas marcados" />
+              <FormControlLabel
+                value="todos" control={<Radio size="small" />} disabled={!area}
+                label={area ? `Todos com acesso à página (área ${rotuloDaArea(area)})` : 'Todos com acesso à página (esta página não tem uma área)'}
+              />
+              <FormControlLabel value="areas" control={<Radio size="small" />} label={area ? 'Quem tem acesso à página e uma destas áreas' : 'Quem tem uma destas áreas'} />
+            </RadioGroup>
+            {visibilidade === 'areas' && (
+              <Autocomplete
+                multiple size="small" options={OPCOES_AREA} value={areas} onChange={(_, v) => setAreas(v)}
+                getOptionLabel={(a) => a.rotulo} isOptionEqualToValue={(a, b) => a.chave === b.chave}
+                renderInput={(params) => <TextField {...params} label="Áreas" placeholder={areas.length ? '' : 'Ex.: Logística'} />}
+                sx={{ mt: 1 }}
+              />
+            )}
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+              {visibilidade === 'marcados'
+                ? 'Só quem você marcar (e quem for marcado depois) vê a tarefa.'
+                : 'Quem vê acha a tarefa em Tarefas da página e pode responder; o aviso vai só para os marcados.'}
+            </Typography>
+          </FormControl>
           {erro && <Alert severity="error">{erro}</Alert>}
         </Box>
       </DialogContent>

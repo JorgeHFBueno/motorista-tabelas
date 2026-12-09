@@ -16,6 +16,8 @@ const ids = {
   outro: 'uid-marc-outro',
   entrou: 'uid-marc-entrou',
   estranho: 'uid-marc-estranho',
+  comprasEng: 'uid-marc-compras-eng',
+  entrouEng: 'uid-marc-so-eng',
 };
 
 const dbAs = (name) => env.authenticatedContext(ids[name]).firestore();
@@ -38,12 +40,19 @@ before(async () => {
     await funcionario(ids.outro, {}, { compras: 'ver' });
     await funcionario(ids.entrou, {}, { compras: 'ver' });
     await funcionario(ids.estranho, {}, { compras: 'ver' });
+    await funcionario(ids.comprasEng, {}, { compras: 'ver', engenharia: 'editar' });
+    await funcionario(ids.entrouEng, {}, { engenharia: 'editar' });
     await setDoc(marcacao(db), dados());
     await setDoc(marcacao(db, 'm2'), dados());
     // Versão 2: participantes (quem entrou depois pela conversa) e a conversa.
     await setDoc(marcacao(db, 'v2'), {
       ...dados(), schemaVersion: 2, participantes: [ids.autor, ids.marcado, ids.outro, ids.entrou], situacao: 'aberta', abertoVia: {},
     });
+    // Quem vê (2026-12-09): todos com acesso à página (área compras) e só quem tem compras e engenharia.
+    const v2 = { ...dados(), schemaVersion: 2, participantes: [ids.autor, ids.marcado, ids.outro], situacao: 'aberta', abertoVia: {} };
+    await setDoc(marcacao(db, 'vt'), { ...v2, visibilidade: 'todos', areasPagina: ['compras'], areas: [] });
+    await setDoc(marcacao(db, 'va'), { ...v2, visibilidade: 'areas', areasPagina: ['compras'], areas: ['engenharia'] });
+    await setDoc(doc(db, 'marcacoes', 'va', 'mensagens', 'x1'), { deUid: ids.autor, deNome: 'Autor', texto: 'Oi', criadoEm: new Date() });
     await setDoc(doc(db, 'marcacoes', 'v2', 'mensagens', 'x1'), { deUid: ids.marcado, deNome: 'Marcado', texto: 'Vi', criadoEm: new Date() });
     await setDoc(doc(db, 'marcacoes', 'm1', 'mensagens', 'x1'), { deUid: ids.marcado, deNome: 'Marcado', texto: 'Vi', criadoEm: new Date() });
   });
@@ -112,4 +121,26 @@ test('[firestore] marcacoes: the opening may carry the channel (aviso or updog),
   await assertFails(updateDoc(marcacao(dbAs('marcado'), 'v2'), { [`abertoVia.${ids.marcado}`]: 'aviso' }));
   // Versão 1 (sem abertoVia) também aceita o canal.
   await assertSucceeds(updateDoc(marcacao(dbAs('marcado'), 'm2'), { [`abertoEm.${ids.marcado}`]: serverTimestamp(), [`abertoVia.${ids.marcado}`]: 'aviso' }));
+});
+
+test('[firestore] marcacoes: visible to everyone with the page area, or to the page plus a chosen area', async () => {
+  await assertSucceeds(getDoc(marcacao(dbAs('estranho'), 'vt')));
+  await assertFails(getDoc(marcacao(dbAs('estranho'), 'va')), 'compras without engenharia');
+  await assertSucceeds(getDoc(marcacao(dbAs('comprasEng'), 'va')));
+  await assertSucceeds(getDocs(collection(dbAs('comprasEng'), 'marcacoes', 'va', 'mensagens')));
+  await assertFails(getDocs(collection(dbAs('estranho'), 'marcacoes', 'va', 'mensagens')));
+  // engenharia without access to the page (compras) does not see it.
+  await assertFails(getDoc(marcacao(dbAs('entrouEng'), 'va')));
+  await assertFails(getDoc(marcacao(dbAs('comprasEng'), 'm2')), 'only the tagged ones');
+  // The UpDog query still works with the visibility branch.
+  await assertSucceeds(getDocs(query(collection(dbAs('outro'), 'marcacoes'), where('participantes', 'array-contains', ids.outro), where('situacao', '==', 'aberta'))));
+});
+
+test('[firestore] marcacoes: a participant chooses their own notices (every reply or only when tagged)', async () => {
+  await assertSucceeds(updateDoc(marcacao(dbAs('autor'), 'vt'), { [`notificar.${ids.autor}`]: 'marcado' }));
+  await assertSucceeds(updateDoc(marcacao(dbAs('marcado'), 'vt'), { [`notificar.${ids.marcado}`]: 'todas' }));
+  await assertFails(updateDoc(marcacao(dbAs('marcado'), 'vt'), { [`notificar.${ids.outro}`]: 'marcado' }));
+  await assertFails(updateDoc(marcacao(dbAs('marcado'), 'vt'), { [`notificar.${ids.marcado}`]: 'nunca' }));
+  await assertFails(updateDoc(marcacao(dbAs('marcado'), 'vt'), { [`notificar.${ids.marcado}`]: 'marcado', mensagem: 'x' }));
+  await assertFails(updateDoc(marcacao(dbAs('estranho'), 'vt'), { [`notificar.${ids.estranho}`]: 'marcado' }), 'sees it, but does not take part');
 });

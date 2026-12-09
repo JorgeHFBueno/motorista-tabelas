@@ -4,7 +4,7 @@
 // participantes respondem e marcam mais gente até quem a iniciou concluir; concluída, a conversa fecha.
 // Contrato: The Manuscript, 01_FIRESTORE/COLECOES/marcacoes.md e avisos.md.
 import { createHash } from 'node:crypto';
-import { areasDe, credenciaisDe } from './credenciais.js';
+import { AREAS, areasDe, credenciaisDe, type Area } from './credenciais.js';
 
 type AnyRecord = Record<string, any>;
 
@@ -44,7 +44,20 @@ export function rotaLimpa(v: unknown): string | null {
   return rota.length <= MAX_ROTA ? rota : null;
 }
 
-export type PedidoDeMarcacao = { para: string[]; rota: string; titulo: string; campo: string | null; mensagem: string; origem: Via };
+/** Quem vê a tarefa além dos participantes (2026-12-09): só os marcados, todos com acesso à página ou quem tem a área. */
+export type Visibilidade = 'marcados' | 'todos' | 'areas';
+
+export type PedidoDeMarcacao = {
+  para: string[]; rota: string; titulo: string; campo: string | null; mensagem: string; origem: Via;
+  visibilidade: Visibilidade; areas: Area[]; areasPagina: Area[];
+};
+
+/** Lista de áreas válidas, sem repetição. */
+export const listaDeAreas = (v: unknown): Area[] =>
+  [...new Set((Array.isArray(v) ? v : []).filter((a: unknown): a is Area => typeof a === 'string' && (AREAS as readonly string[]).includes(a)))];
+
+/** O caminho da rota, sem a busca: a página em "Tarefas da página". */
+export const caminhoDe = (rota: string) => rota.split('?')[0] || '/';
 
 const listaDeUids = (v: unknown, fora: string) =>
   [...new Set((Array.isArray(v) ? v : []).filter((u: unknown): u is string => typeof u === 'string' && u !== '' && !u.includes('/')))]
@@ -63,8 +76,13 @@ export function lerPedido(data: unknown, autor: string): PedidoDeMarcacao | stri
   const mensagem = typeof d.mensagem === 'string' ? d.mensagem.trim() : '';
   if (!mensagem) return 'Escreva o recado.';
   if (mensagem.length > MAX_MENSAGEM) return `O recado tem no máximo ${MAX_MENSAGEM} caracteres.`;
+  const visibilidade: Visibilidade = d.visibilidade === 'todos' || d.visibilidade === 'areas' ? d.visibilidade : 'marcados';
+  const areasPagina = listaDeAreas(d.areasPagina);
+  const areas = visibilidade === 'areas' ? listaDeAreas(d.areas) : [];
+  if (visibilidade === 'todos' && !areasPagina.length) return 'Esta página não tem uma área: escolha Apenas marcados ou Áreas.';
+  if (visibilidade === 'areas' && !areas.length) return 'Escolha ao menos uma área.';
   return {
-    para, rota, mensagem, origem,
+    para, rota, mensagem, origem, visibilidade, areas, areasPagina,
     titulo: texto(d.titulo, MAX_TITULO) || (origem === 'updog' && rota === '/' ? 'uma tarefa' : 'uma página'),
     campo: texto(d.campo, MAX_CAMPO) || null,
   };
@@ -119,6 +137,40 @@ export function participantesDe(m: AnyRecord): string[] {
   return [...new Set(todos.filter((u): u is string => typeof u === 'string' && u !== ''))];
 }
 
+/**
+ * Vê a tarefa sem participar dela (2026-12-09): "todos" = quem vê a área da página; "areas" = quem tem acesso à
+ * página (se ela tem área) e uma das áreas escolhidas. O adm2 vê todas as áreas. "marcados" (ou sem o campo) = ninguém
+ * além dos participantes. A mesma regra está nas Rules (marcacaoVisivel).
+ */
+export function veTarefaPelaArea(m: AnyRecord, funcionario: AnyRecord | null | undefined): boolean {
+  if (funcionario?.ativo !== true) return false;
+  const adm2 = credenciaisDe(funcionario.perfis).adm2;
+  const minhas = areasDe(funcionario);
+  const veAlguma = (lista: Area[]) => adm2 || lista.some(a => minhas[a] === 'ver' || minhas[a] === 'editar');
+  const pagina = listaDeAreas(m.areasPagina);
+  if (m.visibilidade === 'todos') return pagina.length > 0 && veAlguma(pagina);
+  if (m.visibilidade === 'areas') {
+    const areas = listaDeAreas(m.areas);
+    return areas.length > 0 && (pagina.length === 0 || veAlguma(pagina)) && veAlguma(areas);
+  }
+  return false;
+}
+
+/** Quer aviso de toda resposta ("todas", o padrão) ou só quando é marcado ("marcado"). */
+export const notificacaoDe = (m: AnyRecord, uid: string): 'todas' | 'marcado' =>
+  m.notificar && typeof m.notificar === 'object' && m.notificar[uid] === 'marcado' ? 'marcado' : 'todas';
+
+/**
+ * Quem recebe o aviso de uma resposta (menos quem escreveu): quem foi marcado nela, sempre; os outros participantes,
+ * se não escolheram "só quando marcado". Devolve, para cada um, se o aviso é de marcação ("marcou você").
+ */
+export function avisadosDaResposta(m: AnyRecord, participantes: string[], autor: string, marcados: string[]): { uid: string; marcado: boolean }[] {
+  return participantes
+    .filter(u => u !== autor)
+    .map(u => ({ uid: u, marcado: marcados.includes(u) }))
+    .filter(a => a.marcado || notificacaoDe(m, a.uid) === 'todas');
+}
+
 /** Sem situação (versão 1) conta como aberta. */
 export const estaAberta = (m: AnyRecord) => m.situacao !== 'concluida';
 
@@ -135,7 +187,7 @@ export function paginaDe(m: AnyRecord): Pagina {
   };
 }
 
-/** Aviso de uma resposta: para quem já está na conversa, "respondeu em"; para quem foi marcado agora, "marcou você em". */
+/** Aviso de uma resposta: para quem foi marcado nela, "marcou você em"; para os outros participantes, "respondeu em". */
 export function avisoDeResposta(a: { marcacaoId: string; marcacao: AnyRecord; texto: string; deUid: string; deNome: string; novo: boolean }) {
   const pagina = paginaDe(a.marcacao);
   const titulo = a.novo ? `marcou você em ${pagina.titulo}` : `respondeu em ${pagina.titulo}`;

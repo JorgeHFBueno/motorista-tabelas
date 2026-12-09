@@ -42,7 +42,7 @@ export { logisticaObservacaoMencao, logisticaObservacaoMencaoEditada } from './l
 export { avisosPush } from './avisosPush.js';
 export { avisosReagir } from './avisosReagir.js';
 export { devAvisar, devPessoas } from './devAvisos.js';
-export { marcacaoConcluir, marcacaoCriar, marcacaoPessoas, marcacaoResponder } from './marcacoes.js';
+export { marcacaoConcluir, marcacaoCriar, marcacaoPessoas, marcacaoResponder, marcacaoTarefasDaPagina } from './marcacoes.js';
 export { combustivelDivergencia } from './combustivelDivergencia.js';
 export { logisticaLocal } from './logisticaLocal.js';
 export { plannixPreFabricados } from './plannixPreFabricados.js';

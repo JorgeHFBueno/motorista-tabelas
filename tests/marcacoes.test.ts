@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lerMarcacao, lerMensagem, podeConcluir, resumirMarcacoes, rotaDaPagina, semanaDe, tempoLegivel, usaWeb, type Marcacao } from '../src/services/marcacoesCore';
+import { areaDaPagina, caminhoDaRota, lerMarcacao, lerMensagem, notificacaoDe, podeConcluir, resumirMarcacoes, rotaDaPagina, semanaDe, tempoLegivel, usaWeb, type Marcacao } from '../src/services/marcacoesCore';
 import type { AuthorizationProfile } from '../src/services/authorizationProfileCore';
 
 // Marcação por página (piloto de 2026-12-08). Só dados fictícios.
@@ -120,4 +120,28 @@ test('números por canal: criadas, aberturas, mensagens e pessoas de cada um; co
   assert.equal(r.conversas, 1);
   assert.equal(r.concluidas, 1);
   assert.equal(r.tempoTipicoConclusaoMin, 120);
+});
+
+test('área da página: o prefixo da rota; páginas sem área (Início, Projetos, só adm2) ficam sem', () => {
+  assert.equal(areaDaPagina('/logistica/cronograma'), 'logistica');
+  assert.equal(areaDaPagina('/erp/produtos/70068'), 'erp');
+  assert.equal(areaDaPagina('/gestao/compras'), 'compras');
+  assert.equal(areaDaPagina('/testes/cotacoes'), 'compras');
+  assert.equal(areaDaPagina('/friday/quadros/12'), 'friday');
+  assert.equal(areaDaPagina('/cadastros/editar/usuarios'), 'cadastros');
+  assert.equal(areaDaPagina('/cadastros/uso'), null);
+  assert.equal(areaDaPagina('/gestao/projetos'), null);
+  assert.equal(areaDaPagina('/'), null);
+  assert.equal(areaDaPagina('/erpx'), null);
+  assert.equal(caminhoDaRota('/friday/quadros/12?item=34'), '/friday/quadros/12');
+});
+
+test('quem vê e avisos: sem campo, só os marcados e toda resposta; a escolha de cada um', () => {
+  const v1 = lerMarcacao('m1', { deUid: 'a', para: ['b'] })!;
+  assert.equal(v1.visibilidade, 'marcados');
+  assert.equal(notificacaoDe(v1, 'b'), 'todas');
+  const m = lerMarcacao('m2', { deUid: 'a', para: ['b'], visibilidade: 'areas', areas: ['engenharia'], areasPagina: ['logistica'], notificar: { b: 'marcado', c: 'x' } })!;
+  assert.deepEqual([m.visibilidade, m.areas, m.areasPagina], ['areas', ['engenharia'], ['logistica']]);
+  assert.equal(notificacaoDe(m, 'b'), 'marcado');
+  assert.equal(notificacaoDe(m, 'c'), 'todas');
 });

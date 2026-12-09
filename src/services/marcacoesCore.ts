@@ -5,6 +5,7 @@
 // Marcações, separados por canal (WEB e UpDog).
 // Contrato: The Manuscript, 01_FIRESTORE/COLECOES/marcacoes.md.
 import type { AuthorizationProfile } from './authorizationProfileCore';
+import type { Area } from './areasWeb';
 
 export const MAX_PARA = 20;
 export const MAX_MENSAGEM = 300;
@@ -28,6 +29,53 @@ export function rotaDaPagina(caminho: string, busca: string): string {
   return resto ? `${caminho}?${resto}` : caminho;
 }
 
+// ---------------------------------------------------------------- quem vê (2026-12-09)
+
+/** Só os marcados, todos com acesso à página ou quem tem acesso à página e uma das áreas escolhidas. */
+export type Visibilidade = 'marcados' | 'todos' | 'areas';
+
+// A área que abre cada página (as rotas de src/App.tsx com PrivateRoute por área). A primeira que casa vale. Páginas
+// sem uma área (Início, Meu perfil, Motorista, Projetos, DEV e as só do adm2) não têm "Todos com acesso à página".
+const AREA_DA_PAGINA: readonly [string, Area | null][] = [
+  ['/logistica', 'logistica'],
+  ['/mecanica', 'mecanica'],
+  ['/engenharia', 'engenharia'],
+  ['/testes/mki', 'engenharia'],
+  ['/testes/cotacoes', 'compras'],
+  ['/comercial', 'comercial'],
+  ['/gestao/faturamento', 'faturamento'],
+  ['/gestao/compras', 'compras'],
+  ['/gestao/resultado-obras', 'resultado'],
+  ['/gestao/dashboard-financeiro', 'dashboard'],
+  ['/almoxarifado', 'almoxarifado'],
+  ['/erp', 'erp'],
+  ['/portal-cliente', 'portal'],
+  ['/cadastros/apis', null],
+  ['/cadastros/uso', null],
+  ['/cadastros', 'cadastros'],
+  ['/the-manuscript', 'manuscript'],
+  ['/friday', 'friday'],
+];
+
+/** A área que dá acesso à página (pelo caminho), ou null se a página não tem uma. */
+export function areaDaPagina(caminho: string): Area | null {
+  const achada = AREA_DA_PAGINA.find(([prefixo]) => caminho === prefixo || caminho.startsWith(`${prefixo}/`));
+  return achada ? achada[1] : null;
+}
+
+/** O caminho da rota, sem a busca (as tarefas da página são as do mesmo caminho). */
+export const caminhoDaRota = (rota: string) => rota.split('?')[0] || '/';
+
+/** Recebe o aviso de toda resposta ("todas", o padrão) ou só quando é marcado. */
+export type Notificacao = 'todas' | 'marcado';
+
+/** Tarefa da lista "Tarefas da página" (Function marcacaoTarefasDaPagina). */
+export type TarefaDaPagina = {
+  id: string; titulo: string; rota: string; campo: string | null; deUid: string; deNome: string; mensagem: string;
+  ultima: { deNome: string; texto: string } | null; situacao: 'aberta' | 'concluida'; mensagens: number;
+  visibilidade: Visibilidade; participo: boolean; ultimaEm: number | null; concluidaEm: number | null;
+};
+
 // ---------------------------------------------------------------- números do piloto
 
 export type Marcacao = {
@@ -37,6 +85,7 @@ export type Marcacao = {
   participantes: string[]; origem: Canal; situacao: 'aberta' | 'concluida'; concluidaEm: Date | null; concluidaPor: string | null;
   rota: string; titulo: string; campo: string | null; mensagem: string;
   mensagens: number; mensagensVia: Record<Canal, number>; autoresVia: Record<Canal, string[]>; ultimaEm: Date | null;
+  visibilidade: Visibilidade; areas: Area[]; areasPagina: Area[]; notificar: Record<string, Notificacao>;
 };
 
 export type MensagemDaTarefa = { id: string; deUid: string; deNome: string; texto: string; marcou: string[]; via: Canal; criadoEm: Date | null };
@@ -78,8 +127,14 @@ export function lerMarcacao(id: string, d: Record<string, unknown>): Marcacao | 
     mensagensVia: { web: Number(mv.web) || 0, updog: Number(mv.updog) || 0 },
     autoresVia: { web: uids(av.web), updog: uids(av.updog) },
     ultimaEm: comoData(d.ultimaEm),
+    visibilidade: d.visibilidade === 'todos' || d.visibilidade === 'areas' ? d.visibilidade : 'marcados',
+    areas: uids(d.areas) as Area[], areasPagina: uids(d.areasPagina) as Area[],
+    notificar: Object.fromEntries(Object.entries(objeto(d.notificar)).map(([u, v]) => [u, v === 'marcado' ? 'marcado' : 'todas'])),
   };
 }
+
+/** A escolha de aviso da pessoa na tarefa (sem escolha, todas as respostas). */
+export const notificacaoDe = (m: Pick<Marcacao, 'notificar'>, uid: string): Notificacao => m.notificar[uid] ?? 'todas';
 
 /** Mensagem da conversa (marcacoes/{id}/mensagens). */
 export function lerMensagem(id: string, d: Record<string, unknown>): MensagemDaTarefa | null {
