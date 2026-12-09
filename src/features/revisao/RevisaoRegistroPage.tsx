@@ -25,6 +25,7 @@ import {
 } from './domain/regras';
 import ItemDialog from './components/ItemDialog';
 
+import LoadingFallback from '../../components/LoadingFallback';
 const ATRASO_GRAVAR_MS = 400;
 const botaoGrande = { minHeight: 52, fontSize: 16, fontWeight: 700, textTransform: 'none' } as const;
 
@@ -70,7 +71,7 @@ export default function RevisaoRegistroPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  if (!registro) return <PaginaMotorista><Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack></PaginaMotorista>;
+  if (!registro) return <PaginaMotorista><LoadingFallback /></PaginaMotorista>;
   return <Editor key={registro.id} inicial={registro} />;
 }
 

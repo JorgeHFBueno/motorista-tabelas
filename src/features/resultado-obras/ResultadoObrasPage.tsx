@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  Alert, Autocomplete, Box, Breadcrumbs, Button, CircularProgress, Container, Link, MenuItem, Paper, Stack, Table, TableBody, TableCell,
+  Alert, Autocomplete, Box, Breadcrumbs, Button, Container, Link, MenuItem, Paper, Stack, Table, TableBody, TableCell,
   TableContainer, TableFooter, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { useAuth } from '../../contexts/AuthContext';
@@ -13,6 +13,7 @@ import {
 import { consultarNotasObra, consultarResultado } from './resultadoObrasDados';
 import './resultado-obras.css';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Gestão › Resultado por obra (2026-12-03; The Manuscript, 03_APLICACAO_WEB/22_RESULTADO_POR_OBRA.md): receita, custo direto,
 // contribuição e margem de cada obra, por competência e por caixa, lidos do ERP360 a cada consulta (Functions resultadoObras e
 // resultadoObrasNotas). As melhores e piores margens; escolher uma obra consulta de novo só com ela; o detalhe desce de receita ou
@@ -320,7 +321,7 @@ export default function ResultadoObrasPage() {
         </Stack>
 
         {estado.erro && <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void carregar(obraSel)}>Tentar de novo</Button>}>{estado.erro}</Alert>}
-        {estado.carregando && !d && <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>}
+        {estado.carregando && !d && <LoadingFallback />}
 
         {d && (
           <>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Avatar, Box, Button, Chip, CircularProgress, Container, Divider, FormControlLabel, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Alert, Avatar, Box, Button, Chip, Container, Divider, FormControlLabel, Paper, Stack, Switch, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { useAuth } from '../contexts/AuthContext';
 import usePerfil from '../hooks/usePerfil';
@@ -14,6 +14,7 @@ import { areasMarcadas, camposExtrasFuncionario, iniciais, perfisMarcados } from
 import { descreverLogin, formatarCelular, isValidEmailIdentifier, normalizePhoneIdentifier, PHONE_LOGIN_DOMAIN, type TipoLogin } from '../services/loginIdentifier';
 import { atualizarMeuPerfil, pedeLoginRecente } from '../services/meuPerfil';
 
+import LoadingFallback from '../components/LoadingFallback';
 const dataHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 
 // Valores do Firestore em texto: Timestamp vira data/hora de Brasília; objetos aparecem como JSON.
@@ -190,7 +191,7 @@ export default function MeuPerfilPage() {
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
           <Typography variant="h6" gutterBottom>Dados do funcionário</Typography>
           {carregando ? (
-            <Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={20} /><Typography variant="body2">Carregando...</Typography></Stack>
+            <LoadingFallback />
           ) : erroLeitura ? (
             <Alert severity="error">{erroLeitura}</Alert>
           ) : !funcionario ? (

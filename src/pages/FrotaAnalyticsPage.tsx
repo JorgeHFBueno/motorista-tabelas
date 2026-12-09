@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Container, Stack } from '@mui/material';
+import { Alert, Box, Button, Container, Stack } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 import FrotaAnalyticsPanel from '../components/FrotaAnalyticsPanel';
 import FrotaGastosPorVeiculo from '../components/FrotaGastosPorVeiculo';
@@ -7,6 +7,7 @@ import { listItensFrota } from '../services/veiculos.service';
 import type { VehicleAnalyticsIdentity } from '../services/frota-analytics.service';
 import type { ItemFrotaV2 } from '../utils/cadastrosV2';
 
+import LoadingFallback from '../components/LoadingFallback';
 export default function FrotaAnalyticsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [itens, setItens] = useState<ItemFrotaV2[]>([]);
@@ -60,7 +61,7 @@ export default function FrotaAnalyticsPage() {
 
       {error && <Alert severity="error" sx={{ mt: 3 }}>{error}</Alert>}
       {!loading && vehicleId && !selectedVehicle && !error && <Alert severity="warning" sx={{ mt: 3 }}>O veículo informado não foi encontrado. Exibindo a visão geral.</Alert>}
-      {loading ? <Box display="flex" justifyContent="center" py={8}><CircularProgress /></Box> : !error && <Box mt={3}><FrotaAnalyticsPanel vehicles={vehicles} vehicle={selectedVehicle} />{!selectedVehicle && <FrotaGastosPorVeiculo veiculos={itens} />}</Box>}
+      {loading ? <LoadingFallback /> : !error && <Box mt={3}><FrotaAnalyticsPanel vehicles={vehicles} vehicle={selectedVehicle} />{!selectedVehicle && <FrotaGastosPorVeiculo veiculos={itens} />}</Box>}
     </Container>
   );
 }

@@ -20,6 +20,7 @@ import { tituloDe, TIPOS } from './domain/listas';
 import { estaAberta, novoRegistro, type RevisaoRegistro } from './domain/registro';
 import { abertosDoVeiculo, descricaoRegistro, juntarComServidor } from './domain/regras';
 
+import LoadingFallback from '../../components/LoadingFallback';
 type Inicio =
   | { estado: 'carregando' }
   | { estado: 'erro' }
@@ -87,7 +88,7 @@ export default function RevisaoInicioPage() {
           <Typography variant="body2">Mantenha o app aberto até terminar.</Typography>
         </Alert>
       )}
-      {inicio.estado === 'carregando' && <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>}
+      {inicio.estado === 'carregando' && <LoadingFallback />}
       {inicio.estado === 'erro' && (
         <Stack spacing={2} alignItems="center" sx={{ py: 6 }}>
           <Typography>Não foi possível abrir as revisões.</Typography>

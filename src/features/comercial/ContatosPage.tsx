@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Container,
   Dialog,
   DialogActions,
@@ -36,6 +35,7 @@ import {
 } from './comercialDominio';
 import { useComercial } from './useComercial';
 
+import LoadingFallback from '../../components/LoadingFallback';
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // Contatos do Comercial: lista, busca, cadastro e os negócios em que cada contato aparece.
@@ -69,7 +69,7 @@ export default function ContatosPage() {
 
       {erro && <Alert severity="error" sx={{ mt: 2 }}>{erro}</Alert>}
       {!contatos ? (
-        <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+        <LoadingFallback />
       ) : (
         <TableContainer component={Paper} variant="outlined" sx={{ mt: 2 }}>
           <Table size="small">

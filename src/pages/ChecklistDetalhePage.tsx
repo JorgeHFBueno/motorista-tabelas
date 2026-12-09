@@ -5,6 +5,7 @@ import { useTituloPagina } from '../components/cabecalhoPagina';
 import SalvarFoto from '../components/SalvarFoto';
 import { obterChecklist, urlDaFoto, type Checklist, type ChecklistFoto, type ChecklistItem, type ChecklistStatus } from '../services/checklists.service';
 
+import LoadingFallback from '../components/LoadingFallback';
 const dateFmt = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const STATUS: Record<ChecklistStatus, { label: string; color: 'success' | 'error' | 'default' }> = {
   ok: { label: 'OK', color: 'success' },
@@ -87,7 +88,7 @@ export default function ChecklistDetalhePage() {
 
   useTituloPagina(checklist ? `Checklist ${checklist.placa}` : null);
 
-  if (estado === 'carregando') return <Container sx={{ py: 4 }}><CircularProgress /></Container>;
+  if (estado === 'carregando') return <Container sx={{ py: 4 }}><LoadingFallback /></Container>;
   if (estado !== 'ok' || !checklist) {
     return <Container sx={{ py: 3 }}><Alert severity={estado === 'erro' ? 'error' : 'warning'}>{estado === 'erro' ? 'Não foi possível carregar o checklist.' : 'Checklist não encontrado.'}</Alert></Container>;
   }

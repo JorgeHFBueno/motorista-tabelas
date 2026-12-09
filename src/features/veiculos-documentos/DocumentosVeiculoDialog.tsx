@@ -5,7 +5,6 @@ import {
   Button,
   Checkbox,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -27,6 +26,7 @@ import {
   type DocumentoForm, type DocumentoVeiculo, type TipoDocumento,
 } from './documentosDominio';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Janela "Documentos" do detalhe do veículo (2026-12-04; The Manuscript, 03_APLICACAO_WEB/04_FROTA_E_MANUTENCOES.md):
 // a lista dos documentos do veículo com a situação de cada um e, para quem edita (mecanica ou logistica), registrar,
 // corrigir e excluir. Lê veiculos-documentos só enquanto está aberta.
@@ -56,7 +56,7 @@ export default function DocumentosVeiculoDialog({ veiculoId, identificador, pode
       <DialogContent dividers sx={{ px: { xs: 1, sm: 2 } }}>
         {erro && <Alert severity="error">{erro}</Alert>}
         {!lista ? (
-          !erro && <Box display="flex" justifyContent="center" py={4}><CircularProgress size={28} /></Box>
+          !erro && <LoadingFallback />
         ) : (
           TIPOS.map((tipo) => {
             const doTipo = lista.filter((d) => d.tipo === tipo.chave);

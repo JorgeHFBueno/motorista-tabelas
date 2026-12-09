@@ -4,7 +4,6 @@ import {
     Box,
     ButtonBase,
     Chip,
-    CircularProgress,
     Container,
     InputAdornment,
     Paper,
@@ -35,6 +34,7 @@ import { listItensFrota } from '../services/veiculos.service';
 import type { ItemFrotaV2, PessoaV2 } from '../utils/cadastrosV2';
 import { atualizacaoInfo, filtrarVeiculos, type FiltroCategoria, type Frescor, medidorTexto } from '../utils/frotaVeiculosLista';
 
+import LoadingFallback from '../components/LoadingFallback';
 // Frota de veiculos-v2, só leitura: o cadastro é do Friday (The Manuscript, 03_APLICACAO_WEB/05_CADASTROS.md).
 // A foto entra com o grupo `fotos` do cadastro (Storage do Friday); até lá, a coluna mostra o espaço reservado.
 
@@ -310,7 +310,7 @@ export default function FrotaVeiculosPage() {
                 )}
 
                 {loading ? (
-                    <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+                    <LoadingFallback />
                 ) : rows.length > 0 ? (
                     <Paper variant="outlined" sx={{ overflow: 'hidden', '& > *:not(:last-child)': { borderBottom: 1, borderColor: 'divider' } }}>
                         {rows.map((item) => (

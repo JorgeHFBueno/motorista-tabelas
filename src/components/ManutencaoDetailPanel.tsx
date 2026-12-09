@@ -2,7 +2,6 @@ import {
     Alert,
     Box,
     Button,
-    CircularProgress,
     Divider,
     Paper,
     Stack,
@@ -13,6 +12,7 @@ import BotaoManutencaoNoErp from './ManutencaoNoErp';
 import EditableFieldRow from './EditableFieldRow';
 import type { TipoEvento } from './ManutencoesList';
 
+import LoadingFallback from './LoadingFallback';
 interface ManutencaoDetailPanelProps {
     selectedDocId: string | null;
     selectedDocData: Record<string, unknown> | null;
@@ -200,10 +200,7 @@ export default function ManutencaoDetailPanel({
     if (loading) {
         return (
             <Paper sx={{ p: 3, minHeight: 240 }}>
-                <Stack direction="row" spacing={2} alignItems="center">
-                    <CircularProgress size={22} />
-                    <Typography variant="body2">Carregando detalhes...</Typography>
-                </Stack>
+                <LoadingFallback label="Carregando detalhes..." />
             </Paper>
         );
     }

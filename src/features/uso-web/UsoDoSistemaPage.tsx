@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  Box,
   Chip,
-  CircularProgress,
   Container,
   FormControlLabel,
   Paper,
@@ -28,6 +26,7 @@ import { resumirMarcacoes, tempoLegivel, type Marcacao } from '../../services/ma
 import { listarUso } from './usoWeb';
 import { diasDoPeriodo, GRUPOS, resumirUso, type PessoaDoUso, type RegistroDeUso } from './usoWebCore';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Uso do sistema (Cadastros, só adm2): quantas vezes cada tela da WEB foi aberta, por quem e quando. O app Flutter não
 // entra. Contrato: The Manuscript, 03_APLICACAO_WEB/05_CADASTROS.md (Uso do sistema) e 01_FIRESTORE/COLECOES/uso-web.md.
 // Dia em que a contagem foi publicada (dias antes dele aparecem zerados).
@@ -124,7 +123,7 @@ export default function UsoDoSistemaPage() {
           <FormControlLabel control={<Switch checked={contarAdm2} onChange={(e) => setContarAdm2(e.target.checked)} />} label="Contar quem tem adm2" />
         </Stack>
         {erro && <Alert severity="error">{erro}</Alert>}
-        {!resumo && !erro && <Box sx={{ py: 6, textAlign: 'center' }}><CircularProgress /></Box>}
+        {!resumo && !erro && <LoadingFallback />}
         {resumo && (
           <>
             <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
@@ -195,7 +194,7 @@ export default function UsoDoSistemaPage() {
                   pelo aviso (no sino, na notificação ou numa nova guia) ou pelo UpDog; "Marcar como lido" não conta.
                 </Typography>
                 {erroMarcacoes && <Alert severity="error">{erroMarcacoes}</Alert>}
-                {!resumoMarcacoes && !erroMarcacoes && <Box sx={{ py: 4, textAlign: 'center' }}><CircularProgress /></Box>}
+                {!resumoMarcacoes && !erroMarcacoes && <LoadingFallback />}
                 {resumoMarcacoes && (
                   <>
                     <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>

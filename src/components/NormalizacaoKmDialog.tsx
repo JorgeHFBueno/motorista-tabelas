@@ -4,7 +4,6 @@ import {
     Box,
     Button,
     Chip,
-    CircularProgress,
     Dialog,
     DialogActions,
     DialogContent,
@@ -41,6 +40,7 @@ import {
     type LeituraKm,
 } from '../utils/normalizacaoKm';
 
+import LoadingFallback from './LoadingFallback';
 // Normalização de KM/horímetro (ferramenta normalizacao-km-v2): linha do tempo das leituras do veículo, alertas locais
 // e correção manual. Nada é gravado até "Aplicar"; alertas e sugestões nunca entram sozinhos nas alterações.
 
@@ -349,7 +349,7 @@ export default function NormalizacaoKmDialog({ open, veiculo, podeAplicar, onClo
                         </Paper>
                     )}
 
-                    {carregando && <Box display="flex" justifyContent="center" py={3}><CircularProgress size={28} /></Box>}
+                    {carregando && <LoadingFallback />}
                     {erroCarga && <Alert severity="error">{erroCarga}</Alert>}
                     {leituras && !carregando && (
                         analisadas.length === 0 ? (

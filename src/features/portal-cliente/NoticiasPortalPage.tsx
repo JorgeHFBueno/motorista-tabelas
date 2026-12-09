@@ -47,6 +47,7 @@ import { caminhosPortal, LIMITES_ARQUIVO, type ArquivoPortal } from './portalDom
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // News of the client portal, team side (adm2). The Manuscript: 01_FIRESTORE/COLECOES/portal.md (portal-noticias)
 // and 03_APLICACAO_WEB/16_PORTAL_DO_CLIENTE.md. adm2 writes the institutional ones; the external ones come from a
 // Function and here are only published/unpublished or moved to the trash.
@@ -396,7 +397,7 @@ export default function NoticiasPortalPage() {
       <Box mt={3}>
         {erro && <Alert severity="error" sx={{ mb: 2 }}>{erro}</Alert>}
         {carregando ? (
-          <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+          <LoadingFallback />
         ) : linhas.length > 0 ? (
           <Paper variant="outlined" sx={{ overflow: 'hidden', '& > *:not(:last-child)': { borderBottom: 1, borderColor: 'divider' } }}>
             {linhas.map((noticia) => (

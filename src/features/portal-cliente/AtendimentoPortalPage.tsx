@@ -5,7 +5,6 @@ import {
   Button,
   ButtonBase,
   Chip,
-  CircularProgress,
   Container,
   InputAdornment,
   MenuItem,
@@ -47,6 +46,7 @@ import { apenasDigitos, formatarDocumento } from './portalDominio';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Support tickets of the client portal, team side (adm2). The Manuscript: 01_FIRESTORE/COLECOES/portal.md
 // (portal-atendimentos) and 03_APLICACAO_WEB/16_PORTAL_DO_CLIENTE.md.
 
@@ -304,7 +304,7 @@ export default function AtendimentoPortalPage() {
       <Box mt={2}>
         {erro && <Alert severity="error" sx={{ mb: 2 }}>{erro}</Alert>}
         {carregando ? (
-          <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+          <LoadingFallback />
         ) : (
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '360px minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
             <Box sx={{ display: { xs: selecionado ? 'none' : 'block', md: 'block' } }}>
@@ -408,7 +408,7 @@ export default function AtendimentoPortalPage() {
                   <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}>
                     {erroMensagens && <Alert severity="error" sx={{ mb: 2 }}>{erroMensagens}</Alert>}
                     {carregandoMensagens ? (
-                      <Box display="flex" justifyContent="center" py={4}><CircularProgress size={28} /></Box>
+                      <LoadingFallback />
                     ) : mensagens.length > 0 ? (
                       <Stack spacing={1.5} sx={{ maxHeight: { md: 480 }, overflowY: 'auto', pr: 0.5 }}>
                         {mensagens.map((mensagem) => (

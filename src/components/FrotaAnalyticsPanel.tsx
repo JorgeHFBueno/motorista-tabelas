@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Alert, Box, Button, Card, CardContent, CircularProgress, FormControl, InputLabel, LinearProgress, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, FormControl, InputLabel, LinearProgress, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import type { Data } from 'plotly.js';
 import Plot from 'react-plotly.js';
@@ -16,6 +16,7 @@ import {
   type FonteRegistro, type MaintenanceAnalyticsRecord, type MonthlyMetric, type VehicleAnalyticsIdentity, type VehicleData,
 } from '../services/frota-analytics.service';
 
+import LoadingFallback from './LoadingFallback';
 type Props = { vehicles: VehicleAnalyticsIdentity[]; vehicle?: VehicleAnalyticsIdentity };
 type Mode = 'all' | 'year' | 'month' | 'custom';
 type Dataset = { activities: ActivityAnalyticsRecord[]; fuel: FuelAnalyticsRecord[]; maintenance: MaintenanceAnalyticsRecord[] };
@@ -254,7 +255,7 @@ export default function FrotaAnalyticsPanel({ vehicles, vehicle }: Props) {
           </>}
     </Alert>}
 
-    {!data ? <CircularProgress sx={{ mt: 3 }} /> : current && <>
+    {!data ? <LoadingFallback /> : current && <>
       <Secao titulo="Indicadores do período" descricao="Resumo do período escolhido. Viagens são as saídas registradas no app; KM rodado vem das leituras de odômetro dos veículos e horas trabalhadas, do horímetro das máquinas; custo total soma combustível, manutenções FROTA e ERP; R$/km e R$/h dividem o custo pelo KM ou pelas horas (só de quem tem leitura)."><Cartoes m={current} medidor={vehicle ? (vehicle.placa ? 'km' : 'h') : 'ambos'} /></Secao>
       <Graficos series={series} />
       {vehicle && grupos?.get(vehicle.id) && <RegistrosVeiculo data={grupos.get(vehicle.id)!} period={resolved.period} />}

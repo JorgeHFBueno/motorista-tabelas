@@ -12,6 +12,7 @@ import { enviador, useFilaEnvio } from './data/filaEnvio';
 import AjudaKm from './components/AjudaKm';
 import PaginaMotorista from './components/PaginaMotorista';
 
+import LoadingFallback from '../../components/LoadingFallback';
 type Dados = { veiculos: ItemFrotaV2[]; obras: ObraV2[]; fabrica: ObraV2 | null; motoristas: Pessoa[] };
 type Carga = { estado: 'carregando' } | { estado: 'erro' } | { estado: 'pronto'; dados: Dados };
 
@@ -112,7 +113,7 @@ export default function SaidaChegadaPage({ tipo }: { tipo: TipoAtividade }) {
           {fila.pendentes.length === 1 ? '1 lançamento aguardando envio.' : `${fila.pendentes.length} lançamentos aguardando envio.`}
         </Alert>
       )}
-      {carga.estado === 'carregando' && <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>}
+      {carga.estado === 'carregando' && <LoadingFallback />}
       {carga.estado === 'erro' && (
         <Stack spacing={2} alignItems="center" sx={{ py: 6 }}>
           <Typography textAlign="center">Não foi possível carregar os veículos. Sem internet, a tela usa o que este aparelho já carregou antes.</Typography>

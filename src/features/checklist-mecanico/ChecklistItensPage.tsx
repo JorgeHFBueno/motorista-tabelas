@@ -1,6 +1,5 @@
 import {
-  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Card, CardContent, CircularProgress,
-  FormControlLabel, LinearProgress, Snackbar, Stack, Switch, Tab, Tabs, Typography,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Card, CardContent, FormControlLabel, LinearProgress, Snackbar, Stack, Switch, Tab, Tabs, Typography,
 } from '@mui/material';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded';
@@ -31,6 +30,7 @@ import ItemCard from './components/ItemCard';
 import MedidorCampo from './components/MedidorCampo';
 import MotoristaCampo from './components/MotoristaCampo';
 
+import LoadingFallback from '../../components/LoadingFallback';
 const ATRASO_SALVAR_MS = 400;
 const TITULO_PARTE = Object.fromEntries(PARTES.map((p) => [p.id, p.titulo])) as Record<ParteId, string>;
 const botaoGrande = { minHeight: 52, fontSize: 16, fontWeight: 700, textTransform: 'none' } as const;
@@ -158,7 +158,7 @@ export default function ChecklistItensPage() {
     [lista, mostrarPendencias],
   );
 
-  if (!rascunho) return <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>;
+  if (!rascunho) return <LoadingFallback />;
 
   const partes = partesDoRascunho(rascunho);
   const total = partes.length + 1;

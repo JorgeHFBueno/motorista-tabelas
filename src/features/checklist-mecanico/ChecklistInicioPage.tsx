@@ -22,6 +22,7 @@ import MotoristaCampo from './components/MotoristaCampo';
 import AvisoInstalar from '../saida-chegada/components/AvisoInstalar';
 import PaginaMotorista from '../saida-chegada/components/PaginaMotorista';
 
+import LoadingFallback from '../../components/LoadingFallback';
 type Inicio =
   | { estado: 'carregando' }
   | { estado: 'erro' }
@@ -87,7 +88,7 @@ export default function ChecklistInicioPage() {
           </Typography>
         </Alert>
       )}
-      {inicio.estado === 'carregando' && <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>}
+      {inicio.estado === 'carregando' && <LoadingFallback />}
       {inicio.estado === 'erro' && (
         <Stack spacing={2} alignItems="center" sx={{ py: 6 }}>
           <Typography>Não foi possível carregar os veículos.</Typography>

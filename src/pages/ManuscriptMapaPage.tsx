@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Chip, CircularProgress, Dialog, DialogContent, DialogTitle, FormControlLabel, IconButton, Stack, Switch, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Dialog, DialogContent, DialogTitle, FormControlLabel, IconButton, Stack, Switch, Typography } from '@mui/material';
 import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
@@ -15,6 +15,7 @@ import './the-manuscript.css';
 import '../features/the-manuscript/v4.css';
 import '../features/the-manuscript/mapa.css';
 
+import LoadingFallback from '../components/LoadingFallback';
 const KINDS: Array<{ key: string; label: string }> = [{ key: 'DOCUMENTO', label: 'Documentos' }, { key: 'colecao', label: 'Coleções' }, { key: 'function', label: 'Functions' }, { key: 'rota', label: 'Rotas' }, { key: 'externo', label: 'Externos' }];
 const RELACAO_LABEL: Record<string, [string, string]> = { define: ['define', 'definida em'], le: ['lê', 'lida por'], escreve: ['escreve', 'escrita por'], chama: ['chama', 'chamada por'], integra: ['integra', 'integrada por'], link: ['cita', 'citado por'] };
 const kindOf = (node: ManuscriptSystemNode) => (node.kind === 'DOCUMENTO' ? 'DOCUMENTO' : node.tipo);
@@ -122,7 +123,7 @@ export default function ManuscriptMapaPage() {
           {domains.size > 0 && <Button size="small" onClick={() => setDomains(new Set())}>Todos os domínios</Button>}
         </Stack>
         <Box className="manuscript-map-stage">
-          {error ? <Alert severity="error">{error}</Alert> : !graph ? <Stack alignItems="center" justifyContent="center" height="100%"><CircularProgress size={28} /></Stack>
+          {error ? <Alert severity="error">{error}</Alert> : !graph ? <Stack alignItems="center" justifyContent="center" height="100%"><LoadingFallback /></Stack>
             : <SystemGraphCanvas nodes={visible.nodes} edges={visible.edges} positions={positions} selectedId={selectedId} pesquisa={busca} focusId={focusId} onSelect={select} />}
           {busca && <Chip className="manuscript-map-search-chip" size="small" label="Destaque da pergunta" onDelete={() => setBusca(null)} />}
           {graph && selected && <Details graph={graph} node={selected} onSelect={focus} onClose={() => select(null)} />}

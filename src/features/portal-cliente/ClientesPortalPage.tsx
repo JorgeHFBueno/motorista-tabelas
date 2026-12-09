@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Container,
   Dialog,
   DialogActions,
@@ -31,6 +30,7 @@ import { apenasDigitos, formatarDocumento, normalizarDocumento, type ClientePort
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Clientes do portal (área portal ou adm2): login de cada cliente e os CNPJ/CPF que ele representa. Contrato: The Manuscript,
 // 01_FIRESTORE/COLECOES/users.md e 03_APLICACAO_WEB/16_PORTAL_DO_CLIENTE.md ("Telas do adm2 na WEB").
 
@@ -272,7 +272,7 @@ export default function ClientesPortalPage() {
           </Alert>
         )}
         {loading ? (
-          <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+          <LoadingFallback />
         ) : linhas.length > 0 ? (
           <Paper variant="outlined" sx={{ overflow: 'hidden', '& > *:not(:last-child)': { borderBottom: 1, borderColor: 'divider' } }}>
             {linhas.map((cliente) => (

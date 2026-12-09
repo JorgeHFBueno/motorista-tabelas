@@ -1,5 +1,5 @@
 import {
-  Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Stack, TextField,
+  Alert, Autocomplete, Box, Button, Card, CardActionArea, CardContent, Chip, Stack, TextField,
   ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
@@ -17,6 +17,7 @@ import { estaAberta, horimetroDe, naoEnviada, type RevisaoPendente, type Revisao
 import ChipStatus from './components/ChipStatus';
 import { resumoDoItem, textoDatas, textoItens } from './domain/regras';
 
+import LoadingFallback from '../../components/LoadingFallback';
 type Situacao = 'todas' | 'abertas' | 'fechadas';
 const SITUACOES: { id: Situacao; titulo: string }[] = [
   { id: 'todas', titulo: 'Todas' },
@@ -92,7 +93,7 @@ export default function RevisaoHistoricoPage() {
             Não foi possível carregar o histórico.
           </Alert>
         )}
-        {!erro && enviadas == null && <Stack alignItems="center" sx={{ py: 4 }}><CircularProgress /></Stack>}
+        {!erro && enviadas == null && <LoadingFallback />}
         {enviadas?.length === 0 && daTela.length === 0 && <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>Nenhuma revisão encontrada.</Typography>}
         {enviadas?.map((l) => {
           const r = l.registro;

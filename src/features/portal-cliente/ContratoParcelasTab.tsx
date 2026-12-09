@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -58,6 +57,7 @@ import {
 } from './contratoConteudoDominio';
 import { AvisoSnackbar, CabecalhoAba, SeletorArquivo, Vazio, type Aviso } from './contratoAbasComum';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Installments of the contract (portal-parcelas), typed by adm2: boleto, checking the client's receipt
 // (pago / rejeitado) and trash. Values in cents.
 
@@ -179,7 +179,7 @@ export default function ContratoParcelasTab({ contrato, podeEditar }: { contrato
       {erro ? (
         <Alert severity="error">Não foi possível carregar as parcelas.</Alert>
       ) : !parcelas ? (
-        <Box display="flex" justifyContent="center" py={3}><CircularProgress size={24} /></Box>
+        <LoadingFallback />
       ) : !visiveis.length ? (
         <Vazio>{lixeira ? 'Nenhuma parcela na lixeira.' : 'Nenhuma parcela cadastrada.'}</Vazio>
       ) : (

@@ -4,7 +4,6 @@ import {
   Box,
   ButtonBase,
   Chip,
-  CircularProgress,
   Container,
   InputAdornment,
   Paper,
@@ -18,6 +17,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import { listarObras } from './obrasData';
 import { contratoTexto, filtrarObras, localPendente, obraFinalizada, type FiltroObras, type ObraDetalhe } from './obrasDomain';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Obras de obras-v2 (The Manuscript, 03_APLICACAO_WEB/07_ENGENHARIA_E_CRONOOBRA.md). O cadastro é do Friday;
 // aqui só o local é editável, no detalhe da obra.
 
@@ -117,7 +117,7 @@ export default function ObrasPage() {
       <Box mt={3}>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {loading ? (
-          <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+          <LoadingFallback />
         ) : rows.length > 0 ? (
           <Paper variant="outlined" sx={{ overflow: 'hidden', '& > *:not(:last-child)': { borderBottom: 1, borderColor: 'divider' } }}>
             {rows.map((obra) => (

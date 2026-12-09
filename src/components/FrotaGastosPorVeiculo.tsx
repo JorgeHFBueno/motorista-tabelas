@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Alert, Autocomplete, Box, Button, Checkbox, CircularProgress, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, Checkbox, Stack, TextField, Typography } from '@mui/material';
 import { collection, getDocs, orderBy, query } from 'firebase/firestore';
 import type { ChartPoint } from './FrotaCharts';
 import { db } from '../firebase';
 import type { ItemFrotaV2 } from '../utils/cadastrosV2';
 
+import LoadingFallback from './LoadingFallback';
 // Gráfico "Gastos gerais por veículo" (manutenções desde 2026), no KPI da frota.
 
 type ManutencaoRow = {
@@ -439,9 +440,7 @@ export default function FrotaGastosPorVeiculo({ veiculos }: { veiculos: ItemFrot
                 )}
 
                 {manutencoes2026Loading ? (
-                    <Box display="flex" alignItems="center" justifyContent="center" py={4}>
-                        <CircularProgress size={28} />
-                    </Box>
+                    <LoadingFallback />
                 ) : !hasValorField ? (
                     <Alert severity="warning">
                         Campo de valor da manutenção não encontrado nos dados. Verifique o schema.
@@ -450,7 +449,7 @@ export default function FrotaGastosPorVeiculo({ veiculos }: { veiculos: ItemFrot
                 : manutencoesChartData.length === 0 ? (
                     <Alert severity="info">Sem dados para os filtros selecionados.</Alert>
                 ) : (
-                    <Suspense fallback={<CircularProgress size={28} />}>
+                    <Suspense fallback={<LoadingFallback />}>
                         <FrotaCharts
                             data={manutencoesChartData}
                             title={manutencoesChartTitle}

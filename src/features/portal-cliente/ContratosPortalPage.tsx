@@ -5,7 +5,6 @@ import {
   Button,
   ButtonBase,
   Chip,
-  CircularProgress,
   Container,
   InputAdornment,
   Paper,
@@ -26,6 +25,7 @@ import { formatarDocumento } from './portalDominio';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Contracts in the client portal (adm2): every obras-v2 contract, published (portal-obras/{id}) or not.
 // The Manuscript: 03_APLICACAO_WEB/16_PORTAL_DO_CLIENTE.md, "Telas do adm2 na WEB".
 
@@ -134,7 +134,7 @@ export default function ContratosPortalPage() {
       <Box mt={3}>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {loading ? (
-          <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+          <LoadingFallback />
         ) : rows.length > 0 ? (
           <Paper variant="outlined" sx={{ overflow: 'hidden', '& > *:not(:last-child)': { borderBottom: 1, borderColor: 'divider' } }}>
             {rows.map((linha) => (

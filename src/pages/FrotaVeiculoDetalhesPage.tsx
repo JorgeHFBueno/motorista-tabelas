@@ -75,6 +75,7 @@ import { atualizarKmInicial, getItemFrota, itemFridayDoVeiculo, lerOrigemUltimaA
 import type { ItemFrotaV2, PessoaV2 } from '../utils/cadastrosV2';
 import { atualizacaoInfo, camposQuadroFrota, lerKmInicial, medidorTexto, origemKmTexto, somarValores, type KmInicialEntrada } from '../utils/frotaVeiculosLista';
 
+import LoadingFallback from '../components/LoadingFallback';
 const FrotaCharts = lazy(() => import('../components/FrotaCharts'));
 type Manutencao = {
     id: string;
@@ -1224,9 +1225,7 @@ export default function FrotaVeiculoDetalhesPage() {
     if (loading) {
         return (
             <Container sx={{ py: 4 }}>
-                <Box display="flex" alignItems="center" justifyContent="center" py={6}>
-                    <CircularProgress />
-                </Box>
+                <LoadingFallback />
             </Container>
         );
     }
@@ -1467,7 +1466,7 @@ export default function FrotaVeiculoDetalhesPage() {
                 {showExpensesChart && (despesasPorNatureza.length === 0 ? (
                     <Typography variant="body2">Sem dados para exibir.</Typography>
                 ) : (
-                    <Suspense fallback={<CircularProgress size={28} />}>
+                    <Suspense fallback={<LoadingFallback />}>
                         <FrotaCharts
                             data={despesasPorNatureza}
                             title="Despesas por natureza"

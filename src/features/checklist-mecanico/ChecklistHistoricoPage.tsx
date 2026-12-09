@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, CircularProgress, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Stack, Typography } from '@mui/material';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -9,6 +9,7 @@ import type { ChecklistPendente } from './domain/rascunho';
 import { totais } from './domain/regras';
 import PaginaMotorista from '../saida-chegada/components/PaginaMotorista';
 
+import LoadingFallback from '../../components/LoadingFallback';
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const avarias = (n: number) => (n === 1 ? '1 avaria' : `${n} avarias`);
 
@@ -66,7 +67,7 @@ export default function ChecklistHistoricoPage() {
             Não foi possível carregar o histórico.
           </Alert>
         )}
-        {!erro && lista == null && <Stack alignItems="center" sx={{ py: 4 }}><CircularProgress /></Stack>}
+        {!erro && lista == null && <LoadingFallback />}
         {lista?.length === 0 && pendentes.length === 0 && <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>Nenhum checklist encontrado.</Typography>}
         {lista?.map((c) => (
           <Card key={c.id} variant="outlined">

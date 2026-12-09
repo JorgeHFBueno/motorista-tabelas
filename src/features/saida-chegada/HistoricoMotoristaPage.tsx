@@ -14,6 +14,7 @@ import { listarHistoricoDoMotorista, type AtividadeHistorico } from './data/ativ
 import { enviador, useFilaEnvio } from './data/filaEnvio';
 import PaginaMotorista from './components/PaginaMotorista';
 
+import LoadingFallback from '../../components/LoadingFallback';
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const nomeTipo = (tipo: string) => (tipo === 'chegada' ? 'Chegada' : tipo === 'uso_maquina' ? 'Uso de máquina' : 'Saída');
@@ -162,7 +163,7 @@ export default function HistoricoMotoristaPage() {
             Não foi possível carregar o histórico.
           </Alert>
         )}
-        {!erro && !erroResumos && exibidos == null && <Stack alignItems="center" sx={{ py: 4 }}><CircularProgress /></Stack>}
+        {!erro && !erroResumos && exibidos == null && <LoadingFallback />}
         {exibidos?.length === 0 && (!verAtividades || pendentes.length === 0) && (
           <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
             {filtro === 'checklist' ? 'Nenhum checklist registrado.' : filtro === 'revisao' ? 'Nenhuma revisão registrada.' : motorista && !mecanico ? 'Nenhuma saída ou chegada registrada.' : 'Nada registrado.'}

@@ -16,6 +16,7 @@ import {
   type InicioUso, type UsoAberto, type UsoLocal,
 } from './domain/uso';
 
+import LoadingFallback from '../../components/LoadingFallback';
 type Dados = { maquinas: ItemFrotaV2[]; obras: ObraV2[] };
 type Carga = { estado: 'carregando' } | { estado: 'erro' } | { estado: 'pronto'; dados: Dados };
 
@@ -146,7 +147,7 @@ export default function UsoMaquinaPage() {
       </Stack>
 
       <Typography variant="h6" sx={{ mb: 1.5 }}>Começar uso</Typography>
-      {carga.estado === 'carregando' && <Stack alignItems="center" sx={{ py: 4 }}><CircularProgress /></Stack>}
+      {carga.estado === 'carregando' && <LoadingFallback />}
       {carga.estado === 'erro' && (
         <Stack spacing={2} alignItems="center" sx={{ py: 4 }}>
           <Typography textAlign="center">Não foi possível carregar as máquinas. Sem internet, a tela usa o que este aparelho já carregou antes.</Typography>

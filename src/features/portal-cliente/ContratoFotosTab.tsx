@@ -28,6 +28,7 @@ import { enviarFoto, listarFotos, moverParaLixeira, restaurarDaLixeira, type Fot
 import { ETAPAS_FOTO, ehImagem, filtrarLixeira, formatarDataHora, lerTexto, mensagemDeErro, rotuloEtapa } from './contratoConteudoDominio';
 import { AvisoSnackbar, CabecalhoAba, SeletorArquivo, Vazio, type Aviso } from './contratoAbasComum';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Photos of the work shown to the client (portal-fotos), by stage. adm2 sends, moves to the trash and restores.
 
 // podeEditar false: área portal só em "ver"; sem enviar, mover para a lixeira nem restaurar.
@@ -94,7 +95,7 @@ export default function ContratoFotosTab({ contrato, podeEditar }: { contrato: C
       {erro ? (
         <Alert severity="error">Não foi possível carregar as fotos.</Alert>
       ) : !fotos ? (
-        <Box display="flex" justifyContent="center" py={3}><CircularProgress size={24} /></Box>
+        <LoadingFallback />
       ) : !visiveis.length ? (
         <Vazio>{lixeira ? 'Nenhuma foto na lixeira.' : etapa ? 'Nenhuma foto nesta etapa.' : 'Nenhuma foto enviada.'}</Vazio>
       ) : (

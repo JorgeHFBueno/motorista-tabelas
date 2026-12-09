@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  Alert, Autocomplete, Box, Button, CircularProgress, Container, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer,
+  Alert, Autocomplete, Box, Button, Container, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import {
@@ -12,6 +12,7 @@ import {
 import { lerRetratoCompras } from './comprasDados';
 import './compras.css';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Gestão › Compras (2026-12-03; The Manuscript, 03_APLICACAO_WEB/21_COMPRAS.md): o custo do material que as três empresas compraram
 // no ano, pelas NF-e e NFS-e recebidas, a partir do retrato que o robô do Financeiro envia todo dia (comprasApi) e a Function
 // comprasRetrato devolve a quem vê a área compras. Veio da aba Compras do /MKI do ledur-dashboard-financeiro (PR #37 do Samuel).
@@ -625,7 +626,7 @@ export default function ComprasPage() {
 
   return (
     <Container maxWidth="xl" sx={{ py: 3 }} className="compras">
-      {estado.carregando && <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>}
+      {estado.carregando && <LoadingFallback />}
       {estado.erro && <Alert severity="info" action={<Button color="inherit" size="small" onClick={() => void carregar()}>Tentar de novo</Button>}>{estado.erro}</Alert>}
       {estado.dados && <Telas d={estado.dados} />}
     </Container>

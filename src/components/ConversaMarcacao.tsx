@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Autocomplete, Avatar, Box, Button, Chip, CircularProgress, Drawer, IconButton, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Alert, Autocomplete, Avatar, Box, Button, Chip, Drawer, IconButton, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
 import { AtSign, BellRing, CheckCircle2, Lock, MapPin, Send, Users, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -9,6 +9,7 @@ import { MAX_PARA, MAX_TEXTO, notificacaoDe, podeConcluir, type Marcacao, type M
 import { AREAS } from '../services/areasWeb';
 import { tempoRelativo } from '../services/avisosCore';
 
+import LoadingFallback from './LoadingFallback';
 // Conversa da tarefa (marcação versão 2, UpDog, 2026-12-08): abre ao lado da página quando a pessoa chega por um aviso
 // de marcação (?marcacao=<id>). Mostra o recado e as respostas em tempo real (escuta só enquanto está aberta), deixa
 // responder e marcar mais gente (marcacaoResponder) e, para quem iniciou, concluir (marcacaoConcluir). Concluída, a
@@ -127,7 +128,7 @@ export default function ConversaMarcacao({ id, uid, onFechar }: Props) {
         </Box>
       )}
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        {tarefa === undefined && <Box sx={{ py: 4, textAlign: 'center' }}><CircularProgress size={28} /></Box>}
+        {tarefa === undefined && <LoadingFallback />}
         {tarefa && <Balao nome={tarefa.deNome} texto={tarefa.mensagem} quando={tarefa.criadoEm} minha={tarefa.deUid === uid} />}
         {mensagens.map(m => <Balao key={m.id} nome={m.deNome} texto={m.texto} quando={m.criadoEm} minha={m.deUid === uid} marcou={m.marcou.length} />)}
         <div ref={fim} />

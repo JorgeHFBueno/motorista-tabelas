@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Collapse,
   Container,
   Paper,
@@ -71,6 +70,7 @@ import {
 } from './obrasDomain';
 import { createObraRelatorioPdf, nomeArquivoRelatorioObra, type Parte } from './obraRelatorioPdf';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Detalhe da obra (obras-v2): todos os dados do contrato, só leitura, menos o local e o sinônimo (`siglaObra`),
 // que engenharia e adm2 gravam. Layout (pedido do responsável, 2026-11-25): nome com o local e o sinônimo ao lado; abaixo
 // do nome, "Detalhes" (abre os dados do contrato, que começam ocultos) e o status; depois as abas LOTEs | Mestres |
@@ -114,7 +114,7 @@ function Secao<T>({ titulo, estado, erro, children }: { titulo?: string; estado:
     <Box sx={{ '& + &': { mt: 3 } }}>
       {titulo && <Typography variant="h6" sx={{ mb: 1.5 }}>{titulo}</Typography>}
       {estado.status === 'carregando' ? (
-        <Box display="flex" justifyContent="center" py={2}><CircularProgress size={24} /></Box>
+        <LoadingFallback />
       ) : estado.status === 'erro' ? (
         <Alert severity="error">{erro}</Alert>
       ) : children(estado.data)}
@@ -322,7 +322,7 @@ export default function ObraDetalhesPage() {
   }
 
   if (loading) {
-    return <Container sx={{ py: 4 }}><Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box></Container>;
+    return <Container sx={{ py: 4 }}><LoadingFallback /></Container>;
   }
 
   if (error || !obra) {

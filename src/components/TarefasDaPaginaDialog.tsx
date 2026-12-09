@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, ButtonBase, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import { CheckCircle2, MessageSquare, Users } from 'lucide-react';
 import { tarefasDaPagina } from '../services/marcacoes';
 import type { TarefaDaPagina } from '../services/marcacoesCore';
 import { tempoRelativo } from '../services/avisosCore';
 
+import LoadingFallback from './LoadingFallback';
 // Tarefas da página (2026-12-09), aberto pelo painel de Avisos ao lado de "Marcar alguém nesta página": as tarefas desta
 // página (mesmo caminho) que a pessoa vê, as suas e as abertas a todos ou à área dela (Function
 // marcacaoTarefasDaPagina, lida só quando a janela abre). Clicar abre a conversa ao lado da página.
@@ -36,7 +37,7 @@ export default function TarefasDaPaginaDialog({ caminho, titulo, onFechar, onAbr
       <DialogTitle sx={{ pb: 0.5 }}>Tarefas da página</DialogTitle>
       <DialogContent>
         <Typography sx={{ fontWeight: 600, mb: 1.5 }}>{titulo}</Typography>
-        {tarefas === null && <Box sx={{ py: 3, textAlign: 'center' }}><CircularProgress size={26} /></Box>}
+        {tarefas === null && <LoadingFallback />}
         {erro && <Alert severity="error">{erro}</Alert>}
         {tarefas && !erro && !tarefas.length && (
           <Typography variant="body2" color="text.secondary">Nenhuma tarefa nesta página para você.</Typography>

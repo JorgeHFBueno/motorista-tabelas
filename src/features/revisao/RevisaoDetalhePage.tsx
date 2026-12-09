@@ -1,4 +1,4 @@
-import { Alert, Button, Card, CardContent, CircularProgress, Stack, Typography } from '@mui/material';
+import { Alert, Button, Card, CardContent, Stack, Typography } from '@mui/material';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { resumoDoItem, versaoParaEditar } from './domain/regras';
 import { FotoItem } from './components/Fotos';
 import ChipStatus from './components/ChipStatus';
 
+import LoadingFallback from '../../components/LoadingFallback';
 /** /motorista/revisao/historico/:id: um registro enviado, com os itens e as fotos; aberto, pode ser continuado aqui. */
 export default function RevisaoDetalhePage() {
   const { id = '' } = useParams();
@@ -36,7 +37,7 @@ export default function RevisaoDetalhePage() {
   };
 
   if (erro) return <PaginaMotorista><Alert severity="error">Não foi possível carregar a revisão.</Alert></PaginaMotorista>;
-  if (lida === undefined) return <PaginaMotorista><Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack></PaginaMotorista>;
+  if (lida === undefined) return <PaginaMotorista><LoadingFallback /></PaginaMotorista>;
   if (lida === null) return <PaginaMotorista><Alert severity="warning">Revisão não encontrada.</Alert></PaginaMotorista>;
 
   const r = lida.registro;

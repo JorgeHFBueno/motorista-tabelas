@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  Box,
   Button,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -32,6 +30,7 @@ import { enviarDocumento, listarDocumentos, moverParaLixeira, restaurarDaLixeira
 import { CATEGORIAS_DOCUMENTO, filtrarLixeira, formatarBytes, formatarDataHora, mensagemDeErro, rotuloCategoria } from './contratoConteudoDominio';
 import { AvisoSnackbar, CabecalhoAba, SeletorArquivo, Vazio, type Aviso } from './contratoAbasComum';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Documents of the contract shown to the client (portal-documentos). adm2 sends, moves to the trash and restores.
 
 // podeEditar false: área portal só em "ver"; sem enviar, mover para a lixeira nem restaurar.
@@ -98,7 +97,7 @@ export default function ContratoDocumentosTab({ contrato, podeEditar }: { contra
       {erro ? (
         <Alert severity="error">Não foi possível carregar os documentos.</Alert>
       ) : !documentos ? (
-        <Box display="flex" justifyContent="center" py={3}><CircularProgress size={24} /></Box>
+        <LoadingFallback />
       ) : !visiveis.length ? (
         <Vazio>{lixeira ? 'Nenhum documento na lixeira.' : categoria ? 'Nenhum documento nesta categoria.' : 'Nenhum documento enviado.'}</Vazio>
       ) : (

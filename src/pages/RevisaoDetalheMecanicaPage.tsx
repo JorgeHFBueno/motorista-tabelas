@@ -14,6 +14,7 @@ import { estaAberta, exibirDia, horimetroDe, tituloStatus, type RevisaoItem } fr
 import { resumoDoItem } from '../features/revisao/domain/regras';
 import type { ChecklistFoto } from '../features/checklist-mecanico/domain/rascunho';
 
+import LoadingFallback from '../components/LoadingFallback';
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const numero = new Intl.NumberFormat('pt-BR');
 
@@ -72,7 +73,7 @@ export default function RevisaoDetalheMecanicaPage() {
 
   useTituloPagina(lida ? `Revisão ${lida.registro.veiculo.identificador}` : null);
 
-  if (estado === 'carregando') return <Container sx={{ py: 4 }}><CircularProgress /></Container>;
+  if (estado === 'carregando') return <Container sx={{ py: 4 }}><LoadingFallback /></Container>;
   if (estado !== 'ok' || !lida) {
     return <Container sx={{ py: 3 }}><Alert severity={estado === 'erro' ? 'error' : 'warning'}>{estado === 'erro' ? 'Não foi possível carregar a revisão.' : 'Revisão não encontrada.'}</Alert></Container>;
   }

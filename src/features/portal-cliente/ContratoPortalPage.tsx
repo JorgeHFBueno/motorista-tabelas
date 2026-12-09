@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, CircularProgress, Container, Paper, Stack, Tab, Tabs } from '@mui/material';
+import { Alert, Button, Container, Paper, Stack, Tab, Tabs } from '@mui/material';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useParams } from 'react-router-dom';
 import { db } from '../../firebase';
@@ -18,6 +18,7 @@ import { PORTAL_COLECOES, type ContratoPortal } from './portalDominio';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // A contract in the client portal (adm2): portal-obras/{id}, same id as obras-v2/{id}.
 // The Manuscript: 01_FIRESTORE/COLECOES/portal.md and 03_APLICACAO_WEB/16_PORTAL_DO_CLIENTE.md.
 
@@ -66,7 +67,7 @@ export default function ContratoPortalPage() {
   useTituloPagina(publicado?.nome || obraV2?.nomeObra);
 
   if (obra.status === 'carregando' || contrato.status === 'carregando') {
-    return <Container sx={{ py: 3 }}><Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box></Container>;
+    return <Container sx={{ py: 3 }}><LoadingFallback /></Container>;
   }
 
   if (contrato.status === 'erro' || obra.status === 'erro') {

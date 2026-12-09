@@ -4,7 +4,6 @@ import {
   Autocomplete,
   Box,
   Button,
-  CircularProgress,
   Container,
   Dialog,
   DialogActions,
@@ -35,6 +34,7 @@ import {
   type ManutencaoAlmoxarifado, type ManutencaoForm,
 } from './manutencoesDominio';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Almoxarifado › Manutenções (2026-12-02; The Manuscript, 03_APLICACAO_WEB/19_ALMOXARIFADO.md): a lista das manutenções
 // dos itens, digitada à mão — número e nome do item, o que foi feito, quando e quem estava usando. Área almoxarifado: 'ver' lê, 'editar' grava.
 export default function ManutencoesAlmoxarifadoPage() {
@@ -63,7 +63,7 @@ export default function ManutencoesAlmoxarifadoPage() {
 
       {erro && <Alert severity="error" sx={{ mt: 2 }}>{erro}</Alert>}
       {!lista ? (
-        !erro && <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+        !erro && <LoadingFallback />
       ) : (
         <TableContainer component={Paper} variant="outlined" sx={{ mt: 2 }}>
           <Table size="small">

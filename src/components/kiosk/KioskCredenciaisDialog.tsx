@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from '@mui/material';
 import KioskQrDialog from './KioskQrDialog';
 import { KioskPinStatusChip, KioskQrStatusChip } from './KioskCredentialStatusChip';
 import { provisionKioskCredential, revokeKioskQr, setKioskPin, setKioskPinEnabled, type KioskCredentialStatus, type ProvisionKioskCredentialResponse } from '../../services/kioskCredentials';
 import { formatKioskUpdatedAt, kioskFunctionErrorMessage } from '../../services/kioskCredentialsUtils';
 import { nomeDoUsuario, type AdminUser } from '../../services/adminUsersApi';
 
+import LoadingFallback from '../LoadingFallback';
 type AcaoQr = 'provision' | 'revoke' | null;
 type AcaoPin = 'set' | 'change' | 'disable' | 'enable' | null;
 
@@ -85,7 +86,7 @@ export default function KioskCredenciaisDialog({ user, status, erro, onRecarrega
         <DialogContent>
           {erro && <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" disabled={tentando} onClick={() => void tentarDeNovo()}>Tentar novamente</Button>}>{erro}</Alert>}
           {!status && !erro ? (
-            <Stack alignItems="center" sx={{ py: 3 }}><CircularProgress size={28} /></Stack>
+            <LoadingFallback />
           ) : (
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', columnGap: 3, rowGap: 2.5, pt: 1 }}>
               <Campo rotulo="Atualizado em"><Typography variant="body2">{formatKioskUpdatedAt(status?.updatedAt)}</Typography></Campo>

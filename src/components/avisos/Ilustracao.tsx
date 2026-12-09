@@ -41,9 +41,12 @@ const Ponte = () => (
   </>
 );
 
+// A base (piso e sapatas) fica parada, como os pilares da ponte: o galpão nunca começa em branco.
 const Galpao = () => (
   <>
     <path className="s-cl" d="M6 62h84" strokeWidth="2" />
+    <rect className="f-cm" x="12" y="62" width="73" height="3" />
+    {[14, 34, 54, 74].map((x) => <rect key={x} className="f-cm" x={x} y="58" width="9" height="4" rx="1" />)}
     <path className="f-c2 av-enche" d="M16 36L48 20 81 36z" style={atraso(1.6)} />
     <rect className="f-c1 av-enche" x="16" y="36" width="65" height="26" style={atraso(1.3)} />
     {[16, 36, 56, 76].map((x, i) => <rect key={x} className="f-e av-ergue" x={x} y="36" width="5" height="26" style={atraso(i * 0.15)} />)}
@@ -51,8 +54,10 @@ const Galpao = () => (
   </>
 );
 
-// Cada cena roda uma vez (até a última peça sumir) e dá a vez à outra.
+// Cada cena roda uma vez (até a última peça sumir) e dá a vez à outra. Como quase todo carregamento dura menos que uma
+// cena, cada carregamento novo também começa pela cena seguinte à do anterior (senão só a ponte aparecia).
 const CARREGANDO = [{ Cena: Ponte, ms: 4200 }, { Cena: Galpao, ms: 4800 }];
+let proximaCena = 0;
 
 const semMovimento = () => {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
@@ -60,7 +65,8 @@ const semMovimento = () => {
 
 function Carregando({ escala }: { escala: number }) {
   const [parado] = useState(semMovimento);
-  const [vez, setVez] = useState(0);
+  const [vez, setVez] = useState(() => proximaCena);
+  useEffect(() => { proximaCena = vez + 1; }, [vez]);
   const { Cena, ms } = CARREGANDO[vez % CARREGANDO.length];
   useEffect(() => {
     if (parado) return;

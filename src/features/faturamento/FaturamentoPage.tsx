@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, CircularProgress, Container, MenuItem, Paper, Stack,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, Container, MenuItem, Paper, Stack,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -15,6 +15,7 @@ import {
 import { consultarFaturamento, consultarNotas } from './faturamentoDados';
 import './faturamento.css';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Gestão › Faturamento (2026-12-03; The Manuscript, 03_APLICACAO_WEB/20_FATURAMENTO.md): a receita bruta do grupo, lida do ERP360
 // a cada consulta (Functions faturamentoResumo e faturamentoNotas), por mês, trimestre, tipo e empresa; à parte, as vendas entre
 // empresas do grupo e o que ficou fora. Área faturamento: 'ver' vê os totais; 'editar' também os clientes e as notas.
@@ -339,7 +340,7 @@ export default function FaturamentoPage() {
         </Box>
 
         {estado.erro && <Alert severity="error">{estado.erro}</Alert>}
-        {estado.carregando && !estado.dados && <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>}
+        {estado.carregando && !estado.dados && <LoadingFallback />}
         {estado.dados && (
           <Box sx={{ opacity: estado.carregando ? 0.5 : 1, transition: 'opacity 150ms' }} aria-busy={estado.carregando}>
             <Resultado d={estado.dados} />

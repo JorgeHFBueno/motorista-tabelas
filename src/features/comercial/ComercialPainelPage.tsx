@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Box, CircularProgress, Container, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Container, Paper, Stack, Typography } from '@mui/material';
 import {
   FILTRO_INICIAL, anosDisponiveis, filtrarNegocios, formatarMoeda, formatarMoedaCurta, formatarPercentual, hojeBrasilia,
   resumoPainel, type FiltroNegocios, type LinhaPainel,
@@ -8,6 +8,7 @@ import FiltrosComercial from './FiltrosComercial';
 import { claroEscuro } from '../../theme/cores';
 import { useComercial } from './useComercial';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Painel do Comercial: indicadores do funil para os filtros escolhidos (começa no ano corrente, em Brasília).
 export default function ComercialPainelPage() {
   const { negocios, pessoas, nomes, erro } = useComercial();
@@ -23,7 +24,7 @@ export default function ComercialPainelPage() {
       <FiltrosComercial filtro={filtro} onChange={setFiltro} anos={anos} pessoas={pessoas} />
       {erro && <Alert severity="error" sx={{ mt: 2 }}>{erro}</Alert>}
       {!negocios ? (
-        <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+        <LoadingFallback />
       ) : (
         <>
           <Box sx={{ display: 'grid', gap: 1.5, mt: 2, gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(3, 1fr)', lg: 'repeat(6, 1fr)' } }}>

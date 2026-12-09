@@ -6,7 +6,6 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Container,
   FormControlLabel,
   InputAdornment,
@@ -43,6 +42,7 @@ import NegocioDialog from './NegocioDialog';
 import { claroEscuro } from '../../theme/cores';
 import { useComercial } from './useComercial';
 
+import LoadingFallback from '../../components/LoadingFallback';
 type Aberto = { negocio: Negocio | null; novoId: string; inicial?: Partial<NegocioForm> } | null;
 
 // Negócios do Comercial: funil (colunas por etapa, arrastar muda a etapa) e lista. Clicar abre o negócio.
@@ -101,7 +101,7 @@ export default function NegociosPage() {
 
       {erro && <Alert severity="error" sx={{ mt: 2 }}>{erro}</Alert>}
       {!negocios ? (
-        <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>
+        <LoadingFallback />
       ) : vista === 'funil' ? (
         <Box sx={{ display: 'flex', gap: 1.5, overflowX: 'auto', mt: 2, pb: 1, alignItems: 'flex-start' }}>
           {etapas.map((e) => {

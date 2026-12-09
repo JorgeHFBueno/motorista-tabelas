@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
-  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent,
   DialogTitle, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography,
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -15,6 +15,7 @@ import { consultarDashboard, consultarHistorico, consultarNotasDaObra, lerSqlVer
 import type { NotasObra } from '../resultado-obras/resultadoObrasCore';
 import './dashboard-financeiro.css';
 
+import LoadingFallback from '../../components/LoadingFallback';
 // Gestão › Dashboard financeiro (2026-12-03; The Manuscript, 03_APLICACAO_WEB/23_DASHBOARD_FINANCEIRO.md): as abas Dashboard e
 // Auditoria do /MKI do ledur-dashboard-financeiro. Dashboard: resultado das obras em competência e caixa, com tributos e reconciliação,
 // lidos do ERP360 a cada consulta, filtrados por empresa, obra, classificação e regime tributário. Auditoria (área dashboard 'editar'):
@@ -611,7 +612,7 @@ export default function DashboardFinanceiroPage() {
           </Tabs>
         )}
         {estado.erro && <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void carregar()}>Tentar de novo</Button>}>{estado.erro}</Alert>}
-        {estado.carregando && !d && <Box display="flex" justifyContent="center" py={6}><CircularProgress /></Box>}
+        {estado.carregando && !d && <LoadingFallback />}
         {d && (
           <Box sx={{ opacity: estado.carregando ? 0.5 : 1, transition: 'opacity 150ms' }} aria-busy={estado.carregando}>
             {aba === 'auditoria' && podeEditar
