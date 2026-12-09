@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { temCredencial } from '../../services/credenciais';
+import { textoHorimetroUso } from '../../services/atividade-normalizer';
+import { tempoDeUso } from '../uso-maquina/domain/uso';
 import type { ResumoMecanico } from './domain/resumoMecanico';
 import { carregarResumosDoMecanico } from './data/historicoMecanico';
 import type { AtividadePendente } from './domain/atividade';
@@ -14,7 +16,7 @@ import PaginaMotorista from './components/PaginaMotorista';
 
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
-const nomeTipo = (tipo: string) => (tipo === 'chegada' ? 'Chegada' : 'Saída');
+const nomeTipo = (tipo: string) => (tipo === 'chegada' ? 'Chegada' : tipo === 'uso_maquina' ? 'Uso de máquina' : 'Saída');
 const km = (valor: number | null) => (valor == null ? '—' : `KM ${valor.toLocaleString('pt-BR')}`);
 
 type Filtro = 'tudo' | 'atividades' | 'checklist' | 'revisao';
@@ -172,13 +174,21 @@ export default function HistoricoMotoristaPage() {
               <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography fontWeight={700}>{a.identificador || '—'} · {nomeTipo(a.tipo)}</Typography>
-                  <Typography variant="body2" color="text.secondary">{a.data ? dataHora.format(a.data) : '—'} · {km(a.km)}</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {a.data ? dataHora.format(a.data) : '—'} · {a.uso ? textoHorimetroUso(a.uso) : km(a.km)}
+                    {a.uso && a.data && a.uso.paradaEm ? ` · ${tempoDeUso(a.data, a.uso.paradaEm)}` : ''}
+                  </Typography>
                   <Typography variant="body2" color="text.secondary" noWrap>{[a.obra, a.local].filter(Boolean).join(' · ')}</Typography>
                   {a.motorista && a.motorista.uid !== uid && (
                     <Typography variant="body2" color="text.secondary">Motorista: {a.motorista.nome}</Typography>
                   )}
                 </Box>
-                <Chip size="small" color="success" variant="outlined" icon={<CloudDoneOutlinedIcon />} label="Enviado" />
+                {a.uso?.emUso ? (
+                  <Stack alignItems="flex-end" spacing={1}>
+                    <Chip size="small" color="warning" label="Em uso" />
+                    <Button size="small" variant="contained" href="/motorista/maquina">Parar</Button>
+                  </Stack>
+                ) : <Chip size="small" color="success" variant="outlined" icon={<CloudDoneOutlinedIcon />} label="Enviado" />}
               </Stack>
             </CardContent>
           </Card>

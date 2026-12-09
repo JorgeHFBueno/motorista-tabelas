@@ -134,6 +134,7 @@ const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCot
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
 const HistoricoMotoristaPage = lazy(() => import('./features/saida-chegada/HistoricoMotoristaPage'));
 const ComoUsarPage = lazy(() => import('./features/saida-chegada/ComoUsarPage'));
+const UsoMaquinaPage = lazy(() => import('./features/uso-maquina/UsoMaquinaPage'));
 const MotoristaPage = lazy(() => import('./features/saida-chegada/MotoristaPage'));
 const ChecklistInicioPage = lazy(() => import('./features/checklist-mecanico/ChecklistInicioPage'));
 const ChecklistItensPage = lazy(() => import('./features/checklist-mecanico/ChecklistItensPage'));
@@ -181,6 +182,7 @@ export default function App() {
               <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'motorista')} />}>
                 <Route path="motorista/saida" element={<SaidaChegadaPage key="saida" tipo="saida" />} />
                 <Route path="motorista/chegada" element={<SaidaChegadaPage key="chegada" tipo="chegada" />} />
+                <Route path="motorista/maquina" element={<UsoMaquinaPage />} />
               </Route>
               <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'mecanico')} />}>
                 <Route path="motorista/checklist" element={<ChecklistInicioPage />} />

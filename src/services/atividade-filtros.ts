@@ -5,7 +5,7 @@ export type FiltrosAtividade = {
   /** yyyy-mm-dd, inclusive, local time. */
   dataInicial: string;
   dataFinal: string;
-  tipo: 'todos' | 'saida' | 'chegada';
+  tipo: 'todos' | 'saida' | 'chegada' | 'uso_maquina';
   veiculos: string[];
   motoristas: string[];
   locais: string[];

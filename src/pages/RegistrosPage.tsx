@@ -27,6 +27,7 @@ import {
   type AtividadeComData,
   type FiltrosAtividade,
 } from '../services/atividade-filtros';
+import { rotuloTipoAtividade, textoHorimetroUso } from '../services/atividade-normalizer';
 import AbaRastreador from '../features/rastreador/AbaRastreador';
 import DialogoCompletar from '../features/rastreador/DialogoCompletar';
 import { useAuth } from '../contexts/AuthContext';
@@ -48,9 +49,10 @@ type FiltroLista = 'veiculos' | 'motoristas' | 'locais' | 'obras';
 const TAB_KEYS: TabKey[] = ['geral', 'rastreador'];
 const DEFAULT_TAB: TabKey = 'geral';
 const TIPO_OPTIONS: Array<{ value: FiltrosAtividade['tipo']; label: string }> = [
-  { value: 'todos', label: 'Saídas e chegadas' },
+  { value: 'todos', label: 'Todos' },
   { value: 'saida', label: 'Saídas' },
   { value: 'chegada', label: 'Chegadas' },
+  { value: 'uso_maquina', label: 'Usos de máquina' },
 ];
 const FILTROS_LISTA: Array<{ key: FiltroLista; label: string; valor: (row: AtividadeComData) => string | undefined }> = [
   { key: 'veiculos', label: 'Veículo', valor: rotuloVeiculo },
@@ -243,12 +245,12 @@ export default function RegistrosPage() {
         field: 'tipo',
         headerName: 'Tipo',
         width: 150,
-        valueGetter: (_value, row) => (row.foraDoContrato ? 'Fora do contrato' : row.tipo === 'saida' ? 'Saída' : 'Chegada'),
+        valueGetter: (_value, row) => rotuloTipoAtividade(row),
         renderCell: ({ row, value }) => (
           <Chip
             size="small"
             label={value as string}
-            color={row.foraDoContrato ? 'error' : row.tipo === 'saida' ? 'primary' : 'success'}
+            color={row.foraDoContrato ? 'error' : row.tipo === 'saida' ? 'primary' : row.tipo === 'chegada' ? 'success' : 'warning'}
             variant={row.foraDoContrato ? 'filled' : 'outlined'}
           />
         ),
@@ -328,12 +330,13 @@ export default function RegistrosPage() {
       },
       {
         field: 'km',
-        headerName: 'KM',
-        width: 110,
+        headerName: 'KM / horímetro',
+        width: 150,
         align: 'right',
         headerAlign: 'right',
+        // Uso de máquina: o horímetro do início e da parada (não há KM).
         renderCell: ({ row, value }) =>
-          falta(row, 'km') ? <ACompletar /> : typeof value === 'number' ? kmFormatter.format(value) : '—',
+          falta(row, 'km') ? <ACompletar /> : row.tipo === 'uso_maquina' ? textoHorimetroUso(row) : typeof value === 'number' ? kmFormatter.format(value) : '—',
       },
       {
         field: 'acoes',

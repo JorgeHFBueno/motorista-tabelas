@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Card, CardContent, Chip, Stack, Typography } from '@mui/material';
 import AndroidIcon from '@mui/icons-material/Android';
+import AgricultureRoundedIcon from '@mui/icons-material/AgricultureRounded';
 import AppleIcon from '@mui/icons-material/Apple';
 import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
 import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
@@ -141,6 +142,16 @@ export default function ComoUsarPage() {
             <>A obra é sempre a <strong>Fábrica</strong>: é só tocar em <strong>Salvar Chegada</strong>.</>,
           ]} />
           <Button sx={{ mt: 1 }} variant="contained" href="/motorista/chegada">Abrir Chegada</Button>
+        </Secao>
+
+        <Secao icone={<AgricultureRoundedIcon color="primary" />} titulo="Usar máquina">
+          <Typography sx={{ mb: 1 }}>Ao usar uma máquina (carregadeira, escavadeira, gerador...).</Typography>
+          <Passos itens={[
+            <>Escolha a <strong>Máquina</strong>, digite o <strong>horímetro</strong> do painel (sem casas decimais), a <strong>obra</strong> e o <strong>motivo</strong>, e toque em <strong>Começar uso</strong>.</>,
+            <>Ao terminar, toque em <strong>Parar</strong> e digite o horímetro final. Sem parar, a máquina fica <strong>Em uso</strong> no seu nome.</>,
+            <>Se a máquina já estiver em uso por outra pessoa, o app mostra quem é: pare aquele uso antes de começar o seu.</>,
+          ]} />
+          <Button sx={{ mt: 1 }} variant="contained" href="/motorista/maquina">Abrir Usar máquina</Button>
         </Secao>
 
         <Secao icone={<HistoryRoundedIcon color="primary" />} titulo="Meu histórico">

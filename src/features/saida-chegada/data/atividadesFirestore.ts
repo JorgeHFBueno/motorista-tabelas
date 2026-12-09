@@ -40,7 +40,9 @@ export async function listarMotoristas(): Promise<Pessoa[]> {
 
 export type AtividadeHistorico = {
   id: string;
-  tipo: 'saida' | 'chegada';
+  tipo: 'saida' | 'chegada' | 'uso_maquina';
+  /** Uso de máquina (2026-12-09): horímetros e se ainda está em uso. */
+  uso?: { horimetro: number | null; horimetroFinal: number | null; emUso: boolean; paradaEm: Date | null };
   data: Date | null;
   identificador: string;
   km: number | null;
@@ -55,6 +57,18 @@ const texto = (valor: unknown) => (typeof valor === 'string' ? valor.trim() : ''
 const registro = (valor: unknown): Record<string, unknown> =>
   valor && typeof valor === 'object' && !Array.isArray(valor) ? valor as Record<string, unknown> : {};
 
+const inteiro = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : null);
+
+function usoDoHistorico(dados: Record<string, unknown>): NonNullable<AtividadeHistorico['uso']> {
+  const parada = registro(dados.parada);
+  return {
+    horimetro: inteiro(dados.horimetro),
+    horimetroFinal: inteiro(parada.horimetro),
+    emUso: dados.emUso === true,
+    paradaEm: parada.data instanceof Timestamp ? parada.data.toDate() : null,
+  };
+}
+
 /** Histórico do motorista: as Saídas e Chegadas dele, da mais nova à mais antiga (ordenado no cliente: sem índice composto). */
 export async function listarHistoricoDoMotorista(uid: string): Promise<AtividadeHistorico[]> {
   const snapshot = await getDocs(query(collection(db, 'atividades'), where('motorista.uid', '==', uid)));
@@ -65,7 +79,8 @@ export async function listarHistoricoDoMotorista(uid: string): Promise<Atividade
       const data = dados.data instanceof Timestamp ? dados.data.toDate() : null;
       return {
         id: d.id,
-        tipo: dados.tipo === 'chegada' ? 'chegada' : 'saida',
+        tipo: dados.tipo === 'chegada' ? 'chegada' : dados.tipo === 'uso_maquina' ? 'uso_maquina' : 'saida',
+        ...(dados.tipo === 'uso_maquina' ? { uso: usoDoHistorico(dados) } : {}),
         data,
         identificador: texto(registro(dados.item_frota_snapshot).identificador),
         km: typeof dados.km === 'number' ? dados.km : null,

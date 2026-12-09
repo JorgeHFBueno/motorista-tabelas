@@ -978,6 +978,69 @@ test('[firestore] V2 activity: mecanico/adm2 register for someone with motorista
   await assertSucceeds(setDoc(doc(dbAs('user'), 'atividades', 'v2-snapshot-diferente'), atividadeV2({ item_frota_snapshot: { categoria: 'PLACA', identificador: 'ZZZ', nome: 'Caminhão 1' } })));
   await assertSucceeds(setDoc(doc(dbAs('user'), 'atividades', 'v2-extra'), atividadeV2({ item_frota_id: 'vm1', item_frota_snapshot: { categoria: 'EXTRA', identificador: 'CARREGADEIRA', nome: 'Carregadeira Case' } })));
 });
+// Uso de máquina (2026-12-09, Manuscript atividades.md "Uso de máquina").
+function usoMaquina(overrides = {}) {
+  return {
+    schemaVersion: 2, tipo: 'uso_maquina', data: Timestamp.fromMillis(1765000000000), destino: 'Ledur', local: 'Ledur', horimetro: 8710, motivo: 'Carregar peças',
+    motorista: { uid: 'uid-user', nome: 'User' }, criadoPor: { uid: 'uid-user', nome: 'User' },
+    item_frota_id: 'vm-uso', item_frota_snapshot: { categoria: 'EXTRA', identificador: 'ESCAVADEIRA', nome: 'Escavadeira' },
+    id_obra: 'ob1', id_obra_snap: { codObra: 101, siglaObra: 'OBV', nomeObra: 'Obra V2', local: 'Ledur' }, emUso: true, parada: null, ...overrides,
+  };
+}
+const paradaUso = (uid = 'uid-user', horimetro = 8712) => ({ data: Timestamp.fromMillis(1765003600000), horimetro, por: { uid, nome: 'Quem parou' }, registradoEm: serverTimestamp() });
+const operador2 = () => env.authenticatedContext('uid-operador2').firestore();
+
+test('[firestore] uso de máquina: o operador abre o uso (horímetro inteiro) com o horímetro da máquina numa transação', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'veiculos-v2', 'vm-uso'), {
+      schemaVersion: 2, cadastro: { ativo: true }, identificacao: { categoria: 'EXTRA', identificador: 'ESCAVADEIRA', nome: 'Escavadeira' },
+      operacional: { quilometragemUltima: 8700 },
+    });
+  });
+  const db = dbAs('user');
+  await assertSucceeds(runTransaction(db, async (tx) => {
+    await tx.get(doc(db, 'atividades', 'uso_maquina - a'));
+    tx.set(doc(db, 'atividades', 'uso_maquina - a'), usoMaquina());
+    tx.update(doc(db, 'veiculos-v2', 'vm-uso'), { 'operacional.quilometragemUltima': 8710, 'operacional.dataUltimaAtualizacao': Timestamp.fromMillis(3) });
+  }));
+  await assertFails(setDoc(doc(db, 'atividades', 'uso_maquina - decimal'), usoMaquina({ horimetro: 8710.5 })));
+  await assertFails(setDoc(doc(db, 'atividades', 'uso_maquina - sem-horimetro'), usoMaquina({ horimetro: null })));
+  await assertFails(setDoc(doc(db, 'atividades', 'uso_maquina - aberto-com-parada'), usoMaquina({ parada: paradaUso() })));
+  await assertFails(setDoc(doc(db, 'atividades', 'uso_maquina - sem-item'), usoMaquina({ item_frota_id: 'nao-existe' })));
+  await assertFails(setDoc(doc(db, 'atividades', 'uso_maquina - autor-forjado'), usoMaquina({ criadoPor: { uid: 'uid-mecanico', nome: 'X' } })));
+  await assertFails(setDoc(doc(dbAs('frentista'), 'atividades', 'uso_maquina - frentista'), usoMaquina({ motorista: { uid: 'uid-frentista', nome: 'F' }, criadoPor: { uid: 'uid-frentista', nome: 'F' } })));
+  // Aberto e parado sem internet: chega já fechado, com o horímetro final não menor.
+  await assertSucceeds(setDoc(doc(db, 'atividades', 'uso_maquina - fechado'), usoMaquina({ emUso: false, parada: paradaUso() })));
+  await assertFails(setDoc(doc(db, 'atividades', 'uso_maquina - final-menor'), usoMaquina({ emUso: false, parada: paradaUso('uid-user', 8700) })));
+  await assertFails(setDoc(doc(db, 'atividades', 'uso_maquina - parada-de-outro'), usoMaquina({ emUso: false, parada: paradaUso('uid-mecanico') })));
+});
+
+test('[firestore] uso de máquina: qualquer operador vê os usos e para um aberto uma vez só; o resto do registro não muda', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'funcionarios', 'uid-operador2'), { nome: 'Operador 2', ativo: true, perfis: { motorista: true } });
+    await setDoc(doc(db, 'atividades', 'uso_maquina - aberto'), usoMaquina());
+    await setDoc(doc(db, 'atividades', 'uso_maquina - parado'), usoMaquina({ emUso: false, parada: { ...paradaUso(), registradoEm: Timestamp.fromMillis(9) } }));
+  });
+  const outro = operador2();
+  await assertSucceeds(getDocs(query(collection(outro, 'atividades'), where('tipo', '==', 'uso_maquina'), where('emUso', '==', true))));
+  await assertSucceeds(getDoc(doc(outro, 'atividades', 'uso_maquina - aberto')));
+  // As Saídas e Chegadas dos outros continuam fechadas para ele.
+  await assertFails(getDocs(query(collection(outro, 'atividades'), where('tipo', '==', 'saida'))));
+  await assertFails(getDocs(query(collection(dbAs('canonicalUser'), 'atividades'), where('tipo', '==', 'uso_maquina'))));
+
+  const ref_ = (db) => doc(db, 'atividades', 'uso_maquina - aberto');
+  await assertFails(updateDoc(ref_(outro), { emUso: false, parada: paradaUso('uid-operador2', 8705) }));
+  await assertFails(updateDoc(ref_(outro), { emUso: false, parada: paradaUso('uid-user', 8720) }));
+  await assertFails(updateDoc(ref_(outro), { emUso: false, parada: paradaUso('uid-operador2', 8720), motivo: 'outro' }));
+  await assertFails(updateDoc(ref_(outro), { emUso: false, parada: paradaUso('uid-operador2', 8720.5) }));
+  await assertFails(updateDoc(ref_(dbAs('canonicalUser')), { emUso: false, parada: paradaUso('uid-canonical-user', 8720) }));
+  await assertSucceeds(updateDoc(ref_(outro), { emUso: false, parada: paradaUso('uid-operador2', 8720) }));
+  // Parado não muda mais.
+  await assertFails(updateDoc(ref_(dbAs('user')), { emUso: false, parada: paradaUso('uid-user', 8730) }));
+  await assertFails(updateDoc(doc(dbAs('user'), 'atividades', 'uso_maquina - parado'), { emUso: true, parada: null }));
+});
+
 test('[firestore] app automatic adjustment in the legacy shape is refused (the APK of 2026-11-10 writes it as V2)', async () => {
   await assertFails(setDoc(doc(dbAs('canonicalUser'), '03-combustivel', 'chamado-ajuste-1'), {
     semKm: 'Sem Odometro', tipoPlaca: false, li: 1000, lf: 1010, qa: 10, data: Timestamp.fromMillis(5), para_quem: 'ERRO', motivo: 'Uso Fábrica',

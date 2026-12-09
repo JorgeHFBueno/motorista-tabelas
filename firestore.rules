@@ -181,6 +181,41 @@ service cloud.firestore {
         && request.resource.data.get('item_frota_id', null) is string;
     }
 
+    // Machine use (2026-12-09, Manuscript atividades.md "Uso de máquina"): the operator (motorista) registers the start of
+    // a use of a machine, with the hour meter as an integer; it stays open (emUso) until the stop, which sets `parada`
+    // once ({data, horimetro, por, registradoEm}) with an hour meter not below the start. Created already stopped when
+    // start and stop were both saved offline.
+    function isUsoMaquina() {
+      return request.resource.data.get('tipo', '') == 'uso_maquina'
+        && request.resource.data.get('item_frota_id', null) is string;
+    }
+
+    function validParadaUso(horimetroInicio) {
+      let parada = request.resource.data.get('parada', null);
+      return parada is map
+        && parada.get('horimetro', null) is int
+        && parada.get('horimetro', 0) >= horimetroInicio
+        && parada.get('por', {}) is map
+        && parada.get('por', {}).get('uid', '') == request.auth.uid
+        && nonEmptyString(parada.get('por', {}).get('nome', ''));
+    }
+
+    function validUsoMaquinaCreate() {
+      let data = request.resource.data;
+      return data.get('horimetro', null) is int
+        && data.get('horimetro', -1) >= 0
+        && (
+          (data.get('emUso', null) == true && data.get('parada', null) == null)
+          || (data.get('emUso', null) == false && validParadaUso(data.get('horimetro', 0)))
+        );
+    }
+
+    // Who sees and stops machine uses: operators (motorista), mecanico and adm2. Anyone of them may stop an open use
+    // (someone forgot); `parada.por` records who did.
+    function usaMaquinas() {
+      return hasEitherPerfil('motorista', 'mecanico') || isAdm2();
+    }
+
     // Saída/Chegada: the driver (motorista) registers their own; mecanico and adm2 register for someone who has motorista.
     function activityDriverAllowed() {
       let motoristaUid = request.resource.data.get('motorista', {}).get('uid', '');
@@ -1048,9 +1083,12 @@ service cloud.firestore {
     match /atividades/{atividadeId} {
       // Full listings: Mecânica, Logística (KPI) and Engenharia areas (WEB; Engenharia in the obra detail, by id_obra). Everyone else reads their own (app
       // Histórico) and, in the app's send transaction, the id about to be created (resource == null).
+      // Machine uses (tipo uso_maquina) are visible to every operator: who is using which machine (queries filter the tipo).
       allow get: if veArea('mecanica') || veArea('logistica') || veArea('engenharia')
-        || (isAuthorized() && (resource == null || atividadeDoProprio(resource.data)));
-      allow list: if veArea('mecanica') || veArea('logistica') || veArea('engenharia') || (isAuthorized() && atividadeDoProprio(resource.data));
+        || (isAuthorized() && (resource == null || atividadeDoProprio(resource.data)))
+        || (resource.data.get('tipo', '') == 'uso_maquina' && usaMaquinas());
+      allow list: if veArea('mecanica') || veArea('logistica') || veArea('engenharia') || (isAuthorized() && atividadeDoProprio(resource.data))
+        || (resource.data.tipo == 'uso_maquina' && usaMaquinas());
 
       // V2 and migrated activities carry driver and author snapshots; mecanico/adm2 register for another driver. The old
       // format (driver login as text, plate as text, legacy checklist summary) is refused since 2026-11-23: only APKs older
@@ -1073,15 +1111,34 @@ service cloud.firestore {
             && hasMigratedAuthorSnapshot()
             && activityDriverAllowed()
           )
+          || (
+            isUsoMaquina()
+            && validItemFrotaSnapshot()
+            && hasMigratedDriverSnapshot()
+            && hasMigratedAuthorSnapshot()
+            && activityDriverAllowed()
+            && validUsoMaquinaCreate()
+          )
         );
 
       // Activity history is immutable, except the odometer reading corrected by the WEB Frota KM normalization
       // (Frota editar), as a non-negative integer.
       allow update: if
-        editaArea('mecanica')
-        && changedOnly(['km'])
-        && request.resource.data.km is int
-        && request.resource.data.km >= 0;
+        (
+          editaArea('mecanica')
+          && changedOnly(['km'])
+          && request.resource.data.km is int
+          && request.resource.data.km >= 0
+        )
+        // Stop of an open machine use: only emUso (to false) and parada, once.
+        || (
+          resource.data.get('tipo', '') == 'uso_maquina'
+          && resource.data.get('emUso', false) == true
+          && usaMaquinas()
+          && changedOnly(['emUso', 'parada'])
+          && request.resource.data.get('emUso', null) == false
+          && validParadaUso(resource.data.get('horimetro', 0))
+        );
       allow delete: if false;
 
       match /checklist_saida/{itemId} {

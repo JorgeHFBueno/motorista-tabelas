@@ -47,7 +47,8 @@ function Linha({ certo, texto }: { certo: boolean; texto: string }) {
   );
 }
 
-export default function AjudaKm() {
+/** `medidor`: o nome do que se lê no painel (o KM, por padrão; o horímetro no Usar máquina). */
+export default function AjudaKm({ medidor = 'KM' }: { medidor?: string }) {
   const [aberto, setAberto] = useState(false);
   return (
     <>
@@ -55,13 +56,13 @@ export default function AjudaKm() {
         <InfoOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} />
         <Typography variant="body2" sx={{ flex: 1 }}>Não coloque casas decimais</Typography>
         <Tooltip title="Ver exemplo">
-          <IconButton aria-label="Ver exemplo de como informar o KM" onClick={() => setAberto(true)}>
+          <IconButton aria-label={`Ver exemplo de como informar o ${medidor}`} onClick={() => setAberto(true)}>
             <HelpOutlineIcon />
           </IconButton>
         </Tooltip>
       </Stack>
       <Dialog open={aberto} onClose={() => setAberto(false)}>
-        <DialogTitle>Como informar o KM</DialogTitle>
+        <DialogTitle>Como informar o {medidor}</DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{ mb: 1 }}>No painel aparece:</Typography>
           <Box sx={{ display: 'flex', justifyContent: 'center', overflowX: 'auto' }}><PainelExemplo /></Box>

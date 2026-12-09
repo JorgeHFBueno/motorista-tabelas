@@ -1,4 +1,5 @@
 import { Alert, Box, Button, Card, CardActionArea, Stack, Typography } from '@mui/material';
+import AgricultureRoundedIcon from '@mui/icons-material/AgricultureRounded';
 import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
 import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
 import HelpOutlineRoundedIcon from '@mui/icons-material/HelpOutlineRounded';
@@ -17,11 +18,13 @@ import { claroEscuro, TEXTO_MARINHO } from '../../theme/cores';
 // Só no chunk de quem tem o Checklist.
 const AvisoChecklistsPendentes = lazy(() => import('../checklist-mecanico/components/AvisoChecklistsPendentes'));
 const AvisoRevisoesPendentes = lazy(() => import('../revisao/components/AvisoRevisoesPendentes'));
+const AvisoUsoMaquina = lazy(() => import('../uso-maquina/components/AvisoUsoMaquina'));
 
 // Cada botão só aparece para quem tem uma das credenciais (o adm2 vê todos); Como usar é de todos.
 const BOTOES: Array<{ label: string; to: string; icon: ReactNode; credenciais?: Credencial[] }> = [
   { label: 'Saída', to: '/motorista/saida', icon: <LogoutRoundedIcon />, credenciais: ['motorista'] },
   { label: 'Chegada', to: '/motorista/chegada', icon: <LoginRoundedIcon />, credenciais: ['motorista'] },
+  { label: 'Usar máquina', to: '/motorista/maquina', icon: <AgricultureRoundedIcon />, credenciais: ['motorista'] },
   { label: 'Meu histórico', to: '/motorista/historico', icon: <HistoryRoundedIcon />, credenciais: ['motorista', 'mecanico'] },
   { label: 'Checklist', to: '/motorista/checklist', icon: <ChecklistRoundedIcon />, credenciais: ['mecanico'] },
   { label: 'Revisão', to: '/motorista/revisao', icon: <BuildOutlinedIcon />, credenciais: ['mecanico'] },
@@ -46,6 +49,7 @@ export default function MotoristaPage() {
             {pendentes === 1 ? '1 lançamento aguardando envio.' : `${pendentes} lançamentos aguardando envio.`}
           </Alert>
         )}
+        {temCredencial(authorizationProfile, 'motorista') && <Suspense fallback={null}><AvisoUsoMaquina /></Suspense>}
         {temCredencial(authorizationProfile, 'mecanico') && <Suspense fallback={null}><AvisoChecklistsPendentes /><AvisoRevisoesPendentes /></Suspense>}
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
           {botoes.map((b) => (

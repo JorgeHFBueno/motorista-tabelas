@@ -65,7 +65,7 @@ import { editaArea, veArea } from '../services/credenciais';
 import { db } from '../firebase';
 import { normalizeFornecedorNumero } from '../services/fornecedores.service';
 import { normalizarMovimentoCombustivel } from '../services/combustivel-normalizer';
-import { normalizarAtividade } from '../services/atividade-normalizer';
+import { normalizarAtividade, rotuloTipoAtividade, textoHorimetroUso } from '../services/atividade-normalizer';
 import { buildVehicleReport, fetchVehicleErpRows, lerCombustivelDoVeiculo } from '../services/vehicle-report.service';
 import { createVehicleReportPdf } from '../services/vehicle-report-pdf';
 import { custoPorAbastecimento, describeErpCallError, extractCnpj, fuelReportSupplier, normalizeCalendarDate, resolveVehicleReportPeriod, type VehicleReportPeriod } from '../services/vehicle-report-core';
@@ -222,7 +222,7 @@ async function fetchAtividades(item: ItemFrotaV2): Promise<LinhaEvento[]> {
     return snapshot.docs
         .map((docSnap): LinhaEvento => {
             const atividade = normalizarAtividade(docSnap.data(), docSnap.id);
-            const tipo = atividade.tipo === 'saida' ? 'Saída' : atividade.tipo === 'chegada' ? 'Chegada' : 'Fora do contrato';
+            const tipo = rotuloTipoAtividade(atividade);
             return {
                 id: `atividades_${docSnap.id}`,
                 docId: docSnap.id,
@@ -232,7 +232,8 @@ async function fetchAtividades(item: ItemFrotaV2): Promise<LinhaEvento[]> {
                 data: toDate(atividade.data),
                 categoria: atividade.motorista ? `${tipo} — ${atividade.motorista}` : tipo,
                 valor: null,
-                valorTexto: atividade.km != null ? `${numberFormatter.format(atividade.km)} ${item.categoria === 'PLACA' ? 'km' : 'h'}` : null,
+                valorTexto: atividade.tipo === 'uso_maquina' ? textoHorimetroUso(atividade)
+                    : atividade.km != null ? `${numberFormatter.format(atividade.km)} ${item.categoria === 'PLACA' ? 'km' : 'h'}` : null,
             };
         })
         .sort((a, b) => (b.data?.getTime() ?? 0) - (a.data?.getTime() ?? 0));
