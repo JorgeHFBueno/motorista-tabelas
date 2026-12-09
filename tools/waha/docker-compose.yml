@@ -1,0 +1,22 @@
+# WAHA (WhatsApp HTTP API) das Cotações: roda no PC de automações, dentro do Ubuntu do WSL.
+# Instalação e teste de vínculo: README.md nesta pasta.
+services:
+  waha:
+    # Motor GOWS: imagem "gows". Motor de navegador (WEBJS): imagem "latest".
+    # Troque junto com WHATSAPP_DEFAULT_ENGINE no .env.
+    image: devlikeapro/waha:${WAHA_IMAGEM:-gows}
+    container_name: waha
+    restart: unless-stopped
+    # Só o próprio PC acessa: o WAHA não pode ficar aberto na rede nem na internet.
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - .env
+    volumes:
+      # Sessão vinculada: sem esta pasta, cada reinício pede o QR de novo.
+      - ./sessions:/app/.sessions
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "5"

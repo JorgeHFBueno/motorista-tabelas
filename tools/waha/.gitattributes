@@ -1,0 +1,2 @@
+# Estes arquivos rodam no Ubuntu: com CRLF, o .env e o compose leem "gows\r" e quebram.
+* text eol=lf
