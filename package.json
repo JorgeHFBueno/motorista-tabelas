@@ -46,6 +46,7 @@
     "test:gestao-projetos": "esbuild tests/gestao-projetos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-gestao-projetos.test.mjs && node --test .tmp-gestao-projetos.test.mjs",
     "test:faturamento": "esbuild tests/faturamento.test.ts --bundle --platform=node --format=esm --outfile=.tmp-faturamento.test.mjs && node --test .tmp-faturamento.test.mjs",
     "test:compras": "esbuild tests/compras.test.ts --bundle --platform=node --format=esm --outfile=.tmp-compras.test.mjs && node --test .tmp-compras.test.mjs",
+    "test:automacoes": "esbuild tests/automacoes.test.ts --bundle --platform=node --format=esm --outfile=.tmp-automacoes.test.mjs && node --test .tmp-automacoes.test.mjs",
     "test:pedidos-compra": "esbuild tests/pedidos-compra.test.ts --bundle --platform=node --format=esm --outfile=.tmp-pedidos-compra.test.mjs && node --test .tmp-pedidos-compra.test.mjs",
     "test:resultado-obras": "esbuild tests/resultado-obras.test.ts --bundle --platform=node --format=esm --outfile=.tmp-resultado-obras.test.mjs && node --test .tmp-resultado-obras.test.mjs",
     "test:dashboard-financeiro": "esbuild tests/dashboard-financeiro.test.ts --bundle --platform=node --format=esm --outfile=.tmp-dashboard-financeiro.test.mjs && node --test .tmp-dashboard-financeiro.test.mjs",

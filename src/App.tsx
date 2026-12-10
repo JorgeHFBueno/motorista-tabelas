@@ -132,6 +132,8 @@ const DevToysPage = lazy(() => import('./features/dev-toys/DevToysPage'));
 const TesteMkiPage = lazy(() => import('./features/testes/mki/TesteMkiPage'));
 const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCotacoesPage'));
 const TestePedidosCompraPage = lazy(() => import('./features/testes/pedidos-compra/TestePedidosCompraPage'));
+const TesteAutomacoesPage = lazy(() => import('./features/testes/automacoes/TesteAutomacoesPage'));
+const TesteAutomacaoDetalhePage = lazy(() => import('./features/testes/automacoes/TesteAutomacaoDetalhePage'));
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
 const HistoricoMotoristaPage = lazy(() => import('./features/saida-chegada/HistoricoMotoristaPage'));
 const ComoUsarPage = lazy(() => import('./features/saida-chegada/ComoUsarPage'));
@@ -254,6 +256,12 @@ export default function App() {
                 de todos); a parte do Compras aparece só para quem vê a área Compras. */}
             <Route element={<PrivateRoute permite={() => true} />}>
               <Route path="testes/pedidos-compra" element={<TestePedidosCompraPage />} />
+            </Route>
+            {/* Central dos robôs (2026-12-10): esqueleto da central das automações do outro desenvolvedor (evolução do quadro
+                "Central dos robôs" do Friday); dados fictícios, todo login entra (nenhum item de menu). */}
+            <Route element={<PrivateRoute permite={() => true} />}>
+              <Route path="testes/automacoes" element={<TesteAutomacoesPage />} />
+              <Route path="testes/automacoes/:id" element={<TesteAutomacaoDetalhePage />} />
             </Route>
             {/* Área DEV: só a credencial retr0, nem o adm2 entra sem ela. */}
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0')} />}>
