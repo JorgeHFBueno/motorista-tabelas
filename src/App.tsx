@@ -131,6 +131,7 @@ const FridayApp = lazy(() => import('./features/friday-gestao-interna/App'));
 const DevToysPage = lazy(() => import('./features/dev-toys/DevToysPage'));
 const TesteMkiPage = lazy(() => import('./features/testes/mki/TesteMkiPage'));
 const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCotacoesPage'));
+const TestePedidosCompraPage = lazy(() => import('./features/testes/pedidos-compra/TestePedidosCompraPage'));
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
 const HistoricoMotoristaPage = lazy(() => import('./features/saida-chegada/HistoricoMotoristaPage'));
 const ComoUsarPage = lazy(() => import('./features/saida-chegada/ComoUsarPage'));
@@ -248,6 +249,11 @@ export default function App() {
             {/* Cotações (2026-12-09): protótipo para a diretoria, entre o quadro de Compras do Friday e /gestao/compras; quem vê Compras. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
               <Route path="testes/cotacoes" element={<TesteCotacoesPage />} />
+            </Route>
+            {/* Pedidos de compra (2026-12-10): protótipo da evolução do quadro de Compras do Friday. Todo login entra (Meus pedidos é
+                de todos); a parte do Compras aparece só para quem vê a área Compras. */}
+            <Route element={<PrivateRoute permite={() => true} />}>
+              <Route path="testes/pedidos-compra" element={<TestePedidosCompraPage />} />
             </Route>
             {/* Área DEV: só a credencial retr0, nem o adm2 entra sem ela. */}
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0')} />}>

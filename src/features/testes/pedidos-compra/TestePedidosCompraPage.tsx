@@ -1,0 +1,613 @@
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import {
+  Alert, Autocomplete, Box, Button, ButtonBase, Chip, Collapse, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Drawer,
+  IconButton, InputAdornment, Link, ListItemText, Menu, MenuItem, Paper, Snackbar, Stack, Step, StepLabel, Stepper, Tab, Table, TableBody,
+  TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+} from '@mui/material';
+import AddRounded from '@mui/icons-material/AddRounded';
+import BlockRounded from '@mui/icons-material/BlockRounded';
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import CloseRounded from '@mui/icons-material/CloseRounded';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import ScienceRounded from '@mui/icons-material/ScienceRounded';
+import SearchRounded from '@mui/icons-material/SearchRounded';
+import { useAuth } from '../../../contexts/AuthContext';
+import { veArea } from '../../../services/credenciais';
+import {
+  DESTINOS, EU_ID, FLUXO, LIMITE_EM_ANDAMENTO, LISTA_PRIORIDADES, ORDEM_GRUPOS, PRIORIDADES, STATUS, UNIDADES, agoraBrasilia, agruparPorStatus,
+  aplicarMudanca, criarPedido, dataBr, dataHoraBr, diasEntre, emAndamento, emAndamentoDe, filtrarPedidos, hojeBrasilia, pedidosDeExemplo,
+  podeCancelar, situacaoPrazo, type Mudanca, type NovoPedido, type Pedido, type Pessoa, type Prioridade, type SituacaoPrazo, type Status,
+} from './pedidosCompra';
+import './pedidos-compra.css';
+
+/**
+ * /testes/pedidos-compra (2026-12-10, protótipo): a evolução do quadro de Compras do Friday. Duas partes: "Meus pedidos", de
+ * todo mundo (pede o item, sugere a prioridade e diz até quando precisa; no máximo 3 em andamento), e "Compras", de quem vê a
+ * área Compras (vê todos, define prioridade e prazo, aprova, nega e muda o status). As duas abas mexem nos mesmos pedidos, em
+ * memória (pedidosCompra.ts): nada lê nem grava no Firestore, e recarregar volta ao início.
+ */
+const QUADRO_COMPRAS_FRIDAY = '/friday/quadros/1793804120703975';
+
+type Aba = 'meus' | 'compras';
+type CorChip = 'default' | 'secondary' | 'warning' | 'success' | 'error' | 'info';
+const corFundo = (cor: CorChip) => (cor === 'default' ? 'grey.500' : `${cor}.main`);
+const corTexto = (cor: CorChip) => (cor === 'default' ? 'common.white' : `${cor}.contrastText`);
+
+export default function TestePedidosCompraPage() {
+  const { authorizationProfile } = useAuth();
+  const veCompras = veArea(authorizationProfile, 'compras');
+  const veFriday = veArea(authorizationProfile, 'friday');
+  const hoje = hojeBrasilia();
+  const eu = useMemo<Pessoa>(() => ({ id: EU_ID, nome: authorizationProfile?.nome?.trim() || 'Você', setor: 'Você' }), [authorizationProfile?.nome]);
+  const [pedidos, setPedidos] = useState<Pedido[]>(() => pedidosDeExemplo(hoje, eu));
+  const [aba, setAba] = useState<Aba>('meus');
+  const [aviso, setAviso] = useState('');
+
+  const criar = (n: NovoPedido): string | null => {
+    const r = criarPedido(pedidos, n, eu, agoraBrasilia());
+    if ('erro' in r) return r.erro;
+    setPedidos((ps) => [...ps, r]);
+    setAviso(`${r.id} enviado ao Compras. Na produção, quem cuida de Compras receberia um aviso no sino.`);
+    return null;
+  };
+  const cancelar = (id: string) => {
+    setPedidos((ps) => ps.filter((p) => p.id !== id));
+    setAviso(`${id} cancelado; a vaga voltou.`);
+  };
+  const mudar = (id: string, m: Mudanca): boolean => {
+    const atual = pedidos.find((p) => p.id === id);
+    if (!atual) return false;
+    const r = aplicarMudanca(atual, m, `Compras (${eu.nome})`, agoraBrasilia());
+    if ('erro' in r) { setAviso(r.erro); return false; }
+    if (r === atual) return true;
+    setPedidos((ps) => ps.map((p) => (p.id === id ? r : p)));
+    if (r.status !== atual.status) setAviso(`${id}: ${STATUS[r.status].rotulo}. Na produção, ${r.solicitante.nome} receberia um aviso no sino.`);
+    return true;
+  };
+
+  return (
+    <>
+      <div className="pcp-aviso" role="note">
+        <ScienceRounded fontSize="small" />
+        <strong>Teste de interface · Pedidos de compra</strong>
+        <span>Protótipo para avaliação. Pessoas, itens e obras são fictícios, em memória: nada é salvo, ninguém é avisado, e recarregar volta ao início.</span>
+      </div>
+
+      <Container maxWidth="xl" sx={{ py: 4 }}>
+        <Stack spacing={0.5} sx={{ mb: 2 }}>
+          <Typography variant="h5">Pedidos de compra</Typography>
+          <Typography color="text.secondary">
+            Quem precisa de um material ou item de trabalho pede aqui; o Compras revisa a prioridade e o prazo, aprova ou nega e acompanha até a entrega.
+            {veFriday && <> Hoje isso é o <Link component={RouterLink} to={QUADRO_COMPRAS_FRIDAY}>quadro de Compras do Friday</Link>.</>}
+          </Typography>
+        </Stack>
+
+        {veCompras ? (
+          <Tabs value={aba} onChange={(_, v: Aba) => setAba(v)} variant="scrollable" sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+            <Tab value="meus" label="Meus pedidos" />
+            <Tab value="compras" label={`Compras · todos os pedidos (${pedidos.filter(emAndamento).length})`} />
+          </Tabs>
+        ) : (
+          <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
+            A parte do Compras (todos os pedidos, prioridade, prazo, aprovar e negar) aparece para quem vê a área Compras.
+          </Alert>
+        )}
+
+        {(aba === 'meus' || !veCompras) && <MeusPedidos pedidos={pedidos} eu={eu} hoje={hoje} criar={criar} cancelar={cancelar} />}
+        {aba === 'compras' && veCompras && <ParteCompras pedidos={pedidos} hoje={hoje} mudar={mudar} />}
+      </Container>
+
+      <Snackbar open={Boolean(aviso)} autoHideDuration={6000} onClose={() => setAviso('')} message={aviso} />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- peças comuns
+
+function ChipStatus({ status, size = 'small' }: { status: Status; size?: 'small' | 'medium' }) {
+  const s = STATUS[status];
+  return <Chip size={size} label={s.rotulo} color={s.cor} variant={status === 'aberto' ? 'outlined' : 'filled'} />;
+}
+
+function ChipPrioridade({ prioridade, variant = 'filled', onClick }: { prioridade: Prioridade; variant?: 'filled' | 'outlined'; onClick?: (e: MouseEvent<HTMLElement>) => void }) {
+  const p = PRIORIDADES[prioridade];
+  return <Chip size="small" label={p.rotulo} color={p.cor} variant={variant} onClick={onClick} />;
+}
+
+const TEXTO_PRAZO: Record<Exclude<SituacaoPrazo, null>, { texto: string; cor: string }> = {
+  atrasado: { texto: 'Atrasado', cor: 'error.main' },
+  depois: { texto: 'Previsto depois do que precisa', cor: 'warning.dark' },
+  apertado: { texto: 'Prazo apertado', cor: 'warning.dark' },
+};
+
+function AlertaPrazo({ situacao }: { situacao: SituacaoPrazo }) {
+  if (!situacao) return null;
+  const t = TEXTO_PRAZO[situacao];
+  return (
+    <Stack direction="row" spacing={0.5} alignItems="center" sx={{ color: t.cor }}>
+      <ScheduleRounded sx={{ fontSize: 15 }} />
+      <Typography variant="caption" fontWeight={700}>{t.texto}</Typography>
+    </Stack>
+  );
+}
+
+function Historico({ pedido }: { pedido: Pedido }) {
+  return (
+    <Stack spacing={0.75}>
+      {[...pedido.historico].reverse().map((e, i) => (
+        <Box key={i} sx={{ borderLeft: 2, borderColor: i === 0 ? 'secondary.main' : 'divider', pl: 1.25 }}>
+          <Typography variant="body2">{e.texto}</Typography>
+          <Typography variant="caption" color="text.secondary">{e.quem} · {dataHoraBr(e.em)}</Typography>
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+
+// ---------------------------------------------------------------- Meus pedidos
+
+function MeusPedidos({ pedidos, eu, hoje, criar, cancelar }: {
+  pedidos: Pedido[]; eu: Pessoa; hoje: string; criar: (n: NovoPedido) => string | null; cancelar: (id: string) => void;
+}) {
+  const [novo, setNovo] = useState(false);
+  const meus = pedidos.filter((p) => p.solicitante.id === eu.id).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  const andamento = meus.filter(emAndamento);
+  const concluidos = meus.filter((p) => !emAndamento(p));
+  const usados = emAndamentoDe(pedidos, eu.id);
+  const cheio = usados >= LIMITE_EM_ANDAMENTO;
+
+  return (
+    <Stack spacing={2}>
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
+          <Box>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Typography fontWeight={800} sx={{ fontSize: 22 }}>{usados} de {LIMITE_EM_ANDAMENTO}</Typography>
+              <Stack direction="row" spacing={0.5} aria-hidden>
+                {Array.from({ length: LIMITE_EM_ANDAMENTO }, (_, i) => (
+                  <Box key={i} sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: i < usados ? 'secondary.main' : 'transparent', border: 2, borderColor: 'secondary.main' }} />
+                ))}
+              </Stack>
+            </Stack>
+            <Typography variant="body2" color="text.secondary">
+              pedidos em andamento. Cada pessoa pode ter até {LIMITE_EM_ANDAMENTO} ao mesmo tempo; entregue ou negado libera a vaga.
+            </Typography>
+          </Box>
+          <Tooltip title={cheio ? 'Você já tem 3 pedidos em andamento. Espere um terminar ou cancele um que ainda está Aberto.' : ''}>
+            <span>
+              <Button variant="contained" startIcon={<AddRounded />} disabled={cheio} onClick={() => setNovo(true)}>Novo pedido</Button>
+            </span>
+          </Tooltip>
+        </Stack>
+      </Paper>
+
+      {andamento.length === 0 && (
+        <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
+          <Typography color="text.secondary">Nenhum pedido em andamento.</Typography>
+        </Paper>
+      )}
+      {andamento.map((p) => <CartaoPedido key={p.id} pedido={p} hoje={hoje} podeCancelar={podeCancelar(p, eu.id)} cancelar={() => cancelar(p.id)} />)}
+
+      {concluidos.length > 0 && (
+        <Box>
+          <Typography variant="overline" color="text.secondary">Concluídos</Typography>
+          <Paper variant="outlined">
+            {concluidos.map((p, i) => <LinhaConcluido key={p.id} pedido={p} ultimo={i === concluidos.length - 1} />)}
+          </Paper>
+        </Box>
+      )}
+
+      {novo && <NovoPedidoDialog hoje={hoje} fechar={() => setNovo(false)} criar={criar} />}
+    </Stack>
+  );
+}
+
+function CartaoPedido({ pedido: p, hoje, podeCancelar, cancelar }: { pedido: Pedido; hoje: string; podeCancelar: boolean; cancelar: () => void }) {
+  const [historico, setHistorico] = useState(false);
+  const ultimo = p.historico[p.historico.length - 1];
+  const situacao = situacaoPrazo(p, hoje);
+  return (
+    <Paper variant="outlined" sx={{ p: 2 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={700}>{p.id} · aberto em {dataBr(p.criadoEm)}</Typography>
+          <Typography fontWeight={700} sx={{ fontSize: 17 }}>{p.quantidade} {p.unidade} · {p.item}</Typography>
+          <Typography variant="body2" color="text.secondary">{p.destino}{p.detalhes && ` · ${p.detalhes}`}</Typography>
+        </Box>
+        <ChipStatus status={p.status} size="medium" />
+      </Stack>
+
+      <Stepper activeStep={FLUXO.indexOf(p.status)} alternativeLabel sx={{ my: 2, '& .MuiStepLabel-label': { fontSize: 12, mt: '4px !important' } }}>
+        {FLUXO.map((s) => <Step key={s} completed={FLUXO.indexOf(s) < FLUXO.indexOf(p.status) || p.status === 'entregue'}><StepLabel>{STATUS[s].rotulo}</StepLabel></Step>)}
+      </Stepper>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, textAlign: 'center' }}>{STATUS[p.status].descricao}</Typography>
+
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+        <Paper variant="outlined" sx={{ p: 1.5, flex: 1 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={700}>PRIORIDADE</Typography>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
+            <Typography variant="body2">Sua sugestão</Typography>
+            <ChipPrioridade prioridade={p.prioridadeSugerida} variant="outlined" />
+          </Stack>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.75 }} flexWrap="wrap" useFlexGap>
+            <Typography variant="body2">Definida pelo Compras</Typography>
+            {p.prioridade ? <ChipPrioridade prioridade={p.prioridade} /> : <Typography variant="body2" color="text.secondary">ainda não revisada</Typography>}
+          </Stack>
+        </Paper>
+        <Paper variant="outlined" sx={{ p: 1.5, flex: 1 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={700}>PRAZO</Typography>
+          <Typography variant="body2" sx={{ mt: 0.5 }}>Você precisa até <strong>{dataBr(p.precisaAte)}</strong></Typography>
+          <Typography variant="body2" sx={{ mt: 0.75 }}>
+            Previsão do Compras: {p.prazoPrevisto ? <strong>{dataBr(p.prazoPrevisto)}</strong> : <Box component="span" color="text.secondary">ainda sem previsão</Box>}
+          </Typography>
+          <AlertaPrazo situacao={situacao} />
+        </Paper>
+      </Stack>
+
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
+        <Typography variant="body2" color="text.secondary">Último movimento: {ultimo.texto} · {ultimo.quem}, {dataHoraBr(ultimo.em)}</Typography>
+        <Stack direction="row" spacing={1}>
+          <Button size="small" onClick={() => setHistorico((h) => !h)} endIcon={<ExpandMoreRounded sx={{ transform: historico ? 'rotate(180deg)' : 'none' }} />}>Histórico</Button>
+          {podeCancelar && <Button size="small" color="error" onClick={cancelar}>Cancelar pedido</Button>}
+        </Stack>
+      </Stack>
+      <Collapse in={historico}><Box sx={{ pt: 1.5 }}><Historico pedido={p} /></Box></Collapse>
+    </Paper>
+  );
+}
+
+function LinhaConcluido({ pedido: p, ultimo }: { pedido: Pedido; ultimo: boolean }) {
+  const fim = p.historico[p.historico.length - 1];
+  return (
+    <Box sx={{ px: 2, py: 1.25, borderBottom: ultimo ? 0 : 1, borderColor: 'divider' }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography fontWeight={600}>{p.quantidade} {p.unidade} · {p.item}</Typography>
+          <Typography variant="caption" color="text.secondary">{p.id} · {p.destino} · {STATUS[p.status].rotulo.toLowerCase()} em {dataBr(fim.em)}</Typography>
+        </Box>
+        <ChipStatus status={p.status} />
+      </Stack>
+      {p.status === 'negado' && p.motivo && <Alert severity="error" variant="outlined" sx={{ mt: 1, py: 0 }}>Motivo: {p.motivo}</Alert>}
+    </Box>
+  );
+}
+
+function NovoPedidoDialog({ hoje, fechar, criar }: { hoje: string; fechar: () => void; criar: (n: NovoPedido) => string | null }) {
+  const [f, setF] = useState<NovoPedido>({ item: '', quantidade: 1, unidade: 'un', detalhes: '', destino: '', prioridadeSugerida: 'normal', precisaAte: '' });
+  const [erro, setErro] = useState('');
+  const set = <K extends keyof NovoPedido>(k: K, v: NovoPedido[K]) => setF((x) => ({ ...x, [k]: v }));
+  const enviar = () => {
+    const e = criar(f);
+    if (e) setErro(e); else fechar();
+  };
+  const dias = /^\d{4}-\d{2}-\d{2}$/.test(f.precisaAte) ? diasEntre(hoje, f.precisaAte) : null;
+  return (
+    <Dialog open onClose={fechar} fullWidth maxWidth="sm">
+      <DialogTitle>Novo pedido de compra</DialogTitle>
+      <DialogContent>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <TextField label="O que você precisa?" value={f.item} onChange={(e) => set('item', e.target.value)} autoFocus required placeholder="Ex.: Luva de raspa, disco de corte 7&quot;, filtro de óleo" />
+          <Stack direction="row" spacing={1.5}>
+            <TextField label="Quantidade" type="number" value={f.quantidade} onChange={(e) => set('quantidade', Number(e.target.value))} sx={{ flex: 1 }} slotProps={{ htmlInput: { min: 1 } }} />
+            <TextField select label="Unidade" value={f.unidade} onChange={(e) => set('unidade', e.target.value)} sx={{ width: 130 }}>
+              {UNIDADES.map((u) => <MenuItem key={u} value={u}>{u}</MenuItem>)}
+            </TextField>
+          </Stack>
+          <Autocomplete freeSolo options={DESTINOS} inputValue={f.destino} onInputChange={(_, v) => set('destino', v)}
+            renderInput={(params) => <TextField {...params} label="Onde vai ser usado?" required helperText="Obra, setor ou veículo" />} />
+          <TextField label="Detalhes (opcional)" value={f.detalhes} onChange={(e) => set('detalhes', e.target.value)} multiline minRows={2}
+            helperText="Marca, medida, modelo, link de referência: o que ajuda o Compras a achar o item certo" />
+
+          <Box>
+            <Typography variant="body2" fontWeight={700}>Prioridade que você sugere</Typography>
+            <Typography variant="caption" color="text.secondary">É uma sugestão: o Compras revisa e define a prioridade final.</Typography>
+            <ToggleButtonGroup exclusive fullWidth size="small" value={f.prioridadeSugerida} onChange={(_, v: Prioridade | null) => v && set('prioridadeSugerida', v)} sx={{ mt: 0.75 }}>
+              {LISTA_PRIORIDADES.map((p) => <ToggleButton key={p} value={p}>{PRIORIDADES[p].rotulo}</ToggleButton>)}
+            </ToggleButtonGroup>
+            <Typography variant="caption" color="text.secondary">{PRIORIDADES[f.prioridadeSugerida].dica}</Typography>
+          </Box>
+
+          <TextField label="Preciso do item até" type="date" value={f.precisaAte} onChange={(e) => set('precisaAte', e.target.value)} required
+            slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: hoje } }}
+            helperText={dias === null ? 'A data em que o item precisa estar com você' : dias < 0 ? 'Data no passado' : dias === 0 ? 'Hoje' : `Daqui a ${dias} ${dias === 1 ? 'dia' : 'dias'}`} />
+          {erro && <Alert severity="warning">{erro}</Alert>}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={fechar}>Cancelar</Button>
+        <Button variant="contained" onClick={enviar}>Enviar ao Compras</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Compras
+
+type Filtro = 'andamento' | 'todos';
+
+function ParteCompras({ pedidos, hoje, mudar }: { pedidos: Pedido[]; hoje: string; mudar: (id: string, m: Mudanca) => boolean }) {
+  const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useState<Filtro>('andamento');
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [negando, setNegando] = useState<string | null>(null);
+
+  const visiveis = filtrarPedidos(pedidos, busca);
+  const grupos = agruparPorStatus(visiveis).filter((g) => filtro === 'todos' || (g.status !== 'entregue' && g.status !== 'negado'));
+  const emRisco = pedidos.filter((p) => { const s = situacaoPrazo(p, hoje); return s === 'atrasado' || s === 'depois'; }).length;
+  const conta = (s: Status) => pedidos.filter((p) => p.status === s).length;
+  const pedidoAberto = pedidos.find((p) => p.id === aberto) ?? null;
+  const pedidoNegando = pedidos.find((p) => p.id === negando) ?? null;
+
+  const acoes = { hoje, mudar, abrir: setAberto, negar: setNegando };
+
+  return (
+    <Stack spacing={2}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+        <Indicador valor={conta('aberto')} rotulo="novos, esperando análise" />
+        <Indicador valor={conta('em_analise')} rotulo="em análise" />
+        <Indicador valor={conta('aprovado')} rotulo="aprovados, a comprar" />
+        <Indicador valor={conta('pedido')} rotulo="comprados, a caminho" />
+        <Indicador valor={emRisco} rotulo="atrasados ou previstos depois do que precisam" destaque={emRisco > 0} />
+      </Stack>
+
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+        <TextField size="small" placeholder="Buscar item, pedido, pessoa, setor ou obra" value={busca} onChange={(e) => setBusca(e.target.value)} sx={{ flex: 1 }}
+          slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment> } }} />
+        <ToggleButtonGroup exclusive size="small" value={filtro} onChange={(_, v: Filtro | null) => v && setFiltro(v)}>
+          <ToggleButton value="andamento">Em andamento</ToggleButton>
+          <ToggleButton value="todos">Com os concluídos</ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
+
+      {grupos.map((g) => <GrupoStatus key={g.status} status={g.status} pedidos={g.pedidos} {...acoes} />)}
+
+      <Typography variant="caption" color="text.secondary">
+        Em cada grupo, a ordem é a prioridade que vale (a do Compras ou, sem ela, a sugerida), depois a data que vale (a previsão do Compras ou, sem ela, a de que a pessoa precisa).
+      </Typography>
+
+      <Drawer anchor="right" open={Boolean(pedidoAberto)} onClose={() => setAberto(null)} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 460 } } } }}>
+        {pedidoAberto && <DetalheCompras pedido={pedidoAberto} fechar={() => setAberto(null)} {...acoes} />}
+      </Drawer>
+      {pedidoNegando && <NegarDialog pedido={pedidoNegando} fechar={() => setNegando(null)} negar={(motivo) => mudar(pedidoNegando.id, { tipo: 'negar', motivo })} />}
+    </Stack>
+  );
+}
+
+function Indicador({ valor, rotulo, destaque }: { valor: number; rotulo: string; destaque?: boolean }) {
+  return (
+    <Paper variant="outlined" sx={{ p: 2, flex: 1, borderColor: destaque ? 'warning.main' : undefined }}>
+      <Typography sx={{ fontSize: 26, fontWeight: 800, lineHeight: 1.1, color: destaque ? 'warning.dark' : undefined }}>{valor}</Typography>
+      <Typography variant="body2" color="text.secondary">{rotulo}</Typography>
+    </Paper>
+  );
+}
+
+type Acoes = { hoje: string; mudar: (id: string, m: Mudanca) => boolean; abrir: (id: string) => void; negar: (id: string) => void };
+
+function GrupoStatus({ status, pedidos, hoje, mudar, abrir, negar }: { status: Status; pedidos: Pedido[] } & Acoes) {
+  const [fechado, setFechado] = useState(status === 'entregue' || status === 'negado');
+  const s = STATUS[status];
+  return (
+    <Paper variant="outlined" sx={{ overflow: 'hidden', borderLeft: 5, borderLeftColor: corFundo(s.cor) }}>
+      <ButtonBase onClick={() => setFechado((f) => !f)} sx={{ width: '100%', justifyContent: 'flex-start', px: 1.5, py: 1, gap: 1 }}>
+        <ExpandMoreRounded sx={{ transform: fechado ? 'rotate(-90deg)' : 'none', transition: 'transform .15s', color: corFundo(s.cor) }} />
+        <Typography fontWeight={800} sx={{ color: corFundo(s.cor) }}>{s.rotulo}</Typography>
+        <Typography variant="body2" color="text.secondary">{pedidos.length} {pedidos.length === 1 ? 'pedido' : 'pedidos'} · {s.descricao}</Typography>
+      </ButtonBase>
+      <Collapse in={!fechado} unmountOnExit>
+        {pedidos.length === 0 ? (
+          <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1.5 }}>Nada aqui.</Typography>
+        ) : (
+          <TableContainer>
+            <Table size="small" sx={{ minWidth: 1100, tableLayout: 'fixed', '& td, & th': { borderColor: 'divider' } }}>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Pedido</TableCell>
+                  <TableCell sx={{ width: 160 }}>Solicitante</TableCell>
+                  <TableCell sx={{ width: 180 }}>Onde</TableCell>
+                  <TableCell sx={{ width: 140 }}>Prioridade</TableCell>
+                  <TableCell sx={{ width: 110, whiteSpace: 'nowrap' }}>Precisa até</TableCell>
+                  <TableCell sx={{ width: 170 }}>Prazo previsto</TableCell>
+                  <TableCell sx={{ width: 130 }}>Status</TableCell>
+                  <TableCell sx={{ width: 84 }} />
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {pedidos.map((p) => <LinhaCompras key={p.id} pedido={p} hoje={hoje} mudar={mudar} abrir={abrir} negar={negar} />)}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Collapse>
+    </Paper>
+  );
+}
+
+function LinhaCompras({ pedido: p, hoje, mudar, abrir, negar }: { pedido: Pedido } & Acoes) {
+  const situacao = situacaoPrazo(p, hoje);
+  const decide = p.status === 'aberto' || p.status === 'em_analise';
+  return (
+    <TableRow hover>
+      <TableCell>
+        <Link component="button" underline="hover" color="inherit" onClick={() => abrir(p.id)} sx={{ textAlign: 'left', fontWeight: 700 }}>
+          {p.quantidade} {p.unidade} · {p.item}
+        </Link>
+        <Typography variant="caption" color="text.secondary" display="block">{p.id} · aberto em {dataHoraBr(p.criadoEm)}{p.historico.length > 1 && ` · ${p.historico.length - 1} ${p.historico.length === 2 ? 'movimento' : 'movimentos'}`}</Typography>
+      </TableCell>
+      <TableCell>
+        <Typography variant="body2">{p.solicitante.nome}</Typography>
+        <Typography variant="caption" color="text.secondary">{p.solicitante.setor}</Typography>
+      </TableCell>
+      <TableCell><Typography variant="body2">{p.destino}</Typography></TableCell>
+      <TableCell><CampoPrioridade pedido={p} mudar={mudar} /></TableCell>
+      <TableCell>
+        <Typography variant="body2">{dataBr(p.precisaAte)}</Typography>
+        {p.status !== 'entregue' && p.status !== 'negado' && <Typography variant="caption" color="text.secondary">{falta(hoje, p.precisaAte)}</Typography>}
+      </TableCell>
+      <TableCell>
+        <CampoPrazo pedido={p} mudar={mudar} />
+        <AlertaPrazo situacao={situacao} />
+      </TableCell>
+      <TableCell sx={{ p: 0.5 }}><CampoStatus pedido={p} mudar={mudar} negar={negar} /></TableCell>
+      <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+        {decide && (
+          <>
+            <Tooltip title="Aprovar"><IconButton size="small" color="success" onClick={() => mudar(p.id, { tipo: 'aprovar' })}><CheckRounded fontSize="small" /></IconButton></Tooltip>
+            <Tooltip title="Negar"><IconButton size="small" color="error" onClick={() => negar(p.id)}><BlockRounded fontSize="small" /></IconButton></Tooltip>
+          </>
+        )}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function falta(hoje: string, data: string) {
+  const d = diasEntre(hoje, data);
+  if (d === 0) return 'hoje';
+  if (d === 1) return 'amanhã';
+  if (d > 0) return `em ${d} dias`;
+  return d === -1 ? 'ontem' : `há ${-d} dias`;
+}
+
+/** Prioridade: a sugerida (contorno) e a definida (cheia); clicar abre a lista para definir. */
+function CampoPrioridade({ pedido: p, mudar }: { pedido: Pedido; mudar: Acoes['mudar'] }) {
+  const [ancora, setAncora] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <Stack spacing={0.5} alignItems="flex-start">
+        {p.prioridade
+          ? <ChipPrioridade prioridade={p.prioridade} onClick={(e) => setAncora(e.currentTarget)} />
+          : <Chip size="small" label="Definir" variant="outlined" onClick={(e) => setAncora(e.currentTarget)} sx={{ borderStyle: 'dashed' }} />}
+        <Typography variant="caption" color="text.secondary">
+          sugerida: <Box component="span" fontWeight={700}>{PRIORIDADES[p.prioridadeSugerida].rotulo.toLowerCase()}</Box>
+        </Typography>
+      </Stack>
+      <Menu anchorEl={ancora} open={Boolean(ancora)} onClose={() => setAncora(null)}>
+        {LISTA_PRIORIDADES.map((x) => (
+          <MenuItem key={x} selected={x === p.prioridade} onClick={() => { mudar(p.id, { tipo: 'prioridade', prioridade: x }); setAncora(null); }}>
+            <ListItemText primary={<>{PRIORIDADES[x].rotulo}{x === p.prioridadeSugerida && ' · sugerida'}</>} secondary={PRIORIDADES[x].dica} />
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
+
+function CampoPrazo({ pedido: p, mudar }: { pedido: Pedido; mudar: Acoes['mudar'] }) {
+  return (
+    <TextField type="date" size="small" variant="standard" value={p.prazoPrevisto ?? ''} onChange={(e) => mudar(p.id, { tipo: 'prazo', prazo: e.target.value || null })}
+      sx={{ width: 140 }} slotProps={{ htmlInput: { 'aria-label': `Prazo previsto de ${p.id}` } }} />
+  );
+}
+
+/** Status como célula colorida do Friday: clicar abre a lista; Negado pede o motivo. */
+function CampoStatus({ pedido: p, mudar, negar }: { pedido: Pedido; mudar: Acoes['mudar']; negar: (id: string) => void }) {
+  const [ancora, setAncora] = useState<HTMLElement | null>(null);
+  const s = STATUS[p.status];
+  const escolher = (status: Status) => {
+    setAncora(null);
+    if (status === 'negado') negar(p.id);
+    else if (status === 'aprovado') mudar(p.id, { tipo: 'aprovar' });
+    else mudar(p.id, { tipo: 'status', status });
+  };
+  return (
+    <>
+      <ButtonBase onClick={(e) => setAncora(e.currentTarget)} aria-label={`Status de ${p.id}: ${s.rotulo}`}
+        sx={{ width: '100%', minHeight: 36, borderRadius: 1, bgcolor: corFundo(s.cor), color: corTexto(s.cor), fontWeight: 700, fontSize: 13 }}>
+        {s.rotulo}
+      </ButtonBase>
+      <Menu anchorEl={ancora} open={Boolean(ancora)} onClose={() => setAncora(null)}>
+        {ORDEM_GRUPOS.map((x) => (
+          <MenuItem key={x} selected={x === p.status} onClick={() => escolher(x)}>
+            <Box sx={{ width: 12, height: 12, borderRadius: '3px', bgcolor: corFundo(STATUS[x].cor), mr: 1.25 }} />
+            {STATUS[x].rotulo}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
+
+function DetalheCompras({ pedido: p, fechar, hoje, mudar, negar }: { pedido: Pedido; fechar: () => void } & Acoes) {
+  const decide = p.status === 'aberto' || p.status === 'em_analise';
+  return (
+    <Stack sx={{ height: '100%' }}>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, py: 1.5 }}>
+        <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ flex: 1 }}>{p.id}</Typography>
+        <IconButton onClick={fechar} aria-label="Fechar"><CloseRounded /></IconButton>
+      </Stack>
+      <Divider />
+      <Stack spacing={2} sx={{ p: 2, overflowY: 'auto' }}>
+        <Box>
+          <Typography variant="h6" lineHeight={1.25}>{p.quantidade} {p.unidade} · {p.item}</Typography>
+          {p.detalhes && <Typography color="text.secondary" sx={{ mt: 0.5 }}>{p.detalhes}</Typography>}
+        </Box>
+        <Campo rotulo="Solicitante">{p.solicitante.nome} · {p.solicitante.setor}</Campo>
+        <Campo rotulo="Onde vai ser usado">{p.destino}</Campo>
+        <Campo rotulo="Aberto em">{dataHoraBr(p.criadoEm)}</Campo>
+
+        <Divider />
+        <Stack direction="row" spacing={2}>
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={700}>PRIORIDADE</Typography>
+            <Box sx={{ mt: 0.5 }}><CampoPrioridade pedido={p} mudar={mudar} /></Box>
+          </Box>
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={700}>PRAZO</Typography>
+            <Typography variant="body2" sx={{ mt: 0.5 }}>Precisa até <strong>{dataBr(p.precisaAte)}</strong> ({falta(hoje, p.precisaAte)})</Typography>
+            <Stack direction="row" alignItems="center" spacing={1}><Typography variant="body2">Previsto</Typography><CampoPrazo pedido={p} mudar={mudar} /></Stack>
+            <AlertaPrazo situacao={situacaoPrazo(p, hoje)} />
+          </Box>
+        </Stack>
+        <Box>
+          <Typography variant="caption" color="text.secondary" fontWeight={700}>STATUS</Typography>
+          <Box sx={{ mt: 0.5, maxWidth: 200 }}><CampoStatus pedido={p} mudar={mudar} negar={negar} /></Box>
+          {p.status === 'negado' && p.motivo && <Alert severity="error" variant="outlined" sx={{ mt: 1 }}>Motivo: {p.motivo}</Alert>}
+        </Box>
+        {decide && (
+          <Stack direction="row" spacing={1}>
+            <Button variant="contained" color="success" startIcon={<CheckRounded />} onClick={() => mudar(p.id, { tipo: 'aprovar' })}>Aprovar</Button>
+            <Button variant="outlined" color="error" startIcon={<BlockRounded />} onClick={() => negar(p.id)}>Negar</Button>
+          </Stack>
+        )}
+        {decide && !(p.prioridade && p.prazoPrevisto) && (
+          <Typography variant="caption" color="text.secondary">Aprovar sem prioridade ou prazo definidos assume a sugestão do solicitante.</Typography>
+        )}
+
+        <Divider />
+        <Typography variant="caption" color="text.secondary" fontWeight={700}>HISTÓRICO</Typography>
+        <Historico pedido={p} />
+      </Stack>
+    </Stack>
+  );
+}
+
+function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" fontWeight={700}>{rotulo.toUpperCase()}</Typography>
+      <Typography variant="body2">{children}</Typography>
+    </Box>
+  );
+}
+
+function NegarDialog({ pedido, fechar, negar }: { pedido: Pedido; fechar: () => void; negar: (motivo: string) => boolean }) {
+  const [motivo, setMotivo] = useState('');
+  return (
+    <Dialog open onClose={fechar} fullWidth maxWidth="xs">
+      <DialogTitle>Negar {pedido.id}</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" sx={{ mb: 1.5 }}>{pedido.quantidade} {pedido.unidade} · {pedido.item}, de {pedido.solicitante.nome}.</Typography>
+        <TextField label="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} multiline minRows={3} fullWidth autoFocus required
+          helperText={`${pedido.solicitante.nome.split(' ')[0]} vê o motivo em Meus pedidos.`} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={fechar}>Voltar</Button>
+        <Button variant="contained" color="error" disabled={!motivo.trim()} onClick={() => { if (negar(motivo)) fechar(); }}>Negar</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+

@@ -1,0 +1,4 @@
+/* /testes/pedidos-compra: faixa do teste, nas variáveis --ledur-* (claro e escuro, index.css), como a de /testes/cotacoes. */
+.pcp-aviso { align-items: center; background: var(--ledur-cabecalho); color: #dde3e8; display: flex; flex-wrap: wrap; font-size: 13px; gap: 6px 10px; padding: 8px 28px; }
+.pcp-aviso strong { color: #fff; font-weight: 700; }
+.pcp-aviso svg { color: #fff; }
