@@ -2462,6 +2462,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ERP, títulos (Contas a Pagar/Receber; Manuscript 01_FIRESTORE/COLECOES/erp-titulos.md, 2026-12-10): só adm2 lê; gravam as Functions
+    // erpTituloGravar, erpTituloCancelar e erpTituloExcluir.
+    match /erp-titulos/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;
