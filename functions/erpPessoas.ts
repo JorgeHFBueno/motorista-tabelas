@@ -1,5 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
+import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { cifrar, decifrar, estaCifrado, lerChave } from './erpCifra.js';
 import { db } from './firebaseAdmin.js';
 import { temCredencial } from './credenciais.js';
 
@@ -10,6 +12,9 @@ import { temCredencial } from './credenciais.js';
 // verificador). Telefones, e-mails e veículos ainda não se editam pela ficha: a gravação os mantém. Documento repetido é aceito (o
 // Elevor tem), mas a resposta avisa quem mais tem o mesmo. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/erp-pessoas.md e
 // 02_APIS_FUNCTIONS/01_FUNCTIONS_VIGENTES.md. A limpeza (tools/erp-elevor/limpezaPessoas.ts) monta o mesmo formato.
+// RG e data de nascimento (só pessoa física; decisão do responsável em 2026-12-10) ficam cifrados (rgCifrado, nascimentoCifrado, com a
+// chave ERP_CHAVE_DADOS; erpCifra.ts): a ficha manda só o que foi alterado, em `sensiveis`, e o histórico registra que mudou, nunca o
+// valor. erpPessoaRevelar decifra um deles para o adm2 e registra quem viu.
 type AnyRecord = Record<string, unknown>;
 
 export const PARTES_INDICE = 2;
@@ -46,6 +51,40 @@ const LOGICOS = ['cliente', 'fornecedor', 'transportador', 'ativo', 'contribuint
 export const CAMPOS_FICHA = ['tipo', 'documento', 'cidade', ...Object.keys(TEXTOS), ...LOGICOS];
 
 export type Cidades = Map<string, { nome: string; uf: string }>;
+
+/** Os dados pessoais cifrados da pessoa física: o campo do pedido → o campo cifrado no documento. */
+export const SENSIVEIS = { rg: 'rgCifrado', nascimento: 'nascimentoCifrado' } as const;
+export type Sensivel = keyof typeof SENSIVEIS;
+
+/**
+ * Confere os dados sensíveis alterados na ficha (só os que vieram; vazio apaga): RG até 20 letras, números, ponto, hífen e barra
+ * (em maiúsculas); nascimento AAAA-MM-DD, de 1900 até hoje. Devolve os valores limpos ou a mensagem do problema.
+ */
+export function conferirSensiveis(entrada: unknown, hoje: string): Partial<Record<Sensivel, string>> | string {
+  if (entrada === undefined || entrada === null) return {};
+  if (typeof entrada !== 'object' || Array.isArray(entrada)) return 'Dados pessoais inválidos.';
+  const bruto = entrada as AnyRecord;
+  if (Object.keys(bruto).some((k) => !(k in SENSIVEIS))) return 'Campo desconhecido nos dados pessoais.';
+  const r: Partial<Record<Sensivel, string>> = {};
+  if ('rg' in bruto) {
+    if (typeof bruto.rg !== 'string') return 'RG: texto.';
+    const rg = bruto.rg.trim().replace(/\s+/g, ' ').toUpperCase();
+    if (rg.length > 20 || !/^[0-9A-Z.\-/ ]*$/.test(rg)) return 'RG: até 20 letras, números, ponto, hífen ou barra.';
+    r.rg = rg;
+  }
+  if ('nascimento' in bruto) {
+    if (typeof bruto.nascimento !== 'string') return 'Nascimento: texto.';
+    const n = bruto.nascimento.trim();
+    const dia = new Date(`${n}T12:00:00Z`);
+    const valida = /^\d{4}-\d{2}-\d{2}$/.test(n) && !Number.isNaN(dia.getTime()) && dia.toISOString().slice(0, 10) === n;
+    if (n && (!valida || n < '1900-01-01' || n > hoje)) return 'Nascimento: uma data de 1900 até hoje.';
+    r.nascimento = n;
+  }
+  return r;
+}
+
+/** O documento sem os campos cifrados (o histórico nunca guarda nem a cifra). */
+const semCifrados = (p: AnyRecord) => Object.fromEntries(Object.entries(p).filter(([k]) => !Object.values(SENSIVEIS).includes(k as never)));
 
 /** Confere e normaliza os campos da ficha; devolve os campos (com a UF da cidade) ou a mensagem do problema. */
 export function conferirPessoa(entrada: unknown, cidades: Cidades): AnyRecord | string {
@@ -113,13 +152,15 @@ export interface ErpPessoasStore {
   getEmployee(uid: string): Promise<AnyRecord | undefined>;
   cidades(): Promise<Cidades>;
   transacao<T>(fn: (t: TransacaoPessoas) => Promise<T>): Promise<T>;
+  /** Cifra um dado sensível (com a chave ERP_CHAVE_DADOS). */
+  cifrar(valor: string): string;
 }
 
 export function createErpPessoasService(store: ErpPessoasStore, hoje = hojeBrasilia) {
   return async (uid: string | undefined, data: unknown): Promise<{ codigo: string; aviso: string }> => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
     if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
-    const { codigo: pedido, pessoa: entrada } = (data ?? {}) as AnyRecord;
+    const { codigo: pedido, pessoa: entrada, sensiveis: sensiveisEntrada } = (data ?? {}) as AnyRecord;
     if (pedido !== undefined && pedido !== null && pedido !== '' && (typeof pedido !== 'string' || !/^\d+$/.test(pedido))) {
       throw new HttpsError('invalid-argument', 'Código inválido.');
     }
@@ -127,6 +168,8 @@ export function createErpPessoasService(store: ErpPessoasStore, hoje = hojeBrasi
     const cidades = await store.cidades();
     const campos = conferirPessoa(entrada, cidades);
     if (typeof campos === 'string') throw new HttpsError('invalid-argument', campos);
+    const sensiveis = conferirSensiveis(sensiveisEntrada, hoje());
+    if (typeof sensiveis === 'string') throw new HttpsError('invalid-argument', sensiveis);
     return store.transacao(async (t) => {
       let codigo = novo ? '' : String(pedido);
       let antes: AnyRecord | null = null;
@@ -146,8 +189,17 @@ export function createErpPessoasService(store: ErpPessoasStore, hoje = hojeBrasi
       const indices = await t.lerIndices();
       const parte = parteDoIndice(codigo);
       const depois: AnyRecord = novo
-        ? { codigo, ...campos, dataCadastro: hoje(), telefones: [], emails: [], veiculos: [] }
-        : { ...antes, ...campos };
+        ? { codigo, ...campos, dataCadastro: hoje(), telefones: [], emails: [], veiculos: [], rgCifrado: '', nascimentoCifrado: '' }
+        : { rgCifrado: '', nascimentoCifrado: '', ...antes, ...campos };
+      // Os dados sensíveis: na pessoa jurídica, apagados; na física, só os que a ficha mandou (vazio apaga).
+      const alterados: Record<string, AnyRecord> = {};
+      for (const [chave, campo] of Object.entries(SENSIVEIS) as Array<[Sensivel, string]>) {
+        const valor = campos.tipo === 'J' ? '' : sensiveis[chave];
+        if (valor === undefined) continue;
+        const tinha = estaCifrado(depois[campo]);
+        depois[campo] = valor ? store.cifrar(valor) : '';
+        if (valor || tinha) alterados[chave] = { alterado: true, informado: Boolean(valor) };
+      }
       const outros = campos.documento
         ? Object.values(indices).flat().filter((e) => e.documento === campos.documento && String(e.codigo) !== codigo).map((e) => String(e.codigo))
         : [];
@@ -156,7 +208,10 @@ export function createErpPessoasService(store: ErpPessoasStore, hoje = hojeBrasi
       t.gravarPessoa(codigo, { ...depois, atualizadoPor: uid }, novo);
       if (novo) t.gravarContador(proximo);
       t.gravarIndice(parte, itens);
-      t.gravarHistorico({ uid, colecao: 'erp-pessoas', codigo, acao: novo ? 'inclusao' : 'alteracao', mudancas: mudancas(antes, novo ? depois : campos) });
+      t.gravarHistorico({
+        uid, colecao: 'erp-pessoas', codigo, acao: novo ? 'inclusao' : 'alteracao',
+        mudancas: { ...mudancas(antes && semCifrados(antes), novo ? semCifrados(depois) : campos), ...alterados },
+      });
       return { codigo, aviso: outros.length ? `Outras pessoas com o mesmo ${campos.tipo === 'F' ? 'CPF' : 'CNPJ'}: ${outros.join(', ')}.` : '' };
     });
   };
@@ -198,6 +253,51 @@ const service = createErpPessoasService({
       gravarHistorico(registro) { tx.set(db.collection('erp-historico').doc(), { ...registro, quando: FieldValue.serverTimestamp() }); },
     }));
   },
+  cifrar: (valor) => cifrar(valor, lerChave(chaveDados.value())),
 });
 
-export const erpPessoaGravar = onCall({ region: 'southamerica-east1' }, (request) => service(request.auth?.uid, request.data));
+const chaveDados = defineSecret('ERP_CHAVE_DADOS');
+
+export const erpPessoaGravar = onCall({ region: 'southamerica-east1', secrets: [chaveDados] }, (request) => service(request.auth?.uid, request.data));
+
+export interface ErpPessoaRevelarStore {
+  getEmployee(uid: string): Promise<AnyRecord | undefined>;
+  lerPessoa(codigo: string): Promise<AnyRecord | null>;
+  gravarHistorico(registro: AnyRecord): Promise<void>;
+  decifrar(texto: string): unknown;
+}
+
+/**
+ * Revela um dado sensível da pessoa (rg ou nascimento) para o adm2, registrando em erp-historico quem viu e quando (acao
+ * 'visualizacao', sem o valor). Devolve { valor } ('' quando não está informado).
+ */
+export function createErpPessoaRevelarService(store: ErpPessoaRevelarStore) {
+  return async (uid: string | undefined, data: unknown): Promise<{ valor: string }> => {
+    if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
+    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    const { codigo, campo } = (data ?? {}) as AnyRecord;
+    if (typeof codigo !== 'string' || !/^\d+$/.test(codigo)) throw new HttpsError('invalid-argument', 'Código inválido.');
+    if (typeof campo !== 'string' || !(campo in SENSIVEIS)) throw new HttpsError('invalid-argument', 'Campo inválido.');
+    const pessoa = await store.lerPessoa(codigo);
+    if (!pessoa) throw new HttpsError('not-found', `Não existe a pessoa ${codigo}.`);
+    const cifrado = pessoa[SENSIVEIS[campo as Sensivel]];
+    const valor = estaCifrado(cifrado) ? String(store.decifrar(cifrado) ?? '') : '';
+    await store.gravarHistorico({ uid, colecao: 'erp-pessoas', codigo, acao: 'visualizacao', campo, informado: Boolean(valor) });
+    return { valor };
+  };
+}
+
+const revelar = createErpPessoaRevelarService({
+  async getEmployee(uid) {
+    const snapshot = await db.collection('funcionarios').doc(uid).get();
+    return snapshot.exists ? snapshot.data() : undefined;
+  },
+  async lerPessoa(codigo) {
+    const s = await db.collection('erp-pessoas').doc(codigo).get();
+    return s.exists ? (s.data() as AnyRecord) : null;
+  },
+  async gravarHistorico(registro) { await db.collection('erp-historico').add({ ...registro, quando: FieldValue.serverTimestamp() }); },
+  decifrar: (texto) => decifrar(texto, lerChave(chaveDados.value())),
+});
+
+export const erpPessoaRevelar = onCall({ region: 'southamerica-east1', secrets: [chaveDados] }, (request) => revelar(request.auth?.uid, request.data));

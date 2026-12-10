@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cnpjValido, conferirPessoa, cpfValido, createErpPessoasService, parteDoIndice } from '../lib/erpPessoas.js';
+import { randomBytes } from 'node:crypto';
+import { cnpjValido, conferirPessoa, conferirSensiveis, cpfValido, createErpPessoaRevelarService, createErpPessoasService, parteDoIndice } from '../lib/erpPessoas.js';
+import { cifrar, decifrar } from '../lib/erpCifra.js';
+
+const CHAVE = randomBytes(32);
 
 const funcionarios = {
   adm: { ativo: true, perfis: { adm2: true } },
@@ -35,6 +39,7 @@ function montar({ pessoas = {}, indices = {}, proximo = 12611 } = {}) {
       estado.transacoes += 1;
       return r;
     },
+    cifrar: (v) => cifrar(v, CHAVE),
   }, () => '2026-12-08');
   return { estado, service };
 }
@@ -91,4 +96,55 @@ test('erpPessoaGravar: invalid input fails before writing', async () => {
   ]) await assert.rejects(service('adm', { pessoa }), (e) => e.code === 'invalid-argument' && msg.test(e.message), JSON.stringify(pessoa).slice(0, 60));
   assert.equal(estado.transacoes, 0);
   assert.equal(conferirPessoa({ ...base, tipo: 'F', documento: '' }, cidades).documento, '', 'empty document is accepted');
+});
+
+test('erpPessoaGravar: RG and birth date are stored encrypted, only when sent; history says what changed, never the value; legal entity clears them', async () => {
+  const fisica = { ...base, tipo: 'F', documento: '529.982.247-25' };
+  const { estado, service } = montar();
+  const { codigo } = await service('adm', { pessoa: fisica, sensiveis: { rg: ' 12.345.678-9 ', nascimento: '1980-05-17' } });
+  const p = estado.pessoas[codigo];
+  assert.match(p.rgCifrado, /^cifra:v1:/);
+  assert.equal(decifrar(p.rgCifrado, CHAVE), '12.345.678-9');
+  assert.equal(decifrar(p.nascimentoCifrado, CHAVE), '1980-05-17');
+  const texto = JSON.stringify(estado.historico);
+  assert.ok(!texto.includes('12.345.678-9') && !texto.includes('1980-05-17') && !texto.includes('cifra:v1:'), 'no value nor cipher in the history');
+  assert.deepEqual(estado.historico[0].mudancas.rg, { alterado: true, informado: true });
+
+  const rgAntes = p.rgCifrado;
+  await service('adm', { codigo, pessoa: { ...fisica, nome: 'Outro Nome' } });
+  assert.equal(estado.pessoas[codigo].rgCifrado, rgAntes, 'not sent: kept as it was');
+  assert.equal(estado.historico[1].mudancas.rg, undefined);
+
+  await service('adm', { codigo, pessoa: fisica, sensiveis: { nascimento: '' } });
+  assert.equal(estado.pessoas[codigo].nascimentoCifrado, '');
+  assert.deepEqual(estado.historico[2].mudancas.nascimento, { alterado: true, informado: false });
+
+  await service('adm', { codigo, pessoa: { ...base } });
+  assert.deepEqual([estado.pessoas[codigo].rgCifrado, estado.pessoas[codigo].nascimentoCifrado], ['', '']);
+  assert.deepEqual(estado.historico[3].mudancas.rg, { alterado: true, informado: false });
+
+  assert.equal(conferirSensiveis({ rg: 'x'.repeat(21) }, '2026-12-08'), 'RG: até 20 letras, números, ponto, hífen ou barra.');
+  for (const n of ['2026-02-30', '1899-12-31', '2027-01-01', '17/05/1980']) assert.equal(conferirSensiveis({ nascimento: n }, '2026-12-08'), 'Nascimento: uma data de 1900 até hoje.', n);
+  assert.equal(conferirSensiveis({ cpf: '1' }, '2026-12-08'), 'Campo desconhecido nos dados pessoais.');
+  await assert.rejects(service('adm', { codigo, pessoa: fisica, sensiveis: { nascimento: '2030-01-01' } }), (e) => e.code === 'invalid-argument');
+});
+
+test('erpPessoaRevelar: only adm2; decrypts one field and records who saw it, without the value', async () => {
+  const historico = [];
+  const pessoas = { 7: { codigo: '7', rgCifrado: cifrar('MG-12.345', CHAVE), nascimentoCifrado: '' } };
+  const revelar = createErpPessoaRevelarService({
+    async getEmployee(uid) { return funcionarios[uid]; },
+    async lerPessoa(c) { return pessoas[c] ?? null; },
+    async gravarHistorico(h) { historico.push(h); },
+    decifrar: (t) => decifrar(t, CHAVE),
+  });
+  await assert.rejects(revelar('erp', { codigo: '7', campo: 'rg' }), (e) => e.code === 'permission-denied');
+  await assert.rejects(revelar('adm', { codigo: '7', campo: 'cpf' }), (e) => e.code === 'invalid-argument');
+  await assert.rejects(revelar('adm', { codigo: '8', campo: 'rg' }), (e) => e.code === 'not-found');
+  assert.deepEqual(await revelar('adm', { codigo: '7', campo: 'rg' }), { valor: 'MG-12.345' });
+  assert.deepEqual(await revelar('adm', { codigo: '7', campo: 'nascimento' }), { valor: '' });
+  assert.deepEqual(historico, [
+    { uid: 'adm', colecao: 'erp-pessoas', codigo: '7', acao: 'visualizacao', campo: 'rg', informado: true },
+    { uid: 'adm', colecao: 'erp-pessoas', codigo: '7', acao: 'visualizacao', campo: 'nascimento', informado: false },
+  ]);
 });

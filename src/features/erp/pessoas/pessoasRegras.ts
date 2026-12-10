@@ -20,7 +20,22 @@ export type PessoaErp = {
   vendedor: string; empresaPadrao: string; observacao: string; ativo: boolean; dataCadastro: string;
   telefones: Array<{ tipo: string; numero: string; descricao: string }>; emails: Array<{ email: string; tipo: string; descricao: string }>;
   veiculos: Array<{ placa: string; uf: string; modelo: string }>;
+  /** RG e nascimento cifrados ("cifra:v1:..."; decisão de 2026-12-10): a ficha só sabe se estão informados; o valor vem pela Function erpPessoaRevelar. */
+  rgCifrado?: string; nascimentoCifrado?: string;
 };
+
+export type CampoSensivel = 'rg' | 'nascimento';
+/** Um dado sensível na ficha: o texto digitado ou revelado, se foi mexido (só então vai para a Function) e se foi revelado. */
+export type EstadoSensivel = { texto: string; mexido: boolean; revelado: boolean };
+export const SENSIVEIS_INICIAIS: Record<CampoSensivel, EstadoSensivel> = {
+  rg: { texto: '', mexido: false, revelado: false }, nascimento: { texto: '', mexido: false, revelado: false },
+};
+export const informado = (cifrado: string | undefined) => typeof cifrado === 'string' && cifrado.startsWith('cifra:v1:');
+/** Os dados sensíveis que vão para a Function: só os mexidos (vazio apaga); na pessoa jurídica, nenhum (a Function apaga os que houver). */
+export function sensiveisDaFicha(estado: Record<CampoSensivel, EstadoSensivel>, tipo: 'F' | 'J'): Partial<Record<CampoSensivel, string>> {
+  if (tipo === 'J') return {};
+  return Object.fromEntries((Object.entries(estado) as Array<[CampoSensivel, EstadoSensivel]>).filter(([, e]) => e.mexido).map(([k, e]) => [k, e.texto.trim()]));
+}
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /** O código de um valor "código - texto" (ou o próprio valor). */

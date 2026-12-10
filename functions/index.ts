@@ -36,7 +36,7 @@ export { logisticaPessoasFriday } from './logisticaPessoas.js';
 export { almoxarifadoPessoasFriday } from './almoxarifadoPessoas.js';
 export { erpCatalogoGravar } from './erpCatalogos.js';
 export { erpProdutoGravar } from './erpProdutos.js';
-export { erpPessoaGravar } from './erpPessoas.js';
+export { erpPessoaGravar, erpPessoaRevelar } from './erpPessoas.js';
 export { logisticaPedidoNota } from './logisticaPedidoNota.js';
 export { logisticaObservacaoMencao, logisticaObservacaoMencaoEditada } from './logisticaObservacaoMencao.js';
 export { avisosPush } from './avisosPush.js';

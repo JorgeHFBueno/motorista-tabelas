@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FILTROS_PESSOAS, filtrarPessoas, pessoaDaFicha, R, valoresDaPessoa, type EntradaPessoa, type PessoaErp } from '../src/features/erp/pessoas/pessoasRegras';
+import { FILTROS_PESSOAS, filtrarPessoas, pessoaDaFicha, R, valoresDaPessoa, type EntradaPessoa, type PessoaErp, informado, sensiveisDaFicha } from '../src/features/erp/pessoas/pessoasRegras';
 
 // Pessoas do ERP com dados reais (The Manuscript, 01_FIRESTORE/COLECOES/erp-pessoas.md): a consulta sobre o índice compacto e o caminho
 // ficha → Function (valores da ficha e a pessoa que vai para a erpPessoaGravar). Os documentos são de exemplo (CPF e CNPJ de teste).
@@ -57,4 +57,14 @@ test('Pessoas ficha: new person defaults and required fields', () => {
   assert.equal(pessoaDaFicha(nova, 'F'), 'Informe o nome.');
   assert.equal(pessoaDaFicha({ ...nova, [R.nome]: 'Fulano' }, 'F'), 'Informe a cidade.');
   assert.equal((pessoaDaFicha({ ...nova, [R.nome]: 'Fulano', [R.cidade]: '4928 - Estrela', [R.documento]: '529.982.247-25' }, 'F') as Record<string, unknown>).documento, '52998224725');
+});
+
+test('Pessoas: RG and birth date go to the Function only when touched (empty clears); never for a legal entity; "informado" by the cipher', () => {
+  const inicial = { rg: { texto: '', mexido: false, revelado: false }, nascimento: { texto: '', mexido: false, revelado: false } };
+  assert.deepEqual(sensiveisDaFicha(inicial, 'F'), {});
+  assert.deepEqual(sensiveisDaFicha({ ...inicial, rg: { texto: ' 12.345 ', mexido: true, revelado: false } }, 'F'), { rg: '12.345' });
+  assert.deepEqual(sensiveisDaFicha({ ...inicial, nascimento: { texto: '', mexido: true, revelado: true } }, 'F'), { nascimento: '' }, 'emptied: clears');
+  assert.deepEqual(sensiveisDaFicha({ ...inicial, rg: { texto: '1980', mexido: false, revelado: true } }, 'F'), {}, 'only revealed: not sent');
+  assert.deepEqual(sensiveisDaFicha({ ...inicial, rg: { texto: '9', mexido: true, revelado: false } }, 'J'), {});
+  assert.deepEqual(['cifra:v1:a:b', '', undefined, '12.345'].map(informado), [true, false, false, false]);
 });

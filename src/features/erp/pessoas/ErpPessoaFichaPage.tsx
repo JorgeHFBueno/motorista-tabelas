@@ -8,14 +8,19 @@ import { lerCampos } from '../cadastros/cadastroSimples';
 import { mensagemDoErro } from '../cadastros/catalogosErp';
 import { data } from '../estoques/estoquesExemplo';
 import { UFS } from './pessoasExemplo';
-import { gravarPessoa, useCidades, usePessoaErp, type Cidade } from './pessoasErp';
-import { ATIVIDADES_FISCAIS, AVISO_PESSOAS, CONTRIBUINTE_ICMS, opcaoCidade, pessoaDaFicha, R, valoresDaPessoa, type PessoaErp } from './pessoasRegras';
+import { gravarPessoa, revelarDado, useCidades, usePessoaErp, type Cidade } from './pessoasErp';
+import {
+  ATIVIDADES_FISCAIS, AVISO_PESSOAS, CONTRIBUINTE_ICMS, informado, opcaoCidade, pessoaDaFicha, R, sensiveisDaFicha, SENSIVEIS_INICIAIS, valoresDaPessoa,
+  type CampoSensivel, type EstadoSensivel, type PessoaErp,
+} from './pessoasRegras';
 
 // /erp/pessoas/:codigo e /erp/pessoas/novo: Cadastro de Clientes e Fornecedores com dados reais (2026-12-08), nas abas que o ERP
 // guarda: Principal (identificação, documento, papéis e dados fiscais), Endereço (cidade escolhida pela UF), Contatos (telefones e
 // e-mails), Veículos e Outros (vendedor, empresa padrão e observação). Gravar vai para a Function erpPessoaGravar; a pessoa nova
-// recebe o código ao gravar. Telefones, e-mails e veículos ainda não se editam aqui (a gravação os mantém). RG, nascimento e os
-// demais dados pessoais do Elevor ficaram fora do ERP. The Manuscript, 01_FIRESTORE/COLECOES/erp-pessoas.md.
+// recebe o código ao gravar. Telefones, e-mails e veículos ainda não se editam aqui (a gravação os mantém). RG e nascimento (só pessoa
+// física; 2026-12-10) ficam cifrados: a ficha mostra só "informado"; Mostrar pede o valor à Function erpPessoaRevelar (quem viu fica
+// registrado) e Alterar libera o campo; só o que foi mexido vai na gravação. Os demais dados pessoais do Elevor ficaram fora do ERP.
+// The Manuscript, 01_FIRESTORE/COLECOES/erp-pessoas.md.
 
 const t = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, largura: 'medio', ...extra });
 const cx = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'caixa', ...extra });
@@ -38,6 +43,35 @@ const CAMPOS: Record<string, Campo[]> = {
     t(R.empresa, { largura: 'curto', junto: true, ajuda: 'O código da empresa.' }), { rotulo: R.observacao, tipo: 'longo' }],
 };
 const ABAS = ['Principal', 'Endereço', 'Contatos', 'Veículos', 'Outros'];
+/** Os dados pessoais cifrados, na aba Principal, só na pessoa física. */
+const CAMPOS_SENSIVEIS: Campo[] = [
+  { rotulo: 'RG', especial: 'rg', secao: 'Dados pessoais (cifrados; só o adm2 vê)' }, { rotulo: 'Data de Nascimento', especial: 'nascimento' },
+];
+
+/** Um dado sensível: "informado" com Mostrar e Alterar; ou o campo, quando não está informado, foi revelado ou vai ser alterado. */
+function CampoCifrado({ campo, rotulo, tipo, codigo, cifrado, estado, mudar }: {
+  campo: CampoSensivel; rotulo: string; tipo: 'text' | 'date'; codigo: string | null; cifrado: string | undefined;
+  estado: EstadoSensivel; mudar: (e: EstadoSensivel) => void;
+}) {
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
+  const mostrar = async () => {
+    if (!codigo) return;
+    setCarregando(true);
+    setErro('');
+    try { mudar({ texto: await revelarDado(codigo, campo), mexido: false, revelado: true }); } catch (e) { setErro(mensagemDoErro(e)); } finally { setCarregando(false); }
+  };
+  if (informado(cifrado) && !estado.mexido && !estado.revelado) {
+    return <>
+      <input className="campo medio" aria-label={rotulo} value="•••••• informado" readOnly />
+      <button className="btn" type="button" disabled={carregando} onClick={() => void mostrar()}>{carregando ? 'Abrindo…' : 'Mostrar'}</button>
+      <button className="btn" type="button" onClick={() => mudar({ texto: '', mexido: true, revelado: false })}>Alterar</button>
+      {erro && <span className="erro-campo">{erro}</span>}
+    </>;
+  }
+  return <input className="campo medio" type={tipo} aria-label={rotulo} value={estado.texto} maxLength={tipo === 'text' ? 20 : undefined}
+    onChange={(e) => mudar({ ...estado, texto: e.target.value, mexido: true })} />;
+}
 
 function tabelas(p: PessoaErp | null): Record<string, ReactNode> {
   const nota = <p className="muted small">Ainda não se editam aqui; a gravação mantém o que veio do Elevor.</p>;
@@ -88,6 +122,8 @@ function Ficha({ pessoa: p, cidades }: { pessoa: PessoaErp | null; cidades: Map<
   const [mensagem, setMensagem] = useState(vindo?.mensagem ?? '');
   const [erro, setErro] = useState('');
   const [gravando, setGravando] = useState(false);
+  const [sensiveis, setSensiveis] = useState(SENSIVEIS_INICIAIS);
+  const mudarSensivel = (campo: CampoSensivel) => (e: EstadoSensivel) => setSensiveis((s) => ({ ...s, [campo]: e }));
   const valores = valoresDaPessoa(p, cidades);
   const daUf = useMemo(() => [...cidades.values()].filter((c) => c.uf === uf).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), [cidades, uf]);
   const nomeDocumento = tipo === 'F' ? 'CPF' : 'CNPJ';
@@ -108,6 +144,9 @@ function Ficha({ pessoa: p, cidades }: { pessoa: PessoaErp | null; cidades: Map<
         <option value="" />{daUf.map((c) => <option key={c.codigo} value={opcaoCidade(c)}>{c.nome}</option>)}
       </select>
     </>,
+    rg: <CampoCifrado campo="rg" rotulo="RG" tipo="text" codigo={p?.codigo ?? null} cifrado={p?.rgCifrado} estado={sensiveis.rg} mudar={mudarSensivel('rg')} />,
+    nascimento: <CampoCifrado campo="nascimento" rotulo="Data de Nascimento" tipo="date" codigo={p?.codigo ?? null} cifrado={p?.nascimentoCifrado}
+      estado={sensiveis.nascimento} mudar={mudarSensivel('nascimento')} />,
   };
 
   const gravar = async (form: HTMLFormElement) => {
@@ -117,7 +156,8 @@ function Ficha({ pessoa: p, cidades }: { pessoa: PessoaErp | null; cidades: Map<
     setErro('');
     setGravando(true);
     try {
-      const r = await gravarPessoa(p?.codigo ?? null, pessoa);
+      const r = await gravarPessoa(p?.codigo ?? null, pessoa, sensiveisDaFicha(sensiveis, tipo));
+      setSensiveis(SENSIVEIS_INICIAIS);
       const texto = `${p ? 'Pessoa gravada.' : `Pessoa gravada com o código ${r.codigo}.`}${r.aviso ? ` ${r.aviso}` : ''}`;
       if (p) setMensagem(texto);
       else navigate(`/erp/pessoas/${r.codigo}`, { state: { mensagem: texto } });
@@ -155,7 +195,7 @@ function Ficha({ pessoa: p, cidades }: { pessoa: PessoaErp | null; cidades: Map<
                 </div>
               </div>
             </>}
-            {montar(CAMPOS[nome] ?? []).map((linha, n) => (Array.isArray(linha)
+            {montar([...(CAMPOS[nome] ?? []), ...(nome === 'Principal' && tipo === 'F' ? CAMPOS_SENSIVEIS : [])]).map((linha, n) => (Array.isArray(linha)
               ? <LinhaFicha key={linha[0][0].rotulo + n} linha={linha} valores={valores} especiais={especiais} rotulos={{ documento: `${nomeDocumento}:` }} />
               : null))}
             {listas[nome]}

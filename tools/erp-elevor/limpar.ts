@@ -12,7 +12,7 @@
  * Usa a sessão do Firebase CLI (firebase login) da conta do responsável; a REST com essa conta não passa pelas Rules. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { decifrar, lerChave, valorRest, type Linha } from './bruto360';
+import { cifrar, decifrar, lerChave, valorRest, type Linha } from './bruto360';
 import { LIMPEZAS, type Limpeza } from './limpeza';
 
 const args = process.argv.slice(2);
@@ -99,6 +99,9 @@ async function main() {
   const ctx = { decifrar: (v: unknown) => {
     if (!chave) throw new Error('Esta limpeza não pediu a chave.');
     return typeof v === 'string' && v.startsWith('cifra:v1:') ? decifrar(v, chave) : v;
+  }, cifrar: (v: string) => {
+    if (!chave) throw new Error('Esta limpeza não pediu a chave.');
+    return cifrar(v, chave)!;
   } };
   const fontes: Record<string, Linha[]> = {};
   for (const [nome, colecao] of Object.entries(limpeza.origens)) {

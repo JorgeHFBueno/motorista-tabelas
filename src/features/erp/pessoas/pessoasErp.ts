@@ -3,11 +3,12 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../../firebase';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
-import { PARTES_INDICE_PESSOAS, type EntradaPessoa, type PessoaErp } from './pessoasRegras';
+import { PARTES_INDICE_PESSOAS, type CampoSensivel, type EntradaPessoa, type PessoaErp } from './pessoasRegras';
 
 // Pessoas do ERP com dados reais (2026-12-08; The Manuscript, 01_FIRESTORE/COLECOES/erp-pessoas.md): a consulta de /erp/pessoas lê só
 // o índice compacto (erp-indices/pessoas-0..1, 2 leituras) e filtra no navegador; a ficha lê a pessoa (1 leitura) e as cidades
-// (erp-catalogos/cidades, 1 leitura) e grava pela Function erpPessoaGravar. As regras puras ficam em pessoasRegras.ts.
+// (erp-catalogos/cidades, 1 leitura) e grava pela Function erpPessoaGravar. RG e nascimento vão cifrados pela mesma Function e só
+// aparecem pela erpPessoaRevelar (adm2; quem viu fica registrado). As regras puras ficam em pessoasRegras.ts.
 
 /** O índice inteiro (as 2 partes, acompanhadas). */
 export function useIndicePessoas(): { entradas: EntradaPessoa[]; carregando: boolean; erro: string } {
@@ -46,7 +47,15 @@ export function useCidades(): { cidades: Map<string, Cidade>; carregando: boolea
   return { cidades, carregando, erro };
 }
 
-export async function gravarPessoa(codigo: string | null, pessoa: Record<string, unknown>): Promise<{ codigo: string; aviso: string }> {
-  const r = await httpsCallable<{ codigo: string | null; pessoa: Record<string, unknown> }, { codigo: string; aviso: string }>(functions, 'erpPessoaGravar')({ codigo, pessoa });
+export async function gravarPessoa(codigo: string | null, pessoa: Record<string, unknown>, sensiveis: Partial<Record<CampoSensivel, string>> = {}):
+  Promise<{ codigo: string; aviso: string }> {
+  const r = await httpsCallable<{ codigo: string | null; pessoa: Record<string, unknown>; sensiveis: Partial<Record<CampoSensivel, string>> }, { codigo: string; aviso: string }>(
+    functions, 'erpPessoaGravar')({ codigo, pessoa, sensiveis });
   return r.data;
+}
+
+/** O valor de um dado sensível da pessoa ('' quando não informado); a Function registra quem viu. */
+export async function revelarDado(codigo: string, campo: CampoSensivel): Promise<string> {
+  const r = await httpsCallable<{ codigo: string; campo: CampoSensivel }, { valor: string }>(functions, 'erpPessoaRevelar')({ codigo, campo });
+  return r.data.valor;
 }
