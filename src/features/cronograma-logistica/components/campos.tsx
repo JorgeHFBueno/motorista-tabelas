@@ -7,6 +7,8 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Popover from '@mui/material/Popover';
 import TextField from '@mui/material/TextField';
 import AddRounded from '@mui/icons-material/AddRounded';
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
@@ -15,6 +17,7 @@ import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { useEffect, useRef, useState, type ChangeEvent, type HTMLAttributes, type KeyboardEvent } from 'react';
 import { MAX_MOTIVO_ADIAMENTO, perguntarAdiamento, textoAdiamento } from '../domain/adiamento';
 import { ddmm } from '../domain/semanas';
+import { linkCurtoDaNota } from '../domain/linkNota';
 import { linkDoMapa, textoLocal } from '../domain/local';
 import { MAX_NOTAS, type CivilDate, type LocalProgramacao, type NotaProgramacao } from '../domain/models';
 import {
@@ -62,10 +65,34 @@ export function CampoTexto({ valor, onSalvar, placeholder, obrigatorio = false, 
 }
 
 /**
+ * Copia o texto: pela área de transferência e, quando o navegador recusa, pela cópia antiga (texto selecionado); sem
+ * nenhuma das duas, mostra o texto para copiar à mão. true quando copiou.
+ */
+async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const campo = document.createElement('textarea');
+    campo.value = texto;
+    campo.style.position = 'fixed';
+    campo.style.opacity = '0';
+    document.body.appendChild(campo);
+    campo.select();
+    const copiou = document.execCommand('copy');
+    campo.remove();
+    if (!copiou) window.prompt('Copie o link:', texto);
+    return copiou;
+  }
+}
+
+/**
  * Nota em PDF, um ou vários (até MAX_NOTAS): o nome do primeiro abre o arquivo em outra aba (de onde se baixa); com mais
  * de um, o "+N" abre a lista de todos, com a lixeira de cada. "+" envia mais (pode escolher vários); sem nota, o botão envia.
+ * O link de cada PDF é o curto (/n/…, domain/linkNota.ts), e o botão ao lado o copia para mandar a quem precisa.
  */
-export function CampoNota({ notas, onEnviar, onRemover }: {
+export function CampoNota({ programacaoId, notas, onEnviar, onRemover }: {
+  programacaoId: string;
   notas: readonly NotaProgramacao[];
   /** Envia os PDFs, um de cada vez; resolve depois de gravar ou de avisar o erro. */
   onEnviar: (arquivos: File[]) => Promise<void>;
@@ -83,10 +110,28 @@ export function CampoNota({ notas, onEnviar, onRemover }: {
     setEnviando(true);
     onEnviar(arquivos).finally(() => setEnviando(false));
   };
+  const [copiada, setCopiada] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copiada) return undefined;
+    const espera = window.setTimeout(() => setCopiada(null), 1500);
+    return () => window.clearTimeout(espera);
+  }, [copiada]);
+  const endereco = (nota: NotaProgramacao) => linkCurtoDaNota(window.location.origin, programacaoId, nota);
   const link = (nota: NotaProgramacao) => (
-    <a className="lg-nota-link" href={nota.url} target="_blank" rel="noreferrer" title={`${nota.nome}: abrir ou baixar`}>
+    <a className="lg-nota-link" href={endereco(nota)} target="_blank" rel="noreferrer" title={`${nota.nome}: abrir ou baixar`}>
       <PictureAsPdfOutlined fontSize="inherit" /><span>{nota.nome}</span>
     </a>
+  );
+  const copiar = (nota: NotaProgramacao) => (
+    <button
+      type="button"
+      className="lg-btn-icone lg-nota-acao"
+      onClick={() => { void copiarTexto(endereco(nota)).then((ok) => { if (ok) setCopiada(nota.caminho); }); }}
+      title={copiada === nota.caminho ? 'Link copiado' : 'Copiar o link para mandar'}
+      aria-label={`Copiar o link de ${nota.nome}`}
+    >
+      {copiada === nota.caminho ? <CheckRounded fontSize="inherit" /> : <ContentCopyRounded fontSize="inherit" />}
+    </button>
   );
   return (
     <span className="lg-nota">
@@ -96,6 +141,7 @@ export function CampoNota({ notas, onEnviar, onRemover }: {
       ) : notas.length ? (
         <>
           {link(notas[0])}
+          {notas.length === 1 && copiar(notas[0])}
           {notas.length > 1 && (
             <button type="button" className="lg-nota-mais" onClick={(event) => setLista(event.currentTarget)} title={`Ver os ${notas.length} PDFs`}>
               +{notas.length - 1}
@@ -112,6 +158,7 @@ export function CampoNota({ notas, onEnviar, onRemover }: {
               {notas.map((nota) => (
                 <li key={nota.caminho}>
                   {link(nota)}
+                  {copiar(nota)}
                   <button type="button" className="lg-btn-icone lg-nota-acao" onClick={() => { setLista(null); onRemover(nota); }} title="Tirar este PDF" aria-label={`Tirar ${nota.nome}`}>
                     <DeleteOutlineRounded fontSize="inherit" />
                   </button>

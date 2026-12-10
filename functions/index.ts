@@ -45,6 +45,7 @@ export { devAvisar, devPessoas } from './devAvisos.js';
 export { marcacaoConcluir, marcacaoCriar, marcacaoPessoas, marcacaoResponder, marcacaoTarefasDaPagina } from './marcacoes.js';
 export { combustivelDivergencia } from './combustivelDivergencia.js';
 export { logisticaLocal } from './logisticaLocal.js';
+export { logisticaNotaLink } from './logisticaNotaLink.js';
 export { plannixPreFabricados } from './plannixPreFabricados.js';
 export { funcionariosImportarFriday } from './funcionariosImportarFriday.js';
 export { rastreadorBuscarPlaca, rastreadorCompletar, rastreadorViagens } from './rastreador.js';

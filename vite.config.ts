@@ -40,6 +40,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
         globIgnores: ['**/react-plotly-*.js'],
         navigateFallback: '/index.html',
+        // Link curto da nota do CronoLog: vai ao Hosting (Function logisticaNotaLink), não ao app.
+        navigateFallbackDenylist: [/^\/n\//],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
         // Push dos avisos do sistema (notificação do Windows/Android): public/push-sw.js.
         importScripts: ['push-sw.js'],

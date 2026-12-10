@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pessoaDoDocumento, veiculosDoDocumento, type Programacao } from '../src/features/cronograma-logistica/domain/models';
 import { posicaoAoSoltar } from '../src/features/cronograma-logistica/domain/ordem';
+import { chaveDaNota, linkCurtoDaNota } from '../src/features/cronograma-logistica/domain/linkNota';
 import {
   COR_SEM_STATUS, ETIQUETAS_PADRAO, etiquetasLimpas, novoIdEtiqueta, statusAoSalvarEtiquetas, statusEncerrado, statusExibido, textoEscuro,
 } from '../src/features/cronograma-logistica/domain/status';
@@ -519,4 +520,12 @@ test('motorista gravado pelo item já ligado vale pelo UID, inclusive nos confli
     programacao('d', { inicio: '2026-11-04', motorista: { id: 'ANA_UID', nome: 'Ana' } }),
   ], diasDoCalendario('2026-11-04'), 'motorista', nomes);
   assert.deepEqual(linhas.map((linha) => [linha.nome, linha.programacoes.map((p) => p.id)]), [['Ana', ['c', 'd']]]);
+});
+
+test('link curto da nota: /n/{programação}/{número do envio}; sem o número, o link do Storage', () => {
+  const caminho = 'logistica/notas/D4ZcaTeNfvKuIHa0CiXC/1796848172112-4326120.pdf';
+  assert.equal(chaveDaNota(caminho), '1796848172112');
+  assert.equal(linkCurtoDaNota('https://site.web.app', 'D4ZcaTeNfvKuIHa0CiXC', { caminho, url: 'https://storage/x' }),
+    'https://site.web.app/n/D4ZcaTeNfvKuIHa0CiXC/1796848172112');
+  assert.equal(linkCurtoDaNota('https://site.web.app', 'abc', { caminho: 'logistica/notas/abc/nota.pdf', url: 'https://storage/x' }), 'https://storage/x');
 });

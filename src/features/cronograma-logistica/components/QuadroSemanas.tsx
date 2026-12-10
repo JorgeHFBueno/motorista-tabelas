@@ -190,7 +190,7 @@ function LinhaProgramacao({ programacao, cadastros, conflitos, todosConflitos, a
       case 'expedicao':
         return <CampoTexto valor={programacao.expedicao} maximo={200} onSalvar={(expedicao) => atualizar({ expedicao })} />;
       case 'nota':
-        return <CampoNota notas={programacao.notas} onEnviar={(arquivos) => acoes.enviarNotas(programacao, arquivos)} onRemover={(nota) => acoes.removerNota(programacao, nota)} />;
+        return <CampoNota programacaoId={programacao.id} notas={programacao.notas} onEnviar={(arquivos) => acoes.enviarNotas(programacao, arquivos)} onRemover={(nota) => acoes.removerNota(programacao, nota)} />;
       case 'adiamento':
         return programacao.adiamento ? <span className="lg-adiamento" title={programacao.adiamento}>{programacao.adiamento}</span> : null;
       case 'criadoPor':

@@ -43,6 +43,13 @@
           "function": "api"
         },
         {
+          "source": "/n/**",
+          "function": {
+            "functionId": "logisticaNotaLink",
+            "region": "southamerica-east1"
+          }
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }
