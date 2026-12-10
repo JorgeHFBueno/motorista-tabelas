@@ -223,3 +223,29 @@ test('sunday: item com nome, status, responsáveis com nome e se continua no Sun
   assert.equal(semColunas.status, null);
   assert.deepEqual(semColunas.responsaveis, []);
 });
+
+test('atualizações do item: da mais antiga à mais nova, @{uid} → @Nome, autor do monday, resposta, edição, API e arquivos; depois = só as novas', () => {
+  const nomes = { u1: 'Ana Souza', u2: 'Samuel' };
+  const nome = (uid) => nomes[uid];
+  const docs = [
+    { id: 300, item_id: 9, usuario_id: 'u2', texto: 'Feito, @{u1}', resposta_de: 100, criado_em: '2026-12-10 10:05:00', via: 'api', chave_api: 'abc' },
+    { id: 100, item_id: 9, usuario_id: 'u1', texto: '@{u2} confere o orçamento? @{u9}', resposta_de: null, criado_em: '2026-12-10 10:00:00', editado_em: '2026-12-10 10:01:00' },
+    { id: 200, item_id: 9, usuario_id: null, autor_monday: 'Fulano (monday)', texto: 'antigo', criado_em: '2026-11-01 08:00:00' },
+  ];
+  const arquivos = { 100: [{ id: 7, nome: 'orc.pdf' }] };
+  const r = d.atualizacoesLegiveis(docs, nome, (id) => arquivos[id] ?? []);
+  assert.deepEqual(r.map((a) => a.id), [100, 200, 300]);
+  assert.deepEqual(r[0], {
+    id: 100, autor: 'Ana Souza', autor_uid: 'u1', texto: '@Samuel confere o orçamento? @alguém',
+    mencoes: [{ uid: 'u2', nome: 'Samuel' }, { uid: 'u9', nome: null }], resposta_de: null,
+    criado_em: '2026-12-10 10:00:00', editado_em: '2026-12-10 10:01:00', via: null, arquivos: [{ id: 7, nome: 'orc.pdf' }],
+  });
+  assert.equal(r[1].autor, 'Fulano (monday)');
+  assert.equal(r[1].autor_uid, null);
+  assert.deepEqual([r[2].resposta_de, r[2].via, r[2].texto], [100, 'api', 'Feito, @Ana Souza']);
+  assert.deepEqual(d.atualizacoesLegiveis(docs, nome, () => [], 100).map((a) => a.id), [200, 300]);
+  assert.deepEqual(d.atualizacoesLegiveis([], nome, () => []), []);
+  assert.equal(d.depoisDaConsulta(undefined), null);
+  assert.equal(d.depoisDaConsulta(' 1795802925408123 '), 1795802925408123);
+  assert.throws(() => d.depoisDaConsulta('2026-12-10'), d.EntradaInvalida);
+});

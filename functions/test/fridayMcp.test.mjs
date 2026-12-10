@@ -37,7 +37,7 @@ test('pedido inválido, método desconhecido e ping', async () => {
 test('tools/list: chave só de consulta não vê as ferramentas de escrita', async () => {
   const leitura = (await m.responderMcp(pedido(1, 'tools/list'), contexto(false))).result.tools.map(t => t.name);
   const escrita = (await m.responderMcp(pedido(1, 'tools/list'), contexto(true))).result.tools.map(t => t.name);
-  assert.deepEqual(leitura, ['quem_sou_eu', 'listar_quadros', 'ler_quadro', 'buscar_itens', 'listar_arquivos', 'baixar_arquivo']);
+  assert.deepEqual(leitura, ['quem_sou_eu', 'listar_quadros', 'ler_quadro', 'buscar_itens', 'listar_arquivos', 'ler_atualizacoes', 'baixar_arquivo']);
   assert.deepEqual(escrita, [...leitura, 'gravar_valor', 'criar_item', 'criar_subitem', 'publicar_atualizacao']);
   const tools = (await m.responderMcp(pedido(1, 'tools/list'), contexto(true))).result.tools;
   for (const t of tools) {

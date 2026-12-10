@@ -157,6 +157,7 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
         <li><Codigo>{e}/quadros/&lt;id&gt;</Codigo>: colunas, grupos, itens e subitens, com os valores em texto.</li>
         <li><Codigo>{e}/buscar?q=coqueiros</Codigo>: itens pelo nome, em todos os quadros; com <Codigo>&amp;quadro=&lt;id&gt;</Codigo>, procura também nos valores daquele quadro (ex.: o subcentro).</li>
         <li><Codigo>{e}/itens/&lt;id&gt;/arquivos</Codigo>: arquivos do item (colunas, atualizações e aba Arquivos), com o link de download.</li>
+        <li><Codigo>{e}/itens/&lt;id&gt;/atualizacoes</Codigo>: as atualizações (comentários) do item, da mais antiga para a mais nova, com autor, menções e arquivos; com <Codigo>?depois=&lt;id&gt;</Codigo>, só as mais novas que essa.</li>
         <li><Codigo>{e}/arquivos/&lt;id&gt;</Codigo>: baixa o arquivo (o próprio PDF, não JSON).</li>
       </Box>
       <Typography color="text.secondary">Escrita (POST, corpo JSON), só chave de escrita; <Codigo>"simular": true</Codigo> confere sem gravar:</Typography>
@@ -169,7 +170,7 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
       </Box>
       <Typography color="text.secondary">A escrita segue as regras da tela (campos oficiais validados, só leitura recusado, automações disparadas) e fica na atividade em nome da pessoa, com a marca “API”.</Typography>
       <Typography color="text.secondary">
-        No Claude Code (MCP), as mesmas rotas viram ferramentas. Qualquer chave consulta (<Codigo>buscar_itens</Codigo>, <Codigo>ler_quadro</Codigo>, <Codigo>baixar_arquivo</Codigo>…); a chave
+        No Claude Code (MCP), as mesmas rotas viram ferramentas. Qualquer chave consulta (<Codigo>buscar_itens</Codigo>, <Codigo>ler_quadro</Codigo>, <Codigo>ler_atualizacoes</Codigo>, <Codigo>baixar_arquivo</Codigo>…); a chave
         de <strong>consulta e escrita</strong> também grava (<Codigo>gravar_valor</Codigo>, <Codigo>criar_item</Codigo>, <Codigo>criar_subitem</Codigo>, <Codigo>publicar_atualizacao</Codigo>), e o
         Claude Code pede aprovação antes de cada gravação. Para passar a gravar, crie uma chave de escrita (o tipo não muda depois) e troque a chave no Claude Code
         (<Codigo>claude mcp remove {api.mcp}</Codigo> e adicione de novo): <Codigo>{comandoMcp(api, `${api.prefixo}…`)}</Codigo>

@@ -61,6 +61,14 @@ export const FERRAMENTAS: FerramentaMcp[] = [
     description: 'Arquivos do item (colunas de arquivos, atualizações e aba Arquivos), com id, nome, tipo e tamanho.',
   },
   {
+    name: 'ler_atualizacoes', title: 'Ler atualizações do item', escrita: false, annotations: leitura,
+    inputSchema: objeto({
+      item: inteiro('Id do item.'),
+      depois: inteiro('Opcional: id da última atualização já lida; volta só as mais novas.'),
+    }, ['item']),
+    description: 'Atualizações (comentários) do item, da mais antiga para a mais nova: autor, texto com @Nome, menções com uid, a qual respondem e arquivos.',
+  },
+  {
     name: 'baixar_arquivo', title: 'Ler arquivo', escrita: false, annotations: leitura,
     inputSchema: objeto({ arquivo: inteiro('Id do arquivo (de listar_arquivos).') }, ['arquivo']),
     description: 'Conteúdo de um arquivo de até 5 MB: imagem, texto ou documento (ex.: PDF).',
