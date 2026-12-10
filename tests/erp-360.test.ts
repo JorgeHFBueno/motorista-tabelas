@@ -266,10 +266,19 @@ test('limpeza Pessoas: only the CPF is decrypted; only-employees stay out; phone
     tiposTelefone: [{ Cod: 2, Descricao: 'Comercial' }, { Cod: 3, Descricao: 'Celular' }],
     emails: [{ CodClientes: 7, Email: 'fulano@ex.com', Tipo: 1, Descricao: '&nbsp;' }, { CodClientes: 12610, Email: 'nf@ledur.com', Tipo: 2, Descricao: 'Notas' }],
     veiculos: [{ CodClientes: 12610, Placa: 'iqm-6971', UF: 'RS', DescricaoVeiculos: 'VEICULO', CPFMotorista: 'cifra:v1:E', Ativo: true }],
+    dadosBancarios: [
+      { CodClientes: 12610, Banco: 'Sicredi', NumeroBanco: '748', Agencia: 'cifra:v1:AG', Conta: 'cifra:v1:CT', ChavePix: 'cifra:v1:PIX', NomeTitular: 'cifra:v1:TIT', Ativo: true },
+      { CodClientes: 12610, Banco: 'Sem conta', Ativo: true },
+    ],
   }, {
-    decifrar: (cifrado) => ({ 'cifra:v1:A': '529.982.247-25', 'cifra:v1:VAZIO': '', 'cifra:v1:B': ' mg-12.345 ', 'cifra:v1:C': '1980-05-17T00:00:00.000' } as Record<string, string>)[String(cifrado)]
-      ?? (() => { throw new Error(`decifrou ${String(cifrado)}`); })(),
-    cifrar: (valor) => `cifrado(${valor})`,
+    decifrar: (cifrado) => {
+      if (typeof cifrado !== 'string' || !cifrado.startsWith('cifra:v1:')) return cifrado;
+      const claro = ({ 'cifra:v1:A': '529.982.247-25', 'cifra:v1:VAZIO': '', 'cifra:v1:B': ' mg-12.345 ', 'cifra:v1:C': '1980-05-17T00:00:00.000',
+        'cifra:v1:AG': '0258', 'cifra:v1:CT': '12.345-6', 'cifra:v1:PIX': 'nf@ledur.com', 'cifra:v1:TIT': 'Ledur ltda' } as Record<string, string>)[cifrado];
+      if (claro === undefined) throw new Error(`decifrou ${cifrado}`);
+      return claro;
+    },
+    cifrar: (valor) => `cifrado(${typeof valor === 'string' ? valor : JSON.stringify(valor)})`,
   }, '2026-12-10');
   assert.deepEqual(Object.keys(docs).sort(), ['erp-contadores/pessoas', 'erp-indices/pessoas-0', 'erp-indices/pessoas-1', 'erp-pessoas/12610', 'erp-pessoas/7']);
   const pf = docs['erp-pessoas/7'], pj = docs['erp-pessoas/12610'];
@@ -277,6 +286,11 @@ test('limpeza Pessoas: only the CPF is decrypted; only-employees stay out; phone
   for (const fora of ['RG', 'rg', 'dataNascimento', 'DataNascimento', 'Sexo', 'NomeMae']) assert.equal(fora in pf, false);
   assert.deepEqual([pf.rgCifrado, pf.nascimentoCifrado], ['cifrado(MG-12.345)', 'cifrado(1980-05-17)'], 'RG and birth date cleaned and encrypted again');
   assert.deepEqual([pj.rgCifrado, pj.nascimentoCifrado], ['', ''], 'legal entity: none (and nothing decrypted)');
+  assert.equal(pj.dadosBancariosQuantidade, 1, 'the row without account or PIX key is dropped');
+  assert.deepEqual(JSON.parse(String(pj.dadosBancariosCifrado).replace(/^cifrado\((.*)\)$/, '$1')), [{
+    numeroBanco: '748', banco: 'SICREDI', agencia: '0258', digitoAgencia: '', conta: '123456', digitoConta: '', titular: 'LEDUR LTDA', documentoTitular: '',
+    chavePix: 'nf@ledur.com', observacao: '', ativo: true }]);
+  assert.deepEqual([pf.dadosBancariosCifrado, pf.dadosBancariosQuantidade], ['', 0]);
   assert.deepEqual(pf.telefones, [{ tipo: '', numero: '(51) 3712-0000', descricao: '' }, { tipo: 'Celular', numero: '(51) 99999-0000', descricao: 'celular dele' }]);
   assert.deepEqual(pf.emails, [{ email: 'fulano@ex.com', tipo: '', descricao: '' }, { email: 'outro@ex.com', tipo: '', descricao: '' }]);
   assert.deepEqual([pj.tipo, pj.documento, pj.fantasia, pj.cliente, pj.fornecedor, pj.contribuinteICMS, pj.optanteSimples, pj.vendedor, pj.ativo],

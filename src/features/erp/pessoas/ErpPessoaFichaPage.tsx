@@ -8,10 +8,10 @@ import { lerCampos } from '../cadastros/cadastroSimples';
 import { mensagemDoErro } from '../cadastros/catalogosErp';
 import { data } from '../estoques/estoquesExemplo';
 import { UFS } from './pessoasExemplo';
-import { gravarPessoa, revelarDado, useCidades, usePessoaErp, type Cidade } from './pessoasErp';
+import { gravarPessoa, revelarContas, revelarDado, useCidades, usePessoaErp, type Cidade } from './pessoasErp';
 import {
-  ATIVIDADES_FISCAIS, AVISO_PESSOAS, CONTRIBUINTE_ICMS, informado, opcaoCidade, pessoaDaFicha, R, sensiveisDaFicha, SENSIVEIS_INICIAIS, valoresDaPessoa,
-  type CampoSensivel, type EstadoSensivel, type PessoaErp,
+  ATIVIDADES_FISCAIS, AVISO_PESSOAS, CONTA_VAZIA, CONTAS_INICIAIS, contasDaFicha, CONTRIBUINTE_ICMS, informado, opcaoCidade, pessoaDaFicha, R, sensiveisDaFicha,
+  SENSIVEIS_INICIAIS, valoresDaPessoa, type CampoSensivel, type ContaPessoa, type EstadoContas, type EstadoSensivel, type PessoaErp,
 } from './pessoasRegras';
 
 // /erp/pessoas/:codigo e /erp/pessoas/novo: Cadastro de Clientes e Fornecedores com dados reais (2026-12-08), nas abas que o ERP
@@ -19,7 +19,8 @@ import {
 // e-mails), Veículos e Outros (vendedor, empresa padrão e observação). Gravar vai para a Function erpPessoaGravar; a pessoa nova
 // recebe o código ao gravar. Telefones, e-mails e veículos ainda não se editam aqui (a gravação os mantém). RG e nascimento (só pessoa
 // física; 2026-12-10) ficam cifrados: a ficha mostra só "informado"; Mostrar pede o valor à Function erpPessoaRevelar (quem viu fica
-// registrado) e Alterar libera o campo; só o que foi mexido vai na gravação. Os demais dados pessoais do Elevor ficaram fora do ERP.
+// registrado) e Alterar libera o campo; só o que foi mexido vai na gravação. A aba Dados Bancários (física ou jurídica) faz o mesmo com
+// a lista de contas da pessoa (chave PIX, banco, agência e conta). Os demais dados pessoais do Elevor ficaram fora do ERP.
 // The Manuscript, 01_FIRESTORE/COLECOES/erp-pessoas.md.
 
 const t = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, largura: 'medio', ...extra });
@@ -42,7 +43,64 @@ const CAMPOS: Record<string, Campo[]> = {
   Outros: [t(R.vendedor, { largura: 'curto', ajuda: 'O código do vendedor (o cadastro de vendedores ainda é demonstração).' }),
     t(R.empresa, { largura: 'curto', junto: true, ajuda: 'O código da empresa.' }), { rotulo: R.observacao, tipo: 'longo' }],
 };
-const ABAS = ['Principal', 'Endereço', 'Contatos', 'Veículos', 'Outros'];
+const ABAS = ['Principal', 'Endereço', 'Contatos', 'Veículos', 'Dados Bancários', 'Outros'];
+/** As colunas da grade de contas: o campo, o título e a largura do campo (px). */
+const COLUNAS_CONTA: Array<[Exclude<keyof ContaPessoa, 'ativo'>, string, number]> = [
+  ['numeroBanco', 'Nº Banco', 60], ['banco', 'Banco', 130], ['agencia', 'Agência', 70], ['digitoAgencia', 'Dg', 40], ['conta', 'Conta', 110],
+  ['digitoConta', 'Dg', 40], ['titular', 'Titular', 160], ['documentoTitular', 'CPF/CNPJ do titular', 140], ['chavePix', 'Chave PIX', 170], ['observacao', 'Observação', 150],
+];
+
+/** A aba Dados Bancários: "N conta(s) informada(s)" com Mostrar e Alterar; a grade só leitura depois de Mostrar; a grade editável ao alterar. */
+function ContasPessoa({ codigo, quantidade, estado, mudar }: { codigo: string | null; quantidade: number; estado: EstadoContas; mudar: (e: EstadoContas) => void }) {
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
+  const mostrar = async () => {
+    if (!codigo) return;
+    setCarregando(true);
+    setErro('');
+    try { mudar({ contas: await revelarContas(codigo), mexido: false, revelado: true }); } catch (e) { setErro(mensagemDoErro(e)); } finally { setCarregando(false); }
+  };
+  const editando = estado.mexido || !quantidade;
+  const editar = (n: number, campo: keyof ContaPessoa, valor: string | boolean) =>
+    mudar({ ...estado, mexido: true, contas: estado.contas.map((c, i) => (i === n ? { ...c, [campo]: valor } : c)) });
+  const nota = <p className="muted small">Cifrados: só o adm2 vê, e quem abre fica registrado. Para pagar o fornecedor (PIX ou conta) e para o débito automático do cliente.</p>;
+  if (!editando && !estado.revelado) {
+    return <div className="fc-propria">
+      <div className="botoes">
+        <span>{quantidade} conta{quantidade === 1 ? '' : 's'} informada{quantidade === 1 ? '' : 's'} (cifrada{quantidade === 1 ? '' : 's'})</span>
+        <button className="btn" type="button" disabled={carregando} onClick={() => void mostrar()}>{carregando ? 'Abrindo…' : 'Mostrar'}</button>
+        <button className="btn" type="button" onClick={() => mudar({ contas: [], mexido: true, revelado: false })}>Substituir</button>
+      </div>
+      {erro && <div className="mensagem erro">{erro}</div>}
+      {nota}
+    </div>;
+  }
+  return <div className="fc-propria">
+    <table className="grade compacta">
+      <thead><tr>{COLUNAS_CONTA.map(([campo, titulo]) => <th key={campo}>{titulo}</th>)}<th>Ativa</th>{editando && <th />}</tr></thead>
+      <tbody>
+        {estado.contas.map((c, n) => (
+          <tr key={n}>
+            {COLUNAS_CONTA.map(([campo, titulo, largura]) => <td key={campo}>{editando
+              ? <input className="campo" style={{ width: largura }} aria-label={`${titulo} (conta ${n + 1})`} value={c[campo]} onChange={(e) => editar(n, campo, e.target.value)} />
+              : campo === 'documentoTitular' ? formatarDocumento(c[campo]) : c[campo]}</td>)}
+            <td>{editando ? <input type="checkbox" aria-label={`Ativa (conta ${n + 1})`} checked={c.ativo} onChange={(e) => editar(n, 'ativo', e.target.checked)} /> : (c.ativo ? 'Sim' : 'Não')}</td>
+            {editando && <td><button className="btn" type="button" aria-label={`Tirar a conta ${n + 1}`}
+              onClick={() => mudar({ ...estado, mexido: true, contas: estado.contas.filter((_, i) => i !== n) })}>×</button></td>}
+          </tr>
+        ))}
+        {!estado.contas.length && <tr><td colSpan={COLUNAS_CONTA.length + 2} className="vazio">{editando && quantidade ? 'Sem contas: gravar apaga as que estavam informadas.' : 'Nenhuma conta.'}</td></tr>}
+      </tbody>
+    </table>
+    <div className="botoes">
+      {editando
+        ? <button className="btn" type="button" disabled={estado.contas.length >= 10} onClick={() => mudar({ ...estado, mexido: true, contas: [...estado.contas, { ...CONTA_VAZIA }] })}>Incluir conta</button>
+        : <button className="btn" type="button" onClick={() => mudar({ ...estado, mexido: true })}>Alterar</button>}
+    </div>
+    {nota}
+  </div>;
+}
+
 /** Os dados pessoais cifrados, na aba Principal, só na pessoa física. */
 const CAMPOS_SENSIVEIS: Campo[] = [
   { rotulo: 'RG', especial: 'rg', secao: 'Dados pessoais (cifrados; só o adm2 vê)' }, { rotulo: 'Data de Nascimento', especial: 'nascimento' },
@@ -123,6 +181,7 @@ function Ficha({ pessoa: p, cidades }: { pessoa: PessoaErp | null; cidades: Map<
   const [erro, setErro] = useState('');
   const [gravando, setGravando] = useState(false);
   const [sensiveis, setSensiveis] = useState(SENSIVEIS_INICIAIS);
+  const [contas, setContas] = useState(CONTAS_INICIAIS);
   const mudarSensivel = (campo: CampoSensivel) => (e: EstadoSensivel) => setSensiveis((s) => ({ ...s, [campo]: e }));
   const valores = valoresDaPessoa(p, cidades);
   const daUf = useMemo(() => [...cidades.values()].filter((c) => c.uf === uf).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), [cidades, uf]);
@@ -156,8 +215,9 @@ function Ficha({ pessoa: p, cidades }: { pessoa: PessoaErp | null; cidades: Map<
     setErro('');
     setGravando(true);
     try {
-      const r = await gravarPessoa(p?.codigo ?? null, pessoa, sensiveisDaFicha(sensiveis, tipo));
+      const r = await gravarPessoa(p?.codigo ?? null, pessoa, { ...sensiveisDaFicha(sensiveis, tipo), ...(contas.mexido ? { dadosBancarios: contasDaFicha(contas.contas) } : {}) });
       setSensiveis(SENSIVEIS_INICIAIS);
+      setContas(CONTAS_INICIAIS);
       const texto = `${p ? 'Pessoa gravada.' : `Pessoa gravada com o código ${r.codigo}.`}${r.aviso ? ` ${r.aviso}` : ''}`;
       if (p) setMensagem(texto);
       else navigate(`/erp/pessoas/${r.codigo}`, { state: { mensagem: texto } });
@@ -167,7 +227,10 @@ function Ficha({ pessoa: p, cidades }: { pessoa: PessoaErp | null; cidades: Map<
       setGravando(false);
     }
   };
-  const listas = tabelas(p);
+  const listas: Record<string, ReactNode> = {
+    ...tabelas(p),
+    'Dados Bancários': <ContasPessoa codigo={p?.codigo ?? null} quantidade={p?.dadosBancariosQuantidade ?? 0} estado={contas} mudar={setContas} />,
+  };
 
   return (
     <div className="erp-elevor">

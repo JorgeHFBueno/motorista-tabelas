@@ -131,7 +131,7 @@ export type Limpeza<O extends string = string> = {
   chave?: true;
   /** Tem dado pessoal sem cifra (o nome e o e-mail dos vendedores): o limpar.ts não mostra amostra, como na que decifra. */
   pessoal?: true;
-  converter: (fontes: Record<O, Linha[]>, ctx: { decifrar: (valor: unknown) => unknown; cifrar: (valor: string) => string }) => Record<string, Record<string, unknown>>;
+  converter: (fontes: Record<O, Linha[]>, ctx: { decifrar: (valor: unknown) => unknown; cifrar: (valor: unknown) => string }) => Record<string, Record<string, unknown>>;
 };
 const limpeza = <O extends string>(l: Limpeza<O>) => l;
 
@@ -156,7 +156,7 @@ export const LIMPEZAS = {
   pessoas: limpeza({
     origens: {
       clientes: '360-clientes', telefones: '360-telefones', tiposTelefone: '360-telefones-tipos', emails: '360-clientes-email',
-      veiculos: '360-clientes-veiculos', cidades: '360-cidades',
+      veiculos: '360-clientes-veiculos', cidades: '360-cidades', dadosBancarios: '360-clientes-dados-bancarios',
     },
     chave: true,
     converter: (f, ctx) => pessoasDoElevor(f, ctx),

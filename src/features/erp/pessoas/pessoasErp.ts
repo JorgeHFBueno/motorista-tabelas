@@ -3,7 +3,9 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../../firebase';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
-import { PARTES_INDICE_PESSOAS, type CampoSensivel, type EntradaPessoa, type PessoaErp } from './pessoasRegras';
+import { PARTES_INDICE_PESSOAS, type CampoSensivel, type ContaPessoa, type EntradaPessoa, type PessoaErp } from './pessoasRegras';
+
+export type SensiveisPessoa = Partial<Record<CampoSensivel, string>> & { dadosBancarios?: ContaPessoa[] };
 
 // Pessoas do ERP com dados reais (2026-12-08; The Manuscript, 01_FIRESTORE/COLECOES/erp-pessoas.md): a consulta de /erp/pessoas lê só
 // o índice compacto (erp-indices/pessoas-0..1, 2 leituras) e filtra no navegador; a ficha lê a pessoa (1 leitura) e as cidades
@@ -47,9 +49,9 @@ export function useCidades(): { cidades: Map<string, Cidade>; carregando: boolea
   return { cidades, carregando, erro };
 }
 
-export async function gravarPessoa(codigo: string | null, pessoa: Record<string, unknown>, sensiveis: Partial<Record<CampoSensivel, string>> = {}):
+export async function gravarPessoa(codigo: string | null, pessoa: Record<string, unknown>, sensiveis: SensiveisPessoa = {}):
   Promise<{ codigo: string; aviso: string }> {
-  const r = await httpsCallable<{ codigo: string | null; pessoa: Record<string, unknown>; sensiveis: Partial<Record<CampoSensivel, string>> }, { codigo: string; aviso: string }>(
+  const r = await httpsCallable<{ codigo: string | null; pessoa: Record<string, unknown>; sensiveis: SensiveisPessoa }, { codigo: string; aviso: string }>(
     functions, 'erpPessoaGravar')({ codigo, pessoa, sensiveis });
   return r.data;
 }
@@ -57,5 +59,11 @@ export async function gravarPessoa(codigo: string | null, pessoa: Record<string,
 /** O valor de um dado sensível da pessoa ('' quando não informado); a Function registra quem viu. */
 export async function revelarDado(codigo: string, campo: CampoSensivel): Promise<string> {
   const r = await httpsCallable<{ codigo: string; campo: CampoSensivel }, { valor: string }>(functions, 'erpPessoaRevelar')({ codigo, campo });
-  return r.data.valor;
+  return String(r.data.valor ?? '');
+}
+
+/** As contas da pessoa ([] quando não informadas); a Function registra quem viu. */
+export async function revelarContas(codigo: string): Promise<ContaPessoa[]> {
+  const r = await httpsCallable<{ codigo: string; campo: 'dadosBancarios' }, { valor: ContaPessoa[] }>(functions, 'erpPessoaRevelar')({ codigo, campo: 'dadosBancarios' });
+  return Array.isArray(r.data.valor) ? r.data.valor : [];
 }

@@ -90,6 +90,16 @@
    "tabela": "TAB_ClientesAtividades"
   },
   {
+   "tabela": "TAB_ClientesDadosBancarios",
+   "claras": [
+    "Cod",
+    "CodClientes",
+    "Banco",
+    "NumeroBanco",
+    "Ativo"
+   ]
+  },
+  {
    "tabela": "TAB_ClientesEmail"
   },
   {

@@ -22,7 +22,25 @@ export type PessoaErp = {
   veiculos: Array<{ placa: string; uf: string; modelo: string }>;
   /** RG e nascimento cifrados ("cifra:v1:..."; decisão de 2026-12-10): a ficha só sabe se estão informados; o valor vem pela Function erpPessoaRevelar. */
   rgCifrado?: string; nascimentoCifrado?: string;
+  /** As contas da pessoa (lista inteira cifrada; 2026-12-10) e quantas são, em claro. */
+  dadosBancariosCifrado?: string; dadosBancariosQuantidade?: number;
 };
+
+/** Uma conta da pessoa (para pagar o fornecedor e para o débito automático). */
+export type ContaPessoa = {
+  numeroBanco: string; banco: string; agencia: string; digitoAgencia: string; conta: string; digitoConta: string;
+  titular: string; documentoTitular: string; chavePix: string; observacao: string; ativo: boolean;
+};
+export const CONTA_VAZIA: ContaPessoa = {
+  numeroBanco: '', banco: '', agencia: '', digitoAgencia: '', conta: '', digitoConta: '', titular: '', documentoTitular: '', chavePix: '', observacao: '', ativo: true,
+};
+/** As contas na ficha: a lista, se foi mexida (só então vai para a Function) e se foi revelada. */
+export type EstadoContas = { contas: ContaPessoa[]; mexido: boolean; revelado: boolean };
+export const CONTAS_INICIAIS: EstadoContas = { contas: [], mexido: false, revelado: false };
+/** As contas que vão para a Function: sem as linhas totalmente vazias. */
+export const contasDaFicha = (contas: ContaPessoa[]) => contas
+  .filter((c) => Object.entries(c).some(([k, v]) => k !== 'ativo' && String(v).trim()))
+  .map((c) => Object.fromEntries(Object.entries(c).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as ContaPessoa);
 
 export type CampoSensivel = 'rg' | 'nascimento';
 /** Um dado sensível na ficha: o texto digitado ou revelado, se foi mexido (só então vai para a Function) e se foi revelado. */

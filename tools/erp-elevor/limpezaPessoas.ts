@@ -41,6 +41,8 @@ export type PessoaErp = {
   telefones: TelefonePessoa[]; emails: EmailPessoa[]; veiculos: VeiculoPessoa[];
   /** RG e nascimento cifrados ("cifra:v1:..."), ou vazio quando não informado ou na pessoa jurídica. */
   rgCifrado: string; nascimentoCifrado: string;
+  /** As contas da pessoa, a lista inteira cifrada (ou vazio), e quantas são. */
+  dadosBancariosCifrado: string; dadosBancariosQuantidade: number;
 };
 export type EntradaIndicePessoa = {
   codigo: string; nome: string; fantasia: string; tipo: 'F' | 'J'; documento: string; cidade: string; uf: string; telefone: string;
@@ -91,11 +93,34 @@ export function emailsDe(principal: unknown, linhas: Linha[]): EmailPessoa[] {
 
 export type FontesPessoas = {
   clientes: Linha[]; telefones: Linha[]; tiposTelefone: Linha[]; emails: Linha[]; veiculos: Linha[]; cidades: Linha[];
+  /** 360-clientes-dados-bancarios (vazia no backup de março; cifrada, menos os códigos e o banco). */
+  dadosBancarios?: Linha[];
 };
+
+/** Uma conta da pessoa, no formato da Function erpPessoaGravar (functions/erpPessoas.ts, ContaPessoa). */
+export type ContaPessoa = {
+  numeroBanco: string; banco: string; agencia: string; digitoAgencia: string; conta: string; digitoConta: string;
+  titular: string; documentoTitular: string; chavePix: string; observacao: string; ativo: boolean;
+};
+
+/**
+ * As contas de uma pessoa a partir da TAB_ClientesDadosBancarios, com as colunas já decifradas por `abrir`: só as que têm conta ou
+ * chave PIX; números sem pontuação, banco e titular em maiúsculas. Ficam fora as colunas de referência para crédito (telefone, cartão,
+ * limite e gerente).
+ */
+export function contasDaPessoa(linhas: Linha[], abrir: (v: unknown) => unknown): ContaPessoa[] {
+  const t = (v: unknown) => String(abrir(v) ?? '').trim().replace(/\s+/g, ' ');
+  const digitos = (v: unknown) => t(v).replace(/\D/g, '');
+  return linhas.map((l) => ({
+    numeroBanco: digitos(l.NumeroBanco).padStart(3, '0').replace(/^000$/, ''), banco: t(l.Banco).toUpperCase(), agencia: digitos(l.Agencia),
+    digitoAgencia: t(l.DigitoAgencia).toUpperCase(), conta: digitos(l.Conta), digitoConta: t(l.DigitoConta).toUpperCase(), titular: t(l.NomeTitular).toUpperCase(),
+    documentoTitular: digitos(l.CpfCnpjTitular), chavePix: t(l.ChavePix), observacao: t(l.ObservacoesBancarias), ativo: l.Ativo !== false,
+  })).filter((c) => c.conta || c.chavePix).slice(0, 10);
+}
 
 /** Uma pessoa do Elevor no formato do ERP. `cpf` é o CPF já decifrado; `rgCifrado` e `nascimentoCifrado` já cifrados de novo (ou vazios). */
 export function pessoaDoElevor(c: Linha, ctx: {
-  cpf: string; rgCifrado: string; nascimentoCifrado: string; cidades: Map<string, ItemCidade>; telefones: Linha[]; tiposTelefone: Map<string, string>; emails: Linha[]; veiculos: Linha[];
+  cpf: string; rgCifrado: string; nascimentoCifrado: string; dadosBancariosCifrado: string; dadosBancariosQuantidade: number; cidades: Map<string, ItemCidade>; telefones: Linha[]; tiposTelefone: Map<string, string>; emails: Linha[]; veiculos: Linha[];
 }): PessoaErp {
   const tipo = verdade(c.TipoPessoa) ? 'J' : 'F';
   const cidade = ctx.cidades.get(String(c.CodCidades ?? ''));
@@ -116,6 +141,7 @@ export function pessoaDoElevor(c: Linha, ctx: {
     veiculos: ctx.veiculos.filter((v) => v.Ativo !== false).map((v) => ({ placa: texto(v.Placa).toUpperCase().replace(/[^A-Z0-9]/g, ''), uf: texto(v.UF).toUpperCase(), modelo: texto(v.DescricaoVeiculos ?? v.Modelo) }))
       .filter((v, i, todos) => v.placa && todos.findIndex((x) => x.placa === v.placa) === i),
     rgCifrado: tipo === 'F' ? ctx.rgCifrado : '', nascimentoCifrado: tipo === 'F' ? ctx.nascimentoCifrado : '',
+    dadosBancariosCifrado: ctx.dadosBancariosCifrado, dadosBancariosQuantidade: ctx.dadosBancariosQuantidade,
   };
 }
 
@@ -139,13 +165,14 @@ export const entradaIndicePessoa = (p: PessoaErp, cidades: Map<string, ItemCidad
  * erp-contadores/pessoas ({ proximo }: o código seguinte ao maior; o código de pessoa não tem dígito verificador). `cifra.decifrar`
  * recebe o valor cifrado da 360 e devolve o valor (CPF, RG, nascimento); `cifra.cifrar` cifra o RG e o nascimento limpos.
  */
-export function pessoasDoElevor(f: FontesPessoas, cifra: { decifrar: (cifrado: unknown) => unknown; cifrar: (valor: string) => string },
+export function pessoasDoElevor(f: FontesPessoas, cifra: { decifrar: (cifrado: unknown) => unknown; cifrar: (valor: unknown) => string },
   hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)): Record<string, Record<string, unknown>> {
   const cidades = new Map(cidadesDoElevor(f.cidades).map((c) => [c.codigo, c]));
   const tiposTelefone = new Map(f.tiposTelefone.map((t) => [String(t.Cod), texto(t.Descricao)]));
   const telefones = porCodigo(f.telefones.filter((t) => String(t.Tabela) === 'TAB_Clientes'), 'CodCadastro');
   const emails = porCodigo(f.emails, 'CodClientes');
   const veiculos = porCodigo(f.veiculos, 'CodClientes');
+  const dadosBancarios = porCodigo(f.dadosBancarios ?? [], 'CodClientes');
   const codigos = new Set<string>();
   const pessoas = f.clientes.filter((c) => !soFuncionario(c)).map((c) => {
     const codigo = String(c.Cod ?? '');
@@ -153,12 +180,14 @@ export function pessoasDoElevor(f: FontesPessoas, cifra: { decifrar: (cifrado: u
     if (codigos.has(codigo)) throw new Error(`Pessoas: Cod repetido (${codigo}).`);
     codigos.add(codigo);
     if (!cidades.has(String(c.CodCidades))) throw new Error(`Pessoas: ${codigo} na cidade ${c.CodCidades}, que não existe.`);
+    const contas = contasDaPessoa(dadosBancarios.get(codigo) ?? [], cifra.decifrar);
     const fisica = !verdade(c.TipoPessoa);
     const cpf = fisica ? String(cifra.decifrar(c.CPF) ?? '') : '';
     const rg = fisica ? rgLimpo(cifra.decifrar(c.RG)) : '';
     const nascimento = fisica ? nascimentoLimpo(cifra.decifrar(c.DataNascimento), hoje) : '';
     return pessoaDoElevor(c, {
-      cpf, rgCifrado: rg ? cifra.cifrar(rg) : '', nascimentoCifrado: nascimento ? cifra.cifrar(nascimento) : '', cidades, tiposTelefone, telefones: telefones.get(codigo) ?? [], emails: emails.get(codigo) ?? [], veiculos: veiculos.get(codigo) ?? [],
+      cpf, rgCifrado: rg ? cifra.cifrar(rg) : '', nascimentoCifrado: nascimento ? cifra.cifrar(nascimento) : '',
+      dadosBancariosCifrado: contas.length ? cifra.cifrar(contas) : '', dadosBancariosQuantidade: contas.length, cidades, tiposTelefone, telefones: telefones.get(codigo) ?? [], emails: emails.get(codigo) ?? [], veiculos: veiculos.get(codigo) ?? [],
     });
   }).sort((a, b) => Number(a.codigo) - Number(b.codigo));
   const docs: Record<string, Record<string, unknown>> = {};

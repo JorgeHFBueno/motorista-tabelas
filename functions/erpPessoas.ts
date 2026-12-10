@@ -14,7 +14,9 @@ import { temCredencial } from './credenciais.js';
 // 02_APIS_FUNCTIONS/01_FUNCTIONS_VIGENTES.md. A limpeza (tools/erp-elevor/limpezaPessoas.ts) monta o mesmo formato.
 // RG e data de nascimento (só pessoa física; decisão do responsável em 2026-12-10) ficam cifrados (rgCifrado, nascimentoCifrado, com a
 // chave ERP_CHAVE_DADOS; erpCifra.ts): a ficha manda só o que foi alterado, em `sensiveis`, e o histórico registra que mudou, nunca o
-// valor. erpPessoaRevelar decifra um deles para o adm2 e registra quem viu.
+// valor. Os dados bancários da pessoa (física ou jurídica; decisão de 2026-12-10: chave PIX e contas, para pagar o fornecedor e para
+// o débito automático) vão da mesma forma, a lista inteira cifrada em dadosBancariosCifrado, com a quantidade de contas em claro.
+// erpPessoaRevelar decifra um deles para o adm2 e registra quem viu.
 type AnyRecord = Record<string, unknown>;
 
 export const PARTES_INDICE = 2;
@@ -55,17 +57,71 @@ export type Cidades = Map<string, { nome: string; uf: string }>;
 /** Os dados pessoais cifrados da pessoa física: o campo do pedido → o campo cifrado no documento. */
 export const SENSIVEIS = { rg: 'rgCifrado', nascimento: 'nascimentoCifrado' } as const;
 export type Sensivel = keyof typeof SENSIVEIS;
+/** Todos os campos cifrados da pessoa (os que a erpPessoaRevelar abre): os pessoais e os dados bancários. */
+export const CIFRADOS = { ...SENSIVEIS, dadosBancarios: 'dadosBancariosCifrado' } as const;
+export type CampoCifrado = keyof typeof CIFRADOS;
+
+/** Uma conta da pessoa (os campos da TAB_ClientesDadosBancarios do Elevor que o pagamento usa). */
+export type ContaPessoa = {
+  numeroBanco: string; banco: string; agencia: string; digitoAgencia: string; conta: string; digitoConta: string;
+  titular: string; documentoTitular: string; chavePix: string; observacao: string; ativo: boolean;
+};
+const TEXTOS_CONTA: Record<Exclude<keyof ContaPessoa, 'ativo'>, { max: number; padrao?: RegExp; erro: string; maiusculas?: true; digitos?: true }> = {
+  numeroBanco: { max: 3, padrao: /^\d{3}$/, erro: 'o número do banco (3 números)', digitos: true },
+  banco: { max: 60, erro: 'o nome do banco (até 60 letras)', maiusculas: true },
+  agencia: { max: 5, padrao: /^\d{1,5}$/, erro: 'a agência (até 5 números)', digitos: true },
+  digitoAgencia: { max: 2, padrao: /^[0-9X]{1,2}$/, erro: 'o dígito da agência', maiusculas: true },
+  conta: { max: 15, padrao: /^\d{1,15}$/, erro: 'a conta (até 15 números)', digitos: true },
+  digitoConta: { max: 2, padrao: /^[0-9X]{1,2}$/, erro: 'o dígito da conta', maiusculas: true },
+  titular: { max: 120, erro: 'o titular (até 120 letras)', maiusculas: true },
+  documentoTitular: { max: 14, padrao: /^(\d{11}|\d{14})$/, erro: 'o CPF ou CNPJ do titular', digitos: true },
+  chavePix: { max: 77, erro: 'a chave PIX (até 77 letras)' },
+  observacao: { max: 200, erro: 'a observação (até 200 letras)' },
+};
+
+/** Confere a lista de contas da pessoa (até 10; cada uma com conta ou chave PIX; documento do titular pelos dígitos). */
+export function conferirContasPessoa(entrada: unknown): ContaPessoa[] | string {
+  if (!Array.isArray(entrada)) return 'Dados bancários: lista de contas.';
+  if (entrada.length > 10) return 'Dados bancários: até 10 contas.';
+  const contas: ContaPessoa[] = [];
+  for (const [n, bruta] of entrada.entries()) {
+    const linha = `Dados bancários, conta ${n + 1}`;
+    if (!bruta || typeof bruta !== 'object' || Array.isArray(bruta)) return `${linha}: inválida.`;
+    const b = bruta as AnyRecord;
+    if (Object.keys(b).some((k) => !(k in TEXTOS_CONTA) && k !== 'ativo')) return `${linha}: campo desconhecido.`;
+    const c = { ativo: b.ativo !== false } as ContaPessoa;
+    for (const [campo, regra] of Object.entries(TEXTOS_CONTA) as Array<[keyof typeof TEXTOS_CONTA, (typeof TEXTOS_CONTA)[keyof typeof TEXTOS_CONTA]]>) {
+      const v = b[campo] ?? '';
+      if (typeof v !== 'string') return `${linha}: ${regra.erro}.`;
+      const espacos = v.trim().replace(/\s+/g, ' ');
+      const limpo = regra.digitos ? espacos.replace(/\D/g, '') : regra.maiusculas ? espacos.toUpperCase() : espacos;
+      if (limpo.length > regra.max || (limpo && regra.padrao && !regra.padrao.test(limpo))) return `${linha}: ${regra.erro}.`;
+      c[campo] = limpo;
+    }
+    if (c.documentoTitular && !(c.documentoTitular.length === 11 ? cpfValido(c.documentoTitular) : cnpjValido(c.documentoTitular))) return `${linha}: CPF ou CNPJ do titular inválido.`;
+    if (!c.conta && !c.chavePix) return `${linha}: informe a conta ou a chave PIX.`;
+    if (c.conta && !c.agencia) return `${linha}: informe a agência.`;
+    contas.push(c);
+  }
+  return contas;
+}
 
 /**
  * Confere os dados sensíveis alterados na ficha (só os que vieram; vazio apaga): RG até 20 letras, números, ponto, hífen e barra
  * (em maiúsculas); nascimento AAAA-MM-DD, de 1900 até hoje. Devolve os valores limpos ou a mensagem do problema.
  */
-export function conferirSensiveis(entrada: unknown, hoje: string): Partial<Record<Sensivel, string>> | string {
+export type SensiveisConferidos = Partial<Record<Sensivel, string>> & { dadosBancarios?: ContaPessoa[] };
+export function conferirSensiveis(entrada: unknown, hoje: string): SensiveisConferidos | string {
   if (entrada === undefined || entrada === null) return {};
   if (typeof entrada !== 'object' || Array.isArray(entrada)) return 'Dados pessoais inválidos.';
   const bruto = entrada as AnyRecord;
-  if (Object.keys(bruto).some((k) => !(k in SENSIVEIS))) return 'Campo desconhecido nos dados pessoais.';
-  const r: Partial<Record<Sensivel, string>> = {};
+  if (Object.keys(bruto).some((k) => !(k in CIFRADOS))) return 'Campo desconhecido nos dados pessoais.';
+  const r: SensiveisConferidos = {};
+  if ('dadosBancarios' in bruto) {
+    const contas = conferirContasPessoa(bruto.dadosBancarios);
+    if (typeof contas === 'string') return contas;
+    r.dadosBancarios = contas;
+  }
   if ('rg' in bruto) {
     if (typeof bruto.rg !== 'string') return 'RG: texto.';
     const rg = bruto.rg.trim().replace(/\s+/g, ' ').toUpperCase();
@@ -83,8 +139,11 @@ export function conferirSensiveis(entrada: unknown, hoje: string): Partial<Recor
   return r;
 }
 
+/** Os campos cifrados da pessoa nova (e os que faltam na que veio antes deles). */
+const VAZIOS = { rgCifrado: '', nascimentoCifrado: '', dadosBancariosCifrado: '', dadosBancariosQuantidade: 0 };
+
 /** O documento sem os campos cifrados (o histórico nunca guarda nem a cifra). */
-const semCifrados = (p: AnyRecord) => Object.fromEntries(Object.entries(p).filter(([k]) => !Object.values(SENSIVEIS).includes(k as never)));
+const semCifrados = (p: AnyRecord) => Object.fromEntries(Object.entries(p).filter(([k]) => !Object.values(CIFRADOS).includes(k as never)));
 
 /** Confere e normaliza os campos da ficha; devolve os campos (com a UF da cidade) ou a mensagem do problema. */
 export function conferirPessoa(entrada: unknown, cidades: Cidades): AnyRecord | string {
@@ -153,7 +212,7 @@ export interface ErpPessoasStore {
   cidades(): Promise<Cidades>;
   transacao<T>(fn: (t: TransacaoPessoas) => Promise<T>): Promise<T>;
   /** Cifra um dado sensível (com a chave ERP_CHAVE_DADOS). */
-  cifrar(valor: string): string;
+  cifrar(valor: unknown): string;
 }
 
 export function createErpPessoasService(store: ErpPessoasStore, hoje = hojeBrasilia) {
@@ -189,8 +248,8 @@ export function createErpPessoasService(store: ErpPessoasStore, hoje = hojeBrasi
       const indices = await t.lerIndices();
       const parte = parteDoIndice(codigo);
       const depois: AnyRecord = novo
-        ? { codigo, ...campos, dataCadastro: hoje(), telefones: [], emails: [], veiculos: [], rgCifrado: '', nascimentoCifrado: '' }
-        : { rgCifrado: '', nascimentoCifrado: '', ...antes, ...campos };
+        ? { codigo, ...campos, dataCadastro: hoje(), telefones: [], emails: [], veiculos: [], ...VAZIOS }
+        : { ...VAZIOS, ...antes, ...campos };
       // Os dados sensíveis: na pessoa jurídica, apagados; na física, só os que a ficha mandou (vazio apaga).
       const alterados: Record<string, AnyRecord> = {};
       for (const [chave, campo] of Object.entries(SENSIVEIS) as Array<[Sensivel, string]>) {
@@ -199,6 +258,14 @@ export function createErpPessoasService(store: ErpPessoasStore, hoje = hojeBrasi
         const tinha = estaCifrado(depois[campo]);
         depois[campo] = valor ? store.cifrar(valor) : '';
         if (valor || tinha) alterados[chave] = { alterado: true, informado: Boolean(valor) };
+      }
+      // Os dados bancários (física ou jurídica): só quando a ficha mandou; a lista vazia apaga.
+      if (sensiveis.dadosBancarios) {
+        const contas = sensiveis.dadosBancarios;
+        const tinha = estaCifrado(depois.dadosBancariosCifrado);
+        depois.dadosBancariosCifrado = contas.length ? store.cifrar(contas) : '';
+        depois.dadosBancariosQuantidade = contas.length;
+        if (contas.length || tinha) alterados.dadosBancarios = { alterado: true, informado: contas.length > 0, contas: contas.length };
       }
       const outros = campos.documento
         ? Object.values(indices).flat().filter((e) => e.documento === campos.documento && String(e.codigo) !== codigo).map((e) => String(e.codigo))
@@ -269,20 +336,21 @@ export interface ErpPessoaRevelarStore {
 
 /**
  * Revela um dado sensível da pessoa (rg ou nascimento) para o adm2, registrando em erp-historico quem viu e quando (acao
- * 'visualizacao', sem o valor). Devolve { valor } ('' quando não está informado).
+ * 'visualizacao', sem o valor). Devolve { valor }: o texto do RG ou do nascimento ('' quando não está informado) ou a lista de contas ([]).
  */
 export function createErpPessoaRevelarService(store: ErpPessoaRevelarStore) {
-  return async (uid: string | undefined, data: unknown): Promise<{ valor: string }> => {
+  return async (uid: string | undefined, data: unknown): Promise<{ valor: unknown }> => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
     if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     const { codigo, campo } = (data ?? {}) as AnyRecord;
     if (typeof codigo !== 'string' || !/^\d+$/.test(codigo)) throw new HttpsError('invalid-argument', 'Código inválido.');
-    if (typeof campo !== 'string' || !(campo in SENSIVEIS)) throw new HttpsError('invalid-argument', 'Campo inválido.');
+    if (typeof campo !== 'string' || !(campo in CIFRADOS)) throw new HttpsError('invalid-argument', 'Campo inválido.');
     const pessoa = await store.lerPessoa(codigo);
     if (!pessoa) throw new HttpsError('not-found', `Não existe a pessoa ${codigo}.`);
-    const cifrado = pessoa[SENSIVEIS[campo as Sensivel]];
-    const valor = estaCifrado(cifrado) ? String(store.decifrar(cifrado) ?? '') : '';
-    await store.gravarHistorico({ uid, colecao: 'erp-pessoas', codigo, acao: 'visualizacao', campo, informado: Boolean(valor) });
+    const cifrado = pessoa[CIFRADOS[campo as CampoCifrado]];
+    const vazio = campo === 'dadosBancarios' ? [] : '';
+    const valor = estaCifrado(cifrado) ? (store.decifrar(cifrado) ?? vazio) : vazio;
+    await store.gravarHistorico({ uid, colecao: 'erp-pessoas', codigo, acao: 'visualizacao', campo, informado: Array.isArray(valor) ? valor.length > 0 : Boolean(valor) });
     return { valor };
   };
 }

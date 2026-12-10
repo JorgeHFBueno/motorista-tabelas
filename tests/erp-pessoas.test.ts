@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FILTROS_PESSOAS, filtrarPessoas, pessoaDaFicha, R, valoresDaPessoa, type EntradaPessoa, type PessoaErp, informado, sensiveisDaFicha } from '../src/features/erp/pessoas/pessoasRegras';
+import { FILTROS_PESSOAS, filtrarPessoas, pessoaDaFicha, R, valoresDaPessoa, type EntradaPessoa, type PessoaErp, informado, sensiveisDaFicha, CONTA_VAZIA, contasDaFicha } from '../src/features/erp/pessoas/pessoasRegras';
 
 // Pessoas do ERP com dados reais (The Manuscript, 01_FIRESTORE/COLECOES/erp-pessoas.md): a consulta sobre o índice compacto e o caminho
 // ficha → Function (valores da ficha e a pessoa que vai para a erpPessoaGravar). Os documentos são de exemplo (CPF e CNPJ de teste).
@@ -67,4 +67,9 @@ test('Pessoas: RG and birth date go to the Function only when touched (empty cle
   assert.deepEqual(sensiveisDaFicha({ ...inicial, rg: { texto: '1980', mexido: false, revelado: true } }, 'F'), {}, 'only revealed: not sent');
   assert.deepEqual(sensiveisDaFicha({ ...inicial, rg: { texto: '9', mexido: true, revelado: false } }, 'J'), {});
   assert.deepEqual(['cifra:v1:a:b', '', undefined, '12.345'].map(informado), [true, false, false, false]);
+});
+
+test('Pessoas: bank accounts sent without the fully empty rows and trimmed', () => {
+  const contas = [{ ...CONTA_VAZIA }, { ...CONTA_VAZIA, chavePix: ' pix@ex.com ' }, { ...CONTA_VAZIA, ativo: false }];
+  assert.deepEqual(contasDaFicha(contas), [{ ...CONTA_VAZIA, chavePix: 'pix@ex.com' }]);
 });

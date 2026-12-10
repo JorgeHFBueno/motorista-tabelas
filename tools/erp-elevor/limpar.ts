@@ -99,7 +99,7 @@ async function main() {
   const ctx = { decifrar: (v: unknown) => {
     if (!chave) throw new Error('Esta limpeza não pediu a chave.');
     return typeof v === 'string' && v.startsWith('cifra:v1:') ? decifrar(v, chave) : v;
-  }, cifrar: (v: string) => {
+  }, cifrar: (v: unknown) => {
     if (!chave) throw new Error('Esta limpeza não pediu a chave.');
     return cifrar(v, chave)!;
   } };

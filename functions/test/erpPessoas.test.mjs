@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomBytes } from 'node:crypto';
-import { cnpjValido, conferirPessoa, conferirSensiveis, cpfValido, createErpPessoaRevelarService, createErpPessoasService, parteDoIndice } from '../lib/erpPessoas.js';
+import { cnpjValido, conferirContasPessoa, conferirPessoa, conferirSensiveis, cpfValido, createErpPessoaRevelarService, createErpPessoasService, parteDoIndice } from '../lib/erpPessoas.js';
 import { cifrar, decifrar } from '../lib/erpCifra.js';
 
 const CHAVE = randomBytes(32);
@@ -147,4 +147,31 @@ test('erpPessoaRevelar: only adm2; decrypts one field and records who saw it, wi
     { uid: 'adm', colecao: 'erp-pessoas', codigo: '7', acao: 'visualizacao', campo: 'rg', informado: true },
     { uid: 'adm', colecao: 'erp-pessoas', codigo: '7', acao: 'visualizacao', campo: 'nascimento', informado: false },
   ]);
+});
+
+test('erpPessoaGravar: bank data (legal entity too) is stored encrypted as a whole list, with the account count in clear; empty list clears', async () => {
+  const { estado, service } = montar();
+  const conta = { numeroBanco: '748', banco: 'sicredi', agencia: '0258', digitoAgencia: '', conta: '12.345-6', digitoConta: '', titular: 'Construtora Teste',
+    documentoTitular: '00.000.000/0001-91', chavePix: 'financeiro@teste.com', observacao: '', ativo: true };
+  const { codigo } = await service('adm', { pessoa: base, sensiveis: { dadosBancarios: [conta, { chavePix: '+5551999990000' }] } });
+  const p = estado.pessoas[codigo];
+  assert.equal(p.dadosBancariosQuantidade, 2);
+  const contas = decifrar(p.dadosBancariosCifrado, CHAVE);
+  assert.deepEqual([contas[0].banco, contas[0].conta, contas[0].documentoTitular, contas[1].chavePix, contas[1].ativo], ['SICREDI', '123456', '00000000000191', '+5551999990000', true]);
+  assert.ok(!JSON.stringify(estado.historico).includes('financeiro@teste.com'), 'no value in the history');
+  assert.deepEqual(estado.historico[0].mudancas.dadosBancarios, { alterado: true, informado: true, contas: 2 });
+  await service('adm', { codigo, pessoa: { ...base, nome: 'X' } });
+  assert.equal(estado.pessoas[codigo].dadosBancariosCifrado, p.dadosBancariosCifrado, 'not sent: kept');
+  await service('adm', { codigo, pessoa: base, sensiveis: { dadosBancarios: [] } });
+  assert.deepEqual([estado.pessoas[codigo].dadosBancariosCifrado, estado.pessoas[codigo].dadosBancariosQuantidade], ['', 0]);
+  assert.equal(conferirContasPessoa([{ banco: 'X' }]), 'Dados bancários, conta 1: informe a conta ou a chave PIX.');
+  assert.equal(conferirContasPessoa([{ conta: '1' }]), 'Dados bancários, conta 1: informe a agência.');
+  assert.equal(conferirContasPessoa([{ chavePix: 'a', documentoTitular: '111.111.111-11' }]), 'Dados bancários, conta 1: CPF ou CNPJ do titular inválido.');
+  assert.equal(conferirContasPessoa([{ chavePix: 'a', senha: 'x' }]), 'Dados bancários, conta 1: campo desconhecido.');
+  assert.equal(conferirContasPessoa(Array.from({ length: 11 }, () => ({ chavePix: 'a' }))), 'Dados bancários: até 10 contas.');
+  const revelar = createErpPessoaRevelarService({
+    async getEmployee(uid) { return funcionarios[uid]; }, async lerPessoa(c) { return estado.pessoas[c] ?? null; },
+    async gravarHistorico() {}, decifrar: (t) => decifrar(t, CHAVE),
+  });
+  assert.deepEqual(await revelar('adm', { codigo, campo: 'dadosBancarios' }), { valor: [] });
 });
