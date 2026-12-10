@@ -9,15 +9,18 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import BlockRounded from '@mui/icons-material/BlockRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
+import ChatOutlined from '@mui/icons-material/ChatOutlined';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import RequestQuoteRounded from '@mui/icons-material/RequestQuoteRounded';
 import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import ScienceRounded from '@mui/icons-material/ScienceRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import { useAuth } from '../../../contexts/AuthContext';
 import { veArea } from '../../../services/credenciais';
+import { COTACOES, SITUACOES as SITUACOES_COTACAO } from '../cotacoes/dadosCotacoes';
 import {
   DESTINOS, EU_ID, FLUXO, LIMITE_EM_ANDAMENTO, LISTA_PRIORIDADES, ORDEM_GRUPOS, PRIORIDADES, STATUS, UNIDADES, agoraBrasilia, agruparPorStatus,
-  aplicarMudanca, criarPedido, dataBr, dataHoraBr, diasEntre, emAndamento, emAndamentoDe, filtrarPedidos, hojeBrasilia, pedidosDeExemplo,
+  aplicarMudanca, criarPedido, linkCotacao, mostraCotacao, dataBr, dataHoraBr, diasEntre, emAndamento, emAndamentoDe, filtrarPedidos, hojeBrasilia, pedidosDeExemplo,
   podeCancelar, situacaoPrazo, type Mudanca, type NovoPedido, type Pedido, type Pessoa, type Prioridade, type SituacaoPrazo, type Status,
 } from './pedidosCompra';
 import './pedidos-compra.css';
@@ -34,6 +37,8 @@ type Aba = 'meus' | 'compras';
 type CorChip = 'default' | 'secondary' | 'warning' | 'success' | 'error' | 'info';
 const corFundo = (cor: CorChip) => (cor === 'default' ? 'grey.500' : `${cor}.main`);
 const corTexto = (cor: CorChip) => (cor === 'default' ? 'common.white' : `${cor}.contrastText`);
+/** A cotação do pedido no protótipo de Cotações (abre em outra aba, para os pedidos daqui não voltarem ao início). */
+const cotacaoDe = (p: Pedido) => (p.cotacao && mostraCotacao(p) ? COTACOES.find((c) => c.id === p.cotacao) ?? null : null);
 
 export default function TestePedidosCompraPage() {
   const { authorizationProfile } = useAuth();
@@ -428,6 +433,7 @@ function GrupoStatus({ status, pedidos, hoje, mudar, abrir, negar }: { status: S
 function LinhaCompras({ pedido: p, hoje, mudar, abrir, negar }: { pedido: Pedido } & Acoes) {
   const situacao = situacaoPrazo(p, hoje);
   const decide = p.status === 'aberto' || p.status === 'em_analise';
+  const cotacao = cotacaoDe(p);
   return (
     <TableRow hover>
       <TableCell>
@@ -452,6 +458,13 @@ function LinhaCompras({ pedido: p, hoje, mudar, abrir, negar }: { pedido: Pedido
       </TableCell>
       <TableCell sx={{ p: 0.5 }}><CampoStatus pedido={p} mudar={mudar} negar={negar} /></TableCell>
       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+        {cotacao && (
+          <Tooltip title={`Cotação ${cotacao.id}: ${SITUACOES_COTACAO[cotacao.situacao].rotulo}`}>
+            <IconButton size="small" color="secondary" component="a" href={linkCotacao(cotacao.id)} target="_blank" rel="noopener" aria-label={`Abrir a cotação ${cotacao.id}`}>
+              <RequestQuoteRounded fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         {decide && (
           <>
             <Tooltip title="Aprovar"><IconButton size="small" color="success" onClick={() => mudar(p.id, { tipo: 'aprovar' })}><CheckRounded fontSize="small" /></IconButton></Tooltip>
@@ -575,12 +588,40 @@ function DetalheCompras({ pedido: p, fechar, hoje, mudar, negar }: { pedido: Ped
         {decide && !(p.prioridade && p.prazoPrevisto) && (
           <Typography variant="caption" color="text.secondary">Aprovar sem prioridade ou prazo definidos assume a sugestão do solicitante.</Typography>
         )}
+        {mostraCotacao(p) && <SecaoCotacao pedido={p} />}
 
         <Divider />
         <Typography variant="caption" color="text.secondary" fontWeight={700}>HISTÓRICO</Typography>
         <Historico pedido={p} />
       </Stack>
     </Stack>
+  );
+}
+
+/** No detalhe do pedido aprovado: a cotação do item, se houver, com atalhos para ela e para as conversas com os fornecedores. */
+function SecaoCotacao({ pedido }: { pedido: Pedido }) {
+  const c = cotacaoDe(pedido);
+  return (
+    <Box>
+      <Typography variant="caption" color="text.secondary" fontWeight={700}>COTAÇÃO</Typography>
+      {c ? (
+        <Paper variant="outlined" sx={{ p: 1.5, mt: 0.5 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+            <Typography variant="body2" fontWeight={700}>{c.id}</Typography>
+            <Chip size="small" label={SITUACOES_COTACAO[c.situacao].rotulo} color={SITUACOES_COTACAO[c.situacao].cor} variant={c.situacao === 'decidida' ? 'filled' : 'outlined'} />
+          </Stack>
+          <Typography variant="body2" color="text.secondary">
+            {c.ofertas.length} {c.ofertas.length === 1 ? 'proposta' : 'propostas'}{c.vencedora && ` · escolhida: ${c.vencedora}`}
+          </Typography>
+          <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+            <Button size="small" variant="outlined" startIcon={<RequestQuoteRounded />} href={linkCotacao(c.id)} target="_blank" rel="noopener">Abrir cotação</Button>
+            <Button size="small" startIcon={<ChatOutlined />} href={linkCotacao(c.id, true)} target="_blank" rel="noopener">Conversas</Button>
+          </Stack>
+        </Paper>
+      ) : (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Ainda não há cotação deste item.</Typography>
+      )}
+    </Box>
   );
 }
 

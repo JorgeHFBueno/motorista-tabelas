@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Alert, Box, Button, Chip, Container, Divider, Drawer, FormControlLabel, IconButton, InputAdornment, List, ListItemButton, MenuItem, Paper,
   Snackbar, Stack, Switch, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, ToggleButton,
@@ -29,7 +30,10 @@ const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 type Aba = 'cotacoes' | 'conversas' | 'robo';
 
 export default function TesteCotacoesPage() {
-  const [aba, setAba] = useState<Aba>('cotacoes');
+  // ?cotacao=COT-… (vindo de um pedido aprovado em /testes/pedidos-compra) abre nela; com &aba=conversas, nas conversas dela.
+  const [params] = useSearchParams();
+  const inicial = COTACOES.find((c) => c.id === params.get('cotacao'))?.id ?? null;
+  const [aba, setAba] = useState<Aba>(inicial && params.get('aba') === 'conversas' ? 'conversas' : 'cotacoes');
   const [cotacoes, setCotacoes] = useState<Cotacao[]>(COTACOES);
   const [aviso, setAviso] = useState('');
 
@@ -74,8 +78,8 @@ export default function TesteCotacoesPage() {
           <Tab value="robo" label="Integração com o robô" />
         </Tabs>
 
-        {aba === 'cotacoes' && <AbaCotacoes cotacoes={cotacoes} conferir={conferir} decidir={decidir} />}
-        {aba === 'conversas' && <AbaConversas cotacoes={cotacoes} avisar={setAviso} />}
+        {aba === 'cotacoes' && <AbaCotacoes cotacoes={cotacoes} inicial={inicial} conferir={conferir} decidir={decidir} />}
+        {aba === 'conversas' && <AbaConversas cotacoes={cotacoes} inicial={inicial} avisar={setAviso} />}
         {aba === 'robo' && <AbaRobo />}
       </Container>
 
@@ -95,10 +99,10 @@ function Indicador({ valor, rotulo }: { valor: string; rotulo: string }) {
 
 // ---------------------------------------------------------------- Cotações
 
-function AbaCotacoes({ cotacoes, conferir, decidir }: {
-  cotacoes: Cotacao[]; conferir: (cotacao: string, oferta: string) => void; decidir: (cotacao: string, fornecedor: string) => void;
+function AbaCotacoes({ cotacoes, inicial, conferir, decidir }: {
+  cotacoes: Cotacao[]; inicial: string | null; conferir: (cotacao: string, oferta: string) => void; decidir: (cotacao: string, fornecedor: string) => void;
 }) {
-  const [sel, setSel] = useState(cotacoes[0].id);
+  const [sel, setSel] = useState(inicial ?? cotacoes[0].id);
   const c = cotacoes.find((x) => x.id === sel) ?? cotacoes[0];
   return (
     <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-start">
@@ -317,10 +321,10 @@ function Conversa({ mensagens, mostrarCanal, nome }: { mensagens: Mensagem[]; mo
 
 type Situ = 'todas' | 'conferir' | 'cotou' | 'decidida';
 
-function AbaConversas({ cotacoes, avisar }: { cotacoes: Cotacao[]; avisar: (texto: string) => void }) {
+function AbaConversas({ cotacoes, inicial, avisar }: { cotacoes: Cotacao[]; inicial: string | null; avisar: (texto: string) => void }) {
   const [opcao, setOpcao] = useState<OpcaoApi>('cloud');
   const [busca, setBusca] = useState('');
-  const [filtroCot, setFiltroCot] = useState('todas');
+  const [filtroCot, setFiltroCot] = useState(inicial ?? 'todas');
   const [situ, setSitu] = useState<Situ>('todas');
   const [sel, setSel] = useState<string | null>(null);
   const info = OPCOES_API[opcao];

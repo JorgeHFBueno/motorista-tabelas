@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   EU_ID, LIMITE_EM_ANDAMENTO, agruparPorStatus, aplicarMudanca, criarPedido, emAndamentoDe, filtrarPedidos, ordenarPedidos, pedidosDeExemplo,
-  podeAbrirPedido, podeCancelar, situacaoPrazo, somarDias, validarNovoPedido, type NovoPedido, type Pedido,
+  linkCotacao, mostraCotacao, podeAbrirPedido, podeCancelar, situacaoPrazo, somarDias, validarNovoPedido, type NovoPedido, type Pedido,
 } from '../src/features/testes/pedidos-compra/pedidosCompra';
+import { COTACOES } from '../src/features/testes/cotacoes/dadosCotacoes';
 
 // /testes/pedidos-compra (2026-12-10): regras do protótipo dos pedidos de compra.
 const hoje = '2026-12-10';
@@ -27,7 +28,7 @@ test('pedidos-compra: at most 3 in progress per person; delivered and denied fre
   const r = criarPedido(ps, novo(), eu, agora);
   assert.ok(!('erro' in r));
   assert.equal(r.status, 'aberto');
-  assert.equal(r.id, 'PC-0244');
+  assert.equal(r.id, 'PC-0247');
   ps = [...ps, r];
   assert.equal(podeAbrirPedido(ps, EU_ID), false);
   assert.match((criarPedido(ps, novo(), eu, agora) as { erro: string }).erro, /3 pedidos em andamento/);
@@ -99,4 +100,17 @@ test('pedidos-compra: search ignores accents and matches every word', () => {
   assert.deepEqual(filtrarPedidos(ps, 'oleo').map((p) => p.id), ['X']);
   assert.deepEqual(filtrarPedidos(ps, 'luva alegria').map((p) => p.id), ['Y']);
   assert.equal(somarDias('2026-12-31', 1), '2027-01-01');
+});
+
+test('pedidos-compra: the quote shows from Aprovado on and links to Cotações', () => {
+  assert.deepEqual((['aberto', 'em_analise', 'aprovado', 'pedido', 'entregue', 'negado'] as const).map((status) => mostraCotacao(base({ status }))),
+    [false, false, true, true, true, false]);
+  assert.equal(linkCotacao('COT-0418'), '/testes/cotacoes?cotacao=COT-0418');
+  assert.equal(linkCotacao('COT-0418', true), '/testes/cotacoes?cotacao=COT-0418&aba=conversas');
+  const ligados = pedidosDeExemplo(hoje, eu).filter((p) => p.cotacao);
+  assert.equal(ligados.length, 3);
+  for (const p of ligados) {
+    assert.ok(COTACOES.some((c) => c.id === p.cotacao), `${p.cotacao} existe em dadosCotacoes`);
+    assert.ok(mostraCotacao(p));
+  }
 });

@@ -55,6 +55,8 @@ export type Pedido = {
   status: Status;
   /** Por que foi negado (obrigatório no Negado). */
   motivo?: string;
+  /** A cotação do item em /testes/cotacoes (COT-…), quando o Compras já abriu uma. */
+  cotacao?: string;
   historico: Evento[];
 };
 
@@ -154,6 +156,13 @@ export function criarPedido(pedidos: readonly Pedido[], n: NovoPedido, quem: Pes
     historico: [{ em: agora, quem: quem.nome, texto: 'Abriu o pedido' }],
   };
 }
+
+/** A cotação aparece para o Compras a partir do Aprovado (antes disso, ainda não se decidiu comprar). */
+export const mostraCotacao = (p: Pedido) => p.status === 'aprovado' || p.status === 'pedido' || p.status === 'entregue';
+
+/** O endereço da cotação no protótipo de Cotações; `conversas` abre a aba Conversas já filtrada por ela. */
+export const linkCotacao = (cotacao: string, conversas = false) =>
+  `/testes/cotacoes?cotacao=${encodeURIComponent(cotacao)}${conversas ? '&aba=conversas' : ''}`;
 
 /** O solicitante só cancela enquanto o Compras não começou a análise. */
 export const podeCancelar = (p: Pedido, pessoa: string) => p.solicitante.id === pessoa && p.status === 'aberto';
@@ -260,6 +269,28 @@ export function pedidosDeExemplo(hoje: string, eu: Pessoa): Pedido[] {
       prioridade: 'normal', prazoPrevisto: d(15), status: 'em_analise',
       historico: [{ em: h(-3, '14:30'), quem: P.helena.nome, texto: 'Abriu o pedido' }, { em: h(-2, '08:50'), quem: COMPRAS, texto: 'Status: Em análise' },
         { em: h(-2, '08:52'), quem: COMPRAS, texto: 'Prioridade: Normal' }, { em: h(-2, '08:52'), quem: COMPRAS, texto: `Prazo previsto: ${dataBr(d(15))}` }],
+    }),
+    // Os três ligados a cotações de /testes/cotacoes (dadosCotacoes.ts): pronta, com a IA cotando e já decidida.
+    pedido({
+      item: 'Cimento CP-II-F-32 (saco 50 kg)', quantidade: 400, unidade: 'sc', detalhes: 'Para as fundações', destino: OBRAS[0],
+      solicitante: P.carla, criadoEm: h(-3, '08:05'), prioridadeSugerida: 'alta', precisaAte: d(5),
+      prioridade: 'alta', prazoPrevisto: d(5), status: 'aprovado', cotacao: 'COT-0418',
+      historico: [{ em: h(-3, '08:05'), quem: P.carla.nome, texto: 'Abriu o pedido' }, { em: h(-3, '08:40'), quem: COMPRAS, texto: 'Aprovou' },
+        { em: h(-3, '08:45'), quem: COMPRAS, texto: 'Abriu a cotação COT-0418' }],
+    }),
+    pedido({
+      item: 'Vergalhão CA-50 10,0 mm (barra 12 m)', quantidade: 250, unidade: 'br', detalhes: 'Para as vigas', destino: OBRAS[1],
+      solicitante: P.helena, criadoEm: h(-3, '13:50'), prioridadeSugerida: 'normal', precisaAte: d(10),
+      prioridade: 'normal', prazoPrevisto: d(9), status: 'aprovado', cotacao: 'COT-0417',
+      historico: [{ em: h(-3, '13:50'), quem: P.helena.nome, texto: 'Abriu o pedido' }, { em: h(-3, '14:20'), quem: COMPRAS, texto: 'Aprovou' },
+        { em: h(-3, '14:30'), quem: COMPRAS, texto: 'Abriu a cotação COT-0417' }],
+    }),
+    pedido({
+      item: 'Disco de corte 7" (180 mm) para aço', quantidade: 200, unidade: 'un', detalhes: 'Reposição do estoque', destino: 'Almoxarifado',
+      solicitante: P.ivo, criadoEm: h(-10, '09:30'), prioridadeSugerida: 'normal', precisaAte: d(3),
+      prioridade: 'normal', prazoPrevisto: d(2), status: 'pedido', cotacao: 'COT-0414',
+      historico: [{ em: h(-10, '09:30'), quem: P.ivo.nome, texto: 'Abriu o pedido' }, { em: h(-9, '10:00'), quem: COMPRAS, texto: 'Aprovou' },
+        { em: h(-9, '10:20'), quem: COMPRAS, texto: 'Abriu a cotação COT-0414' }, { em: h(-4, '15:10'), quem: COMPRAS, texto: 'Status: Pedido' }],
     }),
     pedido({
       item: 'Cadeira de escritório', quantidade: 1, unidade: 'un', detalhes: 'A minha quebrou o pistão', destino: 'Escritório (sede)',
