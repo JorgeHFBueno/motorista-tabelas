@@ -2469,6 +2469,21 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ERP, baixas (Manuscript 01_FIRESTORE/COLECOES/erp-recibos.md, erp-movimentos.md e erp-saldos.md; Financeiro parte 2, 2026-12-10):
+    // o recibo, o movimento no banco/caixa e o saldo mês a mês da conta. Só adm2 lê; gravam as Functions erpBaixar e erpBaixaExcluir.
+    match /erp-recibos/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+    match /erp-movimentos/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+    match /erp-saldos/{conta} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;

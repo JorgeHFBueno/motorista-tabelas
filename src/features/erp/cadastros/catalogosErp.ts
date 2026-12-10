@@ -61,6 +61,6 @@ export async function gravarItemCatalogo(catalogo: string, novo: boolean, item: 
 export function mensagemDoErro(e: unknown): string {
   const erro = e as { code?: string; message?: string };
   if (erro?.code === 'functions/permission-denied') return 'Sem permissão para gravar este cadastro.';
-  if (['functions/invalid-argument', 'functions/already-exists', 'functions/not-found'].includes(erro?.code ?? '')) return erro.message ?? 'Não foi possível gravar.';
+  if (['functions/invalid-argument', 'functions/already-exists', 'functions/not-found', 'functions/failed-precondition'].includes(erro?.code ?? '')) return erro.message ?? 'Não foi possível gravar.';
   return 'Não foi possível gravar. Tente de novo.';
 }

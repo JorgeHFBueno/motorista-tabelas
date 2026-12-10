@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, where, type QueryConstraint } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where, type QueryConstraint } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../../firebase';
 import '../cadastros/catalogosErp';
+import type { ReciboErp } from './baixasRegras';
 import { linhaDoTitulo, type LinhaTitulo, type TituloErp } from './titulosRegras';
 
 // Títulos do ERP com dados reais (Módulo 2 — Financeiro, parte 1, 2026-12-10): a leitura de erp-titulos e a gravação pelas Functions
@@ -90,4 +91,27 @@ export async function cancelarTitulo(codigo: string, motivo: string): Promise<vo
 }
 export async function excluirTitulo(codigo: string): Promise<void> {
   await httpsCallable<{ codigo: string }, { codigo: string }>(functions, 'erpTituloExcluir')({ codigo });
+}
+
+// Parte 2 (baixas, 2026-12-10): ler os títulos da baixa, baixar e excluir a baixa pelas Functions erpBaixar e erpBaixaExcluir, e buscar
+// os recibos (erp-recibos) da Exclusão de Baixas.
+/** Os títulos pelos códigos (os que não existem ficam de fora), na ordem pedida. */
+export async function lerTitulos(codigos: string[]): Promise<TituloErp[]> {
+  const docs = await Promise.all(codigos.map((c) => getDoc(doc(db, 'erp-titulos', c))));
+  return docs.filter((d) => d.exists()).map((d) => d.data() as TituloErp);
+}
+export async function baixar(pedido: Record<string, unknown>): Promise<{ recibo: string; movimento: string; total: number }> {
+  return (await httpsCallable<Record<string, unknown>, { recibo: string; movimento: string; total: number }>(functions, 'erpBaixar')(pedido)).data;
+}
+export async function excluirBaixa(recibo: string): Promise<void> {
+  await httpsCallable<{ recibo: string }, unknown>(functions, 'erpBaixaExcluir')({ recibo });
+}
+/** Os recibos da Exclusão de Baixas: pelo número (1 leitura), pela data ou pela pessoa (no máximo 500). */
+export async function buscarRecibos(busca: { por: 'recibo' | 'data' | 'pessoa'; valor: string }): Promise<ReciboErp[]> {
+  if (busca.por === 'recibo') {
+    const s = await getDoc(doc(db, 'erp-recibos', busca.valor));
+    return s.exists() ? [s.data() as ReciboErp] : [];
+  }
+  const filtro = busca.por === 'data' ? where('data', '==', busca.valor) : where('pessoas', 'array-contains', busca.valor);
+  return (await getDocs(query(collection(db, 'erp-recibos'), filtro, limit(500)))).docs.map((d) => d.data() as ReciboErp);
 }

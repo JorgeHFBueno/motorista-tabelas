@@ -17,6 +17,7 @@ export const NUMERACAO_INICIAL = 1_000_000;
 export const MANTER_INDICE_ABERTOS = true;
 
 export type RateioTitulo = { plano: string; centro: string; subcentro: string; valor: number };
+/** Uma baixa dentro do título (escolha A): o recibo que a fez, a data, a conta e os valores (o principal abate o saldo). */
 export type BaixaTitulo = { recibo: string; data: string; conta: string; valor: number; juros: number; multa: number; desconto: number };
 export type Titulo = {
   codigo: string; tipo: 'P' | 'R'; empresa: string; pessoa: string; nomePessoa: string; numero: string; sequencia: number; parcelas: number; grupo: string;
@@ -32,8 +33,8 @@ export type CatalogosTitulo = {
   condicoes: Map<string, Item>; planos: Map<string, Item>; centros: Map<string, Item>; subcentros: Map<string, Item>;
 };
 
-const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
-const dataValida = (d: string) => {
+export const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+export const dataValida = (d: string) => {
   const dia = new Date(`${d}T12:00:00Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(dia.getTime()) && dia.toISOString().slice(0, 10) === d && d >= '2000-01-01' && d <= '2100-12-31';
 };
@@ -185,17 +186,17 @@ export interface ErpTitulosStore {
 async function lerAbertos(t: TransacaoTitulos, tipo: 'P' | 'R'): Promise<AnyRecord[] | null> {
   return MANTER_INDICE_ABERTOS ? t.lerAbertos(tipo) : null;
 }
-function gravarAbertos(t: TransacaoTitulos, tipo: 'P' | 'R', atuais: AnyRecord[] | null, titulos: Array<{ codigo: string; titulo: Titulo | null }>) {
-  if (!atuais) return;
-  {
-    const deste = titulos;
-    const codigos = new Set(deste.map((x) => x.codigo));
-    const itens = atuais.filter((i) => !codigos.has(String(i.codigo)));
-    for (const x of deste) {
-      if (x.titulo && (x.titulo.situacaoFinanceira === 'aberto' || x.titulo.situacaoFinanceira === 'parcial')) itens.push(entradaAberto(x.titulo));
-    }
-    t.gravarAbertos(tipo, itens.sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)) || Number(a.codigo) - Number(b.codigo)));
+/** A lista dos abertos com estes títulos no lugar (tirados, se baixados, cancelados ou excluídos), em ordem de vencimento. */
+export function abertosAtualizados(atuais: AnyRecord[], titulos: Array<{ codigo: string; titulo: Titulo | null }>): AnyRecord[] {
+  const codigos = new Set(titulos.map((x) => x.codigo));
+  const itens = atuais.filter((i) => !codigos.has(String(i.codigo)));
+  for (const x of titulos) {
+    if (x.titulo && (x.titulo.situacaoFinanceira === 'aberto' || x.titulo.situacaoFinanceira === 'parcial')) itens.push(entradaAberto(x.titulo));
   }
+  return itens.sort((a, b) => String(a.vencimento).localeCompare(String(b.vencimento)) || Number(a.codigo) - Number(b.codigo));
+}
+function gravarAbertos(t: TransacaoTitulos, tipo: 'P' | 'R', atuais: AnyRecord[] | null, titulos: Array<{ codigo: string; titulo: Titulo | null }>) {
+  if (atuais) t.gravarAbertos(tipo, abertosAtualizados(atuais, titulos));
 }
 
 const hojeBrasilia = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);

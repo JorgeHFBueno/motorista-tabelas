@@ -19,7 +19,7 @@ import {
 // Título a pagar ou a receber, com as seções recolhidas do Elevor (Outros Dados, Pagamento, Referenciar Documento, Arquivos), o rateio
 // por centro de custo (plano, centro e subcentro dos catálogos reais) e, no título gravado, as baixas e as parcelas do documento.
 // `novo` abre vazio; com condição de pagamento, mostra as parcelas que a Function vai gravar. Gravar, Cancelar (com o motivo) e
-// Excluir vão às Functions; a baixa é a parte 2. The Manuscript, 01_FIRESTORE/COLECOES/erp-titulos.md.
+// Excluir vão às Functions; Pagar/Receber abre a baixa (/erp/baixa, parte 2). The Manuscript, 01_FIRESTORE/COLECOES/erp-titulos.md.
 
 const LINHA_VAZIA: LinhaRateio = { plano: '', centro: '', subcentro: '', valor: '' };
 type Copia = { f: FormTitulo; rateio: LinhaRateio[] };
@@ -251,7 +251,7 @@ function Ficha({ t, copia, padrao }: { t: TituloErp | null; copia?: Copia; padra
           <button type="button" className="btn" disabled={novo}
             onClick={() => navigate('/erp/titulos/novo', { state: { copia: { f: { ...f, numero: '', emissao: hoje(), vencimento: '', programacao: '', condicao: '' }, rateio } } })}>Copiar</button>
           {t && <button type="button" className="btn" disabled={ro || pago > 0} onClick={() => setMotivo('')}>Cancelar título</button>}
-          {t && <button type="button" className="btn" disabled title="A baixa com dados reais é a parte 2 do Financeiro.">
+          {t && <button type="button" className="btn" disabled={ro || !(t.saldo > 0)} onClick={() => navigate(`/erp/baixa?titulos=${t.codigo}`)}>
             <PaymentsOutlinedIcon /> {t.tipo === 'R' ? 'Receber' : 'Pagar'}
           </button>}
           <button type="button" className="btn" onClick={() => navigate('/erp/titulos')}>Consulta</button>
@@ -267,7 +267,7 @@ function Ficha({ t, copia, padrao }: { t: TituloErp | null; copia?: Copia; padra
               <tbody>
                 {t.baixas.map((b) => (
                   <tr key={`${b.recibo}-${b.data}`}>
-                    <td>{data(b.data)}</td><td className="num">{b.recibo}</td><td>{opcao(contas.find((c) => c.codigo === b.conta)) || b.conta}</td><td className="num">{moeda(b.valor)}</td>
+                    <td>{data(b.data)}</td><td className="num"><Link className="linha-link" to={`/erp/exclusao-baixas?pagamento=${b.recibo}`} title="Ver o pagamento (e excluir a baixa)">{b.recibo}</Link></td><td>{opcao(contas.find((c) => c.codigo === b.conta)) || b.conta}</td><td className="num">{moeda(b.valor)}</td>
                     <td className="num">{moeda(b.juros)}</td><td className="num">{moeda(b.multa)}</td><td className="num">{moeda(b.desconto)}</td>
                   </tr>
                 ))}

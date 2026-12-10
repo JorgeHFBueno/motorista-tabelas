@@ -38,6 +38,7 @@ export { erpCatalogoGravar } from './erpCatalogos.js';
 export { erpProdutoGravar } from './erpProdutos.js';
 export { erpPessoaGravar, erpPessoaRevelar } from './erpPessoas.js';
 export { erpTituloCancelar, erpTituloExcluir, erpTituloGravar } from './erpTitulos.js';
+export { erpBaixaExcluir, erpBaixar } from './erpBaixas.js';
 export { logisticaPedidoNota } from './logisticaPedidoNota.js';
 export { logisticaObservacaoMencao, logisticaObservacaoMencaoEditada } from './logisticaObservacaoMencao.js';
 export { avisosPush } from './avisosPush.js';

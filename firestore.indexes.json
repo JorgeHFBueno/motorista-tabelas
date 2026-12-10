@@ -433,6 +433,21 @@
       "collectionGroup": "erp-titulos",
       "fieldPath": "baixas",
       "indexes": []
+    },
+    {
+      "collectionGroup": "erp-recibos",
+      "fieldPath": "baixas",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-movimentos",
+      "fieldPath": "baixas",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-movimentos",
+      "fieldPath": "rateio",
+      "indexes": []
     }
   ]
 }

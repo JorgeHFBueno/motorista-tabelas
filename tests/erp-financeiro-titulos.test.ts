@@ -1,10 +1,14 @@
-// Títulos do ERP com dados reais (Módulo 2 — Financeiro, parte 1, 2026-12-10): as regras puras da consulta e da ficha de /erp/titulos
-// (npm run test:erp-financeiro-titulos). A Function tem os testes dela (functions/test/erpTitulos.test.mjs).
+// Títulos do ERP com dados reais (Módulo 2 — Financeiro, 2026-12-10): as regras puras da consulta e da ficha de /erp/titulos (parte 1)
+// e da baixa e da exclusão de baixa (parte 2) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
+// (functions/test/erpTitulos.test.mjs e erpBaixas.test.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   buscaGeral, FILTRO_TITULOS, filtrarTitulos, FORM_VAZIO, formDoTitulo, lerValor, parcelasPrevistas, tituloDaFicha, valorCampo, vencido, type LinhaTitulo, type TituloErp,
 } from '../src/features/erp/financeiro/titulosRegras';
+import {
+  buscaDaExclusao, FILTRO_EXCLUSAO, linhaDaBaixa, linhasDaExclusao, liquidoDaLinha, pedidoDaBaixa, problemaDosTitulos, type ReciboErp,
+} from '../src/features/erp/financeiro/baixasRegras';
 
 const linha = (x: Partial<LinhaTitulo>): LinhaTitulo => ({
   codigo: '1000000', tipo: 'P', empresa: '1', pessoa: '508', nomePessoa: 'AÇOS TESTE', numero: 'NF 4525', sequencia: 1, parcelas: 1, tipoDocumento: '1', situacao: '1',
@@ -51,4 +55,49 @@ test('Títulos: the form becomes the Function payload; installments preview like
     baixas: [], saldo: 1000, situacaoFinanceira: 'aberto', cancelamento: null } as TituloErp;
   const volta = formDoTitulo(salvo);
   assert.deepEqual([volta.f.valor, volta.rateio[0].valor, volta.f.referenciarTipo], ['1.000,00', '1.000,00', 'NF']);
+});
+
+const titulo = (x: Partial<TituloErp>): TituloErp => ({
+  codigo: '1000000', tipo: 'P', empresa: '1', pessoa: '508', nomePessoa: 'AÇOS TESTE', numero: 'NF 4525', sequencia: 1, parcelas: 2, grupo: '1000000', tipoDocumento: '1',
+  situacao: '1', emissao: '2026-12-01', vencimento: '2026-12-20', programacao: '', valor: 1000, historico: '', linhaDigitavel: '', banco: '5', meio: '', condicao: '',
+  descontoPontualidade: 0, multa: 0, juros: 0, competencia: '', referencia: { tipo: '', numero: '' }, rateio: [], baixas: [], saldo: 1000,
+  situacaoFinanceira: 'aberto', cancelamento: null, ...x,
+});
+
+test('Baixa: titles that can go together, the net value and the request to the Function', () => {
+  assert.equal(problemaDosTitulos([titulo({}), titulo({ codigo: '1000001' })]), '');
+  assert.match(problemaDosTitulos([titulo({}), titulo({ codigo: '2', tipo: 'R' })]), /só títulos a pagar/);
+  assert.match(problemaDosTitulos([titulo({}), titulo({ codigo: '2', empresa: '2' })]), /uma empresa só/);
+  assert.match(problemaDosTitulos([titulo({ saldo: 0, situacaoFinanceira: 'baixado' })]), /não está em aberto/);
+  assert.match(problemaDosTitulos([]), /Nenhum título/);
+  const l = { ...linhaDaBaixa(titulo({ saldo: 600 })), juros: '10,50', desconto: '0,50' };
+  assert.equal(l.valor, '600,00', 'starts with the whole balance');
+  assert.equal(liquidoDaLinha(l), 610);
+  const cab = { conta: '5', data: '2026-12-10', meio: '', historico: ' PIX ' };
+  assert.deepEqual(pedidoDaBaixa(cab, [l], '2026-12-10'), { conta: '5', data: '2026-12-10', meio: '', historico: 'PIX', itens: [{ titulo: '1000000', valor: 600, juros: 10.5, multa: 0, desconto: 0.5 }] });
+  assert.match(pedidoDaBaixa({ ...cab, conta: '' }, [l], '2026-12-10') as string, /conta/);
+  assert.match(pedidoDaBaixa({ ...cab, data: '2026-12-11' }, [l], '2026-12-10') as string, /depois de hoje/);
+  assert.match(pedidoDaBaixa(cab, [{ ...l, valor: '600,01' }], '2026-12-10') as string, /passa do saldo/);
+  assert.match(pedidoDaBaixa(cab, [{ ...l, valor: '' }], '2026-12-10') as string, /Informe o valor/);
+  assert.match(pedidoDaBaixa(cab, [{ ...l, desconto: '700' }], '2026-12-10') as string, /desconto/);
+});
+
+test('Exclusão de Baixas: searches by receipt, date or person and lists one line per title, the others filter', () => {
+  assert.deepEqual(buscaDaExclusao({ ...FILTRO_EXCLUSAO, pagamento: ' 1000000 ', data: '2026-12-10' }), { por: 'recibo', valor: '1000000' });
+  assert.deepEqual(buscaDaExclusao({ ...FILTRO_EXCLUSAO, data: '2026-12-10', pessoa: '508' }), { por: 'data', valor: '2026-12-10' });
+  assert.deepEqual(buscaDaExclusao({ ...FILTRO_EXCLUSAO, pessoa: '508' }), { por: 'pessoa', valor: '508' });
+  assert.match(buscaDaExclusao(FILTRO_EXCLUSAO) as string, /Informe/);
+  const item = (titulo: string, sequencia: number, pessoa = '508') => ({ titulo, numero: 'NF 4525', sequencia, parcelas: 2, pessoa, nomePessoa: 'X', vencimento: '2026-12-20',
+    valor: 100, juros: 0, multa: 0, desconto: 0, liquido: 100 });
+  const recibo = (codigo: string, data: string, baixas: ReturnType<typeof item>[], tipo: 'P' | 'R' = 'P'): ReciboErp => ({ codigo, tipo, empresa: '1', conta: '5', data, meio: '',
+    historico: 'h', pessoas: [...new Set(baixas.map((b) => b.pessoa))], titulos: baixas.map((b) => b.titulo), baixas, valor: 0, juros: 0, multa: 0, desconto: 0, total: 0,
+    movimento: '1', situacao: 'N' });
+  const rs = [recibo('1000000', '2026-12-09', [item('1', 1), item('2', 2, '7')]), recibo('1000001', '2026-12-10', [item('3', 1)]), recibo('1000002', '2026-12-10', [item('4', 1)], 'R')];
+  const todas = linhasDaExclusao(rs, FILTRO_EXCLUSAO);
+  assert.deepEqual(todas.map((b) => `${b.recibo}:${b.titulo}:${b.outras}`), ['1000001:3:0', '1000000:1:1', '1000000:2:1']);
+  assert.equal(linhasDaExclusao([{ ...rs[0], total: 553.5 }], FILTRO_EXCLUSAO)[0].totalRecibo, 553.5, 'the whole payment, not the line');
+  assert.deepEqual(linhasDaExclusao(rs, { ...FILTRO_EXCLUSAO, pessoa: '7' }).map((b) => b.titulo), ['2']);
+  assert.deepEqual(linhasDaExclusao(rs, { ...FILTRO_EXCLUSAO, sequencia: '2' }).map((b) => b.titulo), ['2']);
+  assert.deepEqual(linhasDaExclusao(rs, { ...FILTRO_EXCLUSAO, tipo: 'R' }).map((b) => b.titulo), ['4']);
+  assert.deepEqual(linhasDaExclusao(rs, { ...FILTRO_EXCLUSAO, numero: 'nf 99' }), []);
 });

@@ -1,108 +1,123 @@
-import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
+import { mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { Opcoes } from '../estoques/campos';
-import { data, EMPRESAS, moeda } from '../estoques/estoquesExemplo';
-import { PESSOAS_EXEMPLO } from '../pessoas/pessoasExemplo';
-import { AVISO_TITULOS, nomeEmpresa } from './titulosExemplo';
-import { BAIXAS_EXCLUSAO, CONTAS_BAIXA, FILTRO_BAIXAS, filtrarBaixas, type BaixaDaExclusao, type FiltroBaixas } from './recibosExemplo';
+import { data, moeda } from '../estoques/estoquesExemplo';
+import { useIndicePessoas } from '../pessoas/pessoasErp';
+import { buscaDaExclusao, FILTRO_EXCLUSAO, linhasDaExclusao, type FiltroExclusao, type LinhaExclusao } from './baixasRegras';
+import { buscarRecibos, excluirBaixa } from './titulosErp';
+import { AVISO_TITULOS_REAL, opcao } from './titulosRegras';
 
-// /erp/exclusao-baixas: Exclusão de Baixas (FN_LancamentosBaixas do Elevor), como a do ERP do Samuel (web/src/erp/financeiro/
-// ExclusaoBaixas.tsx): Tipo, Empresa, Cliente/Fornecedor (código + nome), Número/Seq, Data pgto, Pagamento (nº do recibo) e
-// Banco Baixa; Pesquisar traz as baixas e cada uma tem Excluir. A baixa escolhida (a única achada ou a clicada) mostra os dados
-// dela, só leitura, como no Elevor. No ERP, excluir apaga o pagamento (recibo) inteiro, devolve o saldo aos títulos e tira o
-// lançamento do banco; pagamento conciliado não sai. Demonstração: Excluir só avisa. Fora, como no ERP do Samuel: "Solicitar
-// Liberação"/"Liberar" com login e senha do Elevor. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/exclusao-baixas: Exclusão de Baixas (FN_LancamentosBaixas do Elevor) com dados reais (Módulo 2 — Financeiro, parte 2, 2026-12-10),
+// como a do ERP do Samuel: Tipo, Empresa, Cliente/Fornecedor (código), Número/Seq, Data pgto, Pagamento (nº do recibo) e Banco Baixa.
+// Pesquisar busca os recibos (erp-recibos) pelo pagamento, pela data ou pela pessoa, e mostra uma linha por título baixado; a escolhida
+// mostra os dados dela, só leitura. Excluir chama a Function erpBaixaExcluir, que desfaz o recibo inteiro (todas as baixas dele, o
+// lançamento no banco e o saldo da conta); pagamento conciliado não sai. ?pagamento=<recibo> já abre pesquisado. Fora, como no ERP do
+// Samuel: "Solicitar Liberação"/"Liberar" com login e senha do Elevor. The Manuscript, 01_FIRESTORE/COLECOES/erp-recibos.md.
 
 const TIPOS = [{ valor: 'P' as const, rotulo: 'Pagar' }, { valor: 'R' as const, rotulo: 'Receber' }];
-const PESSOAS = [...new Set(BAIXAS_EXCLUSAO.map((b) => b.pessoa))].sort();
 const linha = (rotulo: string, campo: ReactNode, classe = '') => <div className={`eb-linha ${classe}`}><span className="eb-rotulo">{rotulo}</span>{campo}</div>;
 
 /** Dados da baixa escolhida, na disposição do Elevor (rótulo à esquerda, dois pares por linha), só leitura. */
-function DadosBaixa({ b }: { b: BaixaDaExclusao | null }) {
+function DadosBaixa({ b }: { b: LinhaExclusao | null }) {
   const v = (x: number | undefined) => (b ? moeda(x ?? 0) : '');
-  const sem = b ? '0,00' : '';
-  const dica = 'A baixa do ERP não tem este valor separado';
-  const caixa = (valor: string, title?: string) => <input className="campo eb-valor num" readOnly disabled value={valor} title={title} />;
+  const caixa = (valor: string) => <input className="campo eb-valor num" readOnly disabled value={valor} />;
   return (
     <div className="eb-dados">
-      {linha('Valor Documento:', caixa(v(b?.valorDocumento)))}
-      {linha('Data Emissão:', <><input className="campo eb-dt" readOnly disabled value={b ? data(b.emissao) : ''} /><span className="eb-rotulo">Data Vencimento:</span>
-        <input className="campo eb-dt" readOnly disabled value={b ? data(b.vencimento) : ''} /></>, 'eb-par')}
-      {linha('Forma Pagamento:', (
-        <span className="opcoes">
-          <label className="opcao"><input type="radio" disabled readOnly checked={b?.forma === 'P'} /> Parcial</label>
-          <label className="opcao"><input type="radio" disabled readOnly checked={b?.forma === 'T'} /> Total</label>
-        </span>
-      ))}
-      {linha('Data:', <><input className="campo eb-dt" readOnly disabled value={b ? data(b.data) : ''} /><span className="eb-rotulo">Valor:</span>{caixa(v(b?.valor))}</>, 'eb-par')}
-      {linha('Multa (+):', <>{caixa(v(b?.multa))}<span className="eb-rotulo">Juros (+):</span>{caixa(v(b?.juros))}</>, 'eb-par')}
-      {linha('Juros Empr. (+):', <>{caixa(sem, dica)}<span className="eb-rotulo">Descontos (-):</span>{caixa(v(b?.desconto))}</>, 'eb-par')}
-      {linha('Correção (+):', <>{caixa(sem, dica)}<span className="eb-rotulo">Variação (-):</span>{caixa(sem, dica)}</>, 'eb-par')}
-      {linha('Tarifas:', caixa(sem, dica))}
+      {linha('Título:', <input className="campo eb-historico" readOnly disabled value={b ? `${b.numero}/${b.sequencia}${b.parcelas > 1 ? ` de ${b.parcelas}` : ''} - ${b.nomePessoa}` : ''} />)}
+      {linha('Data Vencimento:', <><input className="campo eb-dt" readOnly disabled value={b ? data(b.vencimento) : ''} /><span className="eb-rotulo">Data:</span>
+        <input className="campo eb-dt" readOnly disabled value={b ? data(b.data) : ''} /></>, 'eb-par')}
+      {linha('Valor:', <>{caixa(v(b?.valor))}<span className="eb-rotulo">Multa (+):</span>{caixa(v(b?.multa))}</>, 'eb-par')}
+      {linha('Juros (+):', <>{caixa(v(b?.juros))}<span className="eb-rotulo">Descontos (-):</span>{caixa(v(b?.desconto))}</>, 'eb-par')}
+      {linha('Valor Líq.:', caixa(v(b?.liquido)))}
       {linha('Histórico:', <input className="campo eb-historico" readOnly disabled value={b?.historico ?? ''} />)}
-      <label className="opcao eb-recibo" title={b ? `No ERP toda baixa gera recibo (pagamento nº ${b.recibo})` : 'No ERP toda baixa gera recibo'}>
-        <input type="checkbox" disabled readOnly checked={!!b} /> Emitir Recibo
-      </label>
     </div>
   );
 }
 
 export default function ErpExclusaoBaixasPage() {
   useTituloPagina('Exclusão de Baixas');
-  const [f, setF] = useState<FiltroBaixas>(FILTRO_BAIXAS);
-  const [codigo, setCodigo] = useState('');
-  const [lista, setLista] = useState<BaixaDaExclusao[] | null>(null);
-  const [escolhida, setEscolhida] = useState<BaixaDaExclusao | null>(null);
-  const [erro, setErro] = useState('');
-  const [mensagem, setMensagem] = useState('');
-  const mudar = (k: keyof FiltroBaixas) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const escolherPessoa = (nome: string) => {
-    setF((x) => ({ ...x, pessoa: nome }));
-    setCodigo(String(PESSOAS_EXEMPLO.find((p) => p.nome === nome)?.codigo ?? ''));
+  const [params] = useSearchParams();
+  const [f, setF] = useState<FiltroExclusao>(() => ({ ...FILTRO_EXCLUSAO, pagamento: params.get('pagamento') ?? '' }));
+  const [lista, setLista] = useState<LinhaExclusao[] | null>(null);
+  const [escolhida, setEscolhida] = useState<LinhaExclusao | null>(null);
+  const [confirmar, setConfirmar] = useState<LinhaExclusao | null>(null);
+  const [mensagem, setMensagem] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const empresas = useItensCatalogo('empresas').itens;
+  const contas = useItensCatalogo('contas-bancarias').itens;
+  const pessoas = useIndicePessoas().entradas;
+  const nomePessoa = pessoas.find((p) => p.codigo === f.pessoa)?.nome ?? '';
+  const nomeConta = (c: string) => opcao(contas.find((x) => x.codigo === c)) || c;
+  const nomeEmpresa = (c: string) => empresas.find((x) => x.codigo === c)?.descricao ?? c;
+  const mudar = (k: keyof FiltroExclusao) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+
+  const pesquisar = async (filtro = f, aviso: { texto: string; erro?: boolean } | null = null) => {
+    const busca = buscaDaExclusao(filtro);
+    if (typeof busca === 'string') return setMensagem({ texto: busca, erro: true });
+    setOcupado(true);
+    setMensagem(aviso);
+    try {
+      const r = linhasDaExclusao(await buscarRecibos(busca), filtro);
+      setLista(r);
+      setEscolhida((x) => r.find((b) => b.recibo === x?.recibo && b.titulo === x?.titulo) ?? (r.length === 1 ? r[0] : null));
+    } catch {
+      setMensagem({ texto: 'Não foi possível buscar as baixas.', erro: true });
+    } finally {
+      setOcupado(false);
+    }
   };
-  // Código do cliente/fornecedor digitado na caixinha: acha a pessoa com esse código.
-  const porCodigo = () => {
-    const cod = codigo.trim();
-    if (!cod) { setF((x) => ({ ...x, pessoa: '' })); return; }
-    const achada = PESSOAS_EXEMPLO.find((p) => String(p.codigo) === cod);
-    if (achada) { setErro(''); setF((x) => ({ ...x, pessoa: achada.nome })); } else { setF((x) => ({ ...x, pessoa: '' })); setErro(`Nenhum cliente/fornecedor com o código ${cod}.`); }
+  // Aberta com ?pagamento=<recibo> (o link do recibo recém-gravado): já pesquisa, no tipo do recibo.
+  const inicial = params.get('pagamento');
+  useEffect(() => {
+    if (!inicial || !/^\d+$/.test(inicial)) return;
+    void buscarRecibos({ por: 'recibo', valor: inicial }).then((r) => {
+      const filtro = { ...FILTRO_EXCLUSAO, pagamento: inicial, tipo: r[0]?.tipo ?? 'P' };
+      setF(filtro);
+      const linhas = linhasDaExclusao(r, filtro);
+      setLista(linhas);
+      setEscolhida(linhas.length === 1 ? linhas[0] : null);
+    }).catch(() => setMensagem({ texto: 'Não foi possível buscar as baixas.', erro: true }));
+  }, [inicial]);
+
+  const excluir = async (b: LinhaExclusao) => {
+    setOcupado(true);
+    try {
+      await excluirBaixa(b.recibo);
+      setConfirmar(null);
+      await pesquisar(f, { texto: `Pagamento nº ${b.recibo} excluído: ${b.outras ? `${b.outras + 1} títulos voltaram` : 'o título voltou'} a ficar em aberto e o lançamento saiu de ${nomeConta(b.conta)}.` });
+    } catch (e) {
+      setConfirmar(null);
+      setMensagem({ texto: mensagemDoErro(e), erro: true });
+      setOcupado(false);
+    }
   };
-  const pesquisar = () => {
-    const r = filtrarBaixas(f);
-    setLista(r); setErro(''); setMensagem('');
-    setEscolhida((x) => r.find((b) => b.id === x?.id) ?? (r.length === 1 ? r[0] : null));
-  };
-  const excluir = (b: BaixaDaExclusao) => setMensagem(`Demonstração: nada foi excluído. No ERP, excluir a baixa do título ${b.numero}/${b.sequencia} (${b.pessoa}) apaga o pagamento nº ${b.recibo} de ${data(b.data)} (${moeda(b.liquido)})`
-    + `${b.outras ? `, junto com as baixas de mais ${b.outras} título(s) do mesmo pagamento` : ''}: o título volta a ficar em aberto e o lançamento sai de ${b.conta}. Isso não pode ser desfeito.`);
 
   return (
     <div className="erp-elevor exclusao-baixas">
-      <div className="erp-aviso">{AVISO_TITULOS}</div>
+      <div className="erp-aviso">{AVISO_TITULOS_REAL}</div>
       <div className="eb-titulo">Exclusão de baixas.</div>
-      <form className="eb-filtros" onSubmit={(e) => { e.preventDefault(); pesquisar(); }}>
+      <form className="eb-filtros" onSubmit={(e) => { e.preventDefault(); void pesquisar(); }}>
         {linha('Tipo:', <Opcoes nome="tipo-baixa" valor={f.tipo} opcoes={TIPOS} onChange={(v) => setF((x) => ({ ...x, tipo: v }))} />)}
         {linha('Empresa:', (
           <select className="campo eb-empresa" aria-label="Empresa" value={f.empresa} onChange={mudar('empresa')}>
-            <option value="" />{EMPRESAS.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            <option value="" />{empresas.map((e) => <option key={e.codigo} value={e.codigo}>{opcao(e)}</option>)}
           </select>
         ))}
         {linha('Cliente/Fornecedor:', (
           <>
-            <input className="campo eb-codigo" aria-label="Código do cliente/fornecedor" inputMode="numeric" title="Código" value={codigo}
-              onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))} onBlur={porCodigo}
-              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); porCodigo(); } }} />
-            <select className="campo eb-pessoa" aria-label="Cliente/Fornecedor" value={f.pessoa} onChange={(e) => escolherPessoa(e.target.value)}>
-              <option value="" />{PESSOAS.map((p) => <option key={p}>{p}</option>)}
-            </select>
+            <input className="campo eb-codigo" aria-label="Código do cliente/fornecedor" inputMode="numeric" title="Código" value={f.pessoa}
+              onChange={(e) => setF((x) => ({ ...x, pessoa: e.target.value.replace(/\D/g, '') }))} />
+            <input className="campo eb-pessoa" aria-label="Cliente/Fornecedor" readOnly tabIndex={-1} value={f.pessoa ? nomePessoa || 'código não encontrado' : ''} />
           </>
         ))}
         {linha('Número/Seq:', (
           <>
-            <input className="campo eb-numero" aria-label="Número" maxLength={16} value={f.numero} onChange={mudar('numero')} />
+            <input className="campo eb-numero" aria-label="Número" maxLength={20} value={f.numero} onChange={mudar('numero')} />
             <input className="campo eb-seq" aria-label="Sequência" inputMode="numeric" title="Sequência (parcela)" value={f.sequencia} onChange={mudar('sequencia')} />
           </>
         ))}
@@ -110,15 +125,25 @@ export default function ErpExclusaoBaixasPage() {
         {linha('Pagamento:', <input className="campo eb-pgto" aria-label="Pagamento" inputMode="numeric" title="Número do pagamento (recibo)" value={f.pagamento} onChange={mudar('pagamento')} />)}
         {linha('Banco Baixa:', (
           <select className="campo eb-banco" aria-label="Banco Baixa" value={f.conta} onChange={mudar('conta')}>
-            <option value="" />{CONTAS_BAIXA.map((c) => <option key={c}>{c}</option>)}
+            <option value="" />{contas.map((c) => <option key={c.codigo} value={c.codigo}>{opcao(c)}</option>)}
           </select>
         ))}
-        <div className="eb-botoes"><button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button></div>
+        <div className="eb-botoes"><button className="btn primario" type="submit" disabled={ocupado}><SearchIcon /> Pesquisar</button></div>
       </form>
+      <p className="muted small">Pesquise pelo pagamento (nº do recibo), pela data ou pelo cliente/fornecedor; os outros campos filtram o resultado.</p>
       <hr className="eb-divisa" />
       <DadosBaixa b={escolhida} />
-      {erro && <div className="mensagem erro">{erro}</div>}
-      {mensagem && <div className="mensagem">{mensagem}</div>}
+      {mensagem && <div className={`mensagem${mensagem.erro ? ' erro' : ''}`}>{mensagem.texto}</div>}
+      {confirmar && (
+        <div className="mensagem erro">
+          Excluir o pagamento nº {confirmar.recibo} de {data(confirmar.data)} ({moeda(confirmar.totalRecibo)}){confirmar.outras ? `, junto com as baixas de mais ${confirmar.outras} título(s) do mesmo pagamento` : ''}?
+          {' '}O{confirmar.outras ? 's títulos voltam' : ' título volta'} a ficar em aberto e o lançamento sai de {nomeConta(confirmar.conta)}.
+          <div className="botoes">
+            <button type="button" className="btn primario" disabled={ocupado} onClick={() => void excluir(confirmar)}>Confirmar exclusão</button>
+            <button type="button" className="btn" onClick={() => setConfirmar(null)}>Voltar</button>
+          </div>
+        </div>
+      )}
       {lista && (
         <div className="eb-resultado">
           <table className="grade compacta">
@@ -131,18 +156,19 @@ export default function ErpExclusaoBaixasPage() {
             </thead>
             <tbody>
               {lista.map((b) => (
-                <tr key={b.id} className={`eb-escolher${escolhida?.id === b.id ? ' escolhida' : ''}`} onClick={() => setEscolhida(b)} title="Ver os dados desta baixa">
+                <tr key={`${b.recibo}-${b.titulo}`} className={`eb-escolher${escolhida?.recibo === b.recibo && escolhida.titulo === b.titulo ? ' escolhida' : ''}`}
+                  onClick={() => setEscolhida(b)} title="Ver os dados desta baixa">
                   <td><span className={`selo-tipo ${b.tipo === 'R' ? 'receber' : 'pagar'}`} title={b.tipo === 'R' ? 'Receber' : 'Pagar'}>{b.tipo}</span></td>
-                  <td className="num"><Link className="linha-link" to={`/erp/recibos/${b.recibo}`} title="Ver o recibo" onClick={(e) => e.stopPropagation()}>{b.recibo}</Link></td>
+                  <td className="num">{b.recibo}</td>
                   <td>{data(b.data)}</td>
-                  <td><Link className="linha-link" to={`/erp/titulos/${b.tituloId}`} title="Abrir o título" onClick={(e) => e.stopPropagation()}>{b.numero}/{b.sequencia}{b.parcelas > 1 ? ` de ${b.parcelas}` : ''}</Link></td>
-                  <td>{data(b.vencimento)}</td><td className="num">{b.pessoaCodigo ?? ''}</td><td>{b.pessoa}</td><td>{nomeEmpresa(b.empresa)}</td><td>{b.conta}</td>
+                  <td><Link className="linha-link" to={`/erp/titulos/${b.titulo}`} title="Abrir o título" onClick={(e) => e.stopPropagation()}>{b.numero}/{b.sequencia}{b.parcelas > 1 ? ` de ${b.parcelas}` : ''}</Link></td>
+                  <td>{data(b.vencimento)}</td><td className="num">{b.pessoa}</td><td>{b.nomePessoa}</td><td>{nomeEmpresa(b.empresa)}</td><td>{nomeConta(b.conta)}</td>
                   <td className="num">{moeda(b.valor)}</td><td className="num">{moeda(b.juros)}</td><td className="num">{moeda(b.multa)}</td>
                   <td className="num">{moeda(b.desconto)}</td><td className="num">{moeda(b.liquido)}</td>
-                  <td>{b.conciliado
-                    ? <span className="etiqueta ok" title="Conciliado: para excluir, desfaça a conciliação">conciliado</span>
-                    : <button type="button" className="link-botao" onClick={(e) => { e.stopPropagation(); excluir(b); }}
-                        title={b.outras ? `Exclui o pagamento nº ${b.recibo} inteiro (mais ${b.outras} título(s))` : 'Excluir a baixa'}><DeleteOutlineIcon /> Excluir</button>}</td>
+                  <td>
+                    <button type="button" className="link-botao" disabled={ocupado} onClick={(e) => { e.stopPropagation(); setEscolhida(b); setConfirmar(b); setMensagem(null); }}
+                      title={b.outras ? `Exclui o pagamento nº ${b.recibo} inteiro (mais ${b.outras} título(s))` : 'Excluir a baixa'}><DeleteOutlineIcon /> Excluir</button>
+                  </td>
                 </tr>
               ))}
               {!lista.length && <tr><td colSpan={15} className="vazio">Nenhuma baixa encontrada.</td></tr>}

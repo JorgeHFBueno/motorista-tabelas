@@ -16,7 +16,7 @@ import { AVISO_TITULOS_REAL, buscaGeral, FILTRO_TITULOS, filtrarTitulos, opcao, 
 // /erp/titulos: Consulta Contas a Pagar/Receber (FN_LancamentosConsulta do Elevor) com dados reais (Módulo 2 — Financeiro, parte 1,
 // 2026-12-10). "Em aberto" lê a fonte dos abertos (titulosErp.ts; escolha E) e filtra no navegador; "Geral" busca no banco por
 // período (emissão ou vencimento) ou pelo cliente. Tipo, Títulos, Empresa e Cliente no alto e "Mais Opções" na ordem do Elevor;
-// embaixo, Novo | Pagar marcados (a baixa é a parte 2). The Manuscript, 01_FIRESTORE/COLECOES/erp-titulos.md.
+// embaixo, Novo | Pagar marcados (a baixa, /erp/baixa, parte 2). The Manuscript, 01_FIRESTORE/COLECOES/erp-titulos.md.
 
 const SEM_DADO = 'Ainda não existe no ERP; o filtro não é usado.';
 
@@ -193,7 +193,9 @@ export default function ErpTitulosPage() {
       <div className="ct-acoes">
         <button type="button" className="link-botao" onClick={() => navigate('/erp/titulos/novo')}>Novo</button>
         <span className="ct-sep">|</span>
-        <button type="button" className="link-botao" disabled title="A baixa com dados reais é a parte 2 do Financeiro.">
+        <button type="button" className="link-botao" disabled={!selecionados.length}
+          title={selecionados.length ? 'Pagar ou receber os títulos marcados num recibo só' : 'Marque os títulos que quer pagar ou receber'}
+          onClick={() => navigate(`/erp/baixa?titulos=${selecionados.map((t) => t.codigo).join(',')}`)}>
           {selecionados[0]?.tipo === 'R' ? 'Receber' : 'Pagar'} marcados{selecionados.length ? ` (${selecionados.length} · ${moeda(selecionados.reduce((s, t) => s + t.saldo, 0))})` : ''}
         </button>
       </div>
