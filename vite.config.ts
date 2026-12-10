@@ -38,7 +38,8 @@ export default defineConfig({
       ],
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}'],
-        globIgnores: ['**/react-plotly-*.js'],
+        // o corvo 3D (three.js) só baixa para quem liga a ferramenta Corvo
+        globIgnores: ['**/react-plotly-*.js', '**/corvo3d-*.js'],
         navigateFallback: '/index.html',
         // Link curto da nota do CronoLog: vai ao Hosting (Function logisticaNotaLink), não ao app.
         navigateFallbackDenylist: [/^\/n\//],
