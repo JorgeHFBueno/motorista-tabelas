@@ -525,7 +525,11 @@ test('motorista gravado pelo item já ligado vale pelo UID, inclusive nos confli
 test('link curto da nota: /n/{programação}/{número do envio}; sem o número, o link do Storage', () => {
   const caminho = 'logistica/notas/D4ZcaTeNfvKuIHa0CiXC/1796848172112-4326120.pdf';
   assert.equal(chaveDaNota(caminho), '1796848172112');
-  assert.equal(linkCurtoDaNota('https://site.web.app', 'D4ZcaTeNfvKuIHa0CiXC', { caminho, url: 'https://storage/x' }),
-    'https://site.web.app/n/D4ZcaTeNfvKuIHa0CiXC/1796848172112');
-  assert.equal(linkCurtoDaNota('https://site.web.app', 'abc', { caminho: 'logistica/notas/abc/nota.pdf', url: 'https://storage/x' }), 'https://storage/x');
+  assert.equal(linkCurtoDaNota('https://interno.ledurprefabricados.com.br', 'D4ZcaTeNfvKuIHa0CiXC', { caminho, url: 'https://storage/x' }),
+    'https://interno.ledurprefabricados.com.br/n/D4ZcaTeNfvKuIHa0CiXC/1796848172112');
+  // Pelo endereço do Firebase (e nos canais de prévia), o link sai no domínio da WEB; em outro endereço, nele mesmo.
+  assert.equal(linkCurtoDaNota('https://app-motor-api.web.app', 'abc', { caminho: 'logistica/notas/abc/1-n.pdf', url: 'x' }), 'https://interno.ledurprefabricados.com.br/n/abc/1');
+  assert.equal(linkCurtoDaNota('https://app-motor-api.firebaseapp.com', 'abc', { caminho: 'logistica/notas/abc/1-n.pdf', url: 'x' }), 'https://interno.ledurprefabricados.com.br/n/abc/1');
+  assert.equal(linkCurtoDaNota('http://localhost:5175', 'abc', { caminho: 'logistica/notas/abc/1-n.pdf', url: 'x' }), 'http://localhost:5175/n/abc/1');
+  assert.equal(linkCurtoDaNota('https://interno.ledurprefabricados.com.br', 'abc', { caminho: 'logistica/notas/abc/nota.pdf', url: 'https://storage/x' }), 'https://storage/x');
 });

@@ -9,8 +9,13 @@ export function chaveDaNota(caminho: string): string | null {
   return /\/(\d{1,20})-[^/]*$/.exec(caminho)?.[1] ?? null;
 }
 
-/** Link curto da nota no site `origem`; sem chave no nome do arquivo, o link do Storage. */
+/** Domínio da WEB: o link curto sai nele também para quem abriu pelo endereço do Firebase (*.web.app, *.firebaseapp.com). */
+export const SITE_DA_WEB = 'https://interno.ledurprefabricados.com.br';
+
+const origemDoLink = (origem: string) => (/\.(web\.app|firebaseapp\.com)$/.test(new URL(origem).hostname) ? SITE_DA_WEB : origem);
+
+/** Link curto da nota a partir do site `origem`; sem chave no nome do arquivo, o link do Storage. */
 export function linkCurtoDaNota(origem: string, programacaoId: string, nota: Pick<NotaProgramacao, 'caminho' | 'url'>): string {
   const chave = chaveDaNota(nota.caminho);
-  return chave ? `${origem}/n/${programacaoId}/${chave}` : nota.url;
+  return chave ? `${origemDoLink(origem)}/n/${programacaoId}/${chave}` : nota.url;
 }
