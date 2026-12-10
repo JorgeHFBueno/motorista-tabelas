@@ -452,6 +452,34 @@
   {
    "tabela": "TAB_FinanceiroDreItens",
    "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_Contabilidade",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_ContabilidadeIntegracaoNaturezas",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_ContabilidadeDreContas",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_ContabilidadeDreItens",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_ContabilidadeNumeroLancamento",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_ContabilidadePlano",
+   "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_ContabilidadeSaldoInicial",
+   "modulo": "financeiro"
   }
  ]
 }
