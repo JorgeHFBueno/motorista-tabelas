@@ -19,3 +19,13 @@ export function linkCurtoDaNota(origem: string, programacaoId: string, nota: Pic
   const chave = chaveDaNota(nota.caminho);
   return chave ? `${origemDoLink(origem)}/n/${programacaoId}/${chave}` : nota.url;
 }
+
+/**
+ * Rótulo do PDF na tela (2026-12-10): o arquivo com o nome da chave de acesso da NF-e (44 dígitos; modelo 55 ou 65)
+ * aparece como "NF 410", o número da nota (posições 26 a 34 da chave); outro nome aparece como veio.
+ */
+export function rotuloDaNota(nome: string): string {
+  const chave = /^(\d{44})\.pdf$/i.exec(nome.trim())?.[1];
+  if (!chave || !['55', '65'].includes(chave.slice(20, 22))) return nome;
+  return `NF ${Number(chave.slice(25, 34))}`;
+}

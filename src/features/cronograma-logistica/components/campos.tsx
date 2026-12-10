@@ -17,7 +17,7 @@ import UploadFileOutlined from '@mui/icons-material/UploadFileOutlined';
 import { useEffect, useRef, useState, type ChangeEvent, type HTMLAttributes, type KeyboardEvent } from 'react';
 import { MAX_MOTIVO_ADIAMENTO, perguntarAdiamento, textoAdiamento } from '../domain/adiamento';
 import { ddmm } from '../domain/semanas';
-import { linkCurtoDaNota } from '../domain/linkNota';
+import { linkCurtoDaNota, rotuloDaNota } from '../domain/linkNota';
 import { linkDoMapa, textoLocal } from '../domain/local';
 import { MAX_NOTAS, type CivilDate, type LocalProgramacao, type NotaProgramacao } from '../domain/models';
 import {
@@ -119,7 +119,7 @@ export function CampoNota({ programacaoId, notas, onEnviar, onRemover }: {
   const endereco = (nota: NotaProgramacao) => linkCurtoDaNota(window.location.origin, programacaoId, nota);
   const link = (nota: NotaProgramacao) => (
     <a className="lg-nota-link" href={endereco(nota)} target="_blank" rel="noreferrer" title={`${nota.nome}: abrir ou baixar`}>
-      <PictureAsPdfOutlined fontSize="inherit" /><span>{nota.nome}</span>
+      <PictureAsPdfOutlined fontSize="inherit" /><span>{rotuloDaNota(nota.nome)}</span>
     </a>
   );
   const copiar = (nota: NotaProgramacao) => (

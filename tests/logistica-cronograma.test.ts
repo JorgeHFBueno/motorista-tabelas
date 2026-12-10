@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pessoaDoDocumento, veiculosDoDocumento, type Programacao } from '../src/features/cronograma-logistica/domain/models';
 import { posicaoAoSoltar } from '../src/features/cronograma-logistica/domain/ordem';
-import { chaveDaNota, linkCurtoDaNota } from '../src/features/cronograma-logistica/domain/linkNota';
+import { chaveDaNota, linkCurtoDaNota, rotuloDaNota } from '../src/features/cronograma-logistica/domain/linkNota';
 import {
   COR_SEM_STATUS, ETIQUETAS_PADRAO, etiquetasLimpas, novoIdEtiqueta, statusAoSalvarEtiquetas, statusEncerrado, statusExibido, textoEscuro,
 } from '../src/features/cronograma-logistica/domain/status';
@@ -532,4 +532,11 @@ test('link curto da nota: /n/{programação}/{número do envio}; sem o número, 
   assert.equal(linkCurtoDaNota('https://app-motor-api.firebaseapp.com', 'abc', { caminho: 'logistica/notas/abc/1-n.pdf', url: 'x' }), 'https://interno.ledurprefabricados.com.br/n/abc/1');
   assert.equal(linkCurtoDaNota('http://localhost:5175', 'abc', { caminho: 'logistica/notas/abc/1-n.pdf', url: 'x' }), 'http://localhost:5175/n/abc/1');
   assert.equal(linkCurtoDaNota('https://interno.ledurprefabricados.com.br', 'abc', { caminho: 'logistica/notas/abc/nota.pdf', url: 'https://storage/x' }), 'https://storage/x');
+});
+
+test('rótulo da nota: chave de acesso da NF-e vira "NF número"; outro nome fica como veio', () => {
+  assert.equal(rotuloDaNota('43261200850290000162550010000004101491949329.pdf'), 'NF 410');
+  assert.equal(rotuloDaNota('43261206283997000110550010000005181788880139.PDF'), 'NF 518');
+  assert.equal(rotuloDaNota('nota da obra.pdf'), 'nota da obra.pdf');
+  assert.equal(rotuloDaNota('4326120085029000016299001000000410149194932.pdf'), '4326120085029000016299001000000410149194932.pdf');
 });
