@@ -41,6 +41,18 @@ import './logistica.css';
  */
 type Aba = 'quadro' | 'calendario';
 
+// Visão aberta (2026-12-10): no endereço (?visao=), para cada janela voltar na sua ao recarregar ou reabrir o navegador,
+// e neste navegador (localStorage), para a página aberta pelo menu vir na última usada.
+const CHAVE_ABA = 'lg-cronograma-aba';
+const abaValida = (valor: string | null): Aba | null => (valor === 'quadro' || valor === 'calendario' ? valor : null);
+function abaGuardada(): Aba | null {
+  try {
+    return abaValida(window.localStorage.getItem(CHAVE_ABA));
+  } catch {
+    return null;
+  }
+}
+
 const mensagem = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export default function LogisticaCronogramaPage() {
@@ -48,10 +60,21 @@ export default function LogisticaCronogramaPage() {
   const uid = currentUser?.uid ?? '';
   // Área Logística em "ver": a página só mostra (as Rules recusam a gravação do mesmo jeito).
   const podeEditar = editaArea(authorizationProfile, 'logistica');
-  const [aba, setAba] = useState<Aba>('quadro');
   // Aviso do ADMINISTRATIVO (?programacao=<id>): abre no Quadro, com a linha centralizada e destacada até o próximo clique.
   // Aviso de marcação numa observação (&aba=observacoes): abre também o painel da linha nas Observações.
   const [parametros, setParametros] = useSearchParams();
+  const [aba, setAba] = useState<Aba>(() => abaValida(parametros.get('visao')) ?? abaGuardada() ?? 'quadro');
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CHAVE_ABA, aba);
+    } catch {
+      // Sem localStorage, vale só o endereço.
+    }
+    if (parametros.get('visao') === aba) return;
+    const comVisao = new URLSearchParams(parametros);
+    comVisao.set('visao', aba);
+    setParametros(comVisao, { replace: true });
+  }, [aba, parametros, setParametros]);
   const pedida = parametros.get('programacao');
   const [destaque, setDestaque] = useState<string | null>(null);
   const [semanas, setSemanas] = useState<Semana[] | null>(null);
