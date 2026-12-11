@@ -1,20 +1,16 @@
 import { useMemo } from 'react';
-import { DEV_TOYS } from '../registry';
 import CenaMapa, { type ConversaMapa, type OpcaoMapa } from './CenaMapa';
 import { HUB_A, HUB_L, alvoNoHub, livreHub, montarHub, type AlvoHub, type PredioId } from './mapaHub';
 import { desenharTileHub, letreiro } from './spritesHub';
 
 /**
  * O HUB do DEV (/dev, MKII, 2026-12-11): a praça com o Cassino, o MindSet, o Zoo e a Prisão, no mesmo pixel art da
- * Prisão. Anda com as setas ou WASD; Espaço, Enter ou Z na porta abre o prédio. O Cassino, o MindSet e a Prisão entram
- * no mapa deles; o Zoo, por ora, abre um menu com os jogos, que abrem nas janelas de sempre. A placa da entrada abre o
- * Sobre o DEV.
+ * Prisão. Anda com as setas ou WASD; Espaço, Enter ou Z na porta entra no prédio (cada um tem o mapa dele, com os jogos
+ * que abrem nas janelas de sempre). A placa da entrada abre o Sobre o DEV.
  */
-const nomeDoJogo = (id: string) => DEV_TOYS.find((t) => t.id === id)?.nome ?? id;
-
 type Props = {
   onAbrir: (id: string) => void;
-  /** Entrar num prédio que tem mapa (o Cassino, o MindSet e a Prisão). */
+  /** Entrar num prédio (todos têm mapa). */
   onEntrar: (predio: PredioId) => void;
   podePrisao: boolean;
   /** De volta de um prédio: começa na frente da porta dele. */
@@ -26,7 +22,6 @@ export default function HubDev({ onAbrir, onEntrar, podePrisao, vindoDe }: Props
   const p = vindoDe ? mapa.predios.find((q) => q.id === vindoDe) : null;
   const inicio = p ? ([p.porta[0], p.porta[1] + 1, 'baixo'] as const) : ([mapa.inicio[0], mapa.inicio[1], 'cima'] as const);
 
-  const jogo = (id: string): OpcaoMapa => ({ rotulo: nomeDoJogo(id), fazer: () => onAbrir(id) });
   const voltar: OpcaoMapa = { rotulo: 'Voltar' };
 
   const falar = (alvo: NonNullable<AlvoHub>): ConversaMapa | (() => void) => {
@@ -38,16 +33,8 @@ export default function HubDev({ onAbrir, onEntrar, podePrisao, vindoDe }: Props
       };
     }
     const id = alvo.predio.id;
-    if (id === 'cassino' || id === 'mindset') return () => onEntrar(id);
-    if (id === 'prisao') {
-      if (podePrisao) return () => onEntrar('prisao');
-      return { falante: 'Guarda', paginas: ['Área restrita. Só entra quem vê a Central dos robôs.'], opcoes: [] };
-    }
-    return {
-      falante: 'Tratador',
-      paginas: ['Aqui ficam as Anomalias. Alimente-as com texto no terminal ou visite o Setor de Contenção.'],
-      opcoes: [jogo('crawler'), jogo('viveiro'), voltar],
-    };
+    if (id !== 'prisao' || podePrisao) return () => onEntrar(id);
+    return { falante: 'Guarda', paginas: ['Área restrita. Só entra quem vê a Central dos robôs.'], opcoes: [] };
   };
 
   return (

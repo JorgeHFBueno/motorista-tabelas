@@ -190,6 +190,9 @@ export function lerViveiro(agora = Date.now()): Viveiro {
   return novo;
 }
 
+/** Só lê o viveiro, sem chocar o primeiro ovo (o Zoo do HUB espia as celas). */
+export const espiarViveiro = (agora = Date.now()): Viveiro => normalizarViveiro(ler(CHAVE), agora);
+
 export function gravarViveiro(v: Viveiro) {
   gravar(CHAVE, v);
   try { window.dispatchEvent(new CustomEvent(EVENTO_VIVEIRO)); } catch { /* fora do navegador */ }

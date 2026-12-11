@@ -7,6 +7,7 @@ import { normalizarPrefs } from '../src/features/dev-toys/prefs';
 import { alvoNoHub, livreHub, montarHub } from '../src/features/dev-toys/hub/mapaHub';
 import { jogoNaFrente, livreCassino, montarCassino, naPorta } from '../src/features/dev-toys/hub/cassino/mapaCassino';
 import { alvoNoMindset, livreMindset, montarMindset, naPortaMindset } from '../src/features/dev-toys/hub/mindset/mapaMindset';
+import { CELAS_ZOO, alvoNoZoo, livreZoo, montarZoo, naPortaZoo } from '../src/features/dev-toys/hub/zoo/mapaZoo';
 import { fimDeFrase, gerar, treinar } from '../src/features/dev-toys/toys/crawler/markov';
 import { acrescentar, MAX_CORPUS, normalizarCorpus, normalizarOpcoes } from '../src/features/dev-toys/toys/crawler/memoria';
 import { embaralhar, paraAscii, QUEBRA, separarTextos } from '../src/features/dev-toys/toys/crawler/textos';
@@ -1387,6 +1388,9 @@ test('HUB: cada jogo do DEV tem um lugar (prédio ou placa) e o Padrão de teste
   const mindset = readFileSync('src/features/dev-toys/hub/mindset/MindsetInterior.tsx', 'utf8');
   for (const id of ['xadrez', 'protocolo', 'baralhos']) assert.match(mindset, new RegExp(`onAbrir\\('${id}'\\)`), id);
   const noMindset = new Set(['xadrez', 'protocolo', 'baralhos']);
+  const zoo = readFileSync('src/features/dev-toys/hub/zoo/ZooInterior.tsx', 'utf8');
+  for (const id of ['crawler', 'viveiro']) assert.match(zoo, new RegExp(`onAbrir\\('${id}'\\)`), id);
+  noMindset.add('crawler').add('viveiro');
   const registro = readFileSync('src/features/dev-toys/registry.ts', 'utf8');
   const ids = [...registro.matchAll(/id: '([a-z]+)'/g)].map((x) => x[1]);
   assert.ok(!ids.includes('padrao') && !ids.includes('cassino'));
@@ -1440,4 +1444,31 @@ test('MindSet por dentro: da entrada se chega às mesas de xadrez, à arena, à 
   assert.equal(alvoNoMindset(m, m.arbitro[0], m.arbitro[1] - 1, 'baixo'), 'protocolo', 'o Árbitro atende pelo PROTOCOLO');
   for (const [x, y] of m.porta) { assert.ok(visto.has(`${x},${y}`)); assert.ok(naPortaMindset(m, x, y)); }
   assert.ok(!naPortaMindset(m, m.entrada[0], m.entrada[1]));
+});
+
+test('Zoo por dentro: seis celas, uma por Anomalia, e da entrada se chega a cada vidro, ao terminal e ao Tratador', () => {
+  const m = montarZoo();
+  assert.equal(m.celas.length, CELAS_ZOO);
+  const visto = new Set([`${m.entrada[0]},${m.entrada[1]}`]);
+  const fila: Array<readonly [number, number]> = [[m.entrada[0], m.entrada[1]]];
+  while (fila.length) {
+    const [x, y] = fila.shift()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${x + dx},${y + dy}`;
+      if (!visto.has(k) && livreZoo(m, x + dx, y + dy)) { visto.add(k); fila.push([x + dx, y + dy]); }
+    }
+  }
+  const achados = new Set<string>();
+  for (const k of visto) {
+    const [x, y] = k.split(',').map(Number);
+    for (const dir of ['cima', 'baixo', 'esquerda', 'direita'] as const) {
+      const a = alvoNoZoo(m, x, y, dir);
+      if (a) achados.add(a.tipo === 'cela' ? `cela${a.indice}` : a.tipo);
+    }
+  }
+  assert.deepEqual([...achados].sort(), ['cela0', 'cela1', 'cela2', 'cela3', 'cela4', 'cela5', 'terminal', 'tratador']);
+  // cada vidro diz qual cela é, pela ordem do viveiro, da esquerda para a direita
+  assert.deepEqual(alvoNoZoo(m, m.celas[2] + 1, 4, 'cima'), { tipo: 'cela', indice: 2 });
+  for (const [x, y] of m.porta) { assert.ok(visto.has(`${x},${y}`)); assert.ok(naPortaZoo(m, x, y)); }
+  assert.ok(!naPortaZoo(m, m.entrada[0], m.entrada[1]));
 });
