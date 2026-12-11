@@ -176,31 +176,31 @@ function NeoContraBot({ onOnline }: { onOnline: () => void }) {
                 <>
                   {NAIPES.map((n) => (
                     <button key={n} type="button" className={naipeVermelho(n) ? 'dt-neo-vermelho' : undefined} data-principal={n === NAIPES[0] || undefined} onClick={() => jogar(escolhido, n)}>
-                      [<NaipeSvg naipe={n} className="dt-naipe" /> {n.toUpperCase()}]
+                      <span className="dt-rotulo"><NaipeSvg naipe={n} className="dt-naipe" /> {n.toUpperCase()}</span>
                     </button>
                   ))}
-                  <button type="button" onClick={() => setCuringa(null)}>[Voltar]</button>
+                  <button type="button" onClick={() => setCuringa(null)}><span className="dt-rotulo">Voltar</span></button>
                 </>
               ) : minhaVez ? (
                 <>
                   {partida.comprou === null ? (
-                    <button type="button" data-principal={!principal || undefined} onClick={() => aplicar(partida, { tipo: 'comprar' })}>[Comprar]</button>
+                    <button type="button" data-principal={!principal || undefined} onClick={() => aplicar(partida, { tipo: 'comprar' })}><span className="dt-rotulo">Comprar</span></button>
                   ) : (
-                    <button type="button" onClick={() => aplicar(partida, { tipo: 'passar' })}>[Passar]</button>
+                    <button type="button" onClick={() => aplicar(partida, { tipo: 'passar' })}><span className="dt-rotulo">Passar</span></button>
                   )}
                   {minhas.length === 2 && (
                     <button type="button" className={gritar ? 'dt-jogo-escolhida' : undefined} aria-pressed={gritar} onClick={() => setGritar((g) => !g)}>
-                      [ULTIMA!]
+                      <span className="dt-rotulo">ULTIMA!</span>
                     </button>
                   )}
                 </>
               ) : null}
-              <button type="button" onClick={desistir}>[Desistir]</button>
+              <button type="button" onClick={desistir}><span className="dt-rotulo">Desistir</span></button>
             </>
           ) : quebrado ? (
             <>
               <SemFichas carteira={carteira} />
-              <button type="button" onClick={onOnline}>[Online]</button>
+              <button type="button" onClick={onOnline}><span className="dt-rotulo">Online</span></button>
             </>
           ) : (
             <>
@@ -215,12 +215,12 @@ function NeoContraBot({ onOnline }: { onOnline: () => void }) {
                     disabled={a > carteira.fichas}
                     onClick={() => guardar({ ...placar, aposta: a })}
                   >
-                    [{a}]
+                    <span className="dt-rotulo">{a}</span>
                   </button>
                 ))}
               </span>
-              <button type="button" data-principal onClick={distribuir} disabled={placar.aposta > carteira.fichas}>[Distribuir]</button>
-              <button type="button" onClick={onOnline}>[Online]</button>
+              <button type="button" data-principal onClick={distribuir} disabled={placar.aposta > carteira.fichas}><span className="dt-rotulo">Distribuir</span></button>
+              <button type="button" onClick={onOnline}><span className="dt-rotulo">Online</span></button>
             </>
           )}
         </div>

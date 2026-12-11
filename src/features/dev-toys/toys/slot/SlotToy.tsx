@@ -123,10 +123,10 @@ export default function SlotToy() {
                 disabled={girando || a > carteira.fichas}
                 onClick={() => { const p = { ...placar, aposta: a }; setPlacar(p); gravarPlacar(CHAVE, p); }}
               >
-                [{a}]
+                <span className="dt-rotulo">{a}</span>
               </button>
             ))}
-            <button type="button" data-principal onClick={puxar} disabled={girando || placar.aposta > carteira.fichas}>[Girar]</button>
+            <button type="button" data-principal onClick={puxar} disabled={girando || placar.aposta > carteira.fichas}><span className="dt-rotulo">Girar</span></button>
           </>
         )}
       </div>

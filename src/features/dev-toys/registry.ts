@@ -11,6 +11,8 @@ export type DevToy = {
   largura: number;
   /** A aba das Regras deste jogo: a janela ganha o botão de regras na barra de título. */
   regras?: string;
+  /** Visual da janela: o do prédio do HUB (hub/temaCassino.css); sem tema, o Mac âmbar do DEV. */
+  tema?: 'cassino';
 };
 
 export const DEV_TOYS: DevToy[] = [
@@ -38,6 +40,7 @@ export const DEV_TOYS: DevToy[] = [
     componente: lazy(() => import('./toys/vinteum/VinteUmToy')),
     largura: 560, // mesa larga: nove cartas por linha
     regras: '21',
+    tema: 'cassino',
   },
   {
     id: 'poker',
@@ -45,12 +48,14 @@ export const DEV_TOYS: DevToy[] = [
     componente: lazy(() => import('./toys/poker/PokerToy')),
     largura: 820,
     regras: 'poker',
+    tema: 'cassino',
   },
   {
     id: 'slot',
     nome: 'Slot Machine',
     componente: lazy(() => import('./toys/slot/SlotToy')),
     largura: 520,
+    tema: 'cassino',
   },
   {
     id: 'xadrez',
@@ -65,6 +70,7 @@ export const DEV_TOYS: DevToy[] = [
     componente: lazy(() => import('./toys/neo/NeoToy')),
     largura: 820, // a mesa do poker
     regras: 'neo',
+    tema: 'cassino',
   },
   {
     id: 'protocolo',
@@ -85,12 +91,14 @@ export const DEV_TOYS: DevToy[] = [
     nome: 'Placar de Lideres',
     componente: lazy(() => import('./toys/placar/PlacarToy')),
     largura: 400,
+    tema: 'cassino',
   },
   {
     id: 'carteira',
     nome: 'Carteira',
     componente: lazy(() => import('./toys/carteira/CarteiraToy')),
     largura: 520,
+    tema: 'cassino',
   },
   {
     id: 'regras',

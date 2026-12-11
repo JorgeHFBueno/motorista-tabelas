@@ -54,7 +54,7 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
     const antes = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || (!menu && !janelas.length)) return;
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation(); // nem o mapa nem a saída do DEV veem este Esc
       if (menu) setMenu(null);
       else setJanelas((js) => js.slice(0, -1));
     };
@@ -205,6 +205,7 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
             onFechar={() => fechar(j.id)}
             onFocar={() => focar(j.id)}
             onRegras={regras ? () => abrirRegras(regras) : undefined}
+            tema={toy.tema}
           >
             <Suspense fallback={<p>Carregando...</p>}>
               {j.id === 'regras' ? <Brinquedo key={pedidoRegras.n} aba={pedidoRegras.aba} /> : <Brinquedo />}

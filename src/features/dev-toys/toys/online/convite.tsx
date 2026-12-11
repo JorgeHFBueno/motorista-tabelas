@@ -41,7 +41,7 @@ export function Convidar({ sala }: { sala: Sala }) {
   return (
     <>
       <div className="dt-jogo-botoes" data-opcoes>
-        <button type="button" onClick={abrir} aria-expanded={aberto}>[Convidar]</button>
+        <button type="button" onClick={abrir} aria-expanded={aberto}><span className="dt-rotulo">Convidar</span></button>
       </div>
       {aberto && (
         pessoas === null ? <p>PROCURANDO RETR0...</p>
@@ -50,8 +50,8 @@ export function Convidar({ sala }: { sala: Sala }) {
               {fora.map((p) => (
                 <li key={p.uid}>
                   {enviados.includes(p.uid)
-                    ? <span>[CONVIDADO]</span>
-                    : <button type="button" onClick={() => convidar(p.uid)} disabled={enviando !== null}>[Convidar]</button>} {p.nome.toUpperCase()}
+                    ? <span><span className="dt-rotulo">CONVIDADO</span></span>
+                    : <button type="button" onClick={() => convidar(p.uid)} disabled={enviando !== null}><span className="dt-rotulo">Convidar</span></button>} {p.nome.toUpperCase()}
                 </li>
               ))}
             </ul>

@@ -527,6 +527,10 @@
   color: var(--dt-apagado);
 }
 
+/* rótulo de botão: os colchetes do Mac vêm daqui (no tema do Cassino, viram a seta ▶ do menu; hub/temaCassino.css) */
+.devtoys .dt-rotulo::before { content: '['; }
+.devtoys .dt-rotulo::after { content: ']'; }
+
 /* ---- Cartas (baralho comum dos jogos) ---- */
 .devtoys .dt-carta {
   display: flex;

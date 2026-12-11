@@ -19,7 +19,7 @@ export function PainelSala({ s, minimo, onComecar, onVoltar }: { s: Salas; minim
           {erro ?? (faltam > 0 ? 'ESPERANDO JOGADORES...' : criei ? 'PRONTO: COMECE QUANDO QUISER' : `ESPERANDO ${sala.nomes[0]} COMECAR`)}
         </p>
         <div className="dt-jogo-botoes" data-opcoes>
-          {criei && <button type="button" data-principal onClick={onComecar} disabled={ocupado || faltam > 0}>[Comecar]</button>}
+          {criei && <button type="button" data-principal onClick={onComecar} disabled={ocupado || faltam > 0}><span className="dt-rotulo">Comecar</span></button>}
           <button type="button" data-principal={!criei || undefined} onClick={() => s.sair(sala)} disabled={ocupado}>
             {criei ? '[Fechar sala]' : '[Sair da sala]'}
           </button>
@@ -38,7 +38,7 @@ export function PainelSala({ s, minimo, onComecar, onVoltar }: { s: Salas; minim
         <ul className="dt-online-lista" data-opcoes>
           {livres.map((l) => (
             <li key={l.id}>
-              <button type="button" onClick={() => s.entrar(l)} disabled={ocupado}>[Entrar]</button> {l.nomes[0]} ({l.jogadores.length}/{l.max})
+              <button type="button" onClick={() => s.entrar(l)} disabled={ocupado}><span className="dt-rotulo">Entrar</span></button> {l.nomes[0]} ({l.jogadores.length}/{l.max})
             </li>
           ))}
         </ul>
@@ -47,8 +47,8 @@ export function PainelSala({ s, minimo, onComecar, onVoltar }: { s: Salas; minim
       )}
       <p className="dt-jogo-aviso" aria-live="polite">{erro ?? `JOGANDO COMO ${s.nome}. SEM FICHAS: VALE O HISTORICO`}</p>
       <div className="dt-jogo-botoes" data-opcoes>
-        <button type="button" data-principal onClick={s.criar} disabled={ocupado || livres === null}>[Criar sala]</button>
-        <button type="button" onClick={onVoltar}>[Contra o bot]</button>
+        <button type="button" data-principal onClick={s.criar} disabled={ocupado || livres === null}><span className="dt-rotulo">Criar sala</span></button>
+        <button type="button" onClick={onVoltar}><span className="dt-rotulo">Contra o bot</span></button>
       </div>
     </>
   );

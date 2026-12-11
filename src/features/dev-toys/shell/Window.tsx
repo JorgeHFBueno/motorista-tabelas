@@ -13,6 +13,8 @@ type Props = {
   onFocar: () => void;
   /** Só nos jogos com regras: o botão ao lado do de fechar abre as Regras na aba deles. */
   onRegras?: () => void;
+  /** Visual do prédio do HUB (o Cassino); sem tema, o Mac âmbar. */
+  tema?: string;
   children: ReactNode;
 };
 
@@ -33,7 +35,7 @@ function Caixinha({ classe, rotulo, desenho, onClick }: { classe: string; rotulo
 
 // Janela no estilo System 6: arrasta pela barra de título listrada e fecha pela caixinha da esquerda (com o X); nos
 // jogos, a caixinha do lado (?) abre as regras.
-export default function Window({ titulo, x, y, largura, ativa, z, onMover, onFechar, onFocar, onRegras, children }: Props) {
+export default function Window({ titulo, x, y, largura, ativa, z, onMover, onFechar, onFocar, onRegras, tema, children }: Props) {
   const arrasto = useRef<{ dx: number; dy: number } | null>(null);
 
   const iniciar = (e: PointerEvent<HTMLDivElement>) => {
@@ -51,7 +53,7 @@ export default function Window({ titulo, x, y, largura, ativa, z, onMover, onFec
 
   return (
     <section
-      className={`dt-janela${ativa ? ' dt-ativa' : ''}`}
+      className={`dt-janela${ativa ? ' dt-ativa' : ''}${tema ? ` dt-tema-${tema}` : ''}`}
       // nunca mais larga que a tela; --dt-topo: o conteúdo vai só até o pé da tela e rola por dentro
       style={{ left: x, top: y, width: `min(${largura * ESCALA}px, calc(100vw - 16px))`, zIndex: z, '--dt-topo': `${y}px` } as CSSProperties}
       role="dialog"
