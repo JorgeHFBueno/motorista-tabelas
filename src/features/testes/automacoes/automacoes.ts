@@ -1,67 +1,63 @@
-// /testes/automacoes (2026-12-10): regras e dados fictícios da Central dos robôs (em memória; nada lê nem grava no Firestore).
-// O ponto de partida é o quadro "Central dos robôs" do Friday (/friday/quadros/1796929614072924), onde o vigia do outro
-// desenvolvedor abre um item quando um robô para: os dois casos de lá (Conciliação e Ponto) estão aqui com os textos reais;
-// as demais automações são exemplos até chegar a lista dele. Datas como AAAA-MM-DDTHH:MM, no horário de Brasília.
+// /testes/automacoes (2026-12-10): regras e dados da Central dos robôs (em memória; nada lê nem grava no Firestore).
+// Só as automações que já conhecemos de verdade: o quadro "Central dos robôs" do Friday (primeira volta do vigia, 10/12 às
+// 17:01) e o resumo do outro desenvolvedor ("O que fizemos", 10/12). O que ainda não sabemos fica em branco ("a confirmar"),
+// sem inventar. Datas como AAAA-MM-DDTHH:MM, no horário de Brasília.
 
-/** Vermelho = erro (parou ou não rodou); amarelo = rodou em partes; verde = tudo certo. A lista mostra nessa ordem. */
-export type Resultado = 'erro' | 'parcial' | 'ok';
-export const RESULTADOS: Record<Resultado, { rotulo: string; cor: 'error' | 'warning' | 'success'; ordem: number }> = {
-  erro: { rotulo: 'Erro', cor: 'error', ordem: 0 },
-  parcial: { rotulo: 'Rodou em partes', cor: 'warning', ordem: 1 },
-  ok: { rotulo: 'Tudo certo', cor: 'success', ordem: 2 },
+/** Vermelho = erro (parou ou não rodou); amarelo = aguardando (rodou em partes, esperando alguém); verde = tudo certo;
+ *  cinza = ainda sem leitura. A lista mostra nessa ordem. */
+export type Resultado = 'erro' | 'aguardando' | 'ok' | 'sem_dados';
+type Paleta = 'error' | 'warning' | 'success';
+export const RESULTADOS: Record<Resultado, { rotulo: string; contagem: string; chip: Paleta | 'default'; paleta: Paleta | null; cor: string; escura: string; ordem: number }> = {
+  erro: { rotulo: 'Erro', contagem: 'com erro', chip: 'error', paleta: 'error', cor: 'error.main', escura: 'error.dark', ordem: 0 },
+  aguardando: { rotulo: 'Aguardando', contagem: 'aguardando', chip: 'warning', paleta: 'warning', cor: 'warning.main', escura: 'warning.dark', ordem: 1 },
+  ok: { rotulo: 'Tudo certo', contagem: 'tudo certo', chip: 'success', paleta: 'success', cor: 'success.main', escura: 'text.primary', ordem: 2 },
+  sem_dados: { rotulo: 'Sem leitura', contagem: 'sem leitura', chip: 'default', paleta: null, cor: 'grey.400', escura: 'text.secondary', ordem: 3 },
 };
-const LETRA: Record<string, Resultado> = { e: 'erro', p: 'parcial', o: 'ok' };
 
-export type Agenda =
-  | { tipo: 'diario'; hora: string; diasUteis?: boolean }
-  | { tipo: 'semanal'; diaSemana: number; hora: string }
-  | { tipo: 'intervalo'; minutos: number; das: string; ate: string; diasUteis?: boolean };
+/** Uma parte da agenda: horários fixos ou um intervalo, nos dias da semana dados (0 = domingo). */
+export type AgendaParte =
+  | { tipo: 'horarios'; horas: string[]; dias: number[] }
+  | { tipo: 'intervalo'; minutos: number; das: string; ate: string; dias: number[] };
+export const DIAS_UTEIS = [1, 2, 3, 4, 5];
+export const FIM_DE_SEMANA = [0, 6];
 
-export type EtapaResultado = Resultado | 'pulada';
+export type EtapaResultado = 'erro' | 'aguardando' | 'ok' | 'pulada';
 export type Etapa = { nome: string; script: string; grava: boolean; resultado: EtapaResultado; resumo: string };
 export type Saida = { rotulo: string; valor: string };
-export type Pendencia = {
-  titulo: string;
-  /** Precisa de alguém: autorizar o que grava no ERP ("Pode fazer") ou agir à mão. */
-  aguardandoVoce: boolean;
-  causa: string;
-  oQueFazer: string[];
-  comoConferir: string;
-  caso?: string;
-};
-export type Caso = { nome: string; vezes: number; causa: string; solucao: string };
+export type Pendencia = { titulo: string; causa: string; oQueFazer: string[]; comoConferir: string; caso?: string };
+/** Ficha do caderno de casos. O conteúdo das fichas fica no acervo do outro desenvolvedor (acesso a pedir): por ora, só o nome. */
+export type Caso = { nome: string; vezes?: number; causa?: string; solucao?: string };
+export type Rodada = { inicio: string; fim: string | null; resultado: Resultado; resumo: string };
 
 export type Automacao = {
   id: string;
   nome: string;
   descricao: string;
-  tecnologia: string;
-  agenda: Agenda;
-  duracaoMin: number;
+  tecnologia?: string;
+  agenda: AgendaParte[] | null;
   maquina: string;
-  tarefa: string;
-  comando: string;
-  pasta: string;
+  tarefa?: string;
+  comando?: string;
+  pasta?: string;
   relatorios?: string;
+  log?: string;
   /** Grava no ERP: as etapas que gravam só rodam com o "Pode fazer". */
-  grava: boolean;
+  grava?: boolean;
   dependeDe?: string[];
-  atual: { resultado: Resultado; naoRodou?: boolean; resumo: string; saidas: Saida[]; log: string[] };
+  /** A última rodada lida (sem ela, "sem leitura"). */
+  atual: (Rodada & { naoRodou?: boolean; saidas: Saida[]; log: string[] }) | null;
   etapas: Etapa[];
   pendencia?: Pendencia;
-  /** Rodadas anteriores, da mais recente para a mais antiga: o (tudo certo), p (em partes), e (erro). */
-  historico: string;
+  /** Rodadas anteriores conhecidas, da mais recente para a mais antiga. */
+  historico: Rodada[];
   casos: Caso[];
 };
-
-export type Rodada = { inicio: string; fim: string | null; resultado: Resultado; resumo: string };
 
 // ---------------------------------------------------------------- datas
 
 const emMin = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), +iso.slice(11, 13) || 0, +iso.slice(14, 16) || 0) / 60000;
 const deMin = (m: number) => new Date(m * 60000).toISOString().slice(0, 16);
-const diaSemana = (iso: string) => new Date(emMin(iso.slice(0, 10)) * 60000).getUTCDay();
-const util = (iso: string) => diaSemana(iso) !== 0 && diaSemana(iso) !== 6;
+const diaSemana = (dia: string) => new Date(emMin(dia) * 60000).getUTCDay();
 const somarDias = (dia: string, n: number) => deMin(emMin(dia) + n * 1440).slice(0, 10);
 
 export const hojeBrasilia = (agora = new Date()) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -75,142 +71,130 @@ export const duracaoTexto = (inicio: string, fim: string | null) => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 };
 
-/** Os horários em que a agenda roda num dia (vazio se não roda nesse dia). */
-function horariosDoDia(a: Agenda, dia: string): string[] {
-  if (a.tipo === 'diario') return !a.diasUteis || util(dia) ? [`${dia}T${a.hora}`] : [];
-  if (a.tipo === 'semanal') return diaSemana(dia) === a.diaSemana ? [`${dia}T${a.hora}`] : [];
-  if (a.diasUteis && !util(dia)) return [];
+function horariosDoDia(partes: AgendaParte[], dia: string): string[] {
+  const d = diaSemana(dia);
   const r: string[] = [];
-  for (let m = emMin(`${dia}T${a.das}`); m <= emMin(`${dia}T${a.ate}`); m += a.minutos) r.push(deMin(m));
-  return r;
-}
-
-/** As últimas `n` execuções previstas até `agora`, da mais recente para a mais antiga. */
-export function ultimasExecucoes(a: Agenda, agora: string, n: number): string[] {
-  const r: string[] = [];
-  for (let d = 0; r.length < n && d < 400; d++) {
-    const dia = somarDias(agora.slice(0, 10), -d);
-    r.push(...horariosDoDia(a, dia).filter((h) => h <= agora).reverse());
+  for (const p of partes) {
+    if (!p.dias.includes(d)) continue;
+    if (p.tipo === 'horarios') r.push(...p.horas.map((h) => `${dia}T${h}`));
+    else for (let m = emMin(`${dia}T${p.das}`); m <= emMin(`${dia}T${p.ate}`); m += p.minutos) r.push(deMin(m));
   }
-  return r.slice(0, n);
+  return r.sort();
 }
 
-export function proximaExecucao(a: Agenda, agora: string): string | null {
-  for (let d = 0; d < 400; d++) {
-    const h = horariosDoDia(a, somarDias(agora.slice(0, 10), d)).find((x) => x > agora);
+export function proximaExecucao(agenda: AgendaParte[] | null, agora: string): string | null {
+  if (!agenda?.length) return null;
+  for (let d = 0; d < 15; d++) {
+    const h = horariosDoDia(agenda, somarDias(agora.slice(0, 10), d)).find((x) => x > agora);
     if (h) return h;
   }
   return null;
 }
 
-const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-export function agendaTexto(a: Agenda): string {
-  if (a.tipo === 'diario') return `${a.diasUteis ? 'Dias úteis' : 'Todo dia'} às ${a.hora}`;
-  if (a.tipo === 'semanal') return `Toda ${DIAS[a.diaSemana]} às ${a.hora}`;
-  return `A cada ${a.minutos} min, das ${a.das} às ${a.ate}${a.diasUteis ? ' (dias úteis)' : ''}`;
+const NOMES_DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function diasTexto(dias: number[]): string {
+  const k = [...dias].sort().join();
+  if (k === '0,1,2,3,4,5,6') return 'Todo dia';
+  if (k === DIAS_UTEIS.join()) return 'Seg–sex';
+  if (k === FIM_DE_SEMANA.join()) return 'Sáb e dom';
+  return dias.map((d) => NOMES_DIAS[d]).join(', ');
+}
+const juntar = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0]);
+
+export function agendaTexto(agenda: AgendaParte[] | null): string {
+  if (!agenda?.length) return 'Horário a confirmar';
+  return agenda
+    .map((p) => (p.tipo === 'horarios'
+      ? `${diasTexto(p.dias)} às ${juntar(p.horas)}`
+      : `${diasTexto(p.dias)} a cada ${p.minutos} min, das ${p.das} às ${p.ate}`))
+    .join('; ');
 }
 
 // ---------------------------------------------------------------- regras
 
-/** As rodadas da automação: a atual (com o resultado de agora) e as anteriores do histórico. */
-export function rodadasDe(a: Automacao, agora: string): Rodada[] {
-  const horarios = ultimasExecucoes(a.agenda, agora, a.historico.length + 1);
-  return horarios.map((inicio, i) => {
-    if (i === 0) {
-      return { inicio, fim: a.atual.naoRodou ? null : deMin(emMin(inicio) + a.duracaoMin), resultado: a.atual.resultado, resumo: a.atual.resumo };
-    }
-    const resultado = LETRA[a.historico[i - 1]] ?? 'ok';
-    const caso = a.casos[(i - 1) % Math.max(1, a.casos.length)];
-    return {
-      inicio,
-      fim: deMin(emMin(inicio) + a.duracaoMin + ((i * 7) % 3)),
-      resultado,
-      resumo: resultado === 'ok' || !caso ? 'Tudo certo' : caso.nome,
-    };
-  });
-}
+export const resultadoDe = (a: Automacao): Resultado => a.atual?.resultado ?? 'sem_dados';
+export const rotuloDe = (a: Automacao) => (a.atual?.naoRodou ? 'Não rodou' : RESULTADOS[resultadoDe(a)].rotulo);
 
-/** Erros primeiro, depois as que rodaram em partes, depois as que deram certo; empate pelo nome. */
+/** A rodada atual e as anteriores conhecidas, da mais recente para a mais antiga. */
+export const rodadasDe = (a: Automacao): Rodada[] => (a.atual ? [a.atual, ...a.historico] : [...a.historico]);
+
+/** Erros primeiro, depois as que aguardam, as que deram certo e as ainda sem leitura; empate pelo nome. */
 export const ordenarAutomacoes = (as: Automacao[]) =>
-  [...as].sort((x, y) => RESULTADOS[x.atual.resultado].ordem - RESULTADOS[y.atual.resultado].ordem || x.nome.localeCompare(y.nome, 'pt-BR'));
+  [...as].sort((x, y) => RESULTADOS[resultadoDe(x)].ordem - RESULTADOS[resultadoDe(y)].ordem || x.nome.localeCompare(y.nome, 'pt-BR'));
 
 export function contarPorResultado(as: Automacao[]): Record<Resultado, number> {
-  const c: Record<Resultado, number> = { erro: 0, parcial: 0, ok: 0 };
-  for (const a of as) c[a.atual.resultado]++;
+  const c: Record<Resultado, number> = { erro: 0, aguardando: 0, ok: 0, sem_dados: 0 };
+  for (const a of as) c[resultadoDe(a)]++;
   return c;
 }
 
 /** Cor da etapa no tema do MUI (cinza: não rodou). */
-export const corEtapa = (r: EtapaResultado) => (r === 'pulada' ? 'grey.400' : `${RESULTADOS[r].cor}.main`);
+export const corEtapa = (r: EtapaResultado) => (r === 'pulada' ? 'grey.400' : RESULTADOS[r].cor);
 
-/** Quantas das últimas rodadas deram certo (para a faixa do card). */
-export const taxaDeAcerto = (rodadas: Rodada[]) => (rodadas.length ? rodadas.filter((r) => r.resultado === 'ok').length / rodadas.length : 0);
+// ---------------------------------------------------------------- dados
 
-/** Troca {data} e {ontem} (DD/MM/AAAA) pelos dias da rodada, nos textos e no log do exemplo. */
-export function preencher(texto: string, inicio: string): string {
-  const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
-  const dia = inicio.slice(0, 10);
-  let ontem = somarDias(dia, -1);
-  while (!util(ontem)) ontem = somarDias(ontem, -1);
-  return texto.replaceAll('{data}', br(dia)).replaceAll('{ontem}', br(ontem)).replaceAll('{hora}', inicio.slice(11, 16));
-}
-
-// ---------------------------------------------------------------- dados de exemplo
-
-const PC = 'PC de automações (acesso pelo RustDesk)';
-const PASTA = 'T:\\SAMUEL';
+const MAQUINA = 'Máquina do robô (acesso pelo RustDesk)';
+/** A primeira volta real do vigia, instalado na máquina do robô em 10/12 às 17:01. */
+export const PRIMEIRA_VOLTA = '2026-12-10T17:01';
 
 export const AUTOMACOES: Automacao[] = [
   {
     id: 'conciliacao',
     nome: 'Conciliação no ERP',
-    descricao: 'Baixa em lote dos títulos pagos e "Aceitar" dos movimentos no ERP, depois as transferências entre contas, os financiamentos e a conferência dos caixas.',
+    descricao: 'Baixa em lote dos títulos pagos e "Aceitar" dos movimentos no ERP; depois as transferências entre contas, os financiamentos e a conferência dos caixas. Começa depois do OFX.',
     tecnologia: 'Python + Playwright',
-    agenda: { tipo: 'diario', hora: '07:20', diasUteis: true },
-    duracaoMin: 2,
-    maquina: PC,
-    tarefa: 'Conciliacao - rodar_diario',
-    comando: 'python rodar_diario.py --auto',
-    pasta: `${PASTA}\\conciliacao\\playwright`,
-    relatorios: `${PASTA}\\conciliacao\\rodadas`,
+    agenda: [{ tipo: 'horarios', horas: ['07:20'], dias: DIAS_UTEIS }],
+    maquina: MAQUINA,
+    comando: 'rodar_diario',
+    pasta: 'T:\\SAMUEL\\conciliacao\\playwright',
+    relatorios: 'T:\\SAMUEL\\conciliacao\\rodadas',
+    log: 'diario_AAAAMMDD_HHMM.log',
     grava: true,
     dependeDe: ['ofx'],
     atual: {
+      inicio: '2026-12-10T07:20',
+      fim: '2026-12-10T07:22',
       resultado: 'erro',
-      resumo: 'Parou com problema: 21 de 22 movimentos conciliados; um Pix de R$ 15.000,00 ficou sem par',
+      resumo: 'Parou com problema: 21 de 22 movimentos conciliados; um Pix de R$ 15.000,00 ficou sem Aceitar',
       saidas: [
         { rotulo: 'Lotes baixados', valor: '1' },
         { rotulo: 'Títulos', valor: '19 (R$ 68.709,54)' },
         { rotulo: 'Aceitar clicados', valor: '21' },
         { rotulo: 'Conciliados', valor: '21 de 22' },
         { rotulo: 'Pendências', valor: '5' },
+        { rotulo: 'Caixas: pontos para olhar', valor: '12' },
       ],
       log: [
         '[executa] Sessao salva ainda valida, login automatico.',
-        '[executa] Lote {ontem} BANRISUL ARTEBASE PAGAR - 19 titulo(s)',
+        '[executa] Lote 09/12/2026 BANRISUL ARTEBASE PAGAR - 19 titulo(s)',
         '[executa]   Recibo emitido: 19 titulo(s), total 68.709,54',
         '[executa]   BANRISUL LEDUR: 1 Aceitar clicado(s).',
         '[executa]   BANRISUL ARTEBASE: 20 Aceitar clicado(s).',
-        'RESUMO {ontem} a {ontem} (gravado)',
+        'RESUMO 09/12/2026 a 09/12/2026 (gravado)',
         '  lotes baixados: 1',
+        '    - 09/12/2026 BANRISUL ARTEBASE PAGAR',
+        '  lotes pulados (fazer na mao, nada foi gravado neles): 0',
+        '  Aceitar em BANRISUL ARTEBASE: 20 clicado(s)',
+        '  Aceitar em BANRISUL LEDUR: 1 clicado(s)',
         '  CONFERENCIA PELA API: 21 de 22 movimento(s) CONCILIADO(s)',
-        '    !!! AINDA NAO CONCILIADO: {ontem} BANRISUL LEDUR 15.000,00 Pix - LEDUR ENGENHARIA E CONST',
+        '    !!! AINDA NAO CONCILIADO: 09/12/2026 BANRISUL LEDUR 15.000,00 Pix - LEDUR ENGENHARIA E CONST',
         '  pendencias (ficam pro Samuel): 5',
-        '!!! Conciliacao (baixa em lote) terminou com problema (codigo 1). As etapas seguintes NAO rodaram.',
-        '# Conferencia dos caixas (so leitura)',
+        'Relatorio salvo em: T:\\SAMUEL\\conciliacao\\rodadas\\2026-12-10_0722_auto_2026-12-09.md',
+        '!!! Conciliacao (baixa em lote) terminou com problema (codigo 1). As etapas seguintes NAO rodaram - ver o relatorio dela em rodadas\\ antes de rodar de novo.',
+        '# Conferencia dos caixas (so leitura) (T:\\SAMUEL\\auditoria-erp\\caixas\\confere_caixas.py)',
         'FIM: 12 ponto(s) para olhar',
-        'FIM {data} 07:22  |  PAROU COM PROBLEMA',
+        'Relatorio: T:\\SAMUEL\\conciliacao\\rodadas\\2026-12-10_0722_caixas.md',
+        'FIM 10/12/2026 07:22  |  PAROU COM PROBLEMA',
       ],
     },
     etapas: [
       { nome: 'Baixa em lote', script: 'executa.py', grava: true, resultado: 'erro', resumo: '21 de 22 conciliados; Pix sem Aceitar' },
       { nome: 'Transferências entre contas', script: 'entre_contas.py --confirmar', grava: true, resultado: 'pulada', resumo: 'Não rodou: a etapa anterior parou' },
       { nome: 'Financiamentos', script: 'financiamento.py --confirmar', grava: true, resultado: 'pulada', resumo: 'Não rodou: a etapa anterior parou' },
-      { nome: 'Conferência dos caixas', script: 'auditoria-erp\\caixas\\confere_caixas.py', grava: false, resultado: 'parcial', resumo: '12 pontos para olhar' },
+      { nome: 'Conferência dos caixas', script: 'auditoria-erp\\caixas\\confere_caixas.py', grava: false, resultado: 'aguardando', resumo: '12 pontos para olhar' },
     ],
     pendencia: {
       titulo: 'Pix entre contas do grupo fica sem Aceitar',
-      aguardandoVoce: true,
       causa: 'Provável, ainda não corrigida: o executa.py põe o Pix na lista "já baixado, falta Aceitar" porque existe um lançamento de mesmo valor com o sinal contrário no mesmo banco e dia (ex.: a transitória do resgate do CDB). O Aceitar vai para o resgate e o Pix fica sem par. O casamento do "falta Aceitar" olha o valor sem o sinal. Nada é gravado errado.',
       oQueFazer: [
         'Conciliar o Pix à mão (é transferência entre contas do grupo ou retirada).',
@@ -220,378 +204,119 @@ export const AUTOMACOES: Automacao[] = [
       comoConferir: 'A Query 33 do dia mostra o Pix conciliado; os relatórios de entre contas e financiamento do dia ficam em rodadas\\.',
       caso: 'Pix entre contas do grupo fica sem Aceitar (2 vezes)',
     },
-    historico: 'ooooeooooooo',
-    casos: [
-      { nome: 'Pix entre contas do grupo fica sem Aceitar', vezes: 2, causa: 'Lançamento de mesmo valor e sinal contrário no mesmo banco e dia.', solucao: 'Conciliar à mão e rodar entre_contas e financiamento com o "Pode fazer".' },
-      { nome: 'Sessão do ERP expirada', vezes: 3, causa: 'A sessão salva do Playwright venceu durante a noite.', solucao: 'Rodar de novo: o login automático refaz a sessão.' },
-    ],
+    historico: [{ inicio: '2026-12-07T07:20', fim: null, resultado: 'erro', resumo: 'Pix entre contas do grupo fica sem Aceitar' }],
+    casos: [{ nome: 'Pix entre contas do grupo fica sem Aceitar', vezes: 2 }],
   },
   {
     id: 'ponto',
     nome: 'Ponto — arquivos para a contabilidade',
-    descricao: 'Gera os arquivos do ponto do dia e deixa na pasta da contabilidade, registrando em log_ponto.txt.',
+    descricao: 'Gera os arquivos do ponto para a contabilidade e registra em log_ponto.txt.',
     tecnologia: 'Power Automate',
-    agenda: { tipo: 'diario', hora: '13:55', diasUteis: true },
-    duracaoMin: 6,
-    maquina: PC,
-    tarefa: 'Ponto - arquivos contabilidade',
-    comando: 'Power Automate: fluxo "Ponto contabilidade"',
+    agenda: [{ tipo: 'horarios', horas: ['13:55'], dias: DIAS_UTEIS }],
+    maquina: MAQUINA,
     pasta: 'V:\\PONTOS_TXT',
-    grava: false,
+    log: 'log_ponto.txt',
     atual: {
-      resultado: 'erro',
+      inicio: '2026-12-10T13:55',
+      fim: null,
       naoRodou: true,
-      resumo: 'Não rodou no horário: nenhum registro de hoje em log_ponto.txt',
+      resultado: 'erro',
+      resumo: 'Não rodou: o Windows recusou a tarefa às 13:55 (0x800710E0, provavelmente usuário desconectado)',
       saidas: [
-        { rotulo: 'Registros hoje', valor: '0' },
-        { rotulo: 'Agendador', valor: 'resultado 2147946720, estado Ready' },
+        { rotulo: 'Registros de hoje no log', valor: '0' },
+        { rotulo: 'Agendador', valor: '0x800710E0 (2147946720), estado Ready' },
       ],
       log: [
         'nenhum registro de hoje em V:\\PONTOS_TXT\\log_ponto.txt',
-        'Agendador: ultima execucao {data} 13:55:55, resultado 2147946720, estado Ready',
+        'Agendador: ultima execucao 2026-12-10T13:55:55, resultado 2147946720, estado Ready',
       ],
     },
-    etapas: [
-      { nome: 'Exportar o ponto', script: 'fluxo Ponto contabilidade', grava: false, resultado: 'erro', resumo: 'Não começou' },
-      { nome: 'Copiar para a contabilidade', script: 'fluxo Ponto contabilidade', grava: false, resultado: 'pulada', resumo: 'Não rodou' },
-    ],
+    etapas: [],
     pendencia: {
       titulo: 'Robô não rodou no horário',
-      aguardandoVoce: true,
       causa: 'Os motivos já vistos: máquina do robô desligada ou reiniciada sem ninguém logado (as tarefas só rodam com o usuário conectado); tarefa desabilitada; Power Automate parado no login. As tarefas não recuperam horário perdido (de propósito).',
       oQueFazer: [
-        'Ver no Agendador a última execução e o resultado da tarefa (o vigia já traz isso quando roda na máquina do robô).',
+        'Ver no Agendador a última execução e o resultado da tarefa.',
         'Se a máquina reiniciou: fazer o login no Windows pelo RustDesk.',
         'Rodar a tarefa à mão: Start-ScheduledTask "<nome da tarefa>".',
       ],
-      comoConferir: 'O próximo ciclo do vigia mostra o robô como OK.',
-      caso: 'Robô não rodou no horário (primeira vez)',
+      comoConferir: 'A próxima volta do vigia mostra o robô como OK.',
+      caso: 'Robô não rodou no horário',
     },
-    historico: 'oooooooooooo',
-    casos: [
-      { nome: 'Robô não rodou no horário', vezes: 0, causa: 'Máquina reiniciada sem login, tarefa desabilitada ou Power Automate parado no login.', solucao: 'Login pelo RustDesk e Start-ScheduledTask.' },
-    ],
-  },
-  {
-    id: 'tarifas',
-    nome: 'Tarifas bancárias no ERP',
-    descricao: 'Lê as tarifas dos extratos e prepara os lançamentos no ERP; o lançamento só acontece com o "Pode fazer".',
-    tecnologia: 'Python + Playwright',
-    agenda: { tipo: 'diario', hora: '08:10', diasUteis: true },
-    duracaoMin: 3,
-    maquina: PC,
-    tarefa: 'Tarifas - lancar',
-    comando: 'python tarifas.py --preparar',
-    pasta: `${PASTA}\\tarifas`,
-    relatorios: `${PASTA}\\tarifas\\rodadas`,
-    grava: true,
-    dependeDe: ['ofx'],
-    atual: {
-      resultado: 'parcial',
-      resumo: 'Rodou em partes: 7 tarifas preparadas (R$ 312,40), esperando o "Pode fazer" para lançar',
-      saidas: [
-        { rotulo: 'Tarifas lidas', valor: '7' },
-        { rotulo: 'Valor', valor: 'R$ 312,40' },
-        { rotulo: 'Lançadas', valor: '0 de 7' },
-      ],
-      log: ['[tarifas] 4 banco(s) lidos de log_bancos.txt', '[tarifas] 7 tarifa(s) preparadas, total 312,40', '[tarifas] Lancamento aguardando "Pode fazer"'],
-    },
-    etapas: [
-      { nome: 'Ler as tarifas dos extratos', script: 'tarifas.py --preparar', grava: false, resultado: 'ok', resumo: '7 tarifas' },
-      { nome: 'Lançar no ERP', script: 'tarifas.py --confirmar', grava: true, resultado: 'pulada', resumo: 'Esperando o "Pode fazer"' },
-    ],
-    pendencia: {
-      titulo: '7 tarifas esperando o "Pode fazer"',
-      aguardandoVoce: true,
-      causa: 'Lançar no ERP grava dados: o robô prepara e espera a autorização.',
-      oQueFazer: ['Conferir a lista no relatório do dia.', 'Dar o "Pode fazer": o robô lança e confere pela API.'],
-      comoConferir: 'O relatório do dia em rodadas\\ mostra 7 de 7 lançadas.',
-    },
-    historico: 'oopooopooooo',
-    casos: [{ nome: 'Esperando o "Pode fazer"', vezes: 9, causa: 'Etapa que grava no ERP.', solucao: 'Autorizar depois de conferir o relatório.' }],
+    historico: [],
+    casos: [{ nome: 'Robô não rodou no horário' }, { nome: 'Power Automate parado no login depois de religar' }],
   },
   {
     id: 'vigia',
     nome: 'Vigia dos robôs',
-    descricao: 'Confere cada robô (Agendador, logs e relatórios), monta o diagnóstico com o caderno de casos e o Claude e abre o item no Friday quando algo para.',
-    tecnologia: 'Python + Claude',
-    agenda: { tipo: 'intervalo', minutos: 30, das: '06:00', ate: '20:00' },
-    duracaoMin: 1,
-    maquina: PC,
-    tarefa: 'Vigia dos robos',
+    descricao: 'Lê o log de cada robô e o Agendador, classifica cada um (OK, falha, não rodou, rodando, aguardando) e põe os problemas novos na fila. Sem IA. Se ninguém pega um problema, avisa por e-mail.',
+    tecnologia: 'Python (sem IA)',
+    agenda: [
+      { tipo: 'intervalo', minutos: 5, das: '07:30', ate: '18:00', dias: DIAS_UTEIS },
+      { tipo: 'horarios', horas: ['18:15', '19:45'], dias: DIAS_UTEIS },
+      { tipo: 'horarios', horas: ['12:30'], dias: FIM_DE_SEMANA },
+    ],
+    maquina: MAQUINA,
+    tarefa: 'Central - Vigia',
     comando: 'python vigia.py',
-    pasta: `${PASTA}\\vigia`,
-    grava: false,
+    pasta: 'T:\\SAMUEL\\central-robos',
     atual: {
-      resultado: 'parcial',
-      resumo: 'Rodou em partes: 15 robôs conferidos, mas o diagnóstico saiu só do caderno (sessão do Claude expirada)',
+      inicio: PRIMEIRA_VOLTA,
+      fim: PRIMEIRA_VOLTA,
+      resultado: 'aguardando',
+      resumo: 'Primeira volta: achou 2 problemas e 3 tarefas fora do cadastro; o aviso por e-mail ainda não foi conferido',
       saidas: [
-        { rotulo: 'Robôs conferidos', valor: '15' },
-        { rotulo: 'Problemas abertos', valor: '2' },
-        { rotulo: 'Diagnóstico', valor: 'só o caderno' },
+        { rotulo: 'Problemas achados', valor: '2' },
+        { rotulo: 'Tarefas incluídas no cadastro', valor: '3' },
       ],
-      log: [
-        '[vigia] 15 robo(s) conferidos, 2 com problema',
-        '[vigia] resposta do Claude sem JSON (codigo 1): Failed to authenticate: OAuth session expired and could not be refreshed',
-        '[vigia] resposta montada so com o caderno',
-      ],
+      log: [],
     },
     etapas: [
-      { nome: 'Conferir os robôs', script: 'vigia.py', grava: false, resultado: 'ok', resumo: '15 conferidos' },
-      { nome: 'Diagnóstico com o Claude', script: 'vigia.py (claude -p)', grava: false, resultado: 'erro', resumo: 'Sessão OAuth expirada' },
-      { nome: 'Abrir itens no Friday', script: 'fridayApi', grava: false, resultado: 'ok', resumo: '2 itens' },
+      { nome: 'Ler logs e Agendador', script: 'leitores.py', grava: false, resultado: 'ok', resumo: 'Testados com os logs de 18/11, 01/12, 09/12 e 10/12' },
+      { nome: 'Pôr os problemas na fila', script: 'vigia.py', grava: false, resultado: 'ok', resumo: '2 problemas' },
+      { nome: 'Aviso por e-mail', script: 'vigia.py', grava: false, resultado: 'aguardando', resumo: 'Primeiro e-mail ainda não conferido' },
     ],
     pendencia: {
-      titulo: 'Sessão do Claude expirada no PC de automações',
-      aguardandoVoce: true,
-      causa: 'A sessão OAuth do Claude na máquina do robô venceu e não renovou sozinha. O vigia segue funcionando, mas o diagnóstico sai só do caderno de casos, e o erro inteiro vai junto no texto do Friday.',
-      oQueFazer: ['Entrar no PC de automações pelo RustDesk e refazer o login do Claude.', 'No vigia, não copiar a resposta de erro do Claude para o texto do Friday.'],
-      comoConferir: 'O próximo ciclo traz o diagnóstico sem "Resposta montada só com o caderno".',
+      titulo: 'Conferir o aviso por e-mail e o login do Claude',
+      causa: 'Instalado em 10/12. O login do Claude na máquina do robô está vencido ("OAuth session expired"), e o primeiro e-mail de aviso ainda não foi conferido.',
+      oQueFazer: ['Na máquina do robô, refazer o login do Claude: claude e depois /login.', 'Conferir se o primeiro e-mail de aviso chega.'],
+      comoConferir: 'O e-mail chega com a lista de problemas e o passo a passo.',
     },
-    historico: 'oooooooooooo',
-    casos: [{ nome: 'Sessão do Claude expirada', vezes: 1, causa: 'OAuth vencido na máquina do robô.', solucao: 'Refazer o login do Claude.' }],
+    historico: [],
+    casos: [],
   },
   {
     id: 'ofx',
     nome: 'Extratos OFX dos bancos',
-    descricao: 'Baixa os extratos OFX de cada banco e registra em log_bancos.txt; a conciliação só começa depois dele.',
-    tecnologia: 'Python + Playwright',
-    agenda: { tipo: 'diario', hora: '07:00', diasUteis: true },
-    duracaoMin: 9,
-    maquina: PC,
-    tarefa: 'Conciliacao - OFX',
-    comando: 'python baixa_ofx.py',
-    pasta: `${PASTA}\\conciliacao\\ofx`,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: 4 bancos, 214 movimentos',
-      saidas: [{ rotulo: 'Bancos', valor: '4' }, { rotulo: 'Movimentos', valor: '214' }],
-      log: ['[ofx] BANRISUL LEDUR ok', '[ofx] BANRISUL ARTEBASE ok', '[ofx] SICREDI ok', '[ofx] ITAU ok', '[ofx] log_bancos.txt gravado'],
-    },
-    etapas: [{ nome: 'Baixar os OFX', script: 'baixa_ofx.py', grava: false, resultado: 'ok', resumo: '4 bancos' }],
-    historico: 'ooooooeooooo',
-    casos: [{ nome: 'Token do banco pediu confirmação', vezes: 1, causa: 'O banco pediu o token no celular.', solucao: 'Confirmar o token e rodar de novo.' }],
+    descricao: 'Baixa os extratos OFX dos bancos e registra em log_bancos.txt; a conciliação só começa depois dele. Incluída no cadastro do vigia na primeira volta.',
+    agenda: null,
+    maquina: MAQUINA,
+    log: 'log_bancos.txt',
+    atual: null,
+    etapas: [],
+    historico: [],
+    casos: [{ nome: 'Sicredi não preenche o usuário' }],
   },
   {
-    id: 'notas',
-    nome: 'Notas fiscais da Expedição',
-    descricao: 'Pega a fila "Ag. NF" do Cronograma Logístico pela cronoLogApi e gera a nota pela Expedição do ERP.',
-    tecnologia: 'Python + Playwright',
-    agenda: { tipo: 'intervalo', minutos: 10, das: '07:00', ate: '18:00', diasUteis: true },
-    duracaoMin: 2,
-    maquina: PC,
-    tarefa: 'Notas - fila CronoLog',
-    comando: 'python notas_expedicao.py',
-    pasta: `${PASTA}\\notas`,
-    grava: true,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: fila vazia; 4 notas geradas hoje',
-      saidas: [{ rotulo: 'Notas hoje', valor: '4' }, { rotulo: 'Na fila', valor: '0' }],
-      log: ['[notas] fila Ag. NF: 0 item(ns)'],
-    },
-    etapas: [{ nome: 'Ler a fila Ag. NF', script: 'cronoLogApi', grava: false, resultado: 'ok', resumo: 'Vazia' }, { nome: 'Gerar a nota', script: 'notas_expedicao.py', grava: true, resultado: 'ok', resumo: 'Nada a gerar' }],
-    historico: 'oooooooooooo',
-    casos: [{ nome: 'Expedição sem transportadora', vezes: 2, causa: 'A carga foi sem transportadora no ERP.', solucao: 'O erro vira observação marcando o ADMINISTRATIVO.' }],
+    id: 'sessao-erp',
+    nome: 'Sessão do ERP',
+    descricao: 'Tarefa da sessão do ERP usada pelos robôs. Incluída no cadastro do vigia na primeira volta; o que faz e o horário, a confirmar.',
+    agenda: null,
+    maquina: MAQUINA,
+    atual: null,
+    etapas: [],
+    historico: [],
+    casos: [{ nome: 'Sessão do ERP expirou na rodada' }],
   },
   {
-    id: 'plannix',
-    nome: 'Sincronização do Plannix',
-    descricao: 'Atende a fila de sincronização dos pré-fabricados e PDFs pedida pela página da obra.',
-    tecnologia: 'Python',
-    agenda: { tipo: 'intervalo', minutos: 5, das: '07:00', ate: '19:00', diasUteis: true },
-    duracaoMin: 1,
-    maquina: PC,
-    tarefa: 'Plannix - fila',
-    comando: 'python plannix_fila.py',
-    pasta: `${PASTA}\\plannix`,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: 2 pedidos atendidos hoje',
-      saidas: [{ rotulo: 'Atendidos hoje', valor: '2' }, { rotulo: 'Na fila', valor: '0' }],
-      log: ['[plannix] fila vazia'],
-    },
-    etapas: [{ nome: 'Atender a fila', script: 'plannix_fila.py', grava: false, resultado: 'ok', resumo: 'Vazia' }],
-    historico: 'oooooooooooo',
-    casos: [],
-  },
-  {
-    id: 'cotacoes-email',
-    nome: 'E-mails de cotação',
-    descricao: 'Manda o pedido de cotação por e-mail aos fornecedores de cada categoria.',
-    tecnologia: 'Python',
-    agenda: { tipo: 'diario', hora: '09:00', diasUteis: true },
-    duracaoMin: 4,
-    maquina: PC,
-    tarefa: 'Cotacoes - emails',
-    comando: 'python cotacoes_email.py',
-    pasta: `${PASTA}\\cotacoes`,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: 3 cotações, 148 e-mails enviados',
-      saidas: [{ rotulo: 'Cotações', valor: '3' }, { rotulo: 'E-mails', valor: '148' }, { rotulo: 'Devolvidos', valor: '0' }],
-      log: ['[cotacoes] 3 cotacao(oes), 148 email(s) enviados'],
-    },
-    etapas: [{ nome: 'Enviar os e-mails', script: 'cotacoes_email.py', grava: false, resultado: 'ok', resumo: '148 enviados' }],
-    historico: 'ooooopoooooo',
-    casos: [{ nome: 'E-mails devolvidos', vezes: 1, causa: 'Endereço do fornecedor desatualizado.', solucao: 'Corrigir o cadastro do fornecedor.' }],
-  },
-  {
-    id: 'whatsapp',
-    nome: 'WhatsApp das cotações (WAHA)',
-    descricao: 'Mantém a sessão do WhatsApp no ar e passa as conversas para a ponte das cotações.',
-    tecnologia: 'WAHA (Docker)',
-    agenda: { tipo: 'intervalo', minutos: 15, das: '00:00', ate: '23:45' },
-    duracaoMin: 1,
-    maquina: PC,
-    tarefa: 'WAHA - verificar sessao',
-    comando: 'docker compose ps waha',
-    pasta: `${PASTA}\\waha`,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: sessão conectada há 3 dias',
-      saidas: [{ rotulo: 'Sessão', valor: 'conectada' }, { rotulo: 'Mensagens hoje', valor: '37' }],
-      log: ['[waha] sessao WORKING'],
-    },
-    etapas: [{ nome: 'Verificar a sessão', script: 'docker compose ps', grava: false, resultado: 'ok', resumo: 'WORKING' }],
-    historico: 'oooooooooooo',
-    casos: [{ nome: 'Sessão desconectada', vezes: 1, causa: 'O celular ficou sem internet.', solucao: 'Ler o QR de novo.' }],
-  },
-  {
-    id: 'extracao-360',
-    nome: 'Puxada do 360 (Financeiro)',
-    descricao: 'Extrai as tabelas do Financeiro do 360 para a migração do ERP próprio.',
-    tecnologia: 'PowerShell',
-    agenda: { tipo: 'diario', hora: '05:30' },
-    duracaoMin: 18,
-    maquina: PC,
-    tarefa: 'Extrair 360 - financeiro',
-    comando: '.\\extrair-360.ps1 -Modulo financeiro',
-    pasta: `${PASTA}\\extracao-360`,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: 34 tabelas extraídas',
-      saidas: [{ rotulo: 'Tabelas', valor: '34' }, { rotulo: 'Tamanho', valor: '412 MB' }],
-      log: ['[extrair-360] 34 tabela(s) ok'],
-    },
-    etapas: [{ nome: 'Extrair as tabelas', script: 'extrair-360.ps1', grava: false, resultado: 'ok', resumo: '34 tabelas' }],
-    historico: 'oooooooooooo',
-    casos: [],
-  },
-  {
-    id: 'boletos',
-    nome: 'Boletos do DDA',
-    descricao: 'Lê os boletos do DDA e casa cada um com o título a pagar do ERP.',
-    tecnologia: 'Python',
-    agenda: { tipo: 'diario', hora: '08:30', diasUteis: true },
-    duracaoMin: 3,
-    maquina: PC,
-    tarefa: 'DDA - boletos',
-    comando: 'python dda.py',
-    pasta: `${PASTA}\\dda`,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: 26 boletos, todos com título',
-      saidas: [{ rotulo: 'Boletos', valor: '26' }, { rotulo: 'Sem título', valor: '0' }],
-      log: ['[dda] 26 boleto(s), 26 casados'],
-    },
-    etapas: [{ nome: 'Casar boletos e títulos', script: 'dda.py', grava: false, resultado: 'ok', resumo: '26 de 26' }],
-    historico: 'oopoooooopoo',
-    casos: [{ nome: 'Boleto sem título', vezes: 2, causa: 'O título ainda não foi lançado no ERP.', solucao: 'Avisar o Financeiro para lançar.' }],
-  },
-  {
-    id: 'xml-entrada',
-    nome: 'XML das notas de entrada',
-    descricao: 'Baixa os XML das notas emitidas contra a empresa e guarda para a escrituração.',
-    tecnologia: 'Python',
-    agenda: { tipo: 'diario', hora: '06:30' },
-    duracaoMin: 5,
-    maquina: PC,
-    tarefa: 'XML entrada',
-    comando: 'python xml_entrada.py',
-    pasta: `${PASTA}\\xml-entrada`,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: 23 XML baixados',
-      saidas: [{ rotulo: 'XML', valor: '23' }],
-      log: ['[xml] 23 arquivo(s) baixados'],
-    },
-    etapas: [{ nome: 'Baixar os XML', script: 'xml_entrada.py', grava: false, resultado: 'ok', resumo: '23' }],
-    historico: 'oooooooooooo',
-    casos: [],
-  },
-  {
-    id: 'caixa-email',
-    nome: 'Resumo do caixa por e-mail',
-    descricao: 'Manda à diretoria o saldo dos bancos e o que vence no dia.',
-    tecnologia: 'Python',
-    agenda: { tipo: 'diario', hora: '08:00', diasUteis: true },
-    duracaoMin: 1,
-    maquina: PC,
-    tarefa: 'Caixa - email',
-    comando: 'python resumo_caixa.py',
-    pasta: `${PASTA}\\caixa`,
-    grava: false,
-    dependeDe: ['ofx'],
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: e-mail enviado a 3 pessoas',
-      saidas: [{ rotulo: 'Destinatários', valor: '3' }],
-      log: ['[caixa] email enviado'],
-    },
-    etapas: [{ nome: 'Montar e enviar', script: 'resumo_caixa.py', grava: false, resultado: 'ok', resumo: 'Enviado' }],
-    historico: 'oooooooooooo',
-    casos: [],
-  },
-  {
-    id: 'certidoes',
-    nome: 'Certidões negativas',
-    descricao: 'Emite as certidões negativas (federal, estadual, municipal, FGTS e trabalhista) e avisa as que vencem.',
-    tecnologia: 'Python + Playwright',
-    agenda: { tipo: 'semanal', diaSemana: 1, hora: '06:00' },
-    duracaoMin: 12,
-    maquina: PC,
-    tarefa: 'Certidoes',
-    comando: 'python certidoes.py',
-    pasta: `${PASTA}\\certidoes`,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: 5 certidões válidas',
-      saidas: [{ rotulo: 'Válidas', valor: '5 de 5' }, { rotulo: 'Vencem em 30 dias', valor: '1' }],
-      log: ['[certidoes] 5 certidao(oes) ok'],
-    },
-    etapas: [{ nome: 'Emitir as certidões', script: 'certidoes.py', grava: false, resultado: 'ok', resumo: '5' }],
-    historico: 'oooopooooooo',
-    casos: [{ nome: 'Site da prefeitura fora do ar', vezes: 1, causa: 'Instabilidade do site.', solucao: 'Roda de novo na semana seguinte; emitir à mão se vencer antes.' }],
-  },
-  {
-    id: 'copia',
-    nome: 'Cópia das pastas dos robôs',
-    descricao: 'Copia as pastas dos robôs (scripts, relatórios e logs) para o servidor.',
-    tecnologia: 'Robocopy',
-    agenda: { tipo: 'diario', hora: '22:00' },
-    duracaoMin: 7,
-    maquina: PC,
-    tarefa: 'Copia pastas',
-    comando: 'robocopy T:\\SAMUEL \\\\servidor\\robos /MIR',
-    pasta: PASTA,
-    grava: false,
-    atual: {
-      resultado: 'ok',
-      resumo: 'Tudo certo: 1.284 arquivos conferidos',
-      saidas: [{ rotulo: 'Arquivos', valor: '1.284' }, { rotulo: 'Copiados', valor: '37' }],
-      log: ['[copia] robocopy codigo 1 (arquivos copiados)'],
-    },
-    etapas: [{ nome: 'Copiar', script: 'robocopy', grava: false, resultado: 'ok', resumo: '37 copiados' }],
-    historico: 'oooooooooooo',
+    id: 'sessao-sieg',
+    nome: 'Sessão do SIEG',
+    descricao: 'Tarefa da sessão do SIEG. Incluída no cadastro do vigia na primeira volta; o que faz e o horário, a confirmar.',
+    agenda: null,
+    maquina: MAQUINA,
+    atual: null,
+    etapas: [],
+    historico: [],
     casos: [],
   },
 ];

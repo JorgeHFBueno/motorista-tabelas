@@ -9,9 +9,9 @@
 .robo-ok .robo-corpo { animation: robo-pula 2.4s ease-in-out infinite; }
 .robo-ok .robo-brilho { animation: robo-brilha 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .robo-ok .robo-brilho2 { animation-delay: 0.9s; }
-.robo-parcial .robo-corpo { animation: robo-balanca 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
-.robo-parcial .robo-duvida { animation: robo-pula 1.6s ease-in-out infinite; }
-.robo-parcial .robo-luz, .robo-erro .robo-luz { animation: robo-pisca 1.2s steps(2, jump-none) infinite; }
+.robo-aguardando .robo-corpo { animation: robo-balanca 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.robo-aguardando .robo-duvida { animation: robo-pula 1.6s ease-in-out infinite; }
+.robo-aguardando .robo-luz, .robo-erro .robo-luz { animation: robo-pisca 1.2s steps(2, jump-none) infinite; }
 .robo-erro .robo-corpo { animation: robo-treme 0.35s linear infinite; }
 .robo-erro .robo-fumaca { animation: robo-fumaca 2.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 .robo-erro .robo-fumaca2 { animation-delay: 1.1s; }

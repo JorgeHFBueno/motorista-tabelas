@@ -1,13 +1,15 @@
 import type { Resultado } from './automacoes';
 
 /**
- * /testes/automacoes: o desenho do estado do robô (só lúdico). Verde: feliz, barra do peito cheia. Amarelo: desconfiado,
- * barra pela metade. Vermelho: olhos em X e fumaça; se nem rodou, dorme (Zzz). As animações param com "reduzir movimento".
+ * /testes/automacoes: o desenho do estado do robô (só lúdico). Verde: feliz, barra do peito cheia. Amarelo (aguardando):
+ * desconfiado, barra pela metade. Vermelho: olhos em X e fumaça; se nem rodou, dorme (Zzz). Cinza (sem leitura): parado, com
+ * "…". As animações param com "reduzir movimento".
  */
 const CORES: Record<Resultado, { luz: string; tela: string }> = {
   ok: { luz: '#2e9d6f', tela: '#3fbf8a' },
-  parcial: { luz: '#e79a25', tela: '#f0ae45' },
+  aguardando: { luz: '#e79a25', tela: '#f0ae45' },
   erro: { luz: '#c13b3b', tela: '#e5675f' },
+  sem_dados: { luz: '#8a96a3', tela: '#a3b0bc' },
 };
 
 export default function RoboEstado({ resultado, dormindo = false, tamanho = 120 }: { resultado: Resultado; dormindo?: boolean; tamanho?: number }) {
@@ -15,7 +17,7 @@ export default function RoboEstado({ resultado, dormindo = false, tamanho = 120 
   const olho = c.tela;
   return (
     <svg className={`robo robo-${dormindo ? 'dormindo' : resultado}`} width={tamanho} height={tamanho} viewBox="0 0 120 120" role="img"
-      aria-label={dormindo ? 'Robô dormindo: não rodou' : resultado === 'ok' ? 'Robô feliz: tudo certo' : resultado === 'parcial' ? 'Robô desconfiado: rodou em partes' : 'Robô quebrado: erro'}>
+      aria-label={dormindo ? 'Robô dormindo: não rodou' : resultado === 'ok' ? 'Robô feliz: tudo certo' : resultado === 'aguardando' ? 'Robô desconfiado: aguardando' : resultado === 'sem_dados' ? 'Robô parado: sem leitura' : 'Robô quebrado: erro'}>
       {/* sombra */}
       <ellipse cx="60" cy="112" rx="26" ry="4" fill="#12293b" opacity="0.15" />
       <g className="robo-corpo">
@@ -24,11 +26,11 @@ export default function RoboEstado({ resultado, dormindo = false, tamanho = 120 
         <circle className="robo-luz" cx="60" cy="15" r="5" fill={c.luz} stroke="#12293b" strokeWidth="2" />
         {/* braços */}
         <path d={resultado === 'ok' && !dormindo ? 'M40 86 L26 72' : 'M40 86 L28 96'} stroke="#12293b" strokeWidth="4" strokeLinecap="round" />
-        <path d={resultado === 'ok' && !dormindo ? 'M80 86 L94 72' : resultado === 'parcial' && !dormindo ? 'M80 86 L92 76' : 'M80 86 L92 96'} stroke="#12293b" strokeWidth="4" strokeLinecap="round" />
+        <path d={resultado === 'ok' && !dormindo ? 'M80 86 L94 72' : resultado === 'aguardando' && !dormindo ? 'M80 86 L92 76' : 'M80 86 L92 96'} stroke="#12293b" strokeWidth="4" strokeLinecap="round" />
         {/* corpo e barra do peito */}
         <rect x="40" y="76" width="40" height="28" rx="7" fill="#c9d3dc" stroke="#12293b" strokeWidth="2.5" />
         <rect x="46" y="86" width="28" height="7" rx="3" fill="#12293b" />
-        <rect x="47" y="87" width={resultado === 'ok' ? 26 : resultado === 'parcial' ? 13 : 4} height="5" rx="2" fill={c.luz} />
+        <rect x="47" y="87" width={resultado === 'ok' ? 26 : resultado === 'aguardando' ? 13 : resultado === 'sem_dados' ? 0 : 4} height="5" rx="2" fill={c.luz} />
         {/* cabeça */}
         <rect x="28" y="30" width="64" height="44" rx="12" fill="#dde3e8" stroke="#12293b" strokeWidth="2.5" />
         <rect x="36" y="37" width="48" height="30" rx="8" fill="#12293b" />
@@ -62,7 +64,16 @@ function Rosto({ resultado, dormindo, olho }: { resultado: Resultado; dormindo: 
       </g>
     );
   }
-  if (resultado === 'parcial') {
+  if (resultado === 'sem_dados') {
+    return (
+      <g {...traco}>
+        <path d="M44 50 L54 50" />
+        <path d="M66 50 L76 50" />
+        <path d="M54 60 L66 60" />
+      </g>
+    );
+  }
+  if (resultado === 'aguardando') {
     return (
       <g {...traco}>
         <circle className="robo-olho" cx="49" cy="50" r="3.5" fill={olho} stroke="none" />
@@ -99,7 +110,10 @@ function Extras({ resultado, dormindo, cor }: { resultado: Resultado; dormindo: 
       </g>
     );
   }
-  if (resultado === 'parcial') {
+  if (resultado === 'sem_dados') {
+    return <text x="92" y="30" fontSize="18" fontWeight="800" fill={cor} fontFamily="inherit">…</text>;
+  }
+  if (resultado === 'aguardando') {
     return (
       <text className="robo-duvida" x="94" y="32" fontSize="22" fontWeight="800" fill={cor} fontFamily="inherit">?</text>
     );

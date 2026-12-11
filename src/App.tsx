@@ -257,9 +257,9 @@ export default function App() {
             <Route element={<PrivateRoute permite={() => true} />}>
               <Route path="testes/pedidos-compra" element={<TestePedidosCompraPage />} />
             </Route>
-            {/* Central dos robôs (2026-12-10): esqueleto da central das automações do outro desenvolvedor (evolução do quadro
-                "Central dos robôs" do Friday); dados fictícios, todo login entra (nenhum item de menu). */}
-            <Route element={<PrivateRoute permite={() => true} />}>
+            {/* Central dos robôs (2026-12-10): esqueleto da central das automações do outro desenvolvedor; só o adm2
+                (decisão do responsável, 2026-12-11), nenhum item de menu. */}
+            <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'adm2')} />}>
               <Route path="testes/automacoes" element={<TesteAutomacoesPage />} />
               <Route path="testes/automacoes/:id" element={<TesteAutomacaoDetalhePage />} />
             </Route>

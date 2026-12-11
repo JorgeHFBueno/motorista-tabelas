@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  AUTOMACOES, agendaTexto, contarPorResultado, ordenarAutomacoes, preencher, proximaExecucao, rodadasDe, ultimasExecucoes, type Automacao,
+  AUTOMACOES, DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, ordenarAutomacoes, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
+  type AgendaParte, type Automacao,
 } from '../src/features/testes/automacoes/automacoes';
 
 // /testes/automacoes (2026-12-10): regras do esqueleto da Central dos robôs. 2026-12-10 é uma quinta-feira.
-const agora = '2026-12-10T17:30';
+const porId = (id: string) => AUTOMACOES.find((a) => a.id === id) as Automacao;
 
-test('automacoes: errors first, then partial, then all good', () => {
-  const ordem = ordenarAutomacoes(AUTOMACOES).map((a) => a.atual.resultado);
-  const primeiroParcial = ordem.indexOf('parcial');
-  const primeiroOk = ordem.indexOf('ok');
-  assert.ok(ordem.lastIndexOf('erro') < primeiroParcial);
-  assert.ok(ordem.lastIndexOf('parcial') < primeiroOk);
-  assert.deepEqual(contarPorResultado(AUTOMACOES), { erro: 2, parcial: 2, ok: 11 });
+test('automacoes: errors first, then waiting, then all good, then without a reading', () => {
+  const ordem = ordenarAutomacoes(AUTOMACOES).map(resultadoDe);
+  const peso = { erro: 0, aguardando: 1, ok: 2, sem_dados: 3 };
+  assert.deepEqual(ordem, [...ordem].sort((x, y) => peso[x] - peso[y]));
+  assert.deepEqual(contarPorResultado(AUTOMACOES), { erro: 2, aguardando: 1, ok: 0, sem_dados: 3 });
 });
 
 test('automacoes: ids are unique and dependencies exist', () => {
@@ -21,32 +20,29 @@ test('automacoes: ids are unique and dependencies exist', () => {
   for (const a of AUTOMACOES) for (const d of a.dependeDe ?? []) assert.ok(AUTOMACOES.some((x) => x.id === d), `${a.id} → ${d}`);
 });
 
-test('automacoes: daily on business days skips the weekend', () => {
-  const a = { tipo: 'diario', hora: '07:20', diasUteis: true } as const;
-  assert.deepEqual(ultimasExecucoes(a, '2026-12-14T07:00', 2), ['2026-12-11T07:20', '2026-12-10T07:20']);
+test('automacoes: the vigia schedule (every 5 min on weekdays, 18:15 and 19:45, 12:30 on weekends)', () => {
+  const vigia = porId('vigia').agenda as AgendaParte[];
+  assert.equal(proximaExecucao(vigia, '2026-12-10T07:00'), '2026-12-10T07:30');
+  assert.equal(proximaExecucao(vigia, '2026-12-10T17:01'), '2026-12-10T17:05');
+  assert.equal(proximaExecucao(vigia, '2026-12-10T18:00'), '2026-12-10T18:15');
+  assert.equal(proximaExecucao(vigia, '2026-12-11T19:45'), '2026-12-12T12:30');
+  assert.equal(proximaExecucao(vigia, '2026-12-13T12:30'), '2026-12-14T07:30');
+  assert.equal(agendaTexto(vigia), 'Seg–sex a cada 5 min, das 07:30 às 18:00; Seg–sex às 18:15 e 19:45; Sáb e dom às 12:30');
+});
+
+test('automacoes: daily on weekdays skips the weekend; no schedule means "a confirmar"', () => {
+  const a: AgendaParte[] = [{ tipo: 'horarios', horas: ['07:20'], dias: DIAS_UTEIS }];
   assert.equal(proximaExecucao(a, '2026-12-11T08:00'), '2026-12-14T07:20');
-  assert.equal(agendaTexto(a), 'Dias úteis às 07:20');
+  assert.equal(proximaExecucao([{ tipo: 'horarios', horas: ['10:00'], dias: FIM_DE_SEMANA }], '2026-12-10T08:00'), '2026-12-12T10:00');
+  assert.equal(proximaExecucao(null, '2026-12-10T08:00'), null);
+  assert.equal(agendaTexto(null), 'Horário a confirmar');
 });
 
-test('automacoes: interval and weekly schedules', () => {
-  const i = { tipo: 'intervalo', minutos: 30, das: '06:00', ate: '20:00' } as const;
-  assert.deepEqual(ultimasExecucoes(i, agora, 2), ['2026-12-10T17:30', '2026-12-10T17:00']);
-  assert.equal(proximaExecucao(i, '2026-12-10T20:10'), '2026-12-11T06:00');
-  const s = { tipo: 'semanal', diaSemana: 1, hora: '06:00' } as const;
-  assert.deepEqual(ultimasExecucoes(s, agora, 1), ['2026-12-07T06:00']);
-});
-
-test('automacoes: the current run carries the current result; a run that did not start has no end', () => {
-  const ponto = AUTOMACOES.find((a) => a.id === 'ponto') as Automacao;
-  const rs = rodadasDe(ponto, agora);
-  assert.equal(rs.length, ponto.historico.length + 1);
-  assert.equal(rs[0].resultado, 'erro');
-  assert.equal(rs[0].fim, null);
-  assert.ok(rs.slice(1).every((r) => r.fim));
-  const conc = AUTOMACOES.find((a) => a.id === 'conciliacao') as Automacao;
-  assert.equal(rodadasDe(conc, agora)[5].resultado, 'erro'); // histórico 'ooooe…': a 5ª anterior
-});
-
-test('automacoes: log placeholders use the run day and the previous business day', () => {
-  assert.equal(preencher('{ontem} → {data} {hora}', '2026-12-14T07:20'), '11/12/2026 → 14/12/2026 07:20');
+test('automacoes: current run first; an automation without a reading has no runs', () => {
+  const conc = rodadasDe(porId('conciliacao'));
+  assert.deepEqual(conc.map((r) => r.inicio), ['2026-12-10T07:20', '2026-12-07T07:20']);
+  assert.equal(rotuloDe(porId('ponto')), 'Não rodou');
+  assert.equal(porId('ponto').atual?.fim, null);
+  assert.deepEqual(rodadasDe(porId('ofx')), []);
+  assert.equal(rotuloDe(porId('ofx')), 'Sem leitura');
 });
