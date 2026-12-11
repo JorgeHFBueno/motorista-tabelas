@@ -1,7 +1,7 @@
 import type { Resultado } from './automacoes';
 
 /**
- * /testes/automacoes: o desenho do estado do robô (só lúdico). Verde: feliz, barra do peito cheia. Amarelo (aguardando):
+ * Central dos robôs: o desenho do estado do robô (só lúdico). Verde: feliz, barra do peito cheia. Amarelo (aguardando):
  * desconfiado, barra pela metade. Vermelho: olhos em X e fumaça; se nem rodou, dorme (Zzz). Cinza (sem leitura): parado, com
  * "…". As animações param com "reduzir movimento".
  */

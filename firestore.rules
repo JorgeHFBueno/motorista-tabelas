@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     // WEB areas (Manuscript funcionarios.md, 2026-11-16): funcionarios/{uid}.areas = { area: 'ver' | 'editar' }.
-    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, compras, resultado, dashboard, almoxarifado, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
+    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, compras, resultado, dashboard, almoxarifado, automacoes, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
     // A missing area (or a document without `areas`) = no access; adm2 edits every area. One read of the profile;
     // '' = no access.
     function nivelArea(a) {
@@ -1732,6 +1732,55 @@ service cloud.firestore {
         && textoOuNulo(request.resource.data.get('mensagemId', null), 200)
         && textoOuNulo(request.resource.data.get('erro', null), 500);
       allow delete: if false;
+    }
+
+    // Central dos robôs (Manuscript 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md, 2026-12-11): o vigia do Samuel envia pela
+    // Function automacoesApi, que grava tudo. Quem vê a área automacoes lê; a única escrita da tela é "Marcar como
+    // resolvido" (quem edita a área fecha um problema aberto, assinando com o próprio uid, na hora do servidor).
+    match /automacoes-chaves-api/{hash} {
+      allow read: if isAdm2();
+      allow create: if isAdm2()
+        && hash.matches('^[0-9a-f]{64}$')
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'sufixo', 'criado_por', 'criado_em', 'revogada_em'])
+        && request.resource.data.uid is string && request.resource.data.uid.size() > 0
+        && request.resource.data.criado_por == request.auth.uid
+        && request.resource.data.revogada_em == null;
+      allow update: if isAdm2()
+        && resource.data.revogada_em == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revogada_em', 'revogada_por'])
+        && request.resource.data.revogada_em is string
+        && request.resource.data.revogada_por == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /automacoes/{documento} {
+      allow read: if veArea('automacoes');
+      allow write: if false;
+    }
+
+    match /automacoes-rodadas/{rodadaId} {
+      allow read: if veArea('automacoes');
+      allow write: if false;
+    }
+
+    match /automacoes-casos/{casoId} {
+      allow read: if veArea('automacoes');
+      allow write: if false;
+    }
+
+    match /automacoes-problemas/{problemaId} {
+      allow read: if veArea('automacoes');
+      allow update: if editaArea('automacoes')
+        && resource.data.status == 'aberto'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'fechadoPor', 'fechadoEm', 'nota'])
+        && request.resource.data.status == 'fechado'
+        && request.resource.data.fechadoPor.keys().hasOnly(['uid', 'nome'])
+        && request.resource.data.fechadoPor.uid == request.auth.uid
+        && request.resource.data.fechadoPor.nome is string
+        && request.resource.data.fechadoPor.nome.size() <= 200
+        && request.resource.data.fechadoEm == request.time
+        && (!('nota' in request.resource.data) || (request.resource.data.nota is string && request.resource.data.nota.size() <= 500));
+      allow create, delete: if false;
     }
 
     // Uso do sistema (Manuscript uso-web.md, 2026-11-23): uso-web/{uid}_{AAAA-MM-DD} = { uid, dia, telas: { rota: n },

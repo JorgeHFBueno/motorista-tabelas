@@ -1,61 +1,67 @@
 import { useState, type ReactNode } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import {
-  Alert, Box, Button, Chip, Container, Link, Paper, Snackbar, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
+  Alert, Box, Button, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent, DialogTitle, Link, Paper, Snackbar, Stack, Table, TableBody,
+  TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
-import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded';
-import ScienceRounded from '@mui/icons-material/ScienceRounded';
+import { useAuth } from '../../contexts/AuthContext';
+import { editaArea } from '../../services/credenciais';
 import {
-  RESULTADOS, agendaTexto, agoraBrasilia, automacaoPorId, corEtapa, dataHoraBr, duracaoTexto, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
+  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataHoraBr, duracaoTexto, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
   type Automacao,
 } from './automacoes';
+import { comDetalhe } from './adaptar';
+import { fecharProblema, useAgora, useCentral, useDetalhe } from './dados';
 import RoboEstado from './RoboEstado';
-import { FaixaHistorico } from './TesteAutomacoesPage';
+import { FaixaHistorico } from './AutomacoesPage';
 import './automacoes.css';
 
 /**
- * /testes/automacoes/:id (2026-12-10, esqueleto; só adm2): os detalhes técnicos de uma automação: o que aconteceu e o que
- * fazer (causa, passos, como conferir, caso conhecido), as etapas e saídas da última rodada, o trecho do log, as rodadas
- * conhecidas, a ficha técnica e as fichas do caderno de casos. O que ainda não sabemos fica "a confirmar". "Pode fazer" e
- * "Marcar como resolvido" só avisam o que fariam.
+ * /automacoes/:id (área automacoes): os detalhes técnicos de um robô: o que aconteceu e o que fazer (causa, passos, como
+ * conferir, caso conhecido e o diagnóstico do chat, quando houver), as etapas e saídas da última rodada, o trecho do log,
+ * as últimas 30 rodadas, a ficha técnica e as fichas do caderno de casos. O que o vigia ainda não mandou fica "a
+ * confirmar". "Marcar como resolvido" fecha o problema (quem edita a área); a volta seguinte do vigia fica sabendo. O
+ * "Pode fazer" é da fase 2.
  */
-export default function TesteAutomacaoDetalhePage() {
+export default function AutomacaoDetalhePage() {
   const { id } = useParams();
-  const a = automacaoPorId(id);
-  if (!a) {
+  const central = useCentral();
+  const detalhe = useDetalhe(id);
+  const base = automacaoPorId(central.automacoes, id);
+  if (central.carregando) return <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>;
+  if (!base) {
     return (
       <Container maxWidth="md" sx={{ py: 4 }}>
-        <Alert severity="warning" action={<Button component={RouterLink} to="/testes/automacoes">Voltar</Button>}>Automação não encontrada.</Alert>
+        <Alert severity="warning" action={<Button component={RouterLink} to="/automacoes">Voltar</Button>}>Robô não encontrado na Central.</Alert>
       </Container>
     );
   }
-  return <Detalhe a={a} />;
+  const doCadastro = (Array.isArray(central.cadastro?.robos) ? central.cadastro!.robos : []).find((r: { id: string }) => r.id === id);
+  const a = comDetalhe(base, detalhe.rodadas, detalhe.casos, doCadastro);
+  return <Detalhe a={a} lista={central.automacoes} carregando={detalhe.carregando} erro={detalhe.erro} />;
 }
 
 const A_CONFIRMAR = 'a confirmar';
 
-function Detalhe({ a }: { a: Automacao }) {
-  const [agora] = useState(agoraBrasilia);
+function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automacao[]; carregando: boolean; erro: string | null }) {
+  const agora = useAgora();
+  const { authorizationProfile, currentUser } = useAuth();
+  const podeFechar = editaArea(authorizationProfile, 'automacoes');
   const [aviso, setAviso] = useState('');
+  const [fechando, setFechando] = useState(false);
   const rodadas = rodadasDe(a);
   const proxima = proximaExecucao(a.agenda, agora);
   const res = RESULTADOS[resultadoDe(a)];
-  const temGravacaoParada = a.etapas.some((e) => e.grava && e.resultado === 'pulada');
   const atual = a.atual;
 
   return (
     <>
-      <div className="aut-aviso" role="note">
-        <ScienceRounded fontSize="small" />
-        <strong>Teste de interface · Central dos robôs</strong>
-        <span>Em memória: os botões só dizem o que fariam.</span>
-      </div>
-
       <Container maxWidth="xl" sx={{ py: 3 }}>
-        <Button component={RouterLink} to="/testes/automacoes" startIcon={<ArrowBackRounded />} sx={{ mb: 1.5 }}>Central dos robôs</Button>
+        <Button component={RouterLink} to="/automacoes" startIcon={<ArrowBackRounded />} sx={{ mb: 1.5 }}>Central dos robôs</Button>
+        {erro && <Alert severity="error" sx={{ mb: 2 }}>Não foi possível ler as rodadas e as fichas: {erro}</Alert>}
 
         <Paper variant="outlined" sx={{ borderWidth: 3, borderColor: res.cor, borderRadius: 3, p: { xs: 2, md: 3 }, mb: 2.5 }}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} alignItems={{ sm: 'center' }}>
@@ -78,34 +84,39 @@ function Detalhe({ a }: { a: Automacao }) {
           </Stack>
         </Paper>
 
-        {a.pendencia && res.paleta && (
-          <Paper variant="outlined" sx={(t) => ({ borderRadius: 3, p: { xs: 2, md: 3 }, mb: 2.5, borderColor: res.cor, bgcolor: alpha(t.palette[res.paleta!].main, 0.06) })}>
+        {a.pendencia && (
+          <Paper variant="outlined" sx={(t) => ({ borderRadius: 3, p: { xs: 2, md: 3 }, mb: 2.5, borderColor: res.paleta ? res.cor : 'warning.main', bgcolor: alpha(t.palette[res.paleta ?? 'warning'].main, 0.06) })}>
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} justifyContent="space-between" alignItems={{ md: 'center' }} sx={{ mb: 1.5 }}>
               <Box>
                 <Typography variant="overline" sx={{ color: res.escura, fontWeight: 800 }}>Aguardando você</Typography>
                 <Typography variant="h6" fontWeight={800}>{a.pendencia.titulo}</Typography>
               </Box>
-              <Stack direction="row" spacing={1}>
-                {temGravacaoParada && (
-                  <Button variant="contained" color="success" startIcon={<PlayArrowRounded />}
-                    onClick={() => setAviso('Na produção, o robô receberia o "Pode fazer" e rodaria as etapas que gravam no ERP.')}>
-                    Pode fazer
-                  </Button>
-                )}
-                <Button variant="outlined" startIcon={<CheckRounded />}
-                  onClick={() => setAviso('Na produção, a pendência sairia da lista, com quem marcou e quando.')}>
-                  Marcar como resolvido
-                </Button>
-              </Stack>
+              {podeFechar && a.pendencia.id && (
+                <Button variant="outlined" startIcon={<CheckRounded />} onClick={() => setFechando(true)}>Marcar como resolvido</Button>
+              )}
             </Stack>
-            <Secao titulo="Causa"><Typography variant="body2">{a.pendencia.causa}</Typography></Secao>
-            <Secao titulo="O que fazer">
-              <Box component="ol" sx={{ m: 0, pl: 2.5 }}>
-                {a.pendencia.oQueFazer.map((p) => <Typography key={p} component="li" variant="body2" sx={{ mb: 0.5 }}>{p}</Typography>)}
-              </Box>
-            </Secao>
-            <Secao titulo="Como conferir"><Typography variant="body2">{a.pendencia.comoConferir}</Typography></Secao>
-            {a.pendencia.caso && <Secao titulo="Caso conhecido"><Typography variant="body2">{a.pendencia.caso}</Typography></Secao>}
+            <Typography variant="caption" color="text.secondary">
+              {a.pendencia.abertoEm ? `Aberto em ${dataHoraBr(a.pendencia.abertoEm)}` : ''}
+              {(a.problemasAbertos ?? 0) > 1 ? ` · mais ${(a.problemasAbertos ?? 0) - 1} problema(s) aberto(s) neste robô` : ''}
+            </Typography>
+            {a.pendencia.diagnostico?.texto && (
+              <Secao titulo={`Diagnóstico${a.pendencia.diagnostico.por ? ` (${a.pendencia.diagnostico.por})` : ''}`}>
+                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{a.pendencia.diagnostico.texto}</Typography>
+              </Secao>
+            )}
+            {a.pendencia.causa && <Secao titulo="Causa"><Typography variant="body2">{a.pendencia.causa}</Typography></Secao>}
+            {a.pendencia.oQueFazer.length > 0 && (
+              <Secao titulo="O que fazer">
+                <Box component="ol" sx={{ m: 0, pl: 2.5 }}>
+                  {a.pendencia.oQueFazer.map((p) => <Typography key={p} component="li" variant="body2" sx={{ mb: 0.5 }}>{p}</Typography>)}
+                </Box>
+              </Secao>
+            )}
+            {a.pendencia.comoConferir && <Secao titulo="Como conferir"><Typography variant="body2">{a.pendencia.comoConferir}</Typography></Secao>}
+            {a.pendencia.caso && <Secao titulo="Caso conhecido"><Typography variant="body2">{a.casos.find((c) => c.id === a.pendencia?.caso)?.nome ?? a.pendencia.caso}</Typography></Secao>}
+            {!a.pendencia.causa && !a.pendencia.oQueFazer.length && !a.pendencia.diagnostico?.texto && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>Caso novo, ainda sem ficha nem diagnóstico: o chat do Samuel explica; o trecho do log está abaixo.</Typography>
+            )}
           </Paper>
         )}
 
@@ -155,8 +166,8 @@ function Detalhe({ a }: { a: Automacao }) {
               {atual?.log.length ? <pre className="aut-log">{atual.log.join('\n')}</pre> : <Vazio texto="Sem trecho de log ainda." />}
             </Bloco>
 
-            <Bloco titulo="Rodadas conhecidas">
-              {rodadas.length === 0 ? <Vazio texto="Nenhuma rodada lida ainda." /> : (
+            <Bloco titulo="Últimas rodadas">
+              {carregando ? <CircularProgress size={22} /> : rodadas.length === 0 ? <Vazio texto="Nenhuma rodada lida ainda." /> : (
                 <TableContainer>
                   <Table size="small">
                     <TableHead>
@@ -164,7 +175,7 @@ function Detalhe({ a }: { a: Automacao }) {
                     </TableHead>
                     <TableBody>
                       {rodadas.map((r, i) => (
-                        <TableRow key={r.inicio} selected={i === 0 && Boolean(atual)}>
+                        <TableRow key={`${r.inicio}-${i}`} selected={i === 0 && Boolean(atual)}>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>{dataHoraBr(r.inicio)}</TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>{duracaoTexto(r.inicio, r.fim)}</TableCell>
                           <TableCell><Chip size="small" color={RESULTADOS[r.resultado].chip} label={RESULTADOS[r.resultado].rotulo} /></TableCell>
@@ -193,8 +204,8 @@ function Detalhe({ a }: { a: Automacao }) {
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>Depende de</Typography>
                     <Stack direction="row" spacing={1}>
                       {a.dependeDe.map((d) => {
-                        const dep = automacaoPorId(d);
-                        return dep && <Link key={d} component={RouterLink} to={`/testes/automacoes/${d}`} variant="body2">{dep.nome}</Link>;
+                        const dep = automacaoPorId(lista, d);
+                        return dep && <Link key={d} component={RouterLink} to={`/automacoes/${d}`} variant="body2">{dep.nome}</Link>;
                       })}
                     </Stack>
                   </Box>
@@ -211,16 +222,19 @@ function Detalhe({ a }: { a: Automacao }) {
               {a.casos.length === 0 ? <Vazio texto="Nenhuma ficha ligada a este robô." /> : (
                 <Stack spacing={1.5}>
                   {a.casos.map((c) => (
-                    <Box key={c.nome} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
+                    <Box key={c.id ?? c.nome} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
                       <Stack direction="row" justifyContent="space-between" spacing={1}>
-                        <Typography variant="body2" fontWeight={800}>{c.nome}</Typography>
+                        <Typography variant="body2" fontWeight={800}>{c.nome}{c.rascunho ? ' (rascunho)' : ''}</Typography>
                         {c.vezes !== undefined && <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{c.vezes} {c.vezes === 1 ? 'vez' : 'vezes'}</Typography>}
                       </Stack>
+                      {c.sintoma && <Typography variant="body2" sx={{ mt: 0.5 }}><b>Sintoma:</b> {c.sintoma}</Typography>}
                       {c.causa && <Typography variant="body2" sx={{ mt: 0.5 }}><b>Causa:</b> {c.causa}</Typography>}
-                      {c.solucao && <Typography variant="body2"><b>Solução:</b> {c.solucao}</Typography>}
+                      {c.solucao && <Typography variant="body2"><b>Conserto:</b> {c.solucao}</Typography>}
+                      {c.comando && <Typography variant="body2"><b>Comando:</b> <Box component="code" sx={{ fontSize: 12 }}>{c.comando}</Box></Typography>}
+                      {c.comoConferir && <Typography variant="body2"><b>Como conferir:</b> {c.comoConferir}</Typography>}
+                      {c.autonomia && <Typography variant="caption" color="text.secondary">Autonomia: {c.autonomia}</Typography>}
                     </Box>
                   ))}
-                  <Typography variant="caption" color="text.secondary">O conteúdo das fichas (sintoma, causa, conserto, comando, como conferir) está no acervo do Samuel.</Typography>
                 </Stack>
               )}
             </Bloco>
@@ -228,6 +242,19 @@ function Detalhe({ a }: { a: Automacao }) {
         </Box>
       </Container>
 
+      {fechando && a.pendencia?.id && (
+        <FecharProblema titulo={a.pendencia.titulo}
+          onCancelar={() => setFechando(false)}
+          onConfirmar={async (nota) => {
+            try {
+              await fecharProblema(a.pendencia!.id!, { uid: currentUser?.uid ?? '', nome: authorizationProfile?.nome?.trim() || 'Sem nome' }, nota);
+              setAviso('Problema resolvido. Na próxima volta, o vigia fica sabendo.');
+            } catch (e) {
+              setAviso(`Não foi possível fechar: ${e instanceof Error ? e.message : String(e)}`);
+            }
+            setFechando(false);
+          }} />
+      )}
       <Snackbar open={Boolean(aviso)} autoHideDuration={6000} onClose={() => setAviso('')} message={aviso} />
     </>
   );
@@ -262,5 +289,24 @@ function Info({ rotulo, valor, mono = false }: { rotulo: string; valor: string; 
       <Typography variant="body2" fontWeight={600} color={valor === A_CONFIRMAR ? 'text.secondary' : undefined}
         sx={mono ? { fontFamily: 'monospace', fontSize: 12.5, wordBreak: 'break-all' } : undefined}>{valor}</Typography>
     </Box>
+  );
+}
+
+function FecharProblema({ titulo, onCancelar, onConfirmar }: { titulo: string; onCancelar: () => void; onConfirmar: (nota: string) => Promise<void> }) {
+  const [nota, setNota] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  return (
+    <Dialog open onClose={onCancelar} fullWidth maxWidth="sm">
+      <DialogTitle>Marcar como resolvido</DialogTitle>
+      <DialogContent>
+        <Typography variant="body2" sx={{ mb: 2 }}>{titulo}</Typography>
+        <TextField label="O que foi feito (opcional)" value={nota} onChange={(e) => setNota(e.target.value)} fullWidth multiline minRows={2}
+          inputProps={{ maxLength: 500 }} helperText="Vai junto para o vigia, que soma a ocorrência na ficha do caso." />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onCancelar} disabled={salvando}>Cancelar</Button>
+        <Button variant="contained" disabled={salvando} onClick={async () => { setSalvando(true); await onConfirmar(nota); }}>Resolvido</Button>
+      </DialogActions>
+    </Dialog>
   );
 }

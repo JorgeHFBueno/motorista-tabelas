@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { useNavigate } from 'react-router-dom';
 import { Box, Container, Typography } from '@mui/material';
 import ScienceRounded from '@mui/icons-material/ScienceRounded';
-import { AUTOMACOES, agoraBrasilia, automacaoPorId, contarPorResultado, dataHoraBr, ordenarAutomacoes, resultadoDe, type Resultado } from '../automacoes';
+import { contarPorResultado, dataHoraBr, ordenarAutomacoes, resultadoDe, type Resultado } from '../automacoes';
+import { vigiaSemSinal } from '../adaptar';
+import { useAgora, useCentral } from '../dados';
 import SeletorVisual from '../SeletorVisual';
 import {
   apelido, conversaDaCelaVazia, conversaDoDiretor, conversaDoObjeto, conversaDoPreso, corDoEstado, dormindo, type Conversa,
@@ -15,10 +17,10 @@ import '../automacoes.css';
 import './retro.css';
 
 /**
- * /testes/automacoes/retro (2026-12-11, só a credencial Retr0): a Central dos robôs como uma piada em pixel art, no estilo dos
+ * /automacoes/retro (2026-12-11, a credencial Retr0 e a área automacoes): a Central dos robôs como uma piada em pixel art, no estilo dos
  * RPGs de 16 bits vistos de cima. Uma prisão: os robôs são os presos, o vigia é o diretor, e quem joga é o guarda da ronda.
  * Falando com um preso pelas grades, ele conta o card dele; o diretor conta a ronda. Os dados são os mesmos do Normal
- * (automacoes.ts). Setas ou WASD andam; Espaço, Enter ou Z falam; Esc ou X fecham.
+ * (o que o vigia enviou, ao vivo). Setas ou WASD andam; Espaço, Enter ou Z falam; Esc ou X fecham.
  */
 const VISTA_L = 20;
 const ESCALA = 3;
@@ -39,12 +41,18 @@ const TECLAS_DIR: Record<string, Dir> = {
 const TECLAS_ACAO = new Set(['Enter', ' ', 'z', 'Z']);
 const TECLAS_SAIR = new Set(['Escape', 'x', 'X']);
 
-export default function TesteAutomacoesRetroPage() {
+export default function AutomacoesRetroPage() {
   const navigate = useNavigate();
-  const [agora] = useState(agoraBrasilia);
-  const vigia = automacaoPorId('vigia');
-  const presos = useMemo(() => ordenarAutomacoes(AUTOMACOES.filter((a) => a.id !== 'vigia')), []);
-  const mapa = useMemo(() => montarMapa(presos, dormindo), [presos]);
+  const agora = useAgora();
+  const { automacoes, ultimaVolta, carregando } = useCentral();
+  // Se o Samuel cadastrar o próprio vigia (id "vigia"), ele é o diretor, não um preso.
+  const vigia = automacoes.find((a) => a.id === 'vigia') ?? null;
+  const presos = useMemo(() => ordenarAutomacoes(automacoes.filter((a) => a.id !== 'vigia' && a.ativo !== false)), [automacoes]);
+  const semSinal = !carregando && vigiaSemSinal(ultimaVolta, agora);
+  // O mapa só muda quando muda quem está em cada cela (ou quem dorme): uma volta nova não tira o guarda do lugar.
+  const chaveDoMapa = presos.map((a) => `${a.id}:${dormindo(a)}`).join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const mapa = useMemo(() => montarMapa(presos, dormindo), [chaveDoMapa]);
   const contagem = contarPorResultado(presos);
 
   // Diálogo (React) e um espelho em ref para o laço do jogo e o teclado.
@@ -75,6 +83,14 @@ export default function TesteAutomacoesRetroPage() {
     guarda.current = novoAtor(mapa.inicio[0], mapa.inicio[1], 'esquerda', PASSO_GUARDA_MS);
   }, [mapa]);
 
+  // Cada volta nova atualiza o estado dos presos sem tirá-los do lugar.
+  useEffect(() => {
+    for (const p of presosRef.current) {
+      const robo = presos.find((a) => a.id === p.cela.robo?.id);
+      if (robo) p.resultado = resultadoDe(robo);
+    }
+  }, [presos, mapa]);
+
   useEffect(() => { quadroRef.current?.focus(); }, []);
 
   // Máquina de escrever.
@@ -94,14 +110,14 @@ export default function TesteAutomacoesRetroPage() {
   const escolher = useCallback((i: number) => {
     const c = dialogo.current.conversa;
     const o = c?.opcoes[i];
-    if (o?.ficha) { navigate(`/testes/automacoes/${o.ficha}`); return; }
+    if (o?.ficha) { navigate(`/automacoes/${o.ficha}`); return; }
     fechar();
   }, [fechar, navigate]);
 
   const interagir = useCallback((alvo: Alvo) => {
     if (!alvo) return;
     if (alvo.tipo === 'cela') {
-      const robo = alvo.cela.robo;
+      const robo = presos.find((a) => a.id === alvo.cela.robo?.id) ?? alvo.cela.robo;
       if (!robo) { abrir(conversaDaCelaVazia()); return; }
       // O preso acordado vem até a grade, no ponto mais perto do guarda.
       const p = presosRef.current.find((q) => q.cela === alvo.cela);
@@ -112,9 +128,9 @@ export default function TesteAutomacoesRetroPage() {
       abrir(conversaDoPreso(robo, agora));
       return;
     }
-    if (alvo.tipo === 'diretor') { abrir(conversaDoDiretor(vigia, presos)); return; }
+    if (alvo.tipo === 'diretor') { abrir(conversaDoDiretor(presos, ultimaVolta, semSinal, vigia)); return; }
     abrir(conversaDoObjeto(alvo.tipo));
-  }, [abrir, agora, presos, vigia]);
+  }, [abrir, agora, presos, semSinal, ultimaVolta, vigia]);
 
   /** Espaço / Enter / Z / botão A. */
   const acao = useCallback(() => {
@@ -219,7 +235,7 @@ export default function TesteAutomacoesRetroPage() {
       for (let ty = 0; ty < ALTURA; ty++) for (let tx = x0; tx <= x1; tx++) desenharTile(ctx, mapa, tx, ty, estados, tempo);
 
       // Personagens, de cima para baixo.
-      const vigiaR = vigia ? resultadoDe(vigia) : 'sem_dados';
+      const vigiaR: Resultado = semSinal ? 'erro' : vigia ? resultadoDe(vigia) : ultimaVolta ? 'ok' : 'sem_dados';
       const desenhos: { y: number; fazer: () => void }[] = [
         { y: mapa.diretor[1] * TILE, fazer: () => desenharDiretor(ctx, mapa.diretor[0] * TILE, mapa.diretor[1] * TILE, vigiaR, tempo) },
         { y: gy, fazer: () => desenharGuarda(ctx, Math.round(gx), Math.round(gy), g.dir, quadro(g)) },
@@ -296,7 +312,7 @@ export default function TesteAutomacoesRetroPage() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [mapa, presos, vigia]);
+  }, [mapa, presos, semSinal, ultimaVolta, vigia]);
 
   const ultimaPagina = conversa ? pagina === conversa.paginas.length - 1 : false;
   const paginaCompleta = letras >= textoAtual.length;
@@ -305,8 +321,8 @@ export default function TesteAutomacoesRetroPage() {
     <Box className="retro-pagina">
       <div className="aut-aviso retro-aviso" role="note">
         <ScienceRounded fontSize="small" />
-        <strong>Teste de interface · Central dos robôs · Retro</strong>
-        <span>Uma piada com os mesmos dados do Normal. Só a credencial Retr0 entra.</span>
+        <strong>Central dos robôs · Retro</strong>
+        <span>Uma piada com os mesmos dados do Normal, ao vivo. Só a credencial Retr0 entra.</span>
       </div>
 
       <Container maxWidth="lg" sx={{ py: 3 }}>
@@ -328,7 +344,7 @@ export default function TesteAutomacoesRetroPage() {
           <canvas ref={canvasRef} className="retro-canvas" width={VISTA_L * TILE * ESCALA} height={ALTURA * TILE * ESCALA} />
 
           <div className="retro-hud">
-            <div>RONDA {vigia?.atual ? dataHoraBr(vigia.atual.inicio) : '—'}</div>
+            <div>RONDA {ultimaVolta ? dataHoraBr(ultimaVolta) : '—'}{semSinal ? ' · SEM SINAL' : ''}</div>
             <div className="retro-hud-linha">
               {(['erro', 'aguardando', 'ok', 'sem_dados'] as const).map((r) => (
                 <span key={r}><i style={{ background: corDoEstado[r] }} />{contagem[r]}</span>
@@ -336,7 +352,8 @@ export default function TesteAutomacoesRetroPage() {
             </div>
           </div>
 
-          {!focado && !conversa && (
+          {carregando && <div className="retro-pausa retro-contando">CONTANDO OS DETENTOS…</div>}
+          {!carregando && !focado && !conversa && (
             <button type="button" className="retro-pausa" onClick={() => quadroRef.current?.focus()}>
               ▶ CLIQUE PARA COMEÇAR A RONDA
             </button>

@@ -40,6 +40,7 @@ const ESCOPOS: Record<string, { areas: Area[]; etiqueta: string } | null> = {
   resultado: { areas: ['resultado'], etiqueta: 'Resultado por obra' },
   dashboard: { areas: ['dashboard'], etiqueta: 'Dashboard financeiro' },
   almoxarifado: { areas: ['almoxarifado'], etiqueta: 'Almoxarifado' },
+  automacoes: { areas: ['automacoes'], etiqueta: 'Central dos robôs' },
   manuscript: { areas: ['manuscript'], etiqueta: 'The Manuscript' },
   // De uso geral: o que todos veem (Home, menu, cabeçalho, avisos, app instalado, login, Saída/Chegada do motorista).
   web: null, menu: null, nav: null, layout: null, cabecalho: null, home: null, avisos: null, pwa: null, auth: null,

@@ -132,9 +132,9 @@ const DevToysPage = lazy(() => import('./features/dev-toys/DevToysPage'));
 const TesteMkiPage = lazy(() => import('./features/testes/mki/TesteMkiPage'));
 const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCotacoesPage'));
 const TestePedidosCompraPage = lazy(() => import('./features/testes/pedidos-compra/TestePedidosCompraPage'));
-const TesteAutomacoesPage = lazy(() => import('./features/testes/automacoes/TesteAutomacoesPage'));
-const TesteAutomacaoDetalhePage = lazy(() => import('./features/testes/automacoes/TesteAutomacaoDetalhePage'));
-const TesteAutomacoesRetroPage = lazy(() => import('./features/testes/automacoes/retro/TesteAutomacoesRetroPage'));
+const AutomacoesPage = lazy(() => import('./features/automacoes/AutomacoesPage'));
+const AutomacaoDetalhePage = lazy(() => import('./features/automacoes/AutomacaoDetalhePage'));
+const AutomacoesRetroPage = lazy(() => import('./features/automacoes/retro/AutomacoesRetroPage'));
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
 const HistoricoMotoristaPage = lazy(() => import('./features/saida-chegada/HistoricoMotoristaPage'));
 const ComoUsarPage = lazy(() => import('./features/saida-chegada/ComoUsarPage'));
@@ -239,6 +239,16 @@ export default function App() {
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'dashboard')} />}>
               <Route path="gestao/dashboard-financeiro" element={<DashboardFinanceiroPage />} />
             </Route>
+            {/* Central dos robôs (2026-12-11; esqueleto em /testes desde 2026-12-10): o que o vigia do Samuel envia pela
+                automacoesApi. Área automacoes (por ora, só o adm2). The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md. */}
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'automacoes')} />}>
+              <Route path="automacoes" element={<AutomacoesPage />} />
+              <Route path="automacoes/:id" element={<AutomacaoDetalhePage />} />
+            </Route>
+            {/* Visual Retro (a prisão em pixel art): a credencial Retr0 (nem o adm2 entra sem ela) e a área, para ler os dados. */}
+            <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0') && veArea(p, 'automacoes')} />}>
+              <Route path="automacoes/retro" element={<AutomacoesRetroPage />} />
+            </Route>
             {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão. The Manuscript, 19_ALMOXARIFADO.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>
               <Route path="almoxarifado/manutencoes" element={<ManutencoesAlmoxarifadoPage />} />
@@ -257,16 +267,6 @@ export default function App() {
                 de todos); a parte do Compras aparece só para quem vê a área Compras. */}
             <Route element={<PrivateRoute permite={() => true} />}>
               <Route path="testes/pedidos-compra" element={<TestePedidosCompraPage />} />
-            </Route>
-            {/* Central dos robôs (2026-12-10): esqueleto da central das automações do outro desenvolvedor; só o adm2
-                (decisão do responsável, 2026-12-11), nenhum item de menu. */}
-            <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'adm2')} />}>
-              <Route path="testes/automacoes" element={<TesteAutomacoesPage />} />
-              <Route path="testes/automacoes/:id" element={<TesteAutomacaoDetalhePage />} />
-            </Route>
-            {/* Central dos robôs, visual Retro (2026-12-11): a prisão em pixel art; só a credencial Retr0 (nem o adm2 entra sem ela). */}
-            <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0')} />}>
-              <Route path="testes/automacoes/retro" element={<TesteAutomacoesRetroPage />} />
             </Route>
             {/* Área DEV: só a credencial retr0, nem o adm2 entra sem ela. */}
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0')} />}>

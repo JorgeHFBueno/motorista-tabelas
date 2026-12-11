@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { test } from 'node:test';
+import {
+  EntradaInvalida, avisoDoProblema, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirDiagnostico, conferirVolta, destinatariosDoAviso,
+  estadoDosRobos, expiraEm, formatoChaveAutomacoes, hashChaveAutomacoes, idAvisoDoProblema, marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar,
+} from '../lib/automacoesApiDominio.js';
+
+// Central dos robôs (2026-12-11): a API pela qual o vigia do Samuel envia cadastro, voltas, caderno e diagnósticos.
+const CHAVE = `auto_${'A1b2C3d4E5'.repeat(4)}`;
+
+test('Automacoes key: format auto_ + 40 and SHA-256 equal to the browser hash', () => {
+  assert.equal(formatoChaveAutomacoes(CHAVE), true);
+  assert.equal(formatoChaveAutomacoes(`lgcr_${'a'.repeat(40)}`), false);
+  assert.equal(formatoChaveAutomacoes(`auto_${'a'.repeat(39)}`), false);
+  assert.equal(hashChaveAutomacoes(CHAVE), createHash('sha256').update(CHAVE).digest('hex'));
+});
+
+test('Automacoes key person: not revoked, active employee who sees the Central dos robôs area (or adm2)', () => {
+  const registro = { uid: 'u1', nome: 'Vigia', revogada_em: null };
+  assert.deepEqual(pessoaDaChaveAutomacoes(registro, { ativo: true, nome: 'Samuel', perfis: { adm2: true } }), { uid: 'u1', nome: 'Samuel', adm2: true });
+  assert.deepEqual(pessoaDaChaveAutomacoes(registro, { ativo: true, nome: 'Ana', areas: { automacoes: 'ver' } }), { uid: 'u1', nome: 'Ana', adm2: false });
+  assert.equal(pessoaDaChaveAutomacoes(registro, { ativo: true, areas: { logistica: 'editar' } }), null, 'sem a área');
+  assert.equal(pessoaDaChaveAutomacoes({ ...registro, revogada_em: '2026-12-11 10:00:00' }, { ativo: true, perfis: { adm2: true } }), null);
+  assert.equal(pessoaDaChaveAutomacoes(registro, { ativo: false, perfis: { adm2: true } }), null);
+});
+
+const robo = (extra = {}) => ({
+  id: 'conciliacao', nome: 'Conciliação no ERP', agenda: [{ tipo: 'horarios', horas: ['07:20'], dias: [5, 1, 2, 3, 4] }],
+  etapas: [{ id: 'baixa', nome: 'Baixa em lote', script: 'executa.py', grava: true }], acoes: [{ id: 'entre_contas_confirmar', nome: 'Entre contas', grava: true }],
+  ...extra,
+});
+
+test('cadastro: robots validated, unknown fields ignored and reported, agenda normalized, missing ones kept as inactive', () => {
+  const r = conferirCadastro({ formato: 1, versao: 'abc', robos: [robo({ cor: 'azul' }), { id: 'sessao-erp', nome: 'Sessão do ERP', agenda: null, sensivel: false }], extra: 1 });
+  assert.equal(r.versao, 'abc');
+  assert.deepEqual(r.camposIgnorados, ['cadastro.extra', 'robos[0].cor']);
+  assert.deepEqual(r.robos[0].agenda, [{ tipo: 'horarios', horas: ['07:20'], dias: [1, 2, 3, 4, 5] }]);
+  assert.equal(r.robos[1].agenda, null);
+  assert.equal(r.robos[0].ativo, true);
+  const todos = cadastroComOsQueSairam(r.robos, [{ id: 'ponto', nome: 'Ponto', ativo: true }, { id: 'conciliacao', nome: 'Velho' }]);
+  assert.deepEqual(todos.map((x) => [x.id, x.ativo]), [['conciliacao', true], ['sessao-erp', true], ['ponto', false]]);
+  assert.throws(() => conferirCadastro({ formato: 2, versao: 'a', robos: [] }), EntradaInvalida);
+  assert.throws(() => conferirCadastro({ formato: 1, versao: 'a', robos: [robo(), robo()] }), /repetido/);
+  assert.throws(() => conferirCadastro({ formato: 1, versao: 'a', robos: [robo({ id: 'tem espaço' })] }), /id inválido/);
+  assert.throws(() => conferirCadastro({ formato: 1, versao: 'a', robos: [robo({ agenda: [{ tipo: 'horarios', horas: ['7:20'], dias: [1] }] })] }), /HH:MM/);
+  assert.throws(() => conferirCadastro({ formato: 1, versao: 'a', robos: [robo({ agenda: [{ tipo: 'intervalo', minutos: 5, das: '18:00', ate: '07:30', dias: [1] }] })] }), /depois/);
+});
+
+const volta = (extra = {}) => ({
+  formato: 1, voltaEm: '2026-12-10T17:01:12-03:00', vigia: { versao: '1.0', maquina: 'DESKTOP-MH1GKCV' }, cadastroVersao: 'abc',
+  robos: [
+    { id: 'conciliacao', estado: 'falha', rodada: 'conciliacao_20261210T0720' },
+    { id: 'ponto', estado: 'nao_rodou', rodada: 'ponto_20261210T1200' },
+    { id: 'sessao-sieg', estado: 'fora_do_dia' },
+  ],
+  rodadas: [{
+    id: 'conciliacao_20261210T0720', robo: 'conciliacao', inicio: '2026-12-10T07:20:00-03:00', fim: '2026-12-10T07:22:00-03:00', estado: 'falha',
+    etapas: [{ id: 'baixa', estado: 'falha' }, { id: 'entre_contas', estado: 'pulada', resumo: 'A etapa anterior parou' }],
+    agendador: { ultimaExecucao: '2026-12-10T07:20:01-03:00', resultado: 0, estadoTarefa: 'Ready' },
+  }],
+  problemas: [{ id: 'conciliacao_20261210T0720_pix', robo: 'conciliacao', rodada: 'conciliacao_20261210T0720', titulo: 'Pix sem Aceitar', acoes: ['entre_contas_confirmar'] }],
+  ...extra,
+});
+
+test('volta: the eight vigia states, optional resumo/log/causa, ISO times with zone, unknown fields ignored', () => {
+  const v = conferirVolta(volta({ novidade: true }));
+  assert.deepEqual(v.robos.map((r) => r.estado), ['falha', 'nao_rodou', 'fora_do_dia']);
+  assert.equal(v.rodadas[0].inicio.toISOString(), '2026-12-10T10:20:00.000Z');
+  assert.equal(v.rodadas[0].resumo, null);
+  assert.equal(v.rodadas[0].log, null);
+  assert.equal(v.problemas[0].causa, null);
+  assert.deepEqual(v.problemas[0].oQueFazer, []);
+  assert.deepEqual(v.camposIgnorados, ['volta.novidade']);
+  assert.throws(() => conferirVolta(volta({ voltaEm: '2026-12-10T17:01:12' })), /fuso/);
+  assert.throws(() => conferirVolta(volta({ robos: [{ id: 'x', estado: 'quebrado' }] })), /um de/);
+  assert.throws(() => conferirVolta(volta({ rodadas: [{ ...volta().rodadas[0], log: 'x'.repeat(8001) }] })), /8000/);
+});
+
+test('robot state: the round data when it came; while running, the color of before; a new round clears the old data', () => {
+  const v1 = conferirVolta(volta());
+  const e1 = estadoDosRobos(v1, {});
+  assert.equal(e1.conciliacao.estado, 'falha');
+  assert.equal(e1.conciliacao.inicio.toISOString(), '2026-12-10T10:20:00.000Z');
+  assert.equal(e1['sessao-sieg'].rodada, null);
+  const v2 = conferirVolta(volta({ robos: [{ id: 'conciliacao', estado: 'rodando', rodada: 'conciliacao_20261211T0720' }], rodadas: [], problemas: [] }));
+  const e2 = estadoDosRobos(v2, e1);
+  assert.equal(e2.conciliacao.anterior, 'falha');
+  assert.equal(e2.conciliacao.inicio, null, 'outra rodada: os dados da anterior não passam');
+  const e3 = estadoDosRobos(v2, e2);
+  assert.equal(e3.conciliacao.anterior, 'falha', 'continua rodando');
+  const v4 = conferirVolta(volta({ robos: [{ id: 'conciliacao', estado: 'falha', rodada: 'conciliacao_20261210T0720' }], rodadas: [], problemas: [] }));
+  assert.equal(estadoDosRobos(v4, e1).conciliacao.inicio.toISOString(), '2026-12-10T10:20:00.000Z', 'mesma rodada: mantém');
+  assert.deepEqual(e1.conciliacao.etapas.map((e) => e.estado), ['falha', 'pulada']);
+  const comSaidas = conferirVolta(volta({ rodadas: [{ ...volta().rodadas[0], resumo: '21 de 22', saidas: [{ rotulo: 'Conciliados', valor: '21 de 22' }] }] }));
+  assert.equal(estadoDosRobos(comSaidas, {}).conciliacao.saidas.length, 1);
+  const sensivel = estadoDosRobos(comSaidas, {}, new Set(['conciliacao'])).conciliacao;
+  assert.deepEqual([sensivel.resumo, sensivel.saidas], [null, []], 'robô sensível: só estado e horário');
+  assert.equal(expiraEm(new Date('2026-12-10T10:20:00Z')).toISOString(), '2027-03-10T10:20:00.000Z');
+});
+
+test('casos: autonomy sugerir/sozinho/nunca, content mark changes with the content', () => {
+  const c = conferirCasos({ formato: 1, casos: [{ id: 'pix-entre-contas-sem-aceitar', nome: 'Pix sem Aceitar', robos: ['conciliacao'], autonomia: 'sugerir', ocorrencias: 2 }] });
+  assert.equal(c.casos[0].autonomia, 'sugerir');
+  const m1 = marcaDoCaso(c.casos[0]);
+  assert.notEqual(m1, marcaDoCaso({ ...c.casos[0], ocorrencias: 3 }));
+  assert.throws(() => conferirCasos({ formato: 1, casos: [{ id: 'x', nome: 'X', autonomia: 'sugere' }] }), /autonomia/);
+});
+
+test('diagnosis (phase 1.5): text or explanation, nothing empty', () => {
+  assert.equal(conferirDiagnostico({ formato: 1, texto: 'O Pix ficou sem par.' }).diagnostico.texto, 'O Pix ficou sem par.');
+  assert.deepEqual(conferirDiagnostico({ formato: 1, oQueFazer: ['Conciliar à mão'] }).diagnostico.oQueFazer, ['Conciliar à mão']);
+  assert.throws(() => conferirDiagnostico({ formato: 1 }), /ao menos/);
+});
+
+test('bell: open problems 30 minutes old not yet notified, to everyone who sees the area', () => {
+  const agora = new Date('2026-12-10T21:00:00Z');
+  const p = (min, extra = {}) => ({ id: `p${min}`, data: { status: 'aberto', avisadoEm: null, abertoEm: new Date(agora.getTime() - min * 60000), robo: 'ponto', titulo: 'Não rodou', ...extra } });
+  assert.deepEqual(problemasParaAvisar([p(31), p(10), p(45, { avisadoEm: new Date() }), p(60, { status: 'fechado' })], agora).map((x) => x.id), ['p31']);
+  assert.deepEqual(destinatariosDoAviso([
+    { id: 'a', data: { ativo: true, perfis: { adm2: true } } }, { id: 'b', data: { ativo: true, areas: { automacoes: 'ver' } } },
+    { id: 'c', data: { ativo: false, perfis: { adm2: true } } }, { id: 'a', data: { ativo: true, perfis: { adm2: true } } },
+  ]), ['a', 'b']);
+  const aviso = avisoDoProblema('p31', p(31).data, 'Ponto');
+  assert.equal(aviso.rota, '/automacoes/ponto');
+  assert.equal(aviso.area, 'automacoes');
+  assert.match(idAvisoDoProblema('p31', 'a'), /^aut_[0-9a-f]{28}$/);
+});

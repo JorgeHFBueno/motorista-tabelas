@@ -26,6 +26,7 @@ import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
+import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import QueryStatsIcon from '@mui/icons-material/QueryStats';
@@ -142,6 +143,17 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     acesso: ['almoxarifado'],
     children: [
       { label: 'Manutenções', to: '/almoxarifado/manutencoes', icon: <HandymanOutlinedIcon />, descricao: 'O que foi feito em cada item do almoxarifado, e quando' },
+    ],
+  },
+  {
+    // Central dos robôs (2026-12-11; The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md): o que o vigia do Samuel envia.
+    label: 'Central dos robôs',
+    icon: <SmartToyOutlinedIcon fontSize="large" />,
+    color: '#EEF2F5',
+    accent: '#2F6B98',
+    acesso: ['automacoes'],
+    children: [
+      { label: 'Robôs', to: '/automacoes', icon: <SmartToyOutlinedIcon />, descricao: 'Se cada robô rodou e deu certo, o histórico, os problemas e o caderno de casos' },
     ],
   },
   {

@@ -1,4 +1,4 @@
-// /testes/automacoes/retro (2026-12-11): o que cada um diz ao guarda. Os presos contam o card deles (situação, última e
+// /automacoes/retro (2026-12-11): o que cada um diz ao guarda. Os presos contam o card deles (situação, última e
 // próxima rodada, depoimento, saídas, o que espera alguém); o diretor (o vigia) conta a ronda. Só texto, sem React.
 import {
   agendaTexto, contarPorResultado, dataHoraBr, duracaoTexto, proximaExecucao, resultadoDe, rotuloDe, type Automacao, type Resultado,
@@ -11,7 +11,7 @@ export type Conversa = { falante: string; retrato: Retrato; paginas: string[]; o
 const VOLTAR: Opcao = { rotulo: 'Voltar à ronda' };
 
 /** Nome curto para a placa da cela e para o diálogo. */
-export const apelido = (a: Automacao) => a.nome.split(' — ')[0];
+export const apelido = (a: Automacao) => a.nome;
 export const dormindo = (a: Automacao) => Boolean(a.atual?.naoRodou);
 
 function abertura(a: Automacao): string[] {
@@ -71,15 +71,23 @@ export function conversaDoPreso(a: Automacao, agora: string): Conversa {
 const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** O diretor (o vigia) conta a ronda e o que ele mesmo está devendo. */
-export function conversaDoDiretor(vigia: Automacao | null, presos: Automacao[]): Conversa {
+/**
+ * O diretor (o vigia) conta a ronda: a última volta, os detentos por cor e, se o vigia também estiver no cadastro (id
+ * "vigia"), o que ele mesmo está devendo. Sem sinal, ele confessa.
+ */
+export function conversaDoDiretor(presos: Automacao[], ultimaVolta: string | null, semSinal: boolean, vigia: Automacao | null = null): Conversa {
   const c = contarPorResultado(presos);
   const paginas = [
     'Ah, o guarda da ronda. Entre, entre. Eu sou o Diretor Vigia.',
     'Conto os detentos a cada 5 minutos, de segunda a sexta. No fim de semana, só às 12:30, que ninguém é de ferro. ...Bem, eu sou de ferro. Mas mesmo assim.',
   ];
+  if (semSinal) {
+    paginas.push(ultimaVolta
+      ? `...Confesso, guarda: não conto ninguém desde ${dataHoraBr(ultimaVolta)}. Será que desligaram a máquina do robô? Ou ninguém fez login nela?`
+      : '...Confesso, guarda: ainda não consegui contar ninguém. A máquina do robô está ligada?');
+  }
   paginas.push([
-    vigia?.atual ? `Última contagem: ${dataHoraBr(vigia.atual.inicio)}.` : 'Ainda não fiz nenhuma contagem.',
+    ultimaVolta ? `Última contagem: ${dataHoraBr(ultimaVolta)}.` : 'Ainda não fiz nenhuma contagem.',
     `${plural(presos.length, 'detento', 'detentos')} no pavilhão:`,
     `${plural(c.erro, 'encrenqueiro', 'encrenqueiros')} (luz vermelha), ${plural(c.aguardando, 'esperando alguém', 'esperando alguém')} (amarela),`,
     `${plural(c.ok, 'comportado', 'comportados')} (verde) e ${plural(c.sem_dados, 'que eu nem consigo enxergar', 'que eu nem consigo enxergar')}.`,
@@ -88,9 +96,10 @@ export function conversaDoDiretor(vigia: Automacao | null, presos: Automacao[]):
     paginas.push(`Cá entre nós, guarda: ${minuscula(vigia.pendencia.titulo)}. ${vigia.pendencia.oQueFazer[0] ?? ''}`);
   }
   paginas.push('Ande pelo corredor e fale com eles pelas grades. Comece pelos de luz vermelha: são os que mais choram.');
+  const resultado = semSinal ? 'erro' : vigia ? resultadoDe(vigia) : ultimaVolta ? 'ok' : 'sem_dados';
   return {
     falante: 'Diretor Vigia',
-    retrato: { tipo: 'diretor', resultado: vigia ? resultadoDe(vigia) : 'sem_dados' },
+    retrato: { tipo: 'diretor', resultado },
     paginas,
     opcoes: vigia ? [{ rotulo: 'Ver a ficha do Diretor', ficha: vigia.id }, VOLTAR] : [VOLTAR],
   };

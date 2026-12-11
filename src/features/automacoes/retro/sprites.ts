@@ -1,4 +1,4 @@
-// /testes/automacoes/retro (2026-12-11): a pixel art da prisão, desenhada por código (sem imagens). Tudo em coordenadas do
+// /automacoes/retro (2026-12-11): a pixel art da prisão, desenhada por código (sem imagens). Tudo em coordenadas do
 // mundo (1 tile = 16 px); o canvas aplica a escala. Cores da paleta da Ledur (sem roxo), mais pedra, madeira e ferro.
 import type { Resultado } from '../automacoes';
 import { corDoEstado } from './falas';

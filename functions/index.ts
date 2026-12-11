@@ -32,6 +32,7 @@ export { fridayApi } from './fridayApi.js';
 export { cronoObraApi } from './cronoObraApi.js';
 export { preFabricadosApi } from './preFabricadosApi.js';
 export { cronoLogApi } from './cronoLogApi.js';
+export { automacoesApi } from './automacoesApi.js';
 export { logisticaPessoasFriday } from './logisticaPessoas.js';
 export { almoxarifadoPessoasFriday } from './almoxarifadoPessoas.js';
 export { erpCatalogoGravar } from './erpCatalogos.js';

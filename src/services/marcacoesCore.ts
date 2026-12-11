@@ -48,6 +48,7 @@ const AREA_DA_PAGINA: readonly [string, Area | null][] = [
   ['/gestao/resultado-obras', 'resultado'],
   ['/gestao/dashboard-financeiro', 'dashboard'],
   ['/almoxarifado', 'almoxarifado'],
+  ['/automacoes', 'automacoes'],
   ['/erp', 'erp'],
   ['/portal-cliente', 'portal'],
   ['/cadastros/apis', null],

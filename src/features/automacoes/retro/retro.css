@@ -40,6 +40,8 @@
 .retro-ab button { border-radius: 50%; height: 56px; width: 56px; }
 .retro-ab button:last-child { background: #c13b3b; border-color: #e5675f; }
 
+.retro-contando { align-items: center; cursor: default; display: flex; justify-content: center; }
+
 @keyframes retro-pisca { 0% { opacity: 1; } 100% { opacity: 0.35; } }
 @keyframes retro-pula { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 

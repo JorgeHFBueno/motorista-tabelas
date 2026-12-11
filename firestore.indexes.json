@@ -1,6 +1,20 @@
 {
   "indexes": [
     {
+      "collectionGroup": "automacoes-rodadas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "robo",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "inicio",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "00-chamados",
       "queryScope": "COLLECTION",
       "fields": [
@@ -363,5 +377,12 @@
       ]
     }
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {
+      "collectionGroup": "automacoes-rodadas",
+      "fieldPath": "expiraEm",
+      "ttl": true,
+      "indexes": []
+    }
+  ]
 }

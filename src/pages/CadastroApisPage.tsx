@@ -57,11 +57,13 @@ const DESCRICAO: Record<ApiDeArea['id'], string> = {
   cronolog: 'Pedidos de nota do Cronograma Logístico (/logistica/cronograma), área Logística: a programação que passa para Ag. NF '
     + 'entra na fila do robô, que gera a nota no ERP pela Expedição e traz o PDF para a coluna Nota; se não conseguir, escreve o '
     + 'motivo nas Observações marcando o ADMINISTRATIVO.',
+  automacoes: 'Central dos robôs (/automacoes), área Central dos robôs: o vigia do Samuel envia, no fim de cada volta, o estado de '
+    + 'cada robô, as rodadas e os problemas, e quando mudam, o cadastro dos robôs e o caderno de casos.',
   compras: 'Retrato das compras de material da tela Compras (/gestao/compras), área Compras: o robô do Financeiro envia todo dia o '
     + 'retrato já somado (notas recebidas no SIEG, cruzadas com o ERP), que é conferido antes de substituir o anterior.',
 };
 
-const EXEMPLO: Record<ApiDeArea['id'], string> = { friday: '/buscar?q=coqueiros', cronoobra: '/cronograma', prefabricados: '/pedidos/953/pdfs', cronolog: '/pedidos-nota', compras: '/retrato' };
+const EXEMPLO: Record<ApiDeArea['id'], string> = { friday: '/buscar?q=coqueiros', cronoobra: '/cronograma', prefabricados: '/pedidos/953/pdfs', cronolog: '/pedidos-nota', compras: '/retrato', automacoes: '/eu' };
 
 function ComoUsar({ api }: { api: ApiDeArea }) {
   const e = api.endereco;
@@ -114,6 +116,23 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
           </li>
         </Box>
         <Typography color="text.secondary">Para pedir de novo depois de um erro, tire a linha de Ag. NF e ponha de volta.</Typography>
+      </Stack>
+    );
+  }
+  if (api.id === 'automacoes') {
+    return (
+      <Stack spacing={1}>
+        <Typography color="text.secondary">Mande a chave no cabeçalho <Codigo>{api.cabecalho}</Codigo>. JSON com <Codigo>"formato": 1</Codigo>; envio só com chave de quem edita a área:</Typography>
+        <Box component="ul" sx={{ m: 0, pl: 3, color: 'text.secondary', display: 'grid', gap: 0.5 }}>
+          <li>GET <Codigo>{e}/eu</Codigo>: de quem é a chave e se ela grava.</li>
+          <li>PUT <Codigo>{e}/cadastro</Codigo>: os robôs (o robos.json sem segredos), ao iniciar e quando muda.</li>
+          <li>POST <Codigo>{e}/voltas</Codigo>: no fim de cada volta, o estado de todos os robôs, as rodadas novas e os problemas novos. A resposta traz os problemas fechados na WEB.</li>
+          <li>PUT <Codigo>{e}/casos</Codigo>: o caderno de casos inteiro, quando uma ficha muda.</li>
+          <li>PUT <Codigo>{e}/problemas/{'{id}'}/diagnostico</Codigo>: o diagnóstico que o chat escreve num problema.</li>
+        </Box>
+        <Typography color="text.secondary">
+          Campo desconhecido não derruba o envio: é ignorado e volta em <Codigo>camposIgnorados</Codigo>. O formato completo está no The Manuscript (Central dos robôs).
+        </Typography>
       </Stack>
     );
   }
@@ -386,7 +405,7 @@ function NovaChave({ api, pessoas, criadoPor, onFechar, onCriada }: {
           <TextField
             id={`chave-${api.id}-descricao`}
             label="Descrição (para quem é, onde roda)"
-            placeholder={api.id === 'friday' ? 'Ex.: Robô de obras do Samuel' : api.id === 'prefabricados' ? 'Ex.: Robô do Plannix do Samuel' : api.id === 'cronolog' ? 'Ex.: Robô de notas do Samuel' : api.id === 'compras' ? 'Ex.: Robô do Financeiro (Samuel)' : 'Ex.: Power BI do cronograma'}
+            placeholder={api.id === 'friday' ? 'Ex.: Robô de obras do Samuel' : api.id === 'prefabricados' ? 'Ex.: Robô do Plannix do Samuel' : api.id === 'cronolog' ? 'Ex.: Robô de notas do Samuel' : api.id === 'compras' ? 'Ex.: Robô do Financeiro (Samuel)' : api.id === 'automacoes' ? 'Ex.: Vigia dos robôs (Samuel)' : 'Ex.: Power BI do cronograma'}
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
             inputProps={{ maxLength: 80 }}

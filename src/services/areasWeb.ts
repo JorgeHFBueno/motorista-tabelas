@@ -12,6 +12,7 @@ export const AREAS = [
   { chave: 'resultado', rotulo: 'Resultado por obra', ver: 'receita, custo, contribuição e margem de cada obra, por categoria (em Gestão)', editar: 'também o plano de contas e as notas de receita' },
   { chave: 'dashboard', rotulo: 'Dashboard financeiro', ver: 'resultado em competência e caixa, obras, empresas, custos, tributos e reconciliação (em Gestão)', editar: 'também o plano de contas, a origem da receita (notas) e a Auditoria' },
   { chave: 'almoxarifado', rotulo: 'Almoxarifado', ver: 'Manutenções dos itens', editar: 'registrar, editar e excluir manutenções' },
+  { chave: 'automacoes', rotulo: 'Central dos robôs', ver: 'estado, rodadas, problemas e caderno de casos dos robôs', editar: 'também marcar problemas como resolvidos e enviar pela API (a chave do vigia)' },
   { chave: 'erp', rotulo: 'ERP', ver: 'telas do ERP em demonstração (sem gravação) e a aprovação de cada página', editar: 'aprovar ou não cada página do ERP; cadastrar e editar quando houver gravação' },
   { chave: 'portal', rotulo: 'Portal do cliente', ver: 'Clientes, Contratos, Atendimento e Notícias', editar: 'logins, contratos, atendimento e notícias' },
   { chave: 'cadastros', rotulo: 'Cadastros', ver: 'lista de usuários', editar: 'criar e editar pessoas, credenciais do app e Kiosk' },
