@@ -1,6 +1,6 @@
 // A pixel art do interior do Zoo, desenhada por código como a dos outros prédios. Coordenadas do mundo (1 tile = 16 px);
-// o canvas aplica a escala. Concreto, faixas de alerta e o âmbar do DEV nas celas (as Anomalias são monocromáticas,
-// como no CRT); sem roxo.
+// o canvas aplica a escala. Concreto, faixas de alerta e o âmbar do DEV nas celas; sem roxo. As Anomalias dentro das
+// celas são desenhadas pelo ZooInterior, com o mesmo motor da janela delas.
 import type { Estagio, Plano } from '../../toys/crawler/genoma';
 import { TILE } from '../motor';
 import { ZOO_A, ZOO_L, tileZoo, type MapaZoo } from './mapaZoo';
@@ -53,50 +53,12 @@ function porta(ctx: Ctx, x: number, y: number) {
   for (let k = 0; k < TILE; k += 4) { px(ctx, x + k, y + 6, 2, 10, C.alerta); px(ctx, x + k + 2, y + 6, 2, 10, C.alertaEsc); }
 }
 
-/** A Anomalia na cela, no formato do plano do corpo, maior a cada estágio; anda devagar de um lado para o outro. */
-function anomalia(ctx: Ctx, cx: number, cy: number, o: NonNullable<Ocupante>, tempo: number, k: number) {
-  const cor = o.faminta ? C.ambarApagado : C.ambar;
-  if (o.estagio === 'ovo') {
-    const treme = Math.floor(tempo / 250 + k) % 6 === 0 ? 1 : 0;
-    px(ctx, cx - 3 + treme, cy - 4, 6, 8, cor);
-    px(ctx, cx - 4 + treme, cy - 2, 8, 5, cor);
-    px(ctx, cx - 1 + treme, cy - 2, 2, 1, C.cela);
-    return;
-  }
-  const t = { larva: 0.7, jovem: 0.85, adulta: 1, ancia: 1.15 }[o.estagio];
-  const anda = Math.round(Math.sin(tempo / 900 + k * 1.7) * 8);
-  const x = cx + anda;
-  const passo = Math.floor(tempo / 200 + k) % 2;
-  const s = (v: number) => Math.round(v * t);
-  if (o.plano === 'centopeia') {
-    for (let i = 0; i < 5; i++) {
-      px(ctx, x - s(10) + i * s(5), cy - 2, s(4), 3, cor);
-      px(ctx, x - s(10) + i * s(5) + 1, cy + 1 + ((i + passo) % 2), 1, 2, cor);
-      px(ctx, x - s(10) + i * s(5) + 1, cy - 4 - ((i + passo) % 2), 1, 2, cor);
-    }
-    px(ctx, x + s(15), cy - 2, 2, 2, cor);
-  } else if (o.plano === 'aranha') {
-    px(ctx, x - s(3), cy - s(3), s(6), s(6), cor);
-    px(ctx, x + s(3), cy - 2, s(4), 4, cor);
-    for (let i = 0; i < 4; i++) {
-      const dy = -4 + i * 3;
-      px(ctx, x - s(9), cy + dy + (passo && i % 2 ? 1 : 0), s(6), 1, cor);
-      px(ctx, x + s(3), cy + dy + (!passo && i % 2 ? 1 : 0), s(6), 1, cor);
-    }
-  } else if (o.plano === 'polvo') {
-    px(ctx, x - s(5), cy - s(7), s(10), s(7), cor);
-    px(ctx, x - s(3), cy - s(5), 1, 1, C.cela);
-    px(ctx, x + s(2), cy - s(5), 1, 1, C.cela);
-    for (let i = 0; i < 4; i++) px(ctx, x - s(5) + i * s(3), cy + ((i + passo) % 2), 1, s(5), cor);
-  } else {
-    px(ctx, x - s(6), cy - s(3), s(12), s(6), cor);
-    px(ctx, x - s(10), cy - s(5) - passo, s(3), s(3), cor);
-    px(ctx, x + s(7), cy - s(5) - (1 - passo), s(3), s(3), cor);
-    for (let i = 0; i < 3; i++) { px(ctx, x - s(8), cy + i * 2 - 1, 2, 1, cor); px(ctx, x + s(6), cy + i * 2 - 1, 2, 1, cor); }
-  }
-}
+/** O retângulo de dentro de uma cela (entre as paredes e acima do vidro), onde a Anomalia anda. */
+export type Interior = { x: number; y: number; w: number; h: number };
+/** Desenha quem está na cela k dentro do retângulo dela (o ZooInterior: a Anomalia de verdade, andando). */
+export type DesenharDentro = (ctx: Ctx, k: number, r: Interior, tempo: number) => void;
 
-function cela(ctx: Ctx, x0: number, o: Ocupante, tempo: number, k: number) {
+function cela(ctx: Ctx, x0: number, o: Ocupante, tempo: number, k: number, dentro?: DesenharDentro) {
   const x = x0 * TILE;
   const w = 3 * TILE;
   // o fundo escuro, com o brilho âmbar de quem está dentro
@@ -104,7 +66,7 @@ function cela(ctx: Ctx, x0: number, o: Ocupante, tempo: number, k: number) {
   if (o) {
     ctx.fillStyle = 'rgba(255,176,0,0.10)';
     ctx.fillRect(x + 4, TILE + 4, w - 8, 2 * TILE - 6);
-    anomalia(ctx, x + w / 2, TILE + 20, o, tempo, k);
+    dentro?.(ctx, k, { x: x + 2, y: TILE, w: w - 4, h: 2 * TILE }, tempo);
   }
   // as paredes entre as celas e o vidro com reflexo
   px(ctx, x, TILE, 2, 3 * TILE, C.parede);
@@ -177,7 +139,7 @@ function vaso(ctx: Ctx, x: number, y: number, tx: number, ty: number) {
   px(ctx, x + 6, y + 1, 4, 3, '#3f8f4f');
 }
 
-export function desenharZoo(ctx: Ctx, m: MapaZoo, ocupantes: Ocupante[], tempo: number) {
+export function desenharZoo(ctx: Ctx, m: MapaZoo, ocupantes: Ocupante[], tempo: number, dentro?: DesenharDentro) {
   for (let ty = 0; ty < ZOO_A; ty++) {
     for (let tx = 0; tx < ZOO_L; tx++) {
       const x = tx * TILE;
@@ -192,7 +154,7 @@ export function desenharZoo(ctx: Ctx, m: MapaZoo, ocupantes: Ocupante[], tempo: 
       else if (t !== 'c' && t !== 'v') piso(ctx, x, y, tx, ty);
     }
   }
-  m.celas.forEach((x0, k) => cela(ctx, x0, ocupantes[k] ?? null, tempo, k));
+  m.celas.forEach((x0, k) => cela(ctx, x0, ocupantes[k] ?? null, tempo, k, dentro));
   terminal(ctx, m, tempo);
   tratador(ctx, m, tempo);
 }

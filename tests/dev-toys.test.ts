@@ -1472,3 +1472,18 @@ test('Zoo por dentro: seis celas, uma por Anomalia, e da entrada se chega a cada
   for (const [x, y] of m.porta) { assert.ok(visto.has(`${x},${y}`)); assert.ok(naPortaZoo(m, x, y)); }
   assert.ok(!naPortaZoo(m, m.entrada[0], m.entrada[1]));
 });
+
+test('Zoo: a Anomalia solta na cela (terrário de 180×120) anda e não sai dele, em todo plano de corpo', () => {
+  for (const plano of PLANOS) {
+    const g = { ...sortearGenoma(rngDe(7)), plano };
+    const c = criarCrawler({ ...paramsDe(g, 'adulta') }, 90, 60, 11);
+    const inicio = { ...c.seg[0] };
+    let andou = 0;
+    for (let i = 0; i < 1200; i++) {
+      passo(c, 1 / 60, null, { largura: 180, altura: 120 });
+      andou = Math.max(andou, distancia(c.seg[0], inicio));
+      assert.ok(c.seg[0].x >= 0 && c.seg[0].x <= 180 && c.seg[0].y >= 0 && c.seg[0].y <= 120, `${plano} saiu do terrário`);
+    }
+    assert.ok(andou > 10, `${plano} não andou`);
+  }
+});

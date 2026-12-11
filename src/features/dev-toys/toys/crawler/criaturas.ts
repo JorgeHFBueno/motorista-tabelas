@@ -12,6 +12,8 @@ export const MS_POR_PONTO_DE_FOME = 10 * 60 * 1000;
 export { FOME_POR_PALAVRA };
 /** Faminto: anda devagar e o xerox não dá experiência. Não morre. */
 export const FAMINTO = 70;
+/** Faminto, anda e lê nessa fração da velocidade (na janela das Anomalias e nas celas do Zoo). */
+export const LENTIDAO_FAMINTO = 0.6;
 export const BONUS_GOSTEI = 25;
 /** Xerox com nota a partir daqui pode trazer uma mutação. */
 export const NOTA_MUTACAO = 85;
