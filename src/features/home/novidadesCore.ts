@@ -47,6 +47,12 @@ const ESCOPOS: Record<string, { areas: Area[]; etiqueta: string } | null> = {
   privacidade: null, motorista: null,
 };
 
+// Privacidade do Retr0 (2026-12-11, pedido do responsável): nada ligado à credencial retr0 vira novidade — a área DEV
+// (/dev), o corvo (mascote, nos avisos e em 3D), a Central dos robôs Retro e qualquer commit que cite o Retr0. Os escopos
+// dev, corvo, mascote e retr0 já ficam fora (não estão em ESCOPOS); aqui sai também o commit de escopo geral que fala
+// deles no assunto, inteiro (não só na frase que iria para a tela).
+export const LIGADO_AO_RETR0 = /\bretr[0o]\b|corvo|mascote|\/dev\b/i;
+
 const TIPOS: Record<string, Novidade['tipo']> = { feat: 'novo', fix: 'correcao', perf: 'melhoria' };
 const LIMITE = 180;
 
@@ -61,11 +67,13 @@ export function resumir(texto: string): string {
   return curta.charAt(0).toUpperCase() + curta.slice(1);
 }
 
-// Uma linha "AAAA-MM-DD<TAB>assunto" do git log → novidade, ou null (merge, docs, chore, escopo técnico ou desconhecido).
+// Uma linha "AAAA-MM-DD<TAB>assunto" do git log → novidade, ou null (merge, docs, chore, escopo técnico ou desconhecido,
+// ou ligado ao Retr0).
 export function lerCommit(linha: string): Novidade | null {
   const [data, ...resto] = linha.split('\t');
   const m = /^(feat|fix|perf)\(([^)]+)\)!?:\s*(.+)$/.exec(resto.join('\t').trim());
   if (!m || !/^\d{4}-\d{2}-\d{2}/.test(data)) return null;
+  if (LIGADO_AO_RETR0.test(m[3])) return null;
   const escopos = m[2].split(',').map((e) => e.trim().toLowerCase());
   if (escopos.some((e) => !(e in ESCOPOS))) return null;
   const mapeados = escopos.map((e) => ESCOPOS[e]);
