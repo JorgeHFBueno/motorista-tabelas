@@ -25,6 +25,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'almoxarifado-movimentacao',
+    data: '2026-12-11',
+    titulo: 'Movimentação do almoxarifado',
+    resumo: 'Registre quem entra no almoxarifado, quando sai e o motivo da visita.',
+    areas: ['almoxarifado'],
+    rota: '/almoxarifado/movimentacao',
+    commit: 'Movimentação do almoxarifado',
+    passos: [
+      { titulo: 'Entrou', texto: 'Em Almoxarifado › Movimentação, ache a pessoa na lista (a busca é pelo nome) e toque em Entrou. A hora fica registrada na hora.' },
+      { titulo: 'Saiu', texto: 'Quem está lá dentro sobe para o topo da lista, com o botão Saiu. Toque nele, escreva o motivo da visita e registre a saída.' },
+      { titulo: 'Registros', texto: 'Ao lado, os registros do dia: "Fulano entrou no almoxarifado às 08:05 11/12, saiu às 08:20 11/12. O motivo foi …", com o tempo que ficou. Troque a data para ver outros dias.' },
+    ],
+  },
+  {
     id: 'usar-maquina',
     data: '2026-12-09',
     titulo: 'Usar máquina',

@@ -1,0 +1,124 @@
+// Central dos robôs: o que o vigia gravou pela automacoesApi (automacoes/cadastro, automacoes/estado, automacoes-problemas,
+// automacoes-rodadas e automacoes-casos) no modelo das telas (automacoes.ts). Sem Firebase, para ser testado.
+// Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
+import { DIAS_UTEIS, agoraBrasilia, type AgendaParte, type Automacao, type Caso, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida } from './automacoes';
+
+// Documentos do Firestore como vieram (o adaptador confere cada campo).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyRecord = Record<string, any>;
+
+/** Os oito estados do vigia na cor da tela: rodando fica na cor de antes; fora do dia, sem dados e desligado em cinza. */
+const COR: Record<string, Resultado> = {
+  ok: 'ok', falha: 'erro', nao_rodou: 'erro', aguardando: 'aguardando', fora_do_dia: 'sem_dados', sem_dados: 'sem_dados', desligado: 'sem_dados',
+};
+const ROTULO: Record<string, string> = {
+  rodando: 'Rodando', nao_rodou: 'Não rodou', fora_do_dia: 'Não roda hoje', sem_dados: 'Sem leitura', desligado: 'Desligado',
+};
+const ETAPA: Record<string, EtapaResultado> = { ok: 'ok', falha: 'erro', nao_rodou: 'erro', aguardando: 'aguardando', pulada: 'pulada' };
+const RESUMO_ETAPA: Record<string, string> = { ok: 'Tudo certo', falha: 'Erro', nao_rodou: 'Não rodou', aguardando: 'Aguardando', pulada: 'Não rodou', rodando: 'Rodando' };
+
+export const resultadoDoEstado = (estado: unknown, anterior?: unknown): Resultado =>
+  estado === 'rodando' ? COR[String(anterior)] ?? 'sem_dados' : COR[String(estado)] ?? 'sem_dados';
+
+/** Timestamp do Firestore (ou Date) → AAAA-MM-DDTHH:MM em Brasília; sem data, null. */
+export function emBrasilia(v: unknown): string | null {
+  const d = v && typeof (v as AnyRecord).toDate === 'function' ? (v as AnyRecord).toDate() : v instanceof Date ? v : null;
+  return d && Number.isFinite(d.getTime()) ? agoraBrasilia(d) : null;
+}
+
+const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+const saidas = (v: unknown): Saida[] => (Array.isArray(v) ? v.filter((s) => s && typeof s.rotulo === 'string' && typeof s.valor === 'string') : []);
+
+function etapas(estadoEtapas: unknown, cadastro: AnyRecord): Etapa[] {
+  const doCadastro = new Map<string, AnyRecord>((Array.isArray(cadastro.etapas) ? cadastro.etapas : []).map((e: AnyRecord) => [e.id, e]));
+  return (Array.isArray(estadoEtapas) ? estadoEtapas : []).map((e: AnyRecord) => {
+    const c = doCadastro.get(e.id) ?? {};
+    return { nome: texto(c.nome) ?? String(e.id), script: texto(c.script) ?? '', grava: c.grava === true, resultado: ETAPA[e.estado] ?? 'pulada', resumo: texto(e.resumo) ?? RESUMO_ETAPA[e.estado] ?? '' };
+  });
+}
+
+/** O problema aberto como a tela mostra. */
+export function pendenciaDoProblema(id: string, p: AnyRecord): Pendencia {
+  const d = p.diagnostico && typeof p.diagnostico === 'object' ? p.diagnostico : null;
+  return {
+    id, titulo: texto(p.titulo) ?? 'Problema', causa: texto(d?.causa) ?? texto(p.causa) ?? null,
+    oQueFazer: (Array.isArray(d?.oQueFazer) && d.oQueFazer.length ? d.oQueFazer : Array.isArray(p.oQueFazer) ? p.oQueFazer : []).filter((x: unknown) => typeof x === 'string'),
+    comoConferir: texto(d?.comoConferir) ?? texto(p.comoConferir) ?? null, caso: texto(d?.caso) ?? texto(p.caso) ?? null,
+    abertoEm: emBrasilia(p.abertoEm), acoes: Array.isArray(p.acoes) ? p.acoes : [],
+    diagnostico: d ? { texto: texto(d.texto) ?? null, por: texto(d.por?.nome) ?? null } : null,
+  };
+}
+
+export type Central = { automacoes: Automacao[]; ultimaVolta: string | null; maquina: string | null };
+
+/** Cadastro + estado + problemas abertos → um robô por linha do cadastro (e os que só aparecem no estado). */
+export function montarCentral(cadastro: AnyRecord | undefined, estado: AnyRecord | undefined, abertos: { id: string; data: AnyRecord }[]): Central {
+  const robosCadastro: AnyRecord[] = Array.isArray(cadastro?.robos) ? cadastro!.robos : [];
+  const estados: Record<string, AnyRecord> = estado?.robos && typeof estado.robos === 'object' ? estado.robos : {};
+  const maquina = texto(estado?.vigia?.maquina) ?? null;
+  const ids = [...robosCadastro.map((r) => String(r.id)), ...Object.keys(estados).filter((id) => !robosCadastro.some((r) => r.id === id))];
+  const automacoes = ids.map((id): Automacao => {
+    const c = robosCadastro.find((r) => r.id === id) ?? { id, nome: id };
+    const e = estados[id];
+    const resultado = e ? resultadoDoEstado(e.estado, e.anterior) : 'sem_dados';
+    const inicio = emBrasilia(e?.inicio);
+    const doRobo = abertos.filter((p) => p.data.robo === id).sort((x, y) => String(emBrasilia(y.data.abertoEm)).localeCompare(String(emBrasilia(x.data.abertoEm))));
+    const atual: Automacao['atual'] = e && inicio ? {
+      inicio, fim: emBrasilia(e.fim), resultado, resumo: texto(e.resumo) ?? ROTULO[e.estado] ?? (resultado === 'ok' ? 'Tudo certo' : 'Sem resumo'),
+      naoRodou: e.estado === 'nao_rodou', saidas: saidas(e.saidas), log: [],
+    } : null;
+    return {
+      id, nome: texto(c.nome) ?? id, descricao: texto(c.descricao) ?? '', tecnologia: texto(c.tecnologia), agenda: Array.isArray(c.agenda) ? (c.agenda as AgendaParte[]) : null,
+      maquina: maquina ?? 'Máquina do robô', tarefa: texto(c.tarefa), comando: texto(c.comando), pasta: texto(c.pasta), relatorios: texto(c.relatorios),
+      log: texto(c.log), grava: typeof c.grava === 'boolean' ? c.grava : undefined, dependeDe: Array.isArray(c.dependeDe) ? c.dependeDe : [],
+      ativo: c.ativo !== false && e?.estado !== 'desligado',
+      rotulo: c.ativo === false ? 'Fora do cadastro' : e ? ROTULO[e.estado] : 'Sem leitura',
+      resultado,
+      problemasAbertos: doRobo.length,
+      atual, etapas: e ? etapas(e.etapas, c) : [],
+      pendencia: doRobo[0] ? pendenciaDoProblema(doRobo[0].id, doRobo[0].data) : undefined,
+      historico: [], casos: [],
+    };
+  });
+  return { automacoes, ultimaVolta: emBrasilia(estado?.voltaEm), maquina };
+}
+
+export type RodadaDoc = Rodada & { id: string; saidas: Saida[]; log: string[]; etapas: AnyRecord[]; relatorio: string | null };
+
+/** Uma rodada de automacoes-rodadas. */
+export function rodadaDoDoc(id: string, r: AnyRecord): RodadaDoc {
+  return {
+    id, inicio: emBrasilia(r.inicio) ?? '', fim: emBrasilia(r.fim), resultado: resultadoDoEstado(r.estado), resumo: texto(r.resumo) ?? ROTULO[r.estado] ?? '—',
+    saidas: saidas(r.saidas), log: typeof r.log === 'string' ? r.log.split(/\r?\n/) : [], etapas: Array.isArray(r.etapas) ? r.etapas : [],
+    relatorio: texto(r.relatorio) ?? null,
+  };
+}
+
+/** O robô do painel com as rodadas e as fichas do detalhe: a atual leva saídas, log e etapas da rodada guardada. */
+export function comDetalhe(a: Automacao, rodadas: RodadaDoc[], casos: AnyRecord[], cadastroRobo: AnyRecord | undefined): Automacao {
+  const atualDoc = a.atual ? rodadas.find((r) => r.inicio === a.atual!.inicio) : undefined;
+  return {
+    ...a,
+    atual: a.atual && atualDoc ? { ...a.atual, saidas: atualDoc.saidas.length ? atualDoc.saidas : a.atual.saidas, log: atualDoc.log } : a.atual,
+    etapas: atualDoc?.etapas.length ? etapas(atualDoc.etapas, cadastroRobo ?? {}) : a.etapas,
+    historico: rodadas.filter((r) => r !== atualDoc),
+    casos: casos.filter((c) => c.arquivada !== true).map((c): Caso => ({
+      id: c.id, nome: texto(c.nome) ?? c.id, vezes: typeof c.ocorrencias === 'number' ? c.ocorrencias : undefined, sintoma: texto(c.sintoma) ?? null,
+      causa: texto(c.causa) ?? null, solucao: texto(c.conserto) ?? null, comando: texto(c.comando) ?? null, comoConferir: texto(c.comoConferir) ?? null,
+      autonomia: texto(c.autonomia) ?? null, rascunho: c.rascunho === true,
+    })),
+  };
+}
+
+/**
+ * Vigia sem sinal: no horário dele (seg–sex, das 07:30 às 18:00) e sem volta há mais de 15 minutos. Fora desse horário as
+ * voltas são raras (18:15, 19:45 e 12:30 no fim de semana), e a falta de uma não acende o aviso.
+ */
+export function vigiaSemSinal(ultimaVolta: string | null, agora: string): boolean {
+  const dia = new Date(`${agora.slice(0, 10)}T12:00:00Z`).getUTCDay();
+  const hora = agora.slice(11, 16);
+  if (!DIAS_UTEIS.includes(dia) || hora < '07:45' || hora > '18:00') return false;
+  if (!ultimaVolta) return true;
+  const min = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), +iso.slice(11, 13), +iso.slice(14, 16)) / 60000;
+  return min(agora) - min(ultimaVolta) > 15;
+}

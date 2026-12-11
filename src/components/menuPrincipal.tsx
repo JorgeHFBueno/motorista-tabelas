@@ -26,6 +26,9 @@ import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
+import TransferWithinAStationOutlinedIcon from '@mui/icons-material/TransferWithinAStationOutlined';
+import PrecisionManufacturingOutlinedIcon from '@mui/icons-material/PrecisionManufacturingOutlined';
+import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import QueryStatsIcon from '@mui/icons-material/QueryStats';
@@ -134,7 +137,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     ],
   },
   {
-    // Almoxarifado (2026-12-02; The Manuscript, 19_ALMOXARIFADO.md): por enquanto, só as Manutenções dos itens.
+    // Almoxarifado (2026-12-02; The Manuscript, 19_ALMOXARIFADO.md): as Manutenções dos itens, a Movimentação (2026-12-11) e as Máquinas (2026-12-11, esqueleto).
     label: 'Almoxarifado',
     icon: <Inventory2OutlinedIcon fontSize="large" />,
     color: '#F4F1EA',
@@ -142,6 +145,8 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     acesso: ['almoxarifado'],
     children: [
       { label: 'Manutenções', to: '/almoxarifado/manutencoes', icon: <HandymanOutlinedIcon />, descricao: 'O que foi feito em cada item do almoxarifado, e quando' },
+      { label: 'Movimentação', to: '/almoxarifado/movimentacao', icon: <TransferWithinAStationOutlinedIcon />, descricao: 'Quem entrou no almoxarifado, quando saiu e por quê' },
+      { label: 'Máquinas', to: '/almoxarifado/maquinas', icon: <PrecisionManufacturingOutlinedIcon />, descricao: 'Retiradas, devoluções e manutenções de cada máquina (em demonstração)' },
     ],
   },
   {
@@ -170,16 +175,19 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     ],
   },
   {
-    label: 'Cadastros',
+    // Gerencial (até 2026-12-11, "Cadastros"; as rotas continuam em /cadastros e a área de permissão continua `cadastros`).
+    // 2026-12-03: saíram Novo usuário (o botão fica na tela de Usuários) e Meu perfil (fica no menu do usuário, no cabeçalho).
+    // 2026-12-11: entrou Automações (a Central dos robôs, área automacoes), que tinha grupo próprio.
+    label: 'Gerencial',
     icon: <AssignmentIndIcon fontSize="large" />,
     color: '#EAF2F8',
     accent: '#2F6B98',
     acesso: ['cadastros'],
-    // 2026-12-03: saíram Novo usuário (o botão fica na tela de Usuários) e Meu perfil (fica no menu do usuário, no cabeçalho).
     children: [
       { label: 'Usuários', to: '/cadastros/editar/usuarios', icon: <PeopleAltOutlinedIcon />, descricao: 'Contas do sistema, credenciais e o QR/PIN do Kiosk' },
       { label: 'APIs', to: '/cadastros/apis', icon: <KeyOutlinedIcon />, descricao: 'Chaves das APIs de cada área para robôs, planilhas e o Claude', acesso: { credencial: ['adm2'] } },
       { label: 'Uso do sistema', to: '/cadastros/uso', icon: <QueryStatsOutlinedIcon />, descricao: 'Quais telas da WEB são abertas, por quem e quando', acesso: { credencial: ['adm2'] } },
+      { label: 'Automações', to: '/automacoes', icon: <SmartToyOutlinedIcon />, descricao: 'Se cada robô rodou e deu certo, o histórico, os problemas e o caderno de casos', acesso: ['automacoes'] },
     ],
   },
   {

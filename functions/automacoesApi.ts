@@ -1,0 +1,226 @@
+// API da Central dos robôs (/automacoes; área Central dos robôs, `automacoes`) para o vigia do Samuel. O vigia lê os robôs
+// na máquina do robô e, no fim de cada volta, manda o que viu: o estado de todos os robôs, as rodadas novas ou mudadas e
+// os problemas novos. A resposta traz o que mudou na WEB (problemas fechados lá) e, na fase 2, o "Pode fazer".
+// Cada chave pertence a uma pessoa (automacoes-chaves-api/{sha256 da chave}), criada e revogada pelo adm2 em Cadastros →
+// APIs; o banco guarda só o hash. Cabeçalho: `X-Automacoes-Chave: auto_...`. Consultar pede ver a área; gravar, editá-la
+// (o adm2 sempre). O Admin SDK não passa pelas Rules: a permissão é conferida aqui.
+// Rotas: GET /eu; PUT /cadastro; POST /voltas; PUT /casos; PUT /problemas/{id}/diagnostico (fase 1.5: o chat do Samuel
+// escreve o diagnóstico na WEB).
+// Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md. Regras puras: automacoesApiDominio.ts.
+import { onRequest } from 'firebase-functions/v2/https';
+import * as logger from 'firebase-functions/logger';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { db } from './firebaseAdmin.js';
+import { editaArea } from './credenciais.js';
+import { dataLocal } from './fridayMondayConverter.js';
+import { comGrupo } from './avisosGrupo.js';
+import {
+  EntradaInvalida, avisoDoProblema, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirDiagnostico, conferirVolta, destinatariosDoAviso,
+  estadoDosRobos, expiraEm, formatoChaveAutomacoes, hashChaveAutomacoes, idAvisoDoProblema, idValido, LIMITES, marcaDoCaso, pessoaDaChaveAutomacoes,
+  problemasParaAvisar,
+} from './automacoesApiDominio.js';
+
+type AnyRecord = Record<string, any>;
+type Pessoa = { uid: string; nome: string; adm2: boolean };
+
+const CADASTRO = db.collection('automacoes').doc('cadastro');
+const ESTADO = db.collection('automacoes').doc('estado');
+const RODADAS = db.collection('automacoes-rodadas');
+const PROBLEMAS = db.collection('automacoes-problemas');
+const CASOS = db.collection('automacoes-casos');
+
+class Recusa extends Error {
+  constructor(readonly status: number, mensagem: string) { super(mensagem); }
+}
+
+/** Pessoa da chave do cabeçalho; sem chave válida, 401 sem detalhes. Marca o último uso no máximo uma vez por hora. */
+async function pessoaDoPedido(chave: unknown): Promise<{ pessoa: Pessoa; chaveId: string; edita: boolean }> {
+  if (!formatoChaveAutomacoes(chave)) throw new Recusa(401, 'Não autorizado.');
+  const hash = hashChaveAutomacoes(chave);
+  const ref = db.collection('automacoes-chaves-api').doc(hash);
+  const registro = (await ref.get()).data();
+  const funcionario = registro?.uid ? (await db.collection('funcionarios').doc(String(registro.uid)).get()).data() : undefined;
+  const pessoa = pessoaDaChaveAutomacoes(registro, funcionario);
+  if (!pessoa) throw new Recusa(401, 'Não autorizado.');
+  const agora = dataLocal();
+  if (String(registro!.ultimo_uso ?? '').slice(0, 13) !== agora.slice(0, 13)) await ref.update({ ultimo_uso: agora }).catch(() => undefined);
+  return { pessoa, chaveId: hash.slice(0, 12), edita: editaArea(funcionario, 'automacoes') };
+}
+
+const quem = (p: Pessoa) => ({ uid: p.uid, nome: p.nome });
+const ts = (d: Date | null) => (d ? Timestamp.fromDate(d) : null);
+const iso = (v: unknown) => (v && typeof (v as AnyRecord).toDate === 'function' ? (v as AnyRecord).toDate().toISOString() : null);
+
+/** PUT /cadastro: troca o cadastro dos robôs; os que saíram ficam inativos. A versão e os sensíveis vão para o estado. */
+async function trocarCadastro(corpo: unknown, pessoa: Pessoa) {
+  const { versao, robos, camposIgnorados } = conferirCadastro(corpo);
+  const anterior = (await CADASTRO.get()).data();
+  const todos = cadastroComOsQueSairam(robos, anterior?.robos);
+  const lote = db.batch();
+  lote.set(CADASTRO, { versao, robos: todos, enviadoPor: quem(pessoa), enviadoEm: FieldValue.serverTimestamp() });
+  lote.set(ESTADO, { cadastroVersao: versao, sensiveis: robos.filter((r) => r.sensivel).map((r) => r.id) }, { merge: true });
+  await lote.commit();
+  return { ok: true, robos: robos.length, inativos: todos.length - robos.length, camposIgnorados };
+}
+
+/**
+ * POST /voltas: grava o estado de todos os robôs (volta mais velha que a última não muda o estado), as rodadas (o mesmo id
+ * atualiza) e os problemas novos (um problema já registrado não entra de novo), fecha os tratados pelo chat, confirma os
+ * fechados que o vigia recebeu e manda para o sino os problemas abertos há 30 minutos. Responde os fechados na WEB.
+ */
+async function receberVolta(corpo: unknown, pessoa: Pessoa) {
+  const volta = conferirVolta(corpo);
+  const estadoAntes = (await ESTADO.get()).data() ?? {};
+  const sensiveis = new Set<string>(Array.isArray(estadoAntes.sensiveis) ? estadoAntes.sensiveis : []);
+  const ultimaVolta: Date | null = estadoAntes.voltaEm && typeof estadoAntes.voltaEm.toDate === 'function' ? estadoAntes.voltaEm.toDate() : null;
+  const maisNova = !ultimaVolta || volta.voltaEm.getTime() >= ultimaVolta.getTime();
+
+  const lote = db.batch();
+  if (maisNova) {
+    lote.set(ESTADO, {
+      voltaEm: ts(volta.voltaEm), recebidaEm: FieldValue.serverTimestamp(), vigia: volta.vigia, enviadaPor: quem(pessoa),
+      robos: estadoDosRobos(volta, estadoAntes.robos, sensiveis),
+    // mergeFields: estes campos são trocados inteiros (robô que não veio na volta sai do mapa e fica "sem leitura"); a
+    // versão do cadastro e os sensíveis, gravados pelo PUT /cadastro, ficam.
+    }, { mergeFields: ['voltaEm', 'recebidaEm', 'vigia', 'enviadaPor', 'robos'] });
+  }
+  for (const r of volta.rodadas) {
+    // Robô sensível (hoje, o do ponto): só o estado e o horário, mesmo que o envio traga mais.
+    const sensivel = sensiveis.has(r.robo);
+    lote.set(RODADAS.doc(r.id), {
+      robo: r.robo, inicio: ts(r.inicio), fim: ts(r.fim), estado: r.estado,
+      resumo: sensivel ? null : r.resumo, etapas: r.etapas, saidas: sensivel ? [] : r.saidas, log: sensivel ? null : r.log,
+      relatorio: r.relatorio,
+      agendador: r.agendador ? { ...r.agendador, ultimaExecucao: ts(r.agendador.ultimaExecucao) } : null,
+      recebidaEm: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromDate(expiraEm(r.inicio)),
+    });
+  }
+  await lote.commit();
+
+  // Problemas novos: create() não sobrescreve o que já existe (o vigia não repete, mas uma volta reenviada pode).
+  const novos = (await Promise.all(volta.problemas.map((p) => PROBLEMAS.doc(p.id).create({
+    robo: p.robo, rodada: p.rodada, titulo: p.titulo, causa: p.causa, oQueFazer: p.oQueFazer, comoConferir: p.comoConferir, caso: p.caso, acoes: p.acoes,
+    status: 'aberto', abertoEm: FieldValue.serverTimestamp(), avisadoEm: null, vigiaRecebeuEm: null, diagnostico: null,
+  }).then(() => p.id, (e) => { if (/ALREADY_EXISTS/i.test(String((e as AnyRecord)?.message)) || (e as AnyRecord)?.code === 6) return null; throw e; })))).filter(Boolean);
+
+  // O chat fechou (chat.py tratado): fecha aqui também, se ainda aberto. O vigia já sabe, então não volta na resposta.
+  for (const t of volta.tratados) {
+    await db.runTransaction(async (tx) => {
+      const ref = PROBLEMAS.doc(t.id);
+      const p = await tx.get(ref);
+      if (!p.exists || p.get('status') !== 'aberto') return;
+      tx.update(ref, {
+        status: 'fechado', fechadoPeloChat: true, fechadoPor: quem(pessoa), fechadoEm: t.em ? Timestamp.fromDate(t.em) : FieldValue.serverTimestamp(),
+        caso: t.caso ?? p.get('caso') ?? null, vigiaRecebeuEm: FieldValue.serverTimestamp(),
+      });
+    });
+  }
+  if (volta.fechadosRecebidos.length) {
+    const recebidos = db.batch();
+    const docs = await db.getAll(...volta.fechadosRecebidos.map((idp) => PROBLEMAS.doc(idp)));
+    docs.filter((d) => d.exists && d.get('status') === 'fechado').forEach((d) => recebidos.update(d.ref, { vigiaRecebeuEm: FieldValue.serverTimestamp() }));
+    await recebidos.commit();
+  }
+
+  // Uma consulta só: os problemas que o vigia ainda não recebeu de volta (os abertos e os fechados na WEB).
+  const pendentes = (await PROBLEMAS.where('vigiaRecebeuEm', '==', null).get()).docs.map((d) => ({ id: d.id, data: d.data() }));
+  await avisarNoSino(problemasParaAvisar(pendentes, new Date()));
+  const problemasFechados = pendentes.filter((p) => p.data.status === 'fechado').map((p) => ({
+    id: p.id, por: p.data.fechadoPor?.nome ?? null, em: iso(p.data.fechadoEm), caso: p.data.caso ?? null, nota: p.data.nota ?? null,
+  }));
+
+  return {
+    ok: true,
+    cadastroDesatualizado: !!volta.cadastroVersao && volta.cadastroVersao !== estadoAntes.cadastroVersao,
+    voltaAntiga: !maisNova,
+    rodadas: volta.rodadas.length, problemasNovos: novos.length,
+    problemasFechados,
+    autorizacoes: [] as unknown[],
+    camposIgnorados: volta.camposIgnorados,
+  };
+}
+
+/** O problema aberto há 30 minutos vai para o sino de quem vê a área; `avisadoEm` evita repetir. */
+async function avisarNoSino(problemas: { id: string; data: AnyRecord }[]) {
+  if (!problemas.length) return;
+  const [adm2, comArea, cadastro] = await Promise.all([
+    db.collection('funcionarios').where('perfis.adm2', '==', true).get(),
+    db.collection('funcionarios').where('areas.automacoes', 'in', ['ver', 'editar']).get(),
+    CADASTRO.get(),
+  ]);
+  const uids = destinatariosDoAviso([...adm2.docs, ...comArea.docs].map((d) => ({ id: d.id, data: d.data() })));
+  const nomes = new Map<string, string>((cadastro.get('robos') ?? []).map((r: AnyRecord) => [r.id, r.nome]));
+  for (const p of problemas) {
+    const aviso = comGrupo(avisoDoProblema(p.id, p.data, nomes.get(p.data.robo) ?? null), `automacoes:${p.id}`, uids);
+    await Promise.all(uids.map((uid) => db.collection('avisos').doc(uid).collection('itens').doc(idAvisoDoProblema(p.id, uid))
+      .create({ ...aviso, criadoEm: FieldValue.serverTimestamp() })
+      .catch((e) => { if (!/ALREADY_EXISTS/i.test(String(e?.message)) && e?.code !== 6) throw e; })));
+    await PROBLEMAS.doc(p.id).update({ avisadoEm: FieldValue.serverTimestamp() });
+  }
+  logger.info('automacoes-api: sino', { problemas: problemas.map((p) => p.id), destinatarios: uids.length });
+}
+
+/** PUT /casos: o caderno inteiro; grava só as fichas que mudaram e arquiva as que sumiram. */
+async function trocarCasos(corpo: unknown, pessoa: Pessoa) {
+  const { casos, camposIgnorados } = conferirCasos(corpo);
+  const atuais = new Map((await CASOS.get()).docs.map((d) => [d.id, d.data()]));
+  const operacoes: ((lote: FirebaseFirestore.WriteBatch) => void)[] = [];
+  let gravados = 0;
+  for (const c of casos) {
+    const marca = marcaDoCaso(c);
+    const atual = atuais.get(c.id);
+    if (atual?.marca === marca && atual.arquivada !== true) continue;
+    gravados++;
+    const dados = { ...c, ultimaEm: ts(c.ultimaEm), marca, arquivada: false, enviadoPor: quem(pessoa), recebidaEm: FieldValue.serverTimestamp() };
+    operacoes.push((lote) => lote.set(CASOS.doc(c.id), dados));
+  }
+  const ids = new Set(casos.map((c) => c.id));
+  const arquivar = [...atuais.entries()].filter(([idc, d]) => !ids.has(idc) && d.arquivada !== true).map(([idc]) => idc);
+  arquivar.forEach((idc) => operacoes.push((lote) => lote.update(CASOS.doc(idc), { arquivada: true })));
+  for (let i = 0; i < operacoes.length; i += 400) {
+    const lote = db.batch();
+    operacoes.slice(i, i + 400).forEach((op) => op(lote));
+    await lote.commit();
+  }
+  return { ok: true, casos: casos.length, gravados, arquivados: arquivar.length, camposIgnorados };
+}
+
+/** PUT /problemas/{id}/diagnostico (fase 1.5): o chat do Samuel escreve o diagnóstico no problema. */
+async function gravarDiagnostico(idProblema: string, corpo: unknown, pessoa: Pessoa) {
+  if (!idValido(idProblema, LIMITES.ids)) throw new Recusa(404, 'Problema não encontrado.');
+  const { diagnostico, camposIgnorados } = conferirDiagnostico(corpo);
+  const ref = PROBLEMAS.doc(idProblema);
+  if (!(await ref.get()).exists) throw new Recusa(404, 'Problema não encontrado.');
+  await ref.update({ diagnostico: { ...diagnostico, por: quem(pessoa), em: FieldValue.serverTimestamp() } });
+  return { ok: true, camposIgnorados };
+}
+
+const ROTAS = 'GET /eu; PUT /cadastro; POST /voltas; PUT /casos; PUT /problemas/{id}/diagnostico.';
+
+export const automacoesApi = onRequest({ region: 'southamerica-east1', timeoutSeconds: 60, memory: '256MiB', maxInstances: 2, invoker: 'public' }, async (req, res) => {
+  try {
+    const partes = req.path.split('/').filter(Boolean);
+    const rota = `${req.method} /${partes.length === 3 && partes[0] === 'problemas' && partes[2] === 'diagnostico' ? 'problemas/{id}/diagnostico' : partes.join('/')}`;
+    const conhecidas = ['GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /casos', 'PUT /problemas/{id}/diagnostico'];
+    if (!conhecidas.includes(rota)) {
+      const existe = conhecidas.some((r) => r.split(' ')[1] === rota.split(' ')[1]);
+      throw new Recusa(existe ? 405 : 404, `${existe ? 'Método não aceito' : 'Rota desconhecida'}. ${ROTAS}`);
+    }
+    const { pessoa, chaveId, edita } = await pessoaDoPedido(req.get('x-automacoes-chave'));
+    logger.info('automacoes-api', { uid: pessoa.uid, chave: chaveId, metodo: req.method, rota: req.path });
+    if (rota === 'GET /eu') { res.status(200).json({ uid: pessoa.uid, nome: pessoa.nome, adm2: pessoa.adm2, edita }); return; }
+    if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Central dos robôs.');
+    let resposta: AnyRecord;
+    if (rota === 'PUT /cadastro') resposta = await trocarCadastro(req.body, pessoa);
+    else if (rota === 'POST /voltas') resposta = await receberVolta(req.body, pessoa);
+    else if (rota === 'PUT /casos') resposta = await trocarCasos(req.body, pessoa);
+    else resposta = await gravarDiagnostico(partes[1], req.body, pessoa);
+    if (resposta.camposIgnorados?.length) logger.warn('automacoes-api: campos ignorados', { rota, campos: resposta.camposIgnorados.slice(0, 50) });
+    res.status(200).json(resposta);
+  } catch (e) {
+    const status = e instanceof Recusa ? e.status : e instanceof EntradaInvalida ? 400 : 500;
+    const mensagem = e instanceof Error ? e.message : String(e);
+    logger[status >= 500 ? 'error' : 'warn']('automacoes-api', { rota: req.path, metodo: req.method, status, mensagem });
+    res.status(status).json({ ok: false, erro: status >= 500 ? 'Erro interno.' : mensagem });
+  }
+});

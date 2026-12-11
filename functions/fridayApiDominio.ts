@@ -219,6 +219,37 @@ export const anexoLegivel = (a: AnyRecord, tituloColuna: (id: number) => string 
   criado_em: a.criado_em ?? null, url: a.url ?? null,
 });
 
+/** `depois` do GET /itens/{id}/atualizacoes: o id da última atualização já lida (só as de id maior voltam). */
+export function depoisDaConsulta(v: unknown): number | null {
+  if (v == null || v === '') return null;
+  const t = String(v).trim();
+  if (!/^\d{1,17}$/.test(t)) throw new EntradaInvalida('depois precisa ser o id de uma atualização (um número).');
+  return Number(t);
+}
+
+/**
+ * Atualizações (comentários) do item em texto legível, da mais antiga para a mais nova, como a aba Atualizações: o texto
+ * com @{uid} → @Nome, o autor (a pessoa ou, nas trazidas do monday sem funcionário ligado, o nome do monday), as
+ * menções com uid (para responder marcando), a resposta a qual atualização, edição, a marca da API e os arquivos.
+ */
+export function atualizacoesLegiveis(docs: AnyRecord[], nome: (uid: string) => string | undefined, arquivosDa: (id: number) => AnyRecord[], depois: number | null = null) {
+  return docs
+    .filter(a => Number.isFinite(Number(a.id)) && (depois == null || Number(a.id) > depois))
+    .sort((a, b) => Number(a.id) - Number(b.id))
+    .map(a => {
+      const uid = typeof a.usuario_id === 'string' && a.usuario_id ? a.usuario_id : null;
+      const texto = String(a.texto ?? '');
+      return {
+        id: Number(a.id), autor: (uid ? nome(uid) : undefined) ?? (typeof a.autor_monday === 'string' && a.autor_monday ? a.autor_monday : null), autor_uid: uid,
+        texto: texto.replace(/@\{([^{}\s]+)\}/g, (_m, u: string) => `@${nome(u) ?? 'alguém'}`),
+        mencoes: mencoesDoTexto(texto).map(u => ({ uid: u, nome: nome(u) ?? null })),
+        resposta_de: a.resposta_de != null && a.resposta_de !== '' ? Number(a.resposta_de) : null,
+        criado_em: a.criado_em ?? null, editado_em: a.editado_em ?? null, via: a.via === 'api' ? 'api' : null,
+        arquivos: arquivosDa(Number(a.id)),
+      };
+    });
+}
+
 /** Entrada da célula de uma coluna de arquivos (como a tela grava). */
 export const entradaDaCelula = (a: AnyRecord) => ({ id: Number(a.id), nome: String(a.nome), mime: a.mime ?? null, tamanho: Number(a.tamanho) || 0, url: a.url ?? null });
 

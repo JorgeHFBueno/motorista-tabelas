@@ -1,0 +1,150 @@
+// Central dos robôs (/automacoes, área automacoes; 2026-12-10 como teste, real desde 2026-12-11): o modelo que as telas
+// mostram (Normal e Retro) e as regras de agenda, ordem e cores. Os dados vêm do Firestore (adaptar.ts transforma o que o
+// vigia enviou pela automacoesApi). Datas como AAAA-MM-DDTHH:MM, no horário de Brasília.
+// Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
+
+/** Vermelho = erro (parou ou não rodou); amarelo = aguardando (rodou em partes, esperando alguém); verde = tudo certo;
+ *  cinza = ainda sem leitura. A lista mostra nessa ordem. */
+export type Resultado = 'erro' | 'aguardando' | 'ok' | 'sem_dados';
+type Paleta = 'error' | 'warning' | 'success';
+export const RESULTADOS: Record<Resultado, { rotulo: string; contagem: string; chip: Paleta | 'default'; paleta: Paleta | null; cor: string; escura: string; ordem: number }> = {
+  erro: { rotulo: 'Erro', contagem: 'com erro', chip: 'error', paleta: 'error', cor: 'error.main', escura: 'error.dark', ordem: 0 },
+  aguardando: { rotulo: 'Aguardando', contagem: 'aguardando', chip: 'warning', paleta: 'warning', cor: 'warning.main', escura: 'warning.dark', ordem: 1 },
+  ok: { rotulo: 'Tudo certo', contagem: 'tudo certo', chip: 'success', paleta: 'success', cor: 'success.main', escura: 'text.primary', ordem: 2 },
+  sem_dados: { rotulo: 'Sem leitura', contagem: 'sem leitura', chip: 'default', paleta: null, cor: 'grey.400', escura: 'text.secondary', ordem: 3 },
+};
+
+/** Uma parte da agenda: horários fixos ou um intervalo, nos dias da semana dados (0 = domingo). */
+export type AgendaParte =
+  | { tipo: 'horarios'; horas: string[]; dias: number[] }
+  | { tipo: 'intervalo'; minutos: number; das: string; ate: string; dias: number[] };
+export const DIAS_UTEIS = [1, 2, 3, 4, 5];
+export const FIM_DE_SEMANA = [0, 6];
+
+export type EtapaResultado = 'erro' | 'aguardando' | 'ok' | 'pulada';
+export type Etapa = { nome: string; script: string; grava: boolean; resultado: EtapaResultado; resumo: string };
+export type Saida = { rotulo: string; valor: string };
+/** Um problema aberto: o que o vigia mandou e, na fase 1.5, o diagnóstico que o chat escreveu. */
+export type Pendencia = {
+  id?: string; titulo: string; causa?: string | null; oQueFazer: string[]; comoConferir?: string | null; caso?: string | null;
+  abertoEm?: string | null; diagnostico?: { texto: string | null; por: string | null } | null; acoes?: string[];
+};
+/** Ficha do caderno de casos (enviada pelo vigia em PUT /casos). */
+export type Caso = {
+  id?: string; nome: string; vezes?: number; sintoma?: string | null; causa?: string | null; solucao?: string | null; comando?: string | null;
+  comoConferir?: string | null; autonomia?: string | null; rascunho?: boolean;
+};
+export type Rodada = { inicio: string; fim: string | null; resultado: Resultado; resumo: string };
+
+export type Automacao = {
+  id: string;
+  nome: string;
+  descricao: string;
+  tecnologia?: string;
+  agenda: AgendaParte[] | null;
+  maquina: string;
+  tarefa?: string;
+  comando?: string;
+  pasta?: string;
+  relatorios?: string;
+  log?: string;
+  /** Grava no ERP: as etapas que gravam só rodam com o "Pode fazer". */
+  grava?: boolean;
+  dependeDe?: string[];
+  /** Fora do cadastro (saiu do robos.json) ou desligado: vai para o fim, em cinza. */
+  ativo?: boolean;
+  /** Rótulo do estado do vigia quando não é o da cor (Rodando, Não roda hoje, Desligado…). */
+  rotulo?: string;
+  /** A cor do estado do vigia; sem ela, a da última rodada. */
+  resultado?: Resultado;
+  /** Problemas abertos do robô (a pendência mostrada é o mais recente). */
+  problemasAbertos?: number;
+  /** A última rodada lida (sem ela, "sem leitura"). */
+  atual: (Rodada & { naoRodou?: boolean; saidas: Saida[]; log: string[] }) | null;
+  etapas: Etapa[];
+  pendencia?: Pendencia;
+  /** Rodadas anteriores conhecidas, da mais recente para a mais antiga. */
+  historico: Rodada[];
+  casos: Caso[];
+};
+
+// ---------------------------------------------------------------- datas
+
+const emMin = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10), +iso.slice(11, 13) || 0, +iso.slice(14, 16) || 0) / 60000;
+const deMin = (m: number) => new Date(m * 60000).toISOString().slice(0, 16);
+const diaSemana = (dia: string) => new Date(emMin(dia) * 60000).getUTCDay();
+const somarDias = (dia: string, n: number) => deMin(emMin(dia) + n * 1440).slice(0, 10);
+
+export const hojeBrasilia = (agora = new Date()) => agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+export const agoraBrasilia = (agora = new Date()) =>
+  `${hojeBrasilia(agora)}T${agora.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false })}`;
+export const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+export const dataHoraBr = (iso: string) => `${dataBr(iso)} ${iso.slice(11, 16)}`;
+export const duracaoTexto = (inicio: string, fim: string | null) => {
+  if (!fim) return '—';
+  const m = Math.max(0, Math.round(emMin(fim) - emMin(inicio)));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+};
+
+function horariosDoDia(partes: AgendaParte[], dia: string): string[] {
+  const d = diaSemana(dia);
+  const r: string[] = [];
+  for (const p of partes) {
+    if (!p.dias.includes(d)) continue;
+    if (p.tipo === 'horarios') r.push(...p.horas.map((h) => `${dia}T${h}`));
+    else for (let m = emMin(`${dia}T${p.das}`); m <= emMin(`${dia}T${p.ate}`); m += p.minutos) r.push(deMin(m));
+  }
+  return r.sort();
+}
+
+export function proximaExecucao(agenda: AgendaParte[] | null, agora: string): string | null {
+  if (!agenda?.length) return null;
+  for (let d = 0; d < 15; d++) {
+    const h = horariosDoDia(agenda, somarDias(agora.slice(0, 10), d)).find((x) => x > agora);
+    if (h) return h;
+  }
+  return null;
+}
+
+const NOMES_DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function diasTexto(dias: number[]): string {
+  const k = [...dias].sort().join();
+  if (k === '0,1,2,3,4,5,6') return 'Todo dia';
+  if (k === DIAS_UTEIS.join()) return 'Seg–sex';
+  if (k === FIM_DE_SEMANA.join()) return 'Sáb e dom';
+  return dias.map((d) => NOMES_DIAS[d]).join(', ');
+}
+const juntar = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} e ${xs[xs.length - 1]}` : xs[0]);
+
+export function agendaTexto(agenda: AgendaParte[] | null): string {
+  if (!agenda?.length) return 'Horário a confirmar';
+  return agenda
+    .map((p) => (p.tipo === 'horarios'
+      ? `${diasTexto(p.dias)} às ${juntar(p.horas)}`
+      : `${diasTexto(p.dias)} a cada ${p.minutos} min, das ${p.das} às ${p.ate}`))
+    .join('; ');
+}
+
+// ---------------------------------------------------------------- regras
+
+export const resultadoDe = (a: Automacao): Resultado => a.resultado ?? a.atual?.resultado ?? 'sem_dados';
+export const rotuloDe = (a: Automacao) => a.rotulo ?? (a.atual?.naoRodou ? 'Não rodou' : RESULTADOS[resultadoDe(a)].rotulo);
+
+/** A rodada atual e as anteriores conhecidas, da mais recente para a mais antiga. */
+export const rodadasDe = (a: Automacao): Rodada[] => (a.atual ? [a.atual, ...a.historico] : [...a.historico]);
+
+/** Erros primeiro, depois as que aguardam, as que deram certo e as ainda sem leitura; empate pelo nome. */
+export const ordenarAutomacoes = (as: Automacao[]) =>
+  [...as].sort((x, y) => Number(x.ativo === false) - Number(y.ativo === false)
+    || RESULTADOS[resultadoDe(x)].ordem - RESULTADOS[resultadoDe(y)].ordem || x.nome.localeCompare(y.nome, 'pt-BR'));
+
+export function contarPorResultado(as: Automacao[]): Record<Resultado, number> {
+  const c: Record<Resultado, number> = { erro: 0, aguardando: 0, ok: 0, sem_dados: 0 };
+  for (const a of as) c[resultadoDe(a)]++;
+  return c;
+}
+
+/** Cor da etapa no tema do MUI (cinza: não rodou). */
+export const corEtapa = (r: EtapaResultado) => (r === 'pulada' ? 'grey.400' : RESULTADOS[r].cor);
+
+export const automacaoPorId = (lista: Automacao[], id: string | undefined) => lista.find((a) => a.id === id) ?? null;

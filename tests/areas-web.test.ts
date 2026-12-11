@@ -107,3 +107,11 @@ test('areas: Dashboard financeiro (/gestao/dashboard-financeiro) has ver and edi
   assert.equal(veArea(perfil({ perfis: {}, areas: { resultado: 'editar', faturamento: 'editar' } }), 'dashboard'), false);
   assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'dashboard'), true);
 });
+
+test('areas: Central dos robôs (/automacoes) has ver and editar; adm2 always has it (2026-12-11)', () => {
+  assert.deepEqual(areasValidas({ automacoes: 'editar' }), { automacoes: 'editar' });
+  assert.equal(veArea(perfil({ perfis: {}, areas: { automacoes: 'ver' } }), 'automacoes'), true);
+  assert.equal(editaArea(perfil({ perfis: {}, areas: { automacoes: 'ver' } }), 'automacoes'), false);
+  assert.equal(veArea(perfil({ perfis: {}, areas: { logistica: 'editar' } }), 'automacoes'), false);
+  assert.equal(veArea(perfil({ perfis: { adm2: true }, areas: {} }), 'automacoes'), true);
+});

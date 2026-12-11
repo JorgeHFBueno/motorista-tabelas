@@ -57,11 +57,13 @@ const DESCRICAO: Record<ApiDeArea['id'], string> = {
   cronolog: 'Pedidos de nota do Cronograma Logístico (/logistica/cronograma), área Logística: a programação que passa para Ag. NF '
     + 'entra na fila do robô, que gera a nota no ERP pela Expedição e traz o PDF para a coluna Nota; se não conseguir, escreve o '
     + 'motivo nas Observações marcando o ADMINISTRATIVO.',
+  automacoes: 'Central dos robôs (/automacoes), área Central dos robôs: o vigia do Samuel envia, no fim de cada volta, o estado de '
+    + 'cada robô, as rodadas e os problemas, e quando mudam, o cadastro dos robôs e o caderno de casos.',
   compras: 'Retrato das compras de material da tela Compras (/gestao/compras), área Compras: o robô do Financeiro envia todo dia o '
     + 'retrato já somado (notas recebidas no SIEG, cruzadas com o ERP), que é conferido antes de substituir o anterior.',
 };
 
-const EXEMPLO: Record<ApiDeArea['id'], string> = { friday: '/buscar?q=coqueiros', cronoobra: '/cronograma', prefabricados: '/pedidos/953/pdfs', cronolog: '/pedidos-nota', compras: '/retrato' };
+const EXEMPLO: Record<ApiDeArea['id'], string> = { friday: '/buscar?q=coqueiros', cronoobra: '/cronograma', prefabricados: '/pedidos/953/pdfs', cronolog: '/pedidos-nota', compras: '/retrato', automacoes: '/eu' };
 
 function ComoUsar({ api }: { api: ApiDeArea }) {
   const e = api.endereco;
@@ -117,6 +119,23 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
       </Stack>
     );
   }
+  if (api.id === 'automacoes') {
+    return (
+      <Stack spacing={1}>
+        <Typography color="text.secondary">Mande a chave no cabeçalho <Codigo>{api.cabecalho}</Codigo>. JSON com <Codigo>"formato": 1</Codigo>; envio só com chave de quem edita a área:</Typography>
+        <Box component="ul" sx={{ m: 0, pl: 3, color: 'text.secondary', display: 'grid', gap: 0.5 }}>
+          <li>GET <Codigo>{e}/eu</Codigo>: de quem é a chave e se ela grava.</li>
+          <li>PUT <Codigo>{e}/cadastro</Codigo>: os robôs (o robos.json sem segredos), ao iniciar e quando muda.</li>
+          <li>POST <Codigo>{e}/voltas</Codigo>: no fim de cada volta, o estado de todos os robôs, as rodadas novas e os problemas novos. A resposta traz os problemas fechados na WEB.</li>
+          <li>PUT <Codigo>{e}/casos</Codigo>: o caderno de casos inteiro, quando uma ficha muda.</li>
+          <li>PUT <Codigo>{e}/problemas/{'{id}'}/diagnostico</Codigo>: o diagnóstico que o chat escreve num problema.</li>
+        </Box>
+        <Typography color="text.secondary">
+          Campo desconhecido não derruba o envio: é ignorado e volta em <Codigo>camposIgnorados</Codigo>. O formato completo está no The Manuscript (Central dos robôs).
+        </Typography>
+      </Stack>
+    );
+  }
   if (api.id === 'compras') {
     return (
       <Stack spacing={1}>
@@ -157,6 +176,7 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
         <li><Codigo>{e}/quadros/&lt;id&gt;</Codigo>: colunas, grupos, itens e subitens, com os valores em texto.</li>
         <li><Codigo>{e}/buscar?q=coqueiros</Codigo>: itens pelo nome, em todos os quadros; com <Codigo>&amp;quadro=&lt;id&gt;</Codigo>, procura também nos valores daquele quadro (ex.: o subcentro).</li>
         <li><Codigo>{e}/itens/&lt;id&gt;/arquivos</Codigo>: arquivos do item (colunas, atualizações e aba Arquivos), com o link de download.</li>
+        <li><Codigo>{e}/itens/&lt;id&gt;/atualizacoes</Codigo>: as atualizações (comentários) do item, da mais antiga para a mais nova, com autor, menções e arquivos; com <Codigo>?depois=&lt;id&gt;</Codigo>, só as mais novas que essa.</li>
         <li><Codigo>{e}/arquivos/&lt;id&gt;</Codigo>: baixa o arquivo (o próprio PDF, não JSON).</li>
       </Box>
       <Typography color="text.secondary">Escrita (POST, corpo JSON), só chave de escrita; <Codigo>"simular": true</Codigo> confere sem gravar:</Typography>
@@ -169,7 +189,7 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
       </Box>
       <Typography color="text.secondary">A escrita segue as regras da tela (campos oficiais validados, só leitura recusado, automações disparadas) e fica na atividade em nome da pessoa, com a marca “API”.</Typography>
       <Typography color="text.secondary">
-        No Claude Code (MCP), as mesmas rotas viram ferramentas. Qualquer chave consulta (<Codigo>buscar_itens</Codigo>, <Codigo>ler_quadro</Codigo>, <Codigo>baixar_arquivo</Codigo>…); a chave
+        No Claude Code (MCP), as mesmas rotas viram ferramentas. Qualquer chave consulta (<Codigo>buscar_itens</Codigo>, <Codigo>ler_quadro</Codigo>, <Codigo>ler_atualizacoes</Codigo>, <Codigo>baixar_arquivo</Codigo>…); a chave
         de <strong>consulta e escrita</strong> também grava (<Codigo>gravar_valor</Codigo>, <Codigo>criar_item</Codigo>, <Codigo>criar_subitem</Codigo>, <Codigo>publicar_atualizacao</Codigo>), e o
         Claude Code pede aprovação antes de cada gravação. Para passar a gravar, crie uma chave de escrita (o tipo não muda depois) e troque a chave no Claude Code
         (<Codigo>claude mcp remove {api.mcp}</Codigo> e adicione de novo): <Codigo>{comandoMcp(api, `${api.prefixo}…`)}</Codigo>
@@ -385,7 +405,7 @@ function NovaChave({ api, pessoas, criadoPor, onFechar, onCriada }: {
           <TextField
             id={`chave-${api.id}-descricao`}
             label="Descrição (para quem é, onde roda)"
-            placeholder={api.id === 'friday' ? 'Ex.: Robô de obras do Samuel' : api.id === 'prefabricados' ? 'Ex.: Robô do Plannix do Samuel' : api.id === 'cronolog' ? 'Ex.: Robô de notas do Samuel' : api.id === 'compras' ? 'Ex.: Robô do Financeiro (Samuel)' : 'Ex.: Power BI do cronograma'}
+            placeholder={api.id === 'friday' ? 'Ex.: Robô de obras do Samuel' : api.id === 'prefabricados' ? 'Ex.: Robô do Plannix do Samuel' : api.id === 'cronolog' ? 'Ex.: Robô de notas do Samuel' : api.id === 'compras' ? 'Ex.: Robô do Financeiro (Samuel)' : api.id === 'automacoes' ? 'Ex.: Vigia dos robôs (Samuel)' : 'Ex.: Power BI do cronograma'}
             value={descricao}
             onChange={(e) => setDescricao(e.target.value)}
             inputProps={{ maxLength: 80 }}

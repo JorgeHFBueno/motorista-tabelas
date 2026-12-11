@@ -48,6 +48,8 @@ const ComprasPage = lazy(() => import('./features/compras/ComprasPage'));
 const ResultadoObrasPage = lazy(() => import('./features/resultado-obras/ResultadoObrasPage'));
 const DashboardFinanceiroPage = lazy(() => import('./features/dashboard-financeiro/DashboardFinanceiroPage'));
 const ManutencoesAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/ManutencoesAlmoxarifadoPage'));
+const MovimentacaoAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/MovimentacaoAlmoxarifadoPage'));
+const MaquinasAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/MaquinasAlmoxarifadoPage'));
 const NegociosPage = lazy(() => import('./features/comercial/NegociosPage'));
 const ContatosPage = lazy(() => import('./features/comercial/ContatosPage'));
 const ObraDetalhesPage = lazy(() => import('./features/obras/ObraDetalhesPage'));
@@ -132,6 +134,9 @@ const DevToysPage = lazy(() => import('./features/dev-toys/DevToysPage'));
 const TesteMkiPage = lazy(() => import('./features/testes/mki/TesteMkiPage'));
 const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCotacoesPage'));
 const TestePedidosCompraPage = lazy(() => import('./features/testes/pedidos-compra/TestePedidosCompraPage'));
+const AutomacoesPage = lazy(() => import('./features/automacoes/AutomacoesPage'));
+const AutomacaoDetalhePage = lazy(() => import('./features/automacoes/AutomacaoDetalhePage'));
+const AutomacoesRetroPage = lazy(() => import('./features/automacoes/retro/AutomacoesRetroPage'));
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
 const HistoricoMotoristaPage = lazy(() => import('./features/saida-chegada/HistoricoMotoristaPage'));
 const ComoUsarPage = lazy(() => import('./features/saida-chegada/ComoUsarPage'));
@@ -236,9 +241,21 @@ export default function App() {
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'dashboard')} />}>
               <Route path="gestao/dashboard-financeiro" element={<DashboardFinanceiroPage />} />
             </Route>
-            {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão. The Manuscript, 19_ALMOXARIFADO.md. */}
+            {/* Central dos robôs (2026-12-11; esqueleto em /testes desde 2026-12-10): o que o vigia do Samuel envia pela
+                automacoesApi. Área automacoes (por ora, só o adm2). The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md. */}
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'automacoes')} />}>
+              <Route path="automacoes" element={<AutomacoesPage />} />
+              <Route path="automacoes/:id" element={<AutomacaoDetalhePage />} />
+            </Route>
+            {/* Visual Retro (a prisão em pixel art): a credencial Retr0 (nem o adm2 entra sem ela) e a área, para ler os dados. */}
+            <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0') && veArea(p, 'automacoes')} />}>
+              <Route path="automacoes/retro" element={<AutomacoesRetroPage />} />
+            </Route>
+            {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão; Movimentação (2026-12-11), quem entra e por quê; Máquinas (2026-12-11), esqueleto sem gravação. The Manuscript, 19_ALMOXARIFADO.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>
               <Route path="almoxarifado/manutencoes" element={<ManutencoesAlmoxarifadoPage />} />
+              <Route path="almoxarifado/movimentacao" element={<MovimentacaoAlmoxarifadoPage />} />
+              <Route path="almoxarifado/maquinas" element={<MaquinasAlmoxarifadoPage />} />
             </Route>
             {/* /testes: provas de conceito e de interface com dados fictícios (nada grava no Firestore). O MKIII foi para a
                 produção (/engenharia/cronograma) em 2026-11-17. O MKI é o mock do detalhe da obra com os LOTEs em lista

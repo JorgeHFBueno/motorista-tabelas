@@ -41,10 +41,14 @@ export const storage = getStorage(app);
 export const functions = getFunctions(app, 'southamerica-east1');
 const useFirebaseEmulators = import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true';
 
+// Portas dos emuladores: as do firebase.json, ou outras por variável (VITE_EMULADOR_AUTH, _FIRESTORE, _STORAGE), para duas
+// sessões rodarem emuladores ao mesmo tempo na mesma pasta.
+const portaEmulador = (valor: string | undefined, padrao: number) => (valor && /^\d+$/.test(valor) ? Number(valor) : padrao);
+
 if (useFirebaseEmulators) {
-  connectAuthEmulator(getAuth(app), 'http://127.0.0.1:9099', { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8080);
-  connectStorageEmulator(storage, '127.0.0.1', 9199);
+  connectAuthEmulator(getAuth(app), `http://127.0.0.1:${portaEmulador(import.meta.env.VITE_EMULADOR_AUTH, 9099)}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, '127.0.0.1', portaEmulador(import.meta.env.VITE_EMULADOR_FIRESTORE, 8080));
+  connectStorageEmulator(storage, '127.0.0.1', portaEmulador(import.meta.env.VITE_EMULADOR_STORAGE, 9199));
 }
 
 export const analytics = useFirebaseEmulators ? null : getAnalytics(app);

@@ -8,6 +8,8 @@ import { filtrarMenuPrincipal, type MenuPrincipalItem } from '../components/menu
 import { useOrdemMenu } from '../components/ordemMenu';
 import PainelInicio from '../features/home/PainelInicio';
 import DestaqueLancamento from '../features/home/DestaqueLancamento';
+import MascoteCorvo from '../features/mascote/MascoteCorvo';
+import { useMascoteLigado } from '../features/mascote/preferenciaMascote';
 import { claroEscuro, fundoSuave, TEXTO_MARINHO } from '../theme/cores';
 
 // Modo noturno: o destaque do card fica mais claro (o azul-marinho vira o azul claro do tema) e o fundo pastel vira um tom
@@ -30,6 +32,8 @@ export default function HomeDashboard() {
   const { ordenar, mover, restaurar, personalizada } = useOrdemMenu();
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [alvo, setAlvo] = useState<string | null>(null);
+  // Ferramenta Corvo (Ferramentas, no cabeçalho): o corvo 3D no canto da Home.
+  const mascote = useMascoteLigado();
 
   if (authorizationLoading || !profile) {
     return null;
@@ -168,6 +172,7 @@ export default function HomeDashboard() {
           </Box>
         )}
       </Box>
+      {mascote && <MascoteCorvo />}
     </Box>
   );
 }

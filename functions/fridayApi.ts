@@ -21,7 +21,7 @@ import { dataLocal, novoId } from './fridayMondayConverter.js';
 import { conteudoDoArquivo, FERRAMENTAS, responderMcp } from './fridayMcp.js';
 import { colunasQueVe, comValoresRestritos, valoresRestritos } from './fridayRestritas.js';
 import {
-  anexoLegivel, avisoDeMencao, casaBusca, colunaDoPedido, desdeDaConsulta, destinatariosDaMencao, EntradaInvalida, entradaDaCelula, formatoChave, hashChave, inicioDaJanela,
+  anexoLegivel, atualizacoesLegiveis, avisoDeMencao, casaBusca, depoisDaConsulta, colunaDoPedido, desdeDaConsulta, destinatariosDaMencao, EntradaInvalida, entradaDaCelula, formatoChave, hashChave, inicioDaJanela,
   itemDoSunday, LIMITE_ENVIO, mencoesDoTexto, nomeDoEnvio, palavrasDaBusca, pessoaDaChave, pessoaPrincipal, pessoasDoValor, podeVerQuadro, quadrosDaConsulta,
   rotuloConcluido, rotulosDaColuna, statusPrincipal, textoCelula, valorDaEntrada, valoresPorTitulo,
 } from './fridayApiDominio.js';
@@ -486,6 +486,29 @@ async function enviarArquivo(e: Escrita, itemId: number, consulta: AnyRecord, da
   return { item: itemId, arquivo: anexoLegivel(anexo, () => coluna?.titulo ?? null), ...(gravado ? { gravado } : {}) };
 }
 
+/**
+ * GET /itens/{id}/atualizacoes[?depois=<id>]: as atualizações (comentários) do item, da mais antiga para a mais nova,
+ * com os arquivos de cada uma; com `depois`, só as mais novas que a atualização com esse id (para conversar pelos
+ * comentários sem reler tudo). Mesma permissão das outras rotas do item (quadro que a pessoa vê).
+ */
+async function lerAtualizacoes(p: Pessoa, itemId: number, depoisBruto: unknown) {
+  const depois = depoisDaConsulta(depoisBruto);
+  await itemParaEscrever(p, itemId);
+  const [atualizacoes, anexos] = await Promise.all([
+    colecao('atualizacoes').where('item_id', '==', itemId).get(), colecao('anexos').where('item_id', '==', itemId).get(),
+  ]);
+  const docs = atualizacoes.docs.map(d => d.data());
+  const l = leitor(p);
+  await l.carregarNomes(docs.flatMap(a => [String(a.usuario_id ?? ''), ...mencoesDoTexto(String(a.texto ?? ''))]));
+  const porAtualizacao = new Map<number, AnyRecord[]>();
+  for (const a of anexos.docs.map(d => d.data()).filter(a => a.atualizacao_id != null).sort((x, y) => Number(x.id) - Number(y.id))) {
+    const id = Number(a.atualizacao_id);
+    porAtualizacao.set(id, [...(porAtualizacao.get(id) ?? []), anexoLegivel(a, () => null)]);
+  }
+  const nome = (uid: string) => { const n = l.nomePessoa(uid); return n === '?' ? undefined : n; };
+  return { item: itemId, atualizacoes: atualizacoesLegiveis(docs, nome, id => porAtualizacao.get(id) ?? [], depois) };
+}
+
 /** POST /itens/{id}/atualizacoes { texto, simular? }: publica uma atualização no item (menções como @{uid}). */
 async function publicarAtualizacao(e: Escrita, itemId: number, corpo: AnyRecord) {
   const item = await itemParaEscrever(e.pessoa, itemId);
@@ -547,6 +570,7 @@ async function executarFerramenta(e: Escrita, nome: string, a: AnyRecord): Promi
     case 'ler_quadro': return lerQuadro(e.pessoa, numero('quadro'));
     case 'buscar_itens': return buscar(e.pessoa, { q: a.texto, quadro: a.quadro, limite: a.limite });
     case 'listar_arquivos': return listarArquivos(e.pessoa, numero('item'));
+    case 'ler_atualizacoes': return lerAtualizacoes(e.pessoa, numero('item'), a.depois);
     case 'baixar_arquivo': { const id = numero('arquivo'); return conteudoDoArquivo(id, await baixarArquivo(e.pessoa, id)); }
     case 'gravar_valor': return escreverValor(e, numero('item'), a);
     case 'criar_item': return criarItemPeloPedido(e, numero('quadro'), a);
@@ -599,6 +623,7 @@ export const fridayApi = onRequest({ region: REGIAO, timeoutSeconds: 120, memory
     else if (escrita && partes.length === 3 && partes[0] === 'itens' && id != null && partes[2] === 'atualizacoes') r = await publicarAtualizacao({ pessoa, chaveId }, id, corpo);
     else if (escrita && partes.length === 3 && partes[0] === 'itens' && id != null && partes[2] === 'subitens') r = await criarSubitemPeloPedido({ pessoa, chaveId }, id, corpo);
     else if (!escrita && partes.length === 3 && partes[0] === 'itens' && id != null && partes[2] === 'arquivos') r = await listarArquivos(pessoa, id);
+    else if (!escrita && partes.length === 3 && partes[0] === 'itens' && id != null && partes[2] === 'atualizacoes') r = await lerAtualizacoes(pessoa, id, req.query.depois);
     else if (escrita && partes.length === 3 && partes[0] === 'itens' && id != null && partes[2] === 'arquivos') {
       r = await enviarArquivo({ pessoa, chaveId }, id, req.query as AnyRecord, req.rawBody, req.get('content-type'));
     } else if (!escrita && partes.length === 2 && partes[0] === 'arquivos' && id != null) {
@@ -608,7 +633,7 @@ export const fridayApi = onRequest({ region: REGIAO, timeoutSeconds: 120, memory
       res.status(200).set({ 'Content-Type': a.mime, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(a.nome)}` }).send(a.dados);
       return;
     } else {
-      throw new Recusa(404, 'Rota desconhecida. Consulta (GET): /eu, /quadros, /quadros/{id}, /buscar?q=, /sunday?quadros=, /itens/{id}/arquivos, /arquivos/{id}. '
+      throw new Recusa(404, 'Rota desconhecida. Consulta (GET): /eu, /quadros, /quadros/{id}, /buscar?q=, /sunday?quadros=, /itens/{id}/arquivos, /itens/{id}/atualizacoes?depois=, /arquivos/{id}. '
         + 'Escrita (POST): /itens/{id}/valor, /quadros/{id}/itens, /itens/{id}/subitens, /itens/{id}/atualizacoes, /itens/{id}/arquivos?nome=. '
         + 'MCP (POST): /mcp.');
     }
