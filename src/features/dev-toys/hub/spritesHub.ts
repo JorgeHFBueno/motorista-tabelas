@@ -1,4 +1,5 @@
-// A pixel art do HUB do DEV, desenhada por código (sem imagens), como a da Prisão. Coordenadas do mundo (1 tile = 16 px);
+// A pixel art do HUB do DEV, desenhada por código (sem imagens), como a da Prisão. Prédios de qualquer tamanho (o
+// Cassino é o maior), caminhos de terra e a estrada de asfalto. Coordenadas do mundo (1 tile = 16 px);
 // o canvas aplica a escala. Cores da Ledur e da natureza, sem roxo.
 import { TILE } from './motor';
 import { tileHub, type MapaHub, type Predio, type PredioId } from './mapaHub';
@@ -78,7 +79,24 @@ function placa(ctx: Ctx, x: number, y: number, tx: number, ty: number) {
   for (const ly of [4, 6]) px(ctx, x + 4, y + ly, 8, 1, '#3a2a1a');
 }
 
-const predioEm = (m: MapaHub, tx: number, ty: number) => m.predios.find((p) => tx >= p.x0 && tx < p.x0 + 5 && ty >= p.y0 && ty < p.y0 + 4);
+const predioEm = (m: MapaHub, tx: number, ty: number) => m.predios.find((p) => tx >= p.x0 && tx < p.x0 + p.l && ty >= p.y0 && ty < p.y0 + p.a);
+
+/** A estrada de asfalto: meio-fio nas duas beiradas e a faixa amarela tracejada no meio. */
+function asfalto(ctx: Ctx, x: number, y: number, tx: number, ty: number) {
+  px(ctx, x, y, TILE, TILE, '#3a3f47');
+  for (let k = 0; k < 3; k++) {
+    const r = ruido(tx, ty, k + 31);
+    px(ctx, x + (r % 14) + 1, y + ((r >> 4) % 14) + 1, 1, 1, k ? '#454b54' : '#30343b');
+  }
+  if (ty === 17) {
+    px(ctx, x, y, TILE, 2, '#9aa0a6');
+    px(ctx, x, y + 2, TILE, 1, '#5b6472');
+    if (tx % 2 === 0) px(ctx, x + 3, y + 15, 10, 1, '#f0ae45');
+  } else {
+    px(ctx, x, y + 14, TILE, 2, '#9aa0a6');
+    if (tx % 2 === 0) px(ctx, x + 3, y, 10, 1, '#f0ae45');
+  }
+}
 
 function telhado(ctx: Ctx, x: number, y: number, p: Predio, tx: number, ty: number) {
   const e = ESTILO[p.id];
@@ -87,7 +105,7 @@ function telhado(ctx: Ctx, x: number, y: number, p: Predio, tx: number, ty: numb
   for (let ly = 0; ly < TILE; ly += 4) px(ctx, x + ((ly / 4) % 2 ? 4 : 12), y + ly, 1, 3, e.telhadoEsc);
   if (ty === p.y0) px(ctx, x, y, TILE, 2, e.telhadoEsc);
   if (tx === p.x0) px(ctx, x, y, 1, TILE, e.telhadoEsc);
-  if (tx === p.x0 + 4) px(ctx, x + 15, y, 1, TILE, e.telhadoEsc);
+  if (tx === p.x0 + p.l - 1) px(ctx, x + 15, y, 1, TILE, e.telhadoEsc);
 }
 
 function parede(ctx: Ctx, x: number, y: number, p: Predio, tx: number, ty: number, tempo: number) {
@@ -95,12 +113,14 @@ function parede(ctx: Ctx, x: number, y: number, p: Predio, tx: number, ty: numbe
   px(ctx, x, y, TILE, TILE, e.parede);
   if (ty === p.y0 + 2) px(ctx, x, y, TILE, 2, 'rgba(0,0,0,0.18)'); // beiral
   if (tx === p.x0) px(ctx, x, y, 1, TILE, e.paredeEsc);
-  if (tx === p.x0 + 4) px(ctx, x + 15, y, 1, TILE, e.paredeEsc);
-  if (ty === p.y0 + 3) px(ctx, x, y + 14, TILE, 2, e.paredeEsc);
-  const meio = tx - p.x0; // 0..4; a porta é a 2
-  if (ty !== p.y0 + 2 || meio === 2) {
+  if (tx === p.x0 + p.l - 1) px(ctx, x + 15, y, 1, TILE, e.paredeEsc);
+  const embaixo = ty === p.y0 + p.a - 1;
+  if (embaixo) px(ctx, x, y + 14, TILE, 2, e.paredeEsc);
+  // janelas nas linhas de parede de cima, uma coluna sim e outra não, fora das colunas das portas
+  const colunaDePorta = p.portas.some(([x]) => x === tx);
+  if (embaixo || colunaDePorta || (tx - p.x0) % 2 !== 0) {
     // linha de baixo: rodapé e detalhes de cada prédio
-    if (p.id === 'cassino' && ty === p.y0 + 3) {
+    if (p.id === 'cassino' && embaixo) {
       for (let k = 0; k < 4; k++) px(ctx, x + 2 + k * 4, y + 2, 2, 2, (Math.floor(tempo / 250) + k + tx) % 2 ? '#f0ae45' : '#8e252c');
     }
     return;
@@ -145,6 +165,7 @@ export function desenharTileHub(ctx: Ctx, m: MapaHub, tx: number, ty: number, te
     return;
   }
   if (t === '.') caminho(ctx, x, y, tx, ty);
+  else if (t === 'A') asfalto(ctx, x, y, tx, ty);
   else if (t === 'f') flores(ctx, x, y, tx, ty);
   else if (t === 'T') arvore(ctx, x, y, tx, ty);
   else if (t === 'L') poste(ctx, x, y, tx, ty, tempo);
@@ -155,8 +176,8 @@ export function desenharTileHub(ctx: Ctx, m: MapaHub, tx: number, ty: number, te
 /** O letreiro com o nome, sobre a faixa de baixo do telhado. */
 export function letreiro(ctx: Ctx, p: Predio) {
   const e = ESTILO[p.id];
-  const w = 5 * TILE - 12;
-  const x = p.x0 * TILE + 6;
+  const w = Math.min(p.l * TILE - 8, 7 * e.nome.length + 10);
+  const x = p.x0 * TILE + (p.l * TILE - w) / 2;
   const y = (p.y0 + 1) * TILE + 2;
   px(ctx, x, y, w, 11, '#0b0f14');
   px(ctx, x + 1, y + 1, w - 2, 9, '#1c2630');

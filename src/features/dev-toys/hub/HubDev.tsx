@@ -4,8 +4,8 @@ import { HUB_A, HUB_L, alvoNoHub, livreHub, montarHub, type AlvoHub, type Predio
 import { desenharTileHub, letreiro } from './spritesHub';
 
 /**
- * O HUB do DEV (/dev, MKII, 2026-12-11): a praça com o Cassino, o MindSet, o Zoo e a Prisão, no mesmo pixel art da
- * Prisão. Anda com as setas ou WASD; Espaço, Enter ou Z na porta entra no prédio (cada um tem o mapa dele, com os jogos
+ * O HUB do DEV (/dev, MKII, 2026-12-11): a cidade com o Cassino, o MindSet, o Zoo e a Prisão (desenho do responsável,
+ * mapaHub.ts), no mesmo pixel art da Prisão. Anda com as setas ou WASD; Espaço, Enter ou Z na porta entra no prédio (cada um tem o mapa dele, com os jogos
  * que abrem nas janelas de sempre). A placa da entrada abre o Sobre o DEV.
  */
 type Props = {
@@ -20,7 +20,7 @@ type Props = {
 export default function HubDev({ onAbrir, onEntrar, podePrisao, vindoDe }: Props) {
   const mapa = useMemo(montarHub, []);
   const p = vindoDe ? mapa.predios.find((q) => q.id === vindoDe) : null;
-  const inicio = p ? ([p.porta[0], p.porta[1] + 1, 'baixo'] as const) : ([mapa.inicio[0], mapa.inicio[1], 'cima'] as const);
+  const inicio = p ? ([p.portas[0][0], p.portas[0][1] + 1, 'baixo'] as const) : ([mapa.inicio[0], mapa.inicio[1], 'direita'] as const);
 
   const voltar: OpcaoMapa = { rotulo: 'Voltar' };
 

@@ -1370,14 +1370,19 @@ test('HUB: os quatro prédios e a placa da entrada dão para chegar a pé desde 
       if (!visto.has(k) && livreHub(m, x + dx, y + dy)) { visto.add(k); fila.push([x + dx, y + dy]); }
     }
   }
-  for (const p of m.predios) {
-    const [px, py] = p.porta;
+  for (const p of m.predios) for (const [px, py] of p.portas) {
     assert.ok(visto.has(`${px},${py + 1}`), `a frente da porta de ${p.id}`);
     assert.deepEqual(alvoNoHub(m, px, py + 1, 'cima'), { tipo: 'predio', predio: p });
     assert.equal(livreHub(m, px, py), false, 'a porta não se atravessa');
   }
-  assert.deepEqual(alvoNoHub(m, m.placa[0] + 1, m.placa[1], 'esquerda'), { tipo: 'placa' });
+  assert.deepEqual(alvoNoHub(m, m.placa[0], m.placa[1] + 1, 'cima'), { tipo: 'placa' });
   assert.equal(alvoNoHub(m, m.inicio[0], m.inicio[1], 'baixo'), null);
+  // desenho do responsável: nenhuma lateral de prédio encosta num caminho (sempre há grama entre eles)
+  for (const p of m.predios) for (let y = p.y0; y < p.y0 + p.a; y++) for (const x of [p.x0 - 1, p.x0 + p.l]) {
+    const t = x >= 0 && x < m.grade[0].length ? m.grade[y][x] : 'T';
+    assert.ok(t !== '.' && t !== 'A', `lateral de ${p.id} encosta na rua em ${x},${y}`);
+  }
+  assert.ok(m.grade[17].every((t) => t === 'A') && m.grade[18].every((t) => t === 'A'), 'a estrada é de asfalto, de ponta a ponta');
   assert.equal(livreHub(m, -1, 5), false, 'fora do mapa é mato');
 });
 
