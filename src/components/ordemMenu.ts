@@ -6,9 +6,12 @@ import { menuPrincipal } from './menuPrincipal';
 const CHAVE = 'ledur:ordem-menu';
 const PADRAO = menuPrincipal.map((item) => item.label);
 
+// Groups renamed after people saved an order: the old name keeps its place under the new one (Cadastros → Gerencial, 2026-12-11).
+export const RENOMEADOS: Record<string, string> = { Cadastros: 'Gerencial' };
+
 // The saved order without unknown or repeated names; an area missing from it (a new one) goes to its default position.
 export function mesclarOrdem(padrao: string[], salva: unknown): string[] {
-  const lista = Array.isArray(salva) ? salva.filter((l): l is string => typeof l === 'string') : [];
+  const lista = Array.isArray(salva) ? salva.filter((l): l is string => typeof l === 'string').map((l) => RENOMEADOS[l] ?? l) : [];
   const ordem = lista.filter((l, i) => padrao.includes(l) && lista.indexOf(l) === i);
   padrao.forEach((l, i) => { if (!ordem.includes(l)) ordem.splice(Math.min(i, ordem.length), 0, l); });
   return ordem;

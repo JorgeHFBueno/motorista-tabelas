@@ -224,7 +224,7 @@ export default function MeuPerfilPage() {
                   {perfis.length ? perfis.map((perfil) => <Chip key={perfil} label={perfil} />) : <Typography>Nenhum perfil</Typography>}
                 </Stack>
               </Box>
-              <Alert severity="info">Situação, credenciais e os demais dados são mantidos pela administração, em Cadastros.</Alert>
+              <Alert severity="info">Situação, credenciais e os demais dados são mantidos pela administração, em Gerencial.</Alert>
             </Stack>
           )}
         </Paper>

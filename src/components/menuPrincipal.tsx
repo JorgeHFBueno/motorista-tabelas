@@ -148,17 +148,6 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     ],
   },
   {
-    // Central dos robôs (2026-12-11; The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md): o que o vigia do Samuel envia.
-    label: 'Central dos robôs',
-    icon: <SmartToyOutlinedIcon fontSize="large" />,
-    color: '#EEF2F5',
-    accent: '#2F6B98',
-    acesso: ['automacoes'],
-    children: [
-      { label: 'Robôs', to: '/automacoes', icon: <SmartToyOutlinedIcon />, descricao: 'Se cada robô rodou e deu certo, o histórico, os problemas e o caderno de casos' },
-    ],
-  },
-  {
     // Lado da equipe do portal do cliente (The Manuscript, 16_PORTAL_DO_CLIENTE.md).
     label: 'Portal do cliente',
     icon: <HandshakeOutlinedIcon fontSize="large" />,
@@ -184,16 +173,19 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     ],
   },
   {
-    label: 'Cadastros',
+    // Gerencial (até 2026-12-11, "Cadastros"; as rotas continuam em /cadastros e a área de permissão continua `cadastros`).
+    // 2026-12-03: saíram Novo usuário (o botão fica na tela de Usuários) e Meu perfil (fica no menu do usuário, no cabeçalho).
+    // 2026-12-11: entrou Automações (a Central dos robôs, área automacoes), que tinha grupo próprio.
+    label: 'Gerencial',
     icon: <AssignmentIndIcon fontSize="large" />,
     color: '#EAF2F8',
     accent: '#2F6B98',
     acesso: ['cadastros'],
-    // 2026-12-03: saíram Novo usuário (o botão fica na tela de Usuários) e Meu perfil (fica no menu do usuário, no cabeçalho).
     children: [
       { label: 'Usuários', to: '/cadastros/editar/usuarios', icon: <PeopleAltOutlinedIcon />, descricao: 'Contas do sistema, credenciais e o QR/PIN do Kiosk' },
       { label: 'APIs', to: '/cadastros/apis', icon: <KeyOutlinedIcon />, descricao: 'Chaves das APIs de cada área para robôs, planilhas e o Claude', acesso: { credencial: ['adm2'] } },
       { label: 'Uso do sistema', to: '/cadastros/uso', icon: <QueryStatsOutlinedIcon />, descricao: 'Quais telas da WEB são abertas, por quem e quando', acesso: { credencial: ['adm2'] } },
+      { label: 'Automações', to: '/automacoes', icon: <SmartToyOutlinedIcon />, descricao: 'Se cada robô rodou e deu certo, o histórico, os problemas e o caderno de casos', acesso: ['automacoes'] },
     ],
   },
   {

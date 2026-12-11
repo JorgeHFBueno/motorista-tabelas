@@ -61,7 +61,7 @@ export default function AutomacoesPage() {
       ) : lista.length === 0 ? (
         <Alert severity="info">
           Ainda não chegou nada do vigia. Ele envia o cadastro dos robôs (PUT /cadastro) e, no fim de cada volta, o estado de cada um
-          (POST /voltas), com a chave da seção Central dos robôs em Cadastros → APIs.
+          (POST /voltas), com a chave da seção Central dos robôs em Gerencial → APIs.
         </Alert>
       ) : (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 2 }}>

@@ -6,10 +6,10 @@ import { mesclarOrdem, moverNaOrdem } from '../src/components/ordemMenu';
 
 const source = (path: string) => readFileSync(path, 'utf8');
 
-test('ordem padrão das áreas (2026-11-30): Friday | ERP, Comercial | Portal, Engenharia | Cadastros, Logística | Mecânica, DEV', () => {
+test('ordem padrão das áreas (2026-11-30): Friday | ERP, Comercial | Portal, Engenharia | Gerencial, Logística | Mecânica, DEV', () => {
   // Motorista (só no celular) e The Manuscript (fora da Home) vêm antes e não entram nas colunas da Home. Gestão e
   // Almoxarifado entraram depois de Comercial (2026-12-02/03).
-  assert.deepEqual(menuPrincipal.map((i) => i.label), ['Motorista', 'The Manuscript', 'Friday', 'ERP', 'Comercial', 'Gestão', 'Almoxarifado', 'Central dos robôs', 'Portal do cliente', 'Engenharia', 'Cadastros', 'Logística', 'Mecânica', 'DEV']);
+  assert.deepEqual(menuPrincipal.map((i) => i.label), ['Motorista', 'The Manuscript', 'Friday', 'ERP', 'Comercial', 'Gestão', 'Almoxarifado', 'Portal do cliente', 'Engenharia', 'Gerencial', 'Logística', 'Mecânica', 'DEV']);
   assert.deepEqual(menuPrincipal.filter((i) => i.foraDaHome).map((i) => i.label), ['The Manuscript']);
 });
 
@@ -34,6 +34,13 @@ test('a ordem salva no navegador ignora nomes desconhecidos e repetidos; área n
   assert.deepEqual(mesclarOrdem(padrao, 'lixo'), padrao);
   assert.deepEqual(mesclarOrdem(padrao, ['D', 'C', 'B', 'A']), ['D', 'C', 'B', 'A']);
   assert.deepEqual(mesclarOrdem(padrao, ['D', 'Velha', 'D', 3, 'A', 'B']), ['D', 'A', 'C', 'B']);
+});
+
+test('Cadastros virou Gerencial (2026-12-11) e ganhou Automações; a ordem salva com o nome antigo continua valendo', () => {
+  assert.deepEqual(mesclarOrdem(['A', 'Gerencial', 'B'], ['B', 'Cadastros', 'A']), ['B', 'Gerencial', 'A']);
+  const gerencial = menuPrincipal.find((i) => i.label === 'Gerencial')!;
+  assert.deepEqual(gerencial.children?.map((c) => c.label), ['Usuários', 'APIs', 'Uso do sistema', 'Automações']);
+  assert.deepEqual(gerencial.children?.find((c) => c.label === 'Automações')?.acesso, ['automacoes']);
 });
 
 test('Home e menu lateral usam a mesma ordem e o mesmo arrastar', () => {
