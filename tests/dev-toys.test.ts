@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { CHAVE_BOOT_VISTO, deveMostrarBoot, linhasBoot } from '../src/features/dev-toys/boot';
 import { forcaCrt, uniformsCrt } from '../src/features/dev-toys/crt/parametros';
 import { normalizarPrefs } from '../src/features/dev-toys/prefs';
+import { alvoNoHub, livreHub, montarHub } from '../src/features/dev-toys/hub/mapaHub';
 import { fimDeFrase, gerar, treinar } from '../src/features/dev-toys/toys/crawler/markov';
 import { acrescentar, MAX_CORPUS, normalizarCorpus, normalizarOpcoes } from '../src/features/dev-toys/toys/crawler/memoria';
 import { embaralhar, paraAscii, QUEBRA, separarTextos } from '../src/features/dev-toys/toys/crawler/textos';
@@ -1351,3 +1352,36 @@ test('NEO online: quem criou começa, jogada que não vale não grava, desistir 
   assert.equal(neoOn.lerJogoNeo('{"p":{}}'), null);
 });
 
+
+// HUB do DEV (MKII, 2026-12-11): a praça com os quatro prédios.
+test('HUB: os quatro prédios e a placa da entrada dão para chegar a pé desde o início', () => {
+  const m = montarHub();
+  assert.deepEqual(m.predios.map((p) => p.id), ['cassino', 'mindset', 'zoo', 'prisao']);
+  // busca em largura pelos tiles livres, a partir do início
+  const visto = new Set([m.inicio.join(',')]);
+  const fila: Array<readonly [number, number]> = [m.inicio];
+  while (fila.length) {
+    const [x, y] = fila.shift()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${x + dx},${y + dy}`;
+      if (!visto.has(k) && livreHub(m, x + dx, y + dy)) { visto.add(k); fila.push([x + dx, y + dy]); }
+    }
+  }
+  for (const p of m.predios) {
+    const [px, py] = p.porta;
+    assert.ok(visto.has(`${px},${py + 1}`), `a frente da porta de ${p.id}`);
+    assert.deepEqual(alvoNoHub(m, px, py + 1, 'cima'), { tipo: 'predio', predio: p });
+    assert.equal(livreHub(m, px, py), false, 'a porta não se atravessa');
+  }
+  assert.deepEqual(alvoNoHub(m, m.placa[0] + 1, m.placa[1], 'esquerda'), { tipo: 'placa' });
+  assert.equal(alvoNoHub(m, m.inicio[0], m.inicio[1], 'baixo'), null);
+  assert.equal(livreHub(m, -1, 5), false, 'fora do mapa é mato');
+});
+
+test('HUB: cada jogo do DEV tem um lugar (prédio ou placa) e o Padrão de teste e a pasta Cassino saíram', () => {
+  const hub = readFileSync('src/features/dev-toys/hub/HubDev.tsx', 'utf8');
+  const registro = readFileSync('src/features/dev-toys/registry.ts', 'utf8');
+  const ids = [...registro.matchAll(/id: '([a-z]+)'/g)].map((x) => x[1]);
+  assert.ok(!ids.includes('padrao') && !ids.includes('cassino'));
+  for (const id of ids.filter((i) => i !== 'regras')) assert.match(hub, new RegExp(`(jogo|onAbrir)\\('${id}'\\)`), id);
+});

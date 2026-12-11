@@ -1,11 +1,11 @@
-// /automacoes/retro (2026-12-11): o que cada um diz ao guarda. Os presos contam o card deles (situação, última e
+// Prisão do HUB do DEV (2026-12-11; antes, /automacoes/retro): o que cada um diz ao guarda. Os presos contam o card deles (situação, última e
 // próxima rodada, depoimento, saídas, o que espera alguém); o diretor (o vigia) conta a ronda. Só texto, sem React.
 import {
   agendaTexto, contarPorResultado, dataHoraBr, duracaoTexto, proximaExecucao, resultadoDe, rotuloDe, type Automacao, type Resultado,
-} from '../automacoes';
+} from '../../../automacoes/automacoes';
 
 export type Retrato = { tipo: 'preso'; resultado: Resultado; dormindo: boolean } | { tipo: 'diretor'; resultado: Resultado } | { tipo: 'nenhum' };
-export type Opcao = { rotulo: string; ficha?: string };
+export type Opcao = { rotulo: string; ficha?: string; sair?: boolean };
 export type Conversa = { falante: string; retrato: Retrato; paginas: string[]; opcoes: Opcao[] };
 
 const VOLTAR: Opcao = { rotulo: 'Voltar à ronda' };
@@ -125,7 +125,10 @@ export function conversaDoObjeto(tipo: 'placa' | 'portao' | 'arquivo' | 'planta'
     };
   }
   if (tipo === 'portao') {
-    return { falante: 'Portão', retrato: nenhum, paginas: ['Trancado. Guarda não foge da ronda.', '(Para sair, use o botão Normal, lá em cima.)'], opcoes: [] };
+    return {
+      falante: 'Portão', retrato: nenhum, paginas: ['O portão dá para a praça do HUB. Acabou a ronda?'],
+      opcoes: [{ rotulo: 'Voltar ao HUB', sair: true }, { rotulo: 'Ficar na ronda' }],
+    };
   }
   if (tipo === 'arquivo') {
     return {

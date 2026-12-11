@@ -1,10 +1,10 @@
-// /automacoes/retro (2026-12-11): o mapa da prisão, montado a partir dos robôs. Sem React nem canvas: só a grade de
+// Prisão do HUB do DEV (2026-12-11; antes, /automacoes/retro): o mapa da prisão, montado a partir dos robôs. Sem React nem canvas: só a grade de
 // tiles, as celas e o que fica na frente do guarda (testado em tests/automacoes.test.ts).
 //
 // Grade (13 linhas): 0 muro; 1–3 celas de cima; 4 grades; 5–7 corredor; 8 grades; 9–11 celas de baixo; 12 muro.
 // Colunas: 0 muro; 1–6 sala do diretor; 7 parede com a porta; depois as celas (4 de largura + 1 de parede cada); no fim, a
 // entrada com a placa e o portão.
-import type { Automacao } from '../automacoes';
+import type { Automacao } from '../../../automacoes/automacoes';
 
 export const TILE = 16;
 export const ALTURA = 13;

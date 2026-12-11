@@ -133,48 +133,30 @@
   align-self: center;
 }
 
-/* ---- ícones do Desktop (à direita, como os discos do Finder) ---- */
-.devtoys .dt-icones {
+/* ---- o mapa do HUB (ou da Prisão), no lugar dos ícones: centrado sob a barra de menus, do tamanho que couber ---- */
+.devtoys .dt-cena {
   position: absolute;
-  top: calc(var(--dt-e) * 42px);
-  right: calc(var(--dt-e) * 16px);
-  bottom: calc(var(--dt-e) * 16px);
-  display: flex;
-  flex-direction: column;
-  /* sem altura para todos, abre outra coluna à esquerda (a primeira fica na direita) */
-  flex-wrap: wrap-reverse;
-  align-content: flex-start;
-  gap: calc(var(--dt-e) * 16px);
-}
-
-.devtoys .dt-icone {
+  inset: calc(var(--dt-e) * 26px) 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(var(--dt-e) * 2px);
-  width: calc(var(--dt-e) * 88px);
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 16px;
 }
 
-.devtoys .dt-icone span {
-  padding: 0 3px;
+.devtoys .dt-cena .retro-quadro {
+  width: min(960px, 100%, calc((100vh - var(--dt-e) * 26px - 64px) * var(--dt-aspecto, 1.5)));
+  margin: 0;
+}
+
+.devtoys .dt-cena-ajuda {
+  margin: 0;
+  padding: 0 4px;
   background: var(--dt-papel);
+  font: 12px ui-monospace, SFMono-Regular, Consolas, monospace;
 }
 
-.devtoys .dt-icone.dt-selecionado svg,
-.devtoys .dt-icone.dt-selecionado span {
-  color: var(--dt-papel);
-  background: var(--dt-tinta);
-}
-
-/* pasta (Cassino): os ícones lado a lado, dentro da janela */
-.devtoys .dt-pasta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--dt-e) * 16px);
-  padding: calc(var(--dt-e) * 6px) 0;
-}
-
-/* ---- janelas ---- */
 .devtoys .dt-janela {
   position: absolute;
   background: var(--dt-papel);

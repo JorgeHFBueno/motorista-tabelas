@@ -69,7 +69,6 @@ export const TELAS: readonly Tela[] = [
   { rota: 'almoxarifado/movimentacao', rotulo: 'Movimentação do almoxarifado', grupo: 'almoxarifado' },
   { rota: 'almoxarifado/maquinas', rotulo: 'Máquinas do almoxarifado', grupo: 'almoxarifado' },
   { rota: 'automacoes', rotulo: 'Central dos robôs', grupo: 'automacoes' },
-  { rota: 'automacoes/retro', rotulo: 'Central dos robôs: Retro', grupo: 'automacoes' },
   { rota: 'automacoes/:id', rotulo: 'Central dos robôs: robô', grupo: 'automacoes' },
   { rota: 'erp', rotulo: 'ERP (início)', grupo: 'erp' },
   { rota: 'erp/pessoas', rotulo: 'Clientes e Fornecedores', grupo: 'erp' },

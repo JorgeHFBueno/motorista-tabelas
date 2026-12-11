@@ -1,11 +1,15 @@
 import { Suspense, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../contexts/AuthContext';
+import { veArea } from '../../../services/credenciais';
+import HubDev from '../hub/HubDev';
+import type { PredioId } from '../hub/mapaHub';
+import PrisaoRetro from '../hub/prisao/PrisaoRetro';
 import { pedirOnline } from '../toys/online/pedidoOnline';
 import { INTENSIDADES, type IntensidadeCrt } from '../crt/parametros';
 import type { PrefsDev } from '../prefs';
 import { ESCALA } from '../escala';
 import { DEV_TOYS } from '../registry';
-import { IconesSetores } from './IconesSetores';
 import Window from './Window';
 
 type Aberta = { id: string; x: number; y: number };
@@ -14,16 +18,22 @@ const ROTULO_INTENSIDADE: Record<IntensidadeCrt, string> = { baixa: 'Baixa', med
 
 const horaAgora =() => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** No Desktop e no menu Setores: os setores que não estão dentro de uma pasta. */
-const NO_DESKTOP = DEV_TOYS.filter((t) => !t.pasta);
+/** No menu Setores: todos os jogos (o Sobre fica no menu Ledur e na placa do HUB). */
+const NO_MENU = DEV_TOYS.filter((t) => t.id !== 'sobre');
 
 type Props = { ligando: boolean; prefs: PrefsDev; onPrefs: (prefs: PrefsDev) => void; onReiniciar: () => void };
 
-// Desktop da área DEV: barra de menus, ícones dos brinquedos e janelas (a última da lista fica na frente).
-// O botão de regras de uma janela abre as Regras na aba do jogo dela.
+// Desktop da área DEV: barra de menus, o mapa (o HUB ou a Prisão, desde o MKII, 2026-12-11; antes, ícones como no
+// Finder) e as janelas dos jogos por cima (a última da lista fica na frente). O botão de regras de uma janela abre as
+// Regras na aba do jogo dela.
 export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props) {
   const navigate = useNavigate();
-  const [janelas, setJanelas] = useState<Aberta[]>(() => [{ id: DEV_TOYS[0].id, x: 64 * ESCALA, y: 40 * ESCALA }]);
+  const [janelas, setJanelas] = useState<Aberta[]>([]);
+  // A Prisão é a Central dos robôs: só entra quem também vê a área automacoes.
+  const { authorizationProfile } = useAuth();
+  const podePrisao = veArea(authorizationProfile, 'automacoes');
+  const [cena, setCena] = useState<'hub' | 'prisao'>('hub');
+  const [vindoDe, setVindoDe] = useState<PredioId | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   // a aba que o botão de regras pediu; `n` remonta as Regras para ela abrir nessa aba
   const [pedidoRegras, setPedidoRegras] = useState({ aba: undefined as string | undefined, n: 0 });
@@ -74,6 +84,14 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
   const pedidoFeito = useRef('');
   useEffect(() => {
     const params = new URLSearchParams(local.search);
+    // ?local=prisao (o Retro da Central dos robôs): entra direto na Prisão
+    if (params.get('local') === 'prisao') {
+      if (podePrisao) setCena('prisao');
+      params.delete('local');
+      const resto = params.toString();
+      navigate({ pathname: local.pathname, search: resto ? `?${resto}` : '', hash: local.hash }, { replace: true });
+      return;
+    }
     const jogo = params.get('jogo');
     if (jogo !== 'xadrez' && jogo !== 'neo') return;
     const chave = `${jogo}|${params.get('sala') ?? ''}`;
@@ -86,7 +104,7 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
     params.delete('sala');
     const resto = params.toString();
     navigate({ pathname: local.pathname, search: resto ? `?${resto}` : '', hash: local.hash }, { replace: true });
-  }, [local.search, local.pathname, local.hash, abrir, navigate]);
+  }, [local.search, local.pathname, local.hash, abrir, navigate, podePrisao]);
   const abrirRegras = (aba: string) => {
     setPedidoRegras((r) => ({ aba, n: r.n + 1 }));
     abrir('regras');
@@ -111,7 +129,7 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
         { rotulo: 'Sair do DEV', acao: () => navigate('/') },
       ],
     },
-    { id: 'brinquedos', rotulo: 'Setores', itens: NO_DESKTOP.map((t) => ({ rotulo: t.nome, acao: () => abrir(t.id) })) },
+    { id: 'brinquedos', rotulo: 'Setores', itens: NO_MENU.map((t) => ({ rotulo: t.nome, acao: () => abrir(t.id) })) },
     {
       id: 'crt',
       rotulo: 'CRT',
@@ -152,7 +170,9 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
         <span className="dt-relogio">{hora}</span>
       </nav>
 
-      <IconesSetores toys={NO_DESKTOP} className="dt-icones" onAbrir={abrir} />
+      {cena === 'prisao'
+        ? <PrisaoRetro onSair={() => { setVindoDe('prisao'); setCena('hub'); }} />
+        : <HubDev onAbrir={abrir} onRegras={abrirRegras} onPrisao={() => setCena('prisao')} podePrisao={podePrisao} vindoDe={vindoDe} />}
 
       {janelas.map((j, i) => {
         const toy = DEV_TOYS.find((t) => t.id === j.id);

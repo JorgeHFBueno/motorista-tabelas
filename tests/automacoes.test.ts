@@ -5,8 +5,8 @@ import {
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
 import { comDetalhe, montarCentral, resultadoDoEstado, rodadaDoDoc, vigiaSemSinal } from '../src/features/automacoes/adaptar';
-import { conversaDoDiretor, conversaDoPreso, dormindo } from '../src/features/automacoes/retro/falas';
-import { alvoNaFrente, livre, montarMapa } from '../src/features/automacoes/retro/mapa';
+import { conversaDoDiretor, conversaDoPreso, dormindo } from '../src/features/dev-toys/hub/prisao/falas';
+import { alvoNaFrente, livre, montarMapa } from '../src/features/dev-toys/hub/prisao/mapa';
 import { AUTOMACOES } from './automacoes-exemplo';
 
 // Central dos robôs (/automacoes; esqueleto em 2026-12-10, real em 2026-12-11): regras, adaptador do Firestore e Retro. 2026-12-10 é uma quinta-feira.
