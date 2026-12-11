@@ -6,6 +6,7 @@ import { forcaCrt, uniformsCrt } from '../src/features/dev-toys/crt/parametros';
 import { normalizarPrefs } from '../src/features/dev-toys/prefs';
 import { alvoNoHub, livreHub, montarHub } from '../src/features/dev-toys/hub/mapaHub';
 import { jogoNaFrente, livreCassino, montarCassino, naPorta } from '../src/features/dev-toys/hub/cassino/mapaCassino';
+import { alvoNoMindset, livreMindset, montarMindset, naPortaMindset } from '../src/features/dev-toys/hub/mindset/mapaMindset';
 import { fimDeFrase, gerar, treinar } from '../src/features/dev-toys/toys/crawler/markov';
 import { acrescentar, MAX_CORPUS, normalizarCorpus, normalizarOpcoes } from '../src/features/dev-toys/toys/crawler/memoria';
 import { embaralhar, paraAscii, QUEBRA, separarTextos } from '../src/features/dev-toys/toys/crawler/textos';
@@ -1383,10 +1384,13 @@ test('HUB: cada jogo do DEV tem um lugar (prédio ou placa) e o Padrão de teste
   const hub = readFileSync('src/features/dev-toys/hub/HubDev.tsx', 'utf8');
   const cassino = montarCassino();
   const noCassino = new Set([...cassino.mesas.map((m) => m.jogo), ...cassino.crupies.map((c) => c.jogo), 'slot', 'placar']);
+  const mindset = readFileSync('src/features/dev-toys/hub/mindset/MindsetInterior.tsx', 'utf8');
+  for (const id of ['xadrez', 'protocolo', 'baralhos']) assert.match(mindset, new RegExp(`onAbrir\\('${id}'\\)`), id);
+  const noMindset = new Set(['xadrez', 'protocolo', 'baralhos']);
   const registro = readFileSync('src/features/dev-toys/registry.ts', 'utf8');
   const ids = [...registro.matchAll(/id: '([a-z]+)'/g)].map((x) => x[1]);
   assert.ok(!ids.includes('padrao') && !ids.includes('cassino'));
-  for (const id of ids.filter((i) => i !== 'regras' && !noCassino.has(i as never))) assert.match(hub, new RegExp(`(jogo|onAbrir)\\('${id}'\\)`), id);
+  for (const id of ids.filter((i) => i !== 'regras' && !noCassino.has(i as never) && !noMindset.has(i))) assert.match(hub, new RegExp(`(jogo|onAbrir)\\('${id}'\\)`), id);
   assert.deepEqual([...noCassino].sort(), ['carteira', 'neo', 'placar', 'poker', 'slot', 'vinteum']);
 });
 
@@ -1413,4 +1417,27 @@ test('Cassino por dentro: da entrada se chega a todas as mesas, máquinas, ao ca
   assert.equal(jogoNaFrente(m, c21.x, c21.y + 3, 'cima'), 'vinteum');
   for (const [x, y] of m.porta) { assert.ok(visto.has(`${x},${y}`)); assert.ok(naPorta(m, x, y)); }
   assert.ok(!naPorta(m, m.entrada[0], m.entrada[1]), 'entrar não devolve na hora à praça');
+});
+
+test('MindSet por dentro: da entrada se chega às mesas de xadrez, à arena, à estante e à lousa; a porta devolve à praça', () => {
+  const m = montarMindset();
+  const visto = new Set([`${m.entrada[0]},${m.entrada[1]}`]);
+  const fila: Array<readonly [number, number]> = [[m.entrada[0], m.entrada[1]]];
+  while (fila.length) {
+    const [x, y] = fila.shift()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${x + dx},${y + dy}`;
+      if (!visto.has(k) && livreMindset(m, x + dx, y + dy)) { visto.add(k); fila.push([x + dx, y + dy]); }
+    }
+  }
+  const achados = new Set<string>();
+  for (const k of visto) {
+    const [x, y] = k.split(',').map(Number);
+    for (const dir of ['cima', 'baixo', 'esquerda', 'direita'] as const) { const a = alvoNoMindset(m, x, y, dir); if (a) achados.add(a); }
+  }
+  assert.deepEqual([...achados].sort(), ['baralhos', 'lousa', 'protocolo', 'xadrez']);
+  assert.equal(alvoNoMindset(m, m.mestre[0] + 1, m.mestre[1], 'esquerda'), 'xadrez', 'o Mestre atende pelo Xadrez');
+  assert.equal(alvoNoMindset(m, m.arbitro[0], m.arbitro[1] - 1, 'baixo'), 'protocolo', 'o Árbitro atende pelo PROTOCOLO');
+  for (const [x, y] of m.porta) { assert.ok(visto.has(`${x},${y}`)); assert.ok(naPortaMindset(m, x, y)); }
+  assert.ok(!naPortaMindset(m, m.entrada[0], m.entrada[1]));
 });

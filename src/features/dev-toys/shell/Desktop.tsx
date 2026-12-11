@@ -4,6 +4,7 @@ import { useAuth } from '../../../contexts/AuthContext';
 import { veArea } from '../../../services/credenciais';
 import CassinoInterior from '../hub/cassino/CassinoInterior';
 import HubDev from '../hub/HubDev';
+import MindsetInterior from '../hub/mindset/MindsetInterior';
 import type { PredioId } from '../hub/mapaHub';
 import PrisaoRetro from '../hub/prisao/PrisaoRetro';
 import { pedirOnline } from '../toys/online/pedidoOnline';
@@ -33,8 +34,8 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
   // A Prisão é a Central dos robôs: só entra quem também vê a área automacoes.
   const { authorizationProfile } = useAuth();
   const podePrisao = veArea(authorizationProfile, 'automacoes');
-  // A praça (HUB) ou o prédio em que o guarda entrou (os que têm mapa: o Cassino e a Prisão).
-  const [cena, setCena] = useState<'hub' | 'cassino' | 'prisao'>('hub');
+  // A praça (HUB) ou o prédio em que o guarda entrou (os que têm mapa: o Cassino, o MindSet e a Prisão).
+  const [cena, setCena] = useState<'hub' | 'cassino' | 'mindset' | 'prisao'>('hub');
   const [vindoDe, setVindoDe] = useState<PredioId | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   // a aba que o botão de regras pediu; `n` remonta as Regras para ela abrir nessa aba
@@ -179,8 +180,9 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
 
       {cena === 'prisao' && <PrisaoRetro onSair={() => voltarAoHub('prisao')} />}
       {cena === 'cassino' && <CassinoInterior onAbrir={abrir} onRegras={abrirRegras} onSair={() => voltarAoHub('cassino')} />}
+      {cena === 'mindset' && <MindsetInterior onAbrir={abrir} onRegras={abrirRegras} onSair={() => voltarAoHub('mindset')} />}
       {cena === 'hub' && (
-        <HubDev onAbrir={abrir} onRegras={abrirRegras} onEntrar={(p) => { if (p === 'cassino' || p === 'prisao') setCena(p); }} podePrisao={podePrisao} vindoDe={vindoDe} />
+        <HubDev onAbrir={abrir} onEntrar={(p) => { if (p !== 'zoo') setCena(p); }} podePrisao={podePrisao} vindoDe={vindoDe} />
       )}
 
       {janelas.map((j, i) => {
