@@ -135,26 +135,5 @@ export function situacaoDoDia(conta: string, dia: string, extrato: LinhaExtratoB
 
 // ---------------- OFX ----------------
 
-/** Lê as transações do OFX do banco (SGML ou XML): data, valor, FITID, número e histórico. O arquivo não sai do navegador. */
-export function lerOfx(texto: string): Array<{ data: string; valor: number; fitid: string; documento: string; historico: string }> {
-  const blocos = texto.split(/<STMTTRN>/i).slice(1).map((b) => b.split(/<\/STMTTRN>/i)[0]);
-  if (!blocos.length) throw new Error('O arquivo não é um extrato OFX (não achei <STMTTRN>).');
-  const campo = (b: string, nome: string) => (b.match(new RegExp(`<${nome}>([^<\\r\\n]*)`, 'i'))?.[1] ?? '').trim();
-  return blocos.map((b) => {
-    const d = campo(b, 'DTPOSTED');
-    const valor = Number(campo(b, 'TRNAMT').replace(',', '.'));
-    if (!/^\d{8}/.test(d) || !Number.isFinite(valor)) throw new Error('Transação do OFX sem data ou valor.');
-    return {
-      data: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, valor, fitid: campo(b, 'FITID'),
-      documento: campo(b, 'CHECKNUM') || campo(b, 'REFNUM'), historico: (campo(b, 'MEMO') || campo(b, 'NAME')).toUpperCase(),
-    };
-  });
-}
-
-/** O OFX vem em Windows-1252 nos bancos antigos e em UTF-8 nos novos: decide pelo cabeçalho do próprio arquivo. */
-export async function lerArquivoOfx(arquivo: File) {
-  const buf = await arquivo.arrayBuffer();
-  const cabecalho = new TextDecoder('ascii').decode(buf.slice(0, 400));
-  const codificacao = /CHARSET:\s*1252|ENCODING="?USASCII|windows-1252|ISO-8859-1/i.test(cabecalho) ? 'windows-1252' : 'utf-8';
-  return new TextDecoder(codificacao).decode(buf);
-}
+// A leitura do OFX é a do ERP real (conciliacaoRegras.ts).
+export { lerArquivoOfx, lerOfx } from './conciliacaoRegras';

@@ -4,7 +4,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebas
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 // ERP, títulos (Manuscript 01_FIRESTORE/COLECOES/erp-titulos.md): erp-titulos/{codigo} e a lista dos abertos erp-indices/titulos-abertos-P/R;
-// e as baixas (parte 2): erp-recibos, erp-movimentos e erp-saldos.
+// as baixas (parte 2): erp-recibos, erp-movimentos e erp-saldos; e o extrato e a conciliação (parte 4): erp-extratos e erp-conciliacoes.
 // No começo só adm2 lê; ninguém grava pelo cliente (as Functions erpTituloGravar, erpTituloCancelar e erpTituloExcluir gravam).
 const projectId = 'demo-firebase-rules';
 let env;
@@ -34,13 +34,15 @@ before(async () => {
     await setDoc(doc(db, 'erp-recibos', '1000000'), { codigo: '1000000', total: 100 });
     await setDoc(doc(db, 'erp-movimentos', '1000000'), { codigo: '1000000', valor: 100 });
     await setDoc(doc(db, 'erp-saldos', '5'), { meses: {} });
+    await setDoc(doc(db, 'erp-extratos', '5_1'), { conta: '5', valor: -1 });
+    await setDoc(doc(db, 'erp-conciliacoes', '1000000'), { conta: '5' });
   });
 });
 
 after(async () => env?.cleanup());
 
 test('[firestore] erp-titulos: only an active adm2 reads', async () => {
-  for (const [colecao, id] of [['erp-titulos', '1000000'], ['erp-indices', 'titulos-abertos-P'], ['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5']]) {
+  for (const [colecao, id] of [['erp-titulos', '1000000'], ['erp-indices', 'titulos-abertos-P'], ['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5'], ['erp-extratos', '5_1'], ['erp-conciliacoes', '1000000']]) {
     await assertSucceeds(getDoc(doc(dbAs('adm2'), colecao, id)));
     for (const quem of ['erp', 'outro', 'inativo']) await assertFails(getDoc(doc(dbAs(quem), colecao, id)));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), colecao, id)));
@@ -54,7 +56,7 @@ test('[firestore] erp-titulos: nobody writes from the client, not even adm2', as
   await assertFails(setDoc(doc(db, 'erp-titulos', '12611'), pessoa));
   await assertFails(deleteDoc(doc(db, 'erp-titulos', '1000000')));
   await assertFails(setDoc(doc(db, 'erp-indices', 'titulos-abertos-P'), { itens: [] }));
-  for (const [colecao, id] of [['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5']]) {
+  for (const [colecao, id] of [['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5'], ['erp-extratos', '5_1'], ['erp-conciliacoes', '1000000']]) {
     await assertFails(setDoc(doc(db, colecao, id), { x: 1 }));
     await assertFails(deleteDoc(doc(db, colecao, id)));
   }

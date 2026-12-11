@@ -1,10 +1,12 @@
-// Bancos/Caixa do ERP com dados reais (Módulo 2 — Financeiro, parte 3, 2026-12-11): as regras puras de /erp/bancos
-// (npm run test:erp-financeiro-bancos). A Function tem os testes dela (functions/test/erpMovimentos.test.mjs).
+// Bancos/Caixa (parte 3) e conciliação (parte 4) do ERP com dados reais (Módulo 2 — Financeiro, 2026-12-11): as regras puras de
+// /erp/bancos e /erp/financeiro/conciliacao (npm run test:erp-financeiro-bancos). As Functions têm os testes delas
+// (functions/test/erpMovimentos.test.mjs e erpConciliacao.test.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   buscaDoExtrato, filtroExtratoVazio, mesAnterior, montarExtrato, pedidoLancamento, pedidoTransferencia, saldoNoFimDe, saldosDasContas, type MovimentoErp,
 } from '../src/features/erp/financeiro/bancosRegras';
+import { lerOfx, montarGrade, paraImportar, situacaoDoDia, sugestoes, type LinhaExtratoErp } from '../src/features/erp/financeiro/conciliacaoRegras';
 
 const mov = (codigo: string, data: string, natureza: 'E' | 'S', valor: number, x: Partial<MovimentoErp> = {}): MovimentoErp => ({
   codigo, conta: '5', empresa: '1', data, natureza, valor, historico: 'TARIFA', documento: '', pessoa: '', nomePessoa: '',
@@ -61,4 +63,48 @@ test('Saldos tab: active accounts and those with movement, with the end-of-month
   const contas = [{ codigo: '5', descricao: 'SICREDI', empresa: '1', ativo: '1' }, { codigo: '12', descricao: 'ARQUIVO', empresa: '1', ativo: '' }, { codigo: '9', descricao: 'VELHA', empresa: '1', ativo: '' }];
   const r = saldosDasContas(contas, { 5: meses, 9: { '2026-10': { entradas: 0, saidas: 10, saldo: -10 } } }, '2026-11');
   assert.deepEqual(r.map((l) => `${l.codigo}:${l.saldo}:${l.ultimoMes}`), ['5:1000:2026-10', '9:-10:2026-10']);
+});
+
+// Parte 4: extrato do banco e conciliação (conciliacaoRegras.ts).
+const ext = (codigo: string, data: string, valor: number, x: Partial<LinhaExtratoErp> = {}): LinhaExtratoErp => ({
+  codigo, conta: '5', data, valor, historico: 'PAGTO', documento: '', fitid: codigo, conciliacao: null, ignorado: false, ...x,
+});
+
+test('Conciliação: suggestions pair the same signed value within 3 days, the closest first, each movement once', () => {
+  const movs = [mov('1', '2026-12-01', 'S', 250), mov('2', '2026-12-05', 'S', 250), mov('3', '2026-12-05', 'E', 250), mov('4', '2026-12-05', 'S', 99, { conciliacao: '9' })];
+  const pares = sugestoes([ext('a', '2026-12-05', -250), ext('b', '2026-12-04', -250), ext('c', '2026-12-05', 250), ext('d', '2026-12-05', -99), ext('e', '2026-12-05', -250, { ignorado: true })], movs);
+  assert.equal(pares.get('a')?.codigo, '2');
+  assert.equal(pares.get('b')?.codigo, '1');
+  assert.equal(pares.get('c')?.codigo, '3');
+  assert.equal(pares.has('d'), false, 'the movement is already reconciled');
+  assert.equal(pares.has('e'), false, 'ignored line');
+});
+
+test('Conciliação: the grid groups a reconciliation, then suggestion, bank-only, ignored and system-only, with day balances', () => {
+  const movs = [mov('1', '2026-12-02', 'S', 1000, { conciliacao: 'K' }), mov('2', '2026-12-02', 'S', 500, { conciliacao: 'K' }), mov('3', '2026-12-03', 'S', 30), mov('4', '2026-12-03', 'E', 7)];
+  const extrato = [ext('a', '2026-12-02', -1500, { conciliacao: 'K' }), ext('b', '2026-12-03', -30), ext('c', '2026-12-03', -1.5), ext('d', '2026-12-03', -9, { ignorado: true })];
+  const g = montarGrade('2026-12-01', '2026-12-05', '2026-12-11', extrato, movs, 2000);
+  assert.deepEqual(g.map((l) => `${l.tipo}:${l.ex?.codigo ?? ''}:${l.mv?.codigo ?? ''}`), [
+    'conc:a:1', 'conc::2', 'saldo::', 'sug:b:3', 'ex:c:', 'ig:d:', 'mv::4', 'saldo::',
+  ]);
+  const saldos = g.filter((l) => l.tipo === 'saldo');
+  assert.deepEqual(saldos.map((l) => [l.dia, l.saldoEx, l.saldoMv]), [['2026-12-02', 500, 500], ['2026-12-03', 468.5, 477]]);
+});
+
+test('Conciliação Resumida: ok when every line is reconciled or ignored and every movement reconciled', () => {
+  const movs = [mov('1', '2026-12-02', 'S', 10, { conciliacao: 'K' }), mov('2', '2026-12-03', 'S', 5)];
+  const extrato = [ext('a', '2026-12-02', -10, { conciliacao: 'K' }), ext('b', '2026-12-02', -1, { ignorado: true })];
+  assert.equal(situacaoDoDia('5', '2026-12-02', extrato, movs), 'ok');
+  assert.equal(situacaoDoDia('5', '2026-12-03', extrato, movs), 'pendente');
+  assert.equal(situacaoDoDia('5', '2026-12-04', extrato, movs), null);
+});
+
+test('OFX: reads SGML transactions and sends only what the Function checks', () => {
+  const ofx = 'OFXHEADER:100\n<OFX><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261205120000[-3:BRT]<TRNAMT>-250.00<FITID>2026120500001<CHECKNUM>123<MEMO>Pagto boleto Acos\n</STMTTRN>'
+    + '<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261211<TRNAMT>-12,90<FITID>2<MEMO>Tar pix</STMTTRN></BANKTRANLIST></OFX>';
+  assert.deepEqual(paraImportar(lerOfx(ofx)), [
+    { data: '2026-12-05', valor: -250, fitid: '2026120500001', documento: '123', historico: 'PAGTO BOLETO ACOS' },
+    { data: '2026-12-11', valor: -12.9, fitid: '2', documento: '', historico: 'TAR PIX' },
+  ]);
+  assert.throws(() => lerOfx('nada'), /não é um extrato OFX/);
 });

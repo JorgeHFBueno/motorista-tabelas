@@ -2485,6 +2485,18 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ERP, extrato do banco e conciliação (Financeiro parte 4, 2026-12-11; Manuscript 01_FIRESTORE/COLECOES/erp-extratos.md): as linhas
+    // do OFX e as conciliações. Só adm2 lê; gravam as Functions erpExtratoImportar, erpConciliar, erpConciliarLancando,
+    // erpDesconciliar e erpExtratoIgnorar.
+    match /erp-extratos/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+    match /erp-conciliacoes/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;

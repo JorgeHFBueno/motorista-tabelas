@@ -435,6 +435,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "erp-extratos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "conta",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "data",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -461,6 +475,16 @@
     {
       "collectionGroup": "erp-movimentos",
       "fieldPath": "rateio",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-conciliacoes",
+      "fieldPath": "extratos",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-conciliacoes",
+      "fieldPath": "movimentos",
       "indexes": []
     }
   ]

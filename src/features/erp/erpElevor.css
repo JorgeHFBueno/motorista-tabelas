@@ -412,6 +412,7 @@
 .erp-elevor .conc-grade tr.conc-sug td, .erp-elevor .conc-grade tr.conc-regra td, .erp-elevor .conc-legenda .conc-sug, .erp-elevor .conc-legenda .conc-regra { background: #fdf3d9; }
 .erp-elevor .conc-grade tr.conc-ex td, .erp-elevor .conc-legenda .conc-ex { background: #fbe4e6; }
 .erp-elevor .conc-grade tr.conc-mv td, .erp-elevor .conc-legenda .conc-mv { background: #fde7d8; }
+.erp-elevor .conc-grade tr.conc-ig td, .erp-elevor .conc-legenda .conc-ig { background: #eef0f2; color: #6b7280; }
 .erp-elevor .conc-grade tr.conc-saldo td, .erp-elevor .conc-legenda .conc-saldo { background: #d3ecdf; font-weight: 700; }
 .erp-elevor .conc-acoes { white-space: nowrap; }
 .erp-elevor .conc-acoes input, .erp-elevor .conc-fim input { vertical-align: middle; }
