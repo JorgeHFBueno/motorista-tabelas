@@ -61,7 +61,7 @@ test('máquinas do ERP: só quem vê a área almoxarifado; consultas fixas; cach
   assert.equal(pedidos.length, 2, 'cache');
   const g = await service('ver', { acao: 'gastos', subcentro: '43' });
   assert.deepEqual(g.gastos.map((x) => x.data), ['2026-06-01', '2025-07-17']);
-  assert.deepEqual(pedidos[2], [54, { CentroCusto: '8', SubCentro: '43', DataInicial: '2000-01-01 00:00:00', DataFinal: fimDeHojeBrasilia(1_000) }]);
+  assert.deepEqual(pedidos[2], [54, { CentroCusto: '8', SubCentro: '43', DataInicial: '2025-01-01 00:00:00', DataFinal: fimDeHojeBrasilia(1_000) }]);
   agora += CACHE_ERP_MS;
   falhar = true;
   await assert.rejects(service('ver'));

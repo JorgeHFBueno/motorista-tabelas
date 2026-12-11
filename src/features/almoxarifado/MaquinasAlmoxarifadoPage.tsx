@@ -278,7 +278,7 @@ function GastosMaquina({ codigo }: { codigo: string }) {
   return (
     <Box sx={{ p: 2, overflowX: 'auto' }}>
       <Typography variant="body2" sx={{ mb: 1 }}>
-        {lista.length} nota(s) no ERP · resultado <strong>{reais(totalGastos(lista))}</strong>
+        {lista.length} nota(s) no ERP desde 01/01/2025 · resultado <strong>{reais(totalGastos(lista))}</strong>
       </Typography>
       <Table size="small">
         <TableHead>
@@ -295,7 +295,7 @@ function GastosMaquina({ codigo }: { codigo: string }) {
               <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: g.valor < 0 ? 'error.main' : undefined }}>{reais(g.valor)}</TableCell>
             </TableRow>
           ))}
-          {!lista.length && <TableRow><TableCell colSpan={6}><Typography variant="body2" color="text.secondary">Nenhuma nota desta máquina no ERP.</Typography></TableCell></TableRow>}
+          {!lista.length && <TableRow><TableCell colSpan={6}><Typography variant="body2" color="text.secondary">Nenhuma nota desta máquina no ERP desde 01/01/2025.</Typography></TableCell></TableRow>}
         </TableBody>
       </Table>
     </Box>

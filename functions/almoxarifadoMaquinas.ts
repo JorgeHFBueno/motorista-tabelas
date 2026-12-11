@@ -8,7 +8,7 @@ import { erpToken, queryErp } from './vehicleReport.js';
 // 02_APIS_FUNCTIONS/01_FUNCTIONS_VIGENTES.md.
 // - `acao: 'lista'`: as máquinas (Query 113, CentroCusto 8: no Elevor cada máquina é um subcentro do centro MAQUINAS) e as
 //   pessoas (Query 114: quem tem a marca Funcionário mais quem retirou material pela natureza 22 nos últimos 12 meses);
-// - `acao: 'gastos'` com `subcentro`: as notas da máquina (Query 54, CentroCusto 8, SubCentro, desde 2000-01-01).
+// - `acao: 'gastos'` com `subcentro`: as notas da máquina (Query 54, CentroCusto 8, SubCentro, desde 2025-01-01).
 // Os IDs das consultas são fixos aqui, nunca vêm do cliente. Datas nos parâmetros com espaço, nunca com "T".
 type AnyRecord = Record<string, unknown>;
 
@@ -16,7 +16,7 @@ export const CENTRO_MAQUINAS = '8';
 export const QUERY_MAQUINAS = 113;
 export const QUERY_PESSOAS = 114;
 export const QUERY_GASTOS = 54;
-export const GASTOS_DESDE = '2000-01-01 00:00:00';
+export const GASTOS_DESDE = '2025-01-01 00:00:00';
 /** A tela fica aberta no almoxarifado: só a primeira chamada da janela consulta o ERP. Item novo aparece em até 10 minutos. */
 export const CACHE_ERP_MS = 10 * 60 * 1000;
 
