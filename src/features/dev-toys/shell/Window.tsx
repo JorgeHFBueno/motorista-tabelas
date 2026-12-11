@@ -13,7 +13,7 @@ type Props = {
   onFocar: () => void;
   /** Só nos jogos com regras: o botão ao lado do de fechar abre as Regras na aba deles. */
   onRegras?: () => void;
-  /** Visual do prédio do HUB (o Cassino); sem tema, o Mac âmbar. */
+  /** Visual do prédio do HUB (o Cassino, o MindSet); sem tema, o Mac âmbar. */
   tema?: string;
   children: ReactNode;
 };
@@ -53,7 +53,7 @@ export default function Window({ titulo, x, y, largura, ativa, z, onMover, onFec
 
   return (
     <section
-      className={`dt-janela${ativa ? ' dt-ativa' : ''}${tema ? ` dt-tema-${tema}` : ''}`}
+      className={`dt-janela${ativa ? ' dt-ativa' : ''}${tema ? ` dt-tema-rpg dt-tema-${tema}` : ''}`}
       // nunca mais larga que a tela; --dt-topo: o conteúdo vai só até o pé da tela e rola por dentro
       style={{ left: x, top: y, width: `min(${largura * ESCALA}px, calc(100vw - 16px))`, zIndex: z, '--dt-topo': `${y}px` } as CSSProperties}
       role="dialog"

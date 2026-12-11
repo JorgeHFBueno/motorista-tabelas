@@ -1,0 +1,276 @@
+/* Temas do HUB do DEV (2026-12-11, rascunhos aprovados pelo responsável): as janelas dos jogos de cada prédio no estilo
+   RPG da praça, em vez do Mac âmbar. A janela ganha .dt-tema-rpg (o comum: moldura azul-marinho com borda clara, o nome
+   numa plaquinha, cartas brancas, fichas coloridas e a fala com as ações como opções de menu ▶) e a do prédio
+   (.dt-tema-cassino, .dt-tema-mindset). Dentro dela, as cores do DEV são redefinidas (o "papel" vira o azul-marinho e a
+   "tinta", o branco). Cassino: 21, Poker, Slot Machine, NEO, Carteira e Placar, com mesas de feltro. MindSet: o
+   Xadrez, com o tabuleiro de mármore do salão (o PROTOCOLO fica para depois). Sem roxo. */
+
+.devtoys .dt-janela.dt-tema-rpg {
+  --dt-papel: #12293b;
+  --dt-tinta: #f3f5f7;
+  --dt-apagado: #8a96a3;
+  --dt-vermelho: #e5675f;
+  border: 3px solid #dde3e8;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #1e405b 0%, #12293b 55%, #0d1d2a 100%);
+  box-shadow: inset 0 0 0 2px #0b0f14, 0 8px 0 rgba(0, 0, 0, 0.45);
+  color: var(--dt-tinta);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  -webkit-font-smoothing: auto;
+  text-shadow: none;
+}
+
+.devtoys .dt-janela.dt-tema-rpg:not(.dt-ativa) {
+  filter: brightness(0.8);
+}
+
+/* a barra de título: o nome em dourado numa plaquinha, sem as listras do Mac */
+.devtoys .dt-tema-rpg .dt-titulo,
+.devtoys .dt-tema-rpg.dt-ativa .dt-titulo {
+  background: none;
+  border-bottom: 2px dashed #3a5a76;
+  padding: 0;
+}
+
+.devtoys .dt-tema-rpg .dt-titulo-texto {
+  padding: 1px calc(var(--dt-e) * 10px);
+  background: #0b0f14;
+  border: 2px solid #dde3e8;
+  border-radius: 6px;
+  color: #f0ae45;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.devtoys .dt-tema-rpg .dt-caixinha {
+  color: #dde3e8;
+  background: #12293b;
+  border: 2px solid #dde3e8;
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+.devtoys .dt-tema-rpg .dt-caixinha:active,
+.devtoys .dt-tema-rpg .dt-caixinha:hover {
+  color: #0b0f14;
+  background: #f0ae45;
+}
+
+/* rolagem no tom da janela */
+.devtoys .dt-tema-rpg ::-webkit-scrollbar-track { background: #0d1d2a; border-color: #3a5a76; }
+.devtoys .dt-tema-rpg ::-webkit-scrollbar-thumb { background: #3a5a76; border-color: #dde3e8; }
+
+/* ---- a mesa de feltro (verde; o NEO, azul) com a borda de madeira ---- */
+.devtoys .dt-tema-rpg .dt-21-feltro,
+.devtoys .dt-tema-rpg .dt-pk-mesa {
+  background: #1f6b45;
+  border: calc(var(--dt-e) * 5px) solid #6e4a26;
+  border-radius: calc(var(--dt-e) * 14px);
+  box-shadow: inset 0 0 0 2px #16503a, 0 4px 0 rgba(0, 0, 0, 0.35);
+  padding: calc(var(--dt-e) * 10px) calc(var(--dt-e) * 12px);
+  margin-bottom: calc(var(--dt-e) * 12px);
+}
+
+.devtoys .dt-tema-rpg .dt-neo .dt-pk-mesa {
+  background: #1f5d8a;
+  box-shadow: inset 0 0 0 2px #164a70, 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.devtoys .dt-tema-rpg .dt-21-rotulo {
+  color: #f0ae45;
+  font-weight: 800;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.devtoys .dt-tema-rpg .dt-21-pontos {
+  color: #f3f5f7;
+  background: #0b0f14;
+  border-radius: 4px;
+  text-shadow: none;
+}
+
+/* ---- cartas brancas: copas e ouros vermelhos, espadas e paus pretos; o verso azul com borda dourada ---- */
+.devtoys .dt-tema-rpg .dt-carta {
+  color: #1c2026;
+  background: #f3f5f7;
+  border: 2px solid #0b0f14;
+  border-radius: calc(var(--dt-e) * 5px);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.35);
+  font-weight: 800;
+}
+
+.devtoys .dt-tema-rpg .dt-carta-vermelha .dt-carta-canto,
+.devtoys .dt-tema-rpg .dt-carta-vermelha .dt-carta-meio,
+.devtoys .dt-tema-rpg .dt-neo-vermelho {
+  color: #c13b3b;
+}
+
+.devtoys.dt-crt-on .dt-tema-rpg .dt-carta-vermelha { text-shadow: none; }
+
+.devtoys .dt-tema-rpg .dt-carta-verso,
+.devtoys .dt-tema-rpg .dt-neo-verso {
+  background: repeating-linear-gradient(45deg, #12293b 0 4px, #2f6b98 4px 8px);
+  border: 2px solid #d6b25e;
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* ---- fichas coloridas por valor (5 branca, 10 vermelha, 50 azul, 100 dourada) ---- */
+.devtoys .dt-tema-rpg .dt-jogo-fichas { border-bottom: 0; }
+.devtoys .dt-tema-rpg .dt-jogo-pilha .dt-ficha-fundo { fill: #0b0f14; }
+.devtoys .dt-tema-rpg .dt-ficha-5,
+.devtoys .dt-tema-rpg .dt-ficha-5 svg { color: #f3f5f7; }
+.devtoys .dt-tema-rpg .dt-ficha-10 { color: #e5675f; }
+.devtoys .dt-tema-rpg .dt-ficha-50 { color: #5a9ad0; }
+.devtoys .dt-tema-rpg .dt-ficha-100 { color: #d6b25e; }
+.devtoys .dt-tema-rpg .dt-jogo-pilha-valor,
+.devtoys .dt-tema-rpg .dt-jogo-legenda { color: #9cc7e8; }
+
+/* ---- a fala e as opções: a caixa de diálogo do HUB, com as ações como menu (▶ na escolhida) ---- */
+.devtoys .dt-tema-rpg .dt-jogo-aviso {
+  margin: 0;
+  padding: calc(var(--dt-e) * 8px) calc(var(--dt-e) * 12px) calc(var(--dt-e) * 4px);
+  border: 3px solid #dde3e8;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: #1e405b;
+  color: #f3f5f7;
+  text-align: left;
+  text-shadow: 1px 1px 0 #000;
+}
+
+.devtoys .dt-tema-rpg .dt-jogo-botoes {
+  justify-content: flex-start;
+  gap: calc(var(--dt-e) * 4px) calc(var(--dt-e) * 14px);
+  margin: 0;
+  padding: calc(var(--dt-e) * 4px) calc(var(--dt-e) * 12px) calc(var(--dt-e) * 8px);
+  border: 3px solid #dde3e8;
+  border-top: 2px dashed #3a5a76;
+  border-radius: 0 0 8px 8px;
+  background: #12293b;
+  color: #9cc7e8;
+}
+
+/* quando algo fica entre a fala e as opções (os lances do NEO), cada uma é uma caixa inteira */
+.devtoys .dt-tema-rpg .dt-jogo-aviso:not(:has(+ .dt-jogo-botoes)) {
+  border-bottom: 3px solid #dde3e8;
+  border-radius: 8px;
+  padding-bottom: calc(var(--dt-e) * 8px);
+}
+
+.devtoys .dt-tema-rpg :not(.dt-jogo-aviso) + .dt-jogo-botoes,
+.devtoys .dt-tema-rpg .dt-jogo-botoes:first-child {
+  border-top: 3px solid #dde3e8;
+  border-radius: 8px;
+  padding-top: calc(var(--dt-e) * 8px);
+}
+
+.devtoys .dt-tema-rpg .dt-jogo-botoes button {
+  color: #c9d3dc;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.devtoys .dt-tema-rpg .dt-jogo-botoes button:hover:not(:disabled),
+.devtoys .dt-tema-rpg .dt-jogo-botoes button:focus-visible,
+.devtoys .dt-tema-rpg .dt-jogo-botoes .dt-jogo-escolhida {
+  color: #f0ae45;
+  background: none;
+  outline: none;
+}
+
+.devtoys .dt-tema-rpg .dt-jogo-botoes button:disabled { color: #5b6472; cursor: default; }
+
+/* no Cassino, sem colchetes: a seta aparece na opção apontada (ou escolhida) */
+.devtoys .dt-tema-rpg .dt-rotulo::before { content: '▶ '; visibility: hidden; }
+.devtoys .dt-tema-rpg .dt-rotulo::after { content: none; }
+.devtoys .dt-tema-rpg button:hover:not(:disabled) > .dt-rotulo::before,
+.devtoys .dt-tema-rpg button:focus-visible > .dt-rotulo::before,
+.devtoys .dt-tema-rpg .dt-jogo-escolhida > .dt-rotulo::before { visibility: visible; }
+/* sem nada apontado, a seta fica na opção principal (a que o Enter escolhe) */
+.devtoys .dt-tema-rpg .dt-jogo-botoes:not(:hover):not(:focus-within) [data-principal] > .dt-rotulo::before { visibility: visible; }
+.devtoys .dt-tema-rpg .dt-jogo-botoes:not(:hover):not(:focus-within) [data-principal]:not(:disabled) { color: #f0ae45; }
+
+/* no Poker e no NEO, o painel do lado é a coluna da caixa */
+.devtoys .dt-tema-rpg .dt-pk-painel { border-left: 0; }
+
+/* ---- Slot Machine: o gabinete vermelho com os rolos brancos ---- */
+.devtoys .dt-tema-rpg .dt-slot-rolos {
+  background: #8e252c;
+  border: calc(var(--dt-e) * 3px) solid #d6b25e;
+  border-radius: calc(var(--dt-e) * 8px);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.devtoys .dt-tema-rpg .dt-slot-rolos::before { border-top-color: #f0ae45; }
+
+.devtoys .dt-tema-rpg .dt-slot-rolo {
+  color: #1c2026;
+  background: #f3f5f7;
+  border: 2px solid #0b0f14;
+  border-radius: calc(var(--dt-e) * 4px);
+}
+
+.devtoys .dt-tema-rpg .dt-slot-vermelho { color: #c13b3b; }
+
+/* ---- Carteira e Placar: títulos dourados e as tabelas em linhas claras ---- */
+.devtoys .dt-tema-rpg h3,
+.devtoys .dt-tema-rpg th { color: #f0ae45; }
+.devtoys .dt-tema-rpg td { border-color: #3a5a76; }
+
+/* ---- MindSet: o Xadrez, com o tabuleiro de mármore claro e azul (as cores do salão), borda de madeira e as
+   coordenadas em dourado; peças brancas e pretas com contorno, para aparecerem em qualquer casa ---- */
+.devtoys .dt-tema-mindset .dt-xz-tabuleiro {
+  border: calc(var(--dt-e) * 10px) solid #6e4a26;
+  border-radius: calc(var(--dt-e) * 4px);
+  box-shadow: 0 0 0 2px #4a3220, 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.devtoys .dt-tema-mindset .dt-xz-casa { background: #e6ecf1; }
+.devtoys .dt-tema-mindset .dt-xz-escura { background: #3f7fb0; }
+.devtoys .dt-tema-mindset .dt-xz-ultimo { background: #e9d48a; }
+.devtoys .dt-tema-mindset .dt-xz-escura.dt-xz-ultimo { background: #a98f3e; }
+.devtoys .dt-tema-mindset .dt-xz-selecionada { box-shadow: inset 0 0 0 3px #f0ae45; }
+.devtoys .dt-tema-mindset .dt-xz-xeque { box-shadow: inset 0 0 0 3px #e5675f; }
+.devtoys .dt-tema-mindset .dt-xz-casa:focus-visible { outline: 2px dashed #12293b; outline-offset: -5px; }
+
+.devtoys .dt-tema-mindset .dt-xz-branca {
+  color: #f3f5f7;
+  filter: drop-shadow(1px 0 0 #0b0f14) drop-shadow(-1px 0 0 #0b0f14) drop-shadow(0 1px 0 #0b0f14) drop-shadow(0 -1px 0 #0b0f14);
+}
+
+.devtoys .dt-tema-mindset .dt-xz-preta {
+  color: #1c2026;
+  filter: drop-shadow(1px 0 0 #dde3e8) drop-shadow(-1px 0 0 #dde3e8) drop-shadow(0 1px 0 #dde3e8) drop-shadow(0 -1px 0 #dde3e8);
+}
+
+.devtoys .dt-tema-mindset .dt-xz-ponto { background: #12293b; opacity: 0.5; }
+.devtoys .dt-tema-mindset .dt-xz-anel { border-color: #12293b; opacity: 0.6; }
+
+/* as letras embaixo e os números à esquerda, na borda de madeira */
+.devtoys .dt-tema-mindset .dt-xz-casa[data-col]::after,
+.devtoys .dt-tema-mindset .dt-xz-casa[data-lin]::before {
+  position: absolute;
+  color: #d6b25e;
+  font-size: calc(var(--dt-e) * 9px);
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.devtoys .dt-tema-mindset .dt-xz-casa[data-col]::after {
+  content: attr(data-col);
+  bottom: calc(var(--dt-e) * -10px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.devtoys .dt-tema-mindset .dt-xz-casa[data-lin]::before {
+  content: attr(data-lin);
+  left: calc(var(--dt-e) * -8px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* o aviso e as opções do lado formam a caixa de diálogo */
+.devtoys .dt-tema-mindset .dt-xz-aviso { min-height: 0; }

@@ -11,8 +11,8 @@ export type DevToy = {
   largura: number;
   /** A aba das Regras deste jogo: a janela ganha o botão de regras na barra de título. */
   regras?: string;
-  /** Visual da janela: o do prédio do HUB (hub/temaCassino.css); sem tema, o Mac âmbar do DEV. */
-  tema?: 'cassino';
+  /** Visual da janela: o do prédio do HUB (hub/temas.css); sem tema, o Mac âmbar do DEV. */
+  tema?: 'cassino' | 'mindset';
 };
 
 export const DEV_TOYS: DevToy[] = [
@@ -63,6 +63,7 @@ export const DEV_TOYS: DevToy[] = [
     componente: lazy(() => import('./toys/xadrez/XadrezToy')),
     largura: 560,
     regras: 'xadrez',
+    tema: 'mindset',
   },
   {
     id: 'neo',

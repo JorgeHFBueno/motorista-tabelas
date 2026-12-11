@@ -8,7 +8,7 @@ import { gravarPrefs, lerPrefs, type PrefsDev } from './prefs';
 import BootScreen from './shell/BootScreen';
 import Desktop from './shell/Desktop';
 import './devtoys.css';
-import './hub/temaCassino.css';
+import './hub/temas.css';
 
 const sessao = () => { try { return sessionStorage; } catch { return null; } };
 

@@ -527,7 +527,7 @@
   color: var(--dt-apagado);
 }
 
-/* rótulo de botão: os colchetes do Mac vêm daqui (no tema do Cassino, viram a seta ▶ do menu; hub/temaCassino.css) */
+/* rótulo de botão: os colchetes do Mac vêm daqui (nos temas do HUB, viram a seta ▶ do menu; hub/temas.css) */
 .devtoys .dt-rotulo::before { content: '['; }
 .devtoys .dt-rotulo::after { content: ']'; }
 

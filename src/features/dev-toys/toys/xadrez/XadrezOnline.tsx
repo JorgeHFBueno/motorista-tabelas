@@ -108,25 +108,25 @@ export default function XadrezOnline({ onVoltar }: { onVoltar: () => void }) {
             <>
               <p className="dt-jogo-legenda">{outro} . {nomeCor(minha === 'b' ? 'p' : 'b')}</p>
               <div className="dt-xz-perdidas">{tomouOutro.map((x, i) => <PecaView key={i} p={x} className="dt-xz-mini" />)}</div>
-              <p className="dt-xz-aviso" aria-live="polite">{aviso}</p>
-              <div className="dt-xz-perdidas">{tomouEu.map((x, i) => <PecaView key={i} p={x} className="dt-xz-mini" />)}</div>
-              <p className="dt-jogo-legenda">VOCE . {nomeCor(minha)}</p>
+              <p className="dt-xz-aviso dt-jogo-aviso" aria-live="polite">{aviso}</p>
               <div className="dt-jogo-botoes dt-xz-botoes" data-opcoes>
                 {emJogo ? (
                   <>
-                    {ofereceram && <button type="button" data-principal onClick={() => gravar(aceitarEmpate(jogo))}>[Aceitar empate]</button>}
+                    {ofereceram && <button type="button" data-principal onClick={() => gravar(aceitarEmpate(jogo))}><span className="dt-rotulo">Aceitar empate</span></button>}
                     {minhaVez && !ofereceram && (
                       <button type="button" className={oferecer ? 'dt-jogo-escolhida' : undefined} aria-pressed={oferecer} onClick={() => setOferecer((o) => !o)}>
-                        [Oferecer empate]
+                        <span className="dt-rotulo">Oferecer empate</span>
                       </button>
                     )}
-                    <button type="button" onClick={() => gravar(desistirXadrez(jogo, eu))} disabled={s.ocupado}>[Desistir]</button>
+                    <button type="button" onClick={() => gravar(desistirXadrez(jogo, eu))} disabled={s.ocupado}><span className="dt-rotulo">Desistir</span></button>
                   </>
                 ) : (
-                  <button type="button" data-principal onClick={() => s.deixar(sala)}>[Sair]</button>
+                  <button type="button" data-principal onClick={() => s.deixar(sala)}><span className="dt-rotulo">Sair</span></button>
                 )}
               </div>
               {minhaVez && oferecer && <p className="dt-jogo-legenda">A OFERTA VAI JUNTO COM O LANCE</p>}
+              <div className="dt-xz-perdidas">{tomouEu.map((x, i) => <PecaView key={i} p={x} className="dt-xz-mini" />)}</div>
+              <p className="dt-jogo-legenda">VOCE . {nomeCor(minha)}</p>
               {emJogo && !minhaVez && !s.ocupado && <BotaoJogue sala={sala} />}
             </>
           )}
