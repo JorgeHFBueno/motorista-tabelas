@@ -2470,7 +2470,8 @@ service cloud.firestore {
     }
 
     // ERP, baixas (Manuscript 01_FIRESTORE/COLECOES/erp-recibos.md, erp-movimentos.md e erp-saldos.md; Financeiro parte 2, 2026-12-10):
-    // o recibo, o movimento no banco/caixa e o saldo mês a mês da conta. Só adm2 lê; gravam as Functions erpBaixar e erpBaixaExcluir.
+    // o recibo, o movimento no banco/caixa e o saldo mês a mês da conta. Só adm2 lê; gravam as Functions erpBaixar e erpBaixaExcluir
+    // e, no lançamento manual e na transferência (parte 3), erpMovimentoGravar e erpMovimentoExcluir.
     match /erp-recibos/{codigo} {
       allow read: if isAdm2();
       allow write: if false;

@@ -421,6 +421,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "erp-movimentos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "conta",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "data",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

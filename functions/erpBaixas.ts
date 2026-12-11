@@ -27,8 +27,12 @@ export type Recibo = {
 };
 export type Movimento = {
   codigo: string; conta: string; empresa: string; data: string; natureza: 'E' | 'S'; valor: number; historico: string; pessoa: string; nomePessoa: string;
-  documento: string; origem: { tipo: 'recibo'; codigo: string }; baixas: Array<{ titulo: string; valor: number }>;
+  documento: string; origem: { tipo: 'recibo' | 'lancamento' | 'transferencia'; codigo: string }; baixas: Array<{ titulo: string; valor: number }>;
   rateio: RateioTitulo[]; juros: number; multa: number; desconto: number; conciliacao: unknown;
+  /** Lançamento manual que abre a conta (parte 3). */
+  saldoInicial?: boolean;
+  /** Transferência (parte 3): a outra conta e o movimento do outro lado. */
+  contrapartida?: { conta: string; movimento: string };
 };
 export type MesSaldo = { entradas: number; saidas: number; saldo: number };
 export type Saldos = Record<string, MesSaldo>;

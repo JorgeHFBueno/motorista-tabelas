@@ -69,6 +69,7 @@
     "test:erp-pessoas": "esbuild tests/erp-pessoas.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-pessoas.test.mjs && node --test .tmp-erp-pessoas.test.mjs",
     "test:erp-financeiro-cadastros": "esbuild tests/erp-financeiro-cadastros.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-financeiro-cadastros.test.mjs && node --test .tmp-erp-financeiro-cadastros.test.mjs",
     "test:erp-financeiro-titulos": "esbuild tests/erp-financeiro-titulos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-financeiro-titulos.test.mjs && node --test .tmp-erp-financeiro-titulos.test.mjs",
+    "test:erp-financeiro-bancos": "esbuild tests/erp-financeiro-bancos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-financeiro-bancos.test.mjs && node --test .tmp-erp-financeiro-bancos.test.mjs",
     "test:erp-cadastros-base": "esbuild tests/erp-cadastros-base.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-cadastros-base.test.mjs && node --test .tmp-erp-cadastros-base.test.mjs",
     "test:erp-titulos": "esbuild tests/erp-titulos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-titulos.test.mjs && node --test .tmp-erp-titulos.test.mjs",
     "test:erp-notas": "esbuild tests/erp-notas.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-notas.test.mjs && node --test .tmp-erp-notas.test.mjs",
