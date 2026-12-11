@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Box, Card, CardActionArea, Chip, Container, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
+import { Box, Card, CardActionArea, Chip, Container, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import PanToolRounded from '@mui/icons-material/PanToolRounded';
 import ScienceRounded from '@mui/icons-material/ScienceRounded';
@@ -9,6 +9,7 @@ import {
   proximaExecucao, resultadoDe, rodadasDe, rotuloDe, type Automacao, type Rodada,
 } from './automacoes';
 import RoboEstado from './RoboEstado';
+import SeletorVisual from './SeletorVisual';
 import './automacoes.css';
 
 /**
@@ -16,13 +17,11 @@ import './automacoes.css';
  * hoje é o vigia + o chat do Claude + o e-mail (o quadro do Friday saiu). Um card por automação, em vermelho (erro), amarelo
  * (aguardando) e verde (tudo certo), nessa ordem, e cinza (sem leitura) por último; o card leva aos detalhes técnicos e às
  * soluções. Só as automações conhecidas (automacoes.ts), no retrato da primeira volta do vigia. Visual Normal | Retro: o
- * Retro fica para o fim.
+ * Retro (/testes/automacoes/retro) é a prisão em pixel art, só para a credencial Retr0.
  */
-type Visual = 'normal' | 'retro';
 
 export default function TesteAutomacoesPage() {
   const [agora] = useState(agoraBrasilia);
-  const [visual, setVisual] = useState<Visual>('normal');
   const lista = useMemo(() => ordenarAutomacoes(AUTOMACOES), []);
   const contagem = contarPorResultado(lista);
   const esperando = lista.filter((a) => a.pendencia).length;
@@ -53,12 +52,7 @@ export default function TesteAutomacoesPage() {
           </Stack>
         </Box>
 
-        <ToggleButtonGroup size="small" exclusive value={visual} onChange={(_, v: Visual | null) => v && setVisual(v)} sx={{ mb: 2.5 }}>
-          <ToggleButton value="normal" sx={{ px: 2.5, fontWeight: 700 }}>Normal</ToggleButton>
-          <Tooltip title="Em breve">
-            <span><ToggleButton value="retro" disabled sx={{ px: 2.5, fontWeight: 700 }}>Retro</ToggleButton></span>
-          </Tooltip>
-        </ToggleButtonGroup>
+        <SeletorVisual atual="normal" />
 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 2 }}>
           {lista.map((a) => <CardAutomacao key={a.id} a={a} agora={agora} />)}

@@ -134,6 +134,7 @@ const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCot
 const TestePedidosCompraPage = lazy(() => import('./features/testes/pedidos-compra/TestePedidosCompraPage'));
 const TesteAutomacoesPage = lazy(() => import('./features/testes/automacoes/TesteAutomacoesPage'));
 const TesteAutomacaoDetalhePage = lazy(() => import('./features/testes/automacoes/TesteAutomacaoDetalhePage'));
+const TesteAutomacoesRetroPage = lazy(() => import('./features/testes/automacoes/retro/TesteAutomacoesRetroPage'));
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
 const HistoricoMotoristaPage = lazy(() => import('./features/saida-chegada/HistoricoMotoristaPage'));
 const ComoUsarPage = lazy(() => import('./features/saida-chegada/ComoUsarPage'));
@@ -262,6 +263,10 @@ export default function App() {
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'adm2')} />}>
               <Route path="testes/automacoes" element={<TesteAutomacoesPage />} />
               <Route path="testes/automacoes/:id" element={<TesteAutomacaoDetalhePage />} />
+            </Route>
+            {/* Central dos robôs, visual Retro (2026-12-11): a prisão em pixel art; só a credencial Retr0 (nem o adm2 entra sem ela). */}
+            <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0')} />}>
+              <Route path="testes/automacoes/retro" element={<TesteAutomacoesRetroPage />} />
             </Route>
             {/* Área DEV: só a credencial retr0, nem o adm2 entra sem ela. */}
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0')} />}>
