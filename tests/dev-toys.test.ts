@@ -5,6 +5,7 @@ import { CHAVE_BOOT_VISTO, deveMostrarBoot, linhasBoot } from '../src/features/d
 import { forcaCrt, uniformsCrt } from '../src/features/dev-toys/crt/parametros';
 import { normalizarPrefs } from '../src/features/dev-toys/prefs';
 import { alvoNoHub, livreHub, montarHub } from '../src/features/dev-toys/hub/mapaHub';
+import { jogoNaFrente, livreCassino, montarCassino, naPorta } from '../src/features/dev-toys/hub/cassino/mapaCassino';
 import { fimDeFrase, gerar, treinar } from '../src/features/dev-toys/toys/crawler/markov';
 import { acrescentar, MAX_CORPUS, normalizarCorpus, normalizarOpcoes } from '../src/features/dev-toys/toys/crawler/memoria';
 import { embaralhar, paraAscii, QUEBRA, separarTextos } from '../src/features/dev-toys/toys/crawler/textos';
@@ -1380,8 +1381,36 @@ test('HUB: os quatro prédios e a placa da entrada dão para chegar a pé desde 
 
 test('HUB: cada jogo do DEV tem um lugar (prédio ou placa) e o Padrão de teste e a pasta Cassino saíram', () => {
   const hub = readFileSync('src/features/dev-toys/hub/HubDev.tsx', 'utf8');
+  const cassino = montarCassino();
+  const noCassino = new Set([...cassino.mesas.map((m) => m.jogo), ...cassino.crupies.map((c) => c.jogo), 'slot', 'placar']);
   const registro = readFileSync('src/features/dev-toys/registry.ts', 'utf8');
   const ids = [...registro.matchAll(/id: '([a-z]+)'/g)].map((x) => x[1]);
   assert.ok(!ids.includes('padrao') && !ids.includes('cassino'));
-  for (const id of ids.filter((i) => i !== 'regras')) assert.match(hub, new RegExp(`(jogo|onAbrir)\\('${id}'\\)`), id);
+  for (const id of ids.filter((i) => i !== 'regras' && !noCassino.has(i as never))) assert.match(hub, new RegExp(`(jogo|onAbrir)\\('${id}'\\)`), id);
+  assert.deepEqual([...noCassino].sort(), ['carteira', 'neo', 'placar', 'poker', 'slot', 'vinteum']);
+});
+
+test('Cassino por dentro: da entrada se chega a todas as mesas, máquinas, ao caixa e ao placar; a porta devolve à praça', () => {
+  const m = montarCassino();
+  const visto = new Set([`${m.entrada[0]},${m.entrada[1]}`]);
+  const fila: Array<readonly [number, number]> = [[m.entrada[0], m.entrada[1]]];
+  while (fila.length) {
+    const [x, y] = fila.shift()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${x + dx},${y + dy}`;
+      if (!visto.has(k) && livreCassino(m, x + dx, y + dy)) { visto.add(k); fila.push([x + dx, y + dy]); }
+    }
+  }
+  // de algum tile livre alcançado, olhando para um lado, ele encontra cada jogo
+  const achados = new Set<string>();
+  for (const k of visto) {
+    const [x, y] = k.split(',').map(Number);
+    for (const dir of ['cima', 'baixo', 'esquerda', 'direita'] as const) { const j = jogoNaFrente(m, x, y, dir); if (j) achados.add(j); }
+  }
+  assert.deepEqual([...achados].sort(), ['carteira', 'neo', 'placar', 'poker', 'slot', 'vinteum']);
+  // de frente para a mesa, o crupiê do outro lado atende
+  const c21 = m.crupies.find((c) => c.jogo === 'vinteum')!;
+  assert.equal(jogoNaFrente(m, c21.x, c21.y + 3, 'cima'), 'vinteum');
+  for (const [x, y] of m.porta) { assert.ok(visto.has(`${x},${y}`)); assert.ok(naPorta(m, x, y)); }
+  assert.ok(!naPorta(m, m.entrada[0], m.entrada[1]), 'entrar não devolve na hora à praça');
 });

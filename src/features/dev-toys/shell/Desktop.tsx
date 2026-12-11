@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useRef, useState, type PointerEvent }
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../contexts/AuthContext';
 import { veArea } from '../../../services/credenciais';
+import CassinoInterior from '../hub/cassino/CassinoInterior';
 import HubDev from '../hub/HubDev';
 import type { PredioId } from '../hub/mapaHub';
 import PrisaoRetro from '../hub/prisao/PrisaoRetro';
@@ -32,7 +33,8 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
   // A Prisão é a Central dos robôs: só entra quem também vê a área automacoes.
   const { authorizationProfile } = useAuth();
   const podePrisao = veArea(authorizationProfile, 'automacoes');
-  const [cena, setCena] = useState<'hub' | 'prisao'>('hub');
+  // A praça (HUB) ou o prédio em que o guarda entrou (os que têm mapa: o Cassino e a Prisão).
+  const [cena, setCena] = useState<'hub' | 'cassino' | 'prisao'>('hub');
   const [vindoDe, setVindoDe] = useState<PredioId | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   // a aba que o botão de regras pediu; `n` remonta as Regras para ela abrir nessa aba
@@ -44,16 +46,20 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
     return () => window.clearInterval(t);
   }, []);
 
-  // Esc: fecha o menu aberto, depois a janela da frente; sem janelas, volta para a Home.
+  // Esc, nesta ordem: fecha o menu aberto, depois a janela da frente (na captura, antes do mapa); depois o mapa usa o
+  // dele (fecha a fala, sai do prédio); se ninguém usou, volta para a Home.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+    const antes = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || (!menu && !janelas.length)) return;
+      e.preventDefault();
+      e.stopPropagation();
       if (menu) setMenu(null);
-      else if (janelas.length) setJanelas((js) => js.slice(0, -1));
-      else navigate('/');
+      else setJanelas((js) => js.slice(0, -1));
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const depois = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) navigate('/'); };
+    window.addEventListener('keydown', antes, true);
+    window.addEventListener('keydown', depois);
+    return () => { window.removeEventListener('keydown', antes, true); window.removeEventListener('keydown', depois); };
   }, [menu, janelas.length, navigate]);
 
   const abrir = useCallback((id: string) => {
@@ -105,6 +111,7 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
     const resto = params.toString();
     navigate({ pathname: local.pathname, search: resto ? `?${resto}` : '', hash: local.hash }, { replace: true });
   }, [local.search, local.pathname, local.hash, abrir, navigate, podePrisao]);
+  const voltarAoHub = (de: PredioId) => { setVindoDe(de); setCena('hub'); };
   const abrirRegras = (aba: string) => {
     setPedidoRegras((r) => ({ aba, n: r.n + 1 }));
     abrir('regras');
@@ -170,9 +177,11 @@ export default function Desktop({ ligando, prefs, onPrefs, onReiniciar }: Props)
         <span className="dt-relogio">{hora}</span>
       </nav>
 
-      {cena === 'prisao'
-        ? <PrisaoRetro onSair={() => { setVindoDe('prisao'); setCena('hub'); }} />
-        : <HubDev onAbrir={abrir} onRegras={abrirRegras} onPrisao={() => setCena('prisao')} podePrisao={podePrisao} vindoDe={vindoDe} />}
+      {cena === 'prisao' && <PrisaoRetro onSair={() => voltarAoHub('prisao')} />}
+      {cena === 'cassino' && <CassinoInterior onAbrir={abrir} onRegras={abrirRegras} onSair={() => voltarAoHub('cassino')} />}
+      {cena === 'hub' && (
+        <HubDev onAbrir={abrir} onRegras={abrirRegras} onEntrar={(p) => { if (p === 'cassino' || p === 'prisao') setCena(p); }} podePrisao={podePrisao} vindoDe={vindoDe} />
+      )}
 
       {janelas.map((j, i) => {
         const toy = DEV_TOYS.find((t) => t.id === j.id);
