@@ -60,7 +60,7 @@ export default function TesteAutomacoesPage() {
           </Tooltip>
         </ToggleButtonGroup>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 3 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' }, gap: 2 }}>
           {lista.map((a) => <CardAutomacao key={a.id} a={a} agora={agora} />)}
         </Box>
       </Container>
@@ -77,22 +77,22 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
 
   return (
     <Card variant="outlined" sx={{ borderWidth: 3, borderColor: `${res.cor}.main`, borderRadius: 3, height: '100%' }}>
-      <CardActionArea component={RouterLink} to={`/testes/automacoes/${a.id}`} sx={{ height: '100%', p: { xs: 2, md: 2.5 }, display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
-        <Stack direction="row" spacing={2} alignItems="flex-start">
+      <CardActionArea component={RouterLink} to={`/testes/automacoes/${a.id}`} sx={{ height: '100%', p: { xs: 1.5, md: 1.75 }, display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
+        <Stack direction="row" spacing={1.5} alignItems="flex-start">
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-              <Typography variant="h6" fontWeight={800} sx={{ lineHeight: 1.2 }}>{a.nome}</Typography>
+              <Typography variant="subtitle1" fontWeight={800} sx={{ lineHeight: 1.2 }}>{a.nome}</Typography>
               <Chip size="small" color={res.cor} label={a.atual.naoRodou ? 'Não rodou' : res.rotulo} sx={{ fontWeight: 700 }} />
             </Stack>
             <Typography variant="caption" color="text.secondary">{a.tecnologia} · {agendaTexto(a.agenda)}</Typography>
-            <Typography variant="body2" fontWeight={600} sx={{ mt: 1, color: a.atual.resultado === 'ok' ? 'text.primary' : `${res.cor}.dark` }}>
+            <Typography variant="body2" fontWeight={600} sx={{ mt: 0.5, color: a.atual.resultado === 'ok' ? 'text.primary' : `${res.cor}.dark` }}>
               {a.atual.resumo}
             </Typography>
           </Box>
-          <RoboEstado resultado={a.atual.resultado} dormindo={a.atual.naoRodou} tamanho={110} />
+          <RoboEstado resultado={a.atual.resultado} dormindo={a.atual.naoRodou} tamanho={76} />
         </Stack>
 
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5, mt: 1.5 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5, mt: 1 }}>
           <Fato rotulo="Última rodada" valor={dataHoraBr(ultima.inicio)} extra={a.atual.naoRodou ? 'não começou' : duracaoTexto(ultima.inicio, ultima.fim)} />
           <Fato rotulo="Próxima" valor={proxima ? dataHoraBr(proxima) : '—'} />
           <Fato rotulo="Etapas" valor={`${etapasOk} de ${a.etapas.length} certas`} extra={a.grava ? 'grava no ERP' : 'só leitura'} />
@@ -101,7 +101,7 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
         <Etapas a={a} />
 
         {a.atual.saidas.length > 0 && (
-          <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
+          <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
             {a.atual.saidas.map((s) => <Chip key={s.rotulo} size="small" variant="outlined" label={<>{s.rotulo}: <b>{s.valor}</b></>} />)}
           </Stack>
         )}
@@ -109,7 +109,7 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
         <FaixaHistorico rodadas={rodadas} />
 
         {a.pendencia && (
-          <Box sx={(t) => ({ mt: 1.5, px: 1.5, py: 1, borderRadius: 2, display: 'flex', gap: 1, alignItems: 'center', bgcolor: alpha(t.palette[res.cor].main, 0.1) })}>
+          <Box sx={(t) => ({ mt: 1, px: 1.25, py: 0.5, borderRadius: 2, display: 'flex', gap: 1, alignItems: 'center', bgcolor: alpha(t.palette[res.cor].main, 0.1) })}>
             <PanToolRounded sx={{ fontSize: 18, color: `${res.cor}.main` }} />
             <Typography variant="body2">
               <b>{a.pendencia.aguardandoVoce ? 'Aguardando você' : 'Problema aberto'}:</b> {a.pendencia.titulo}
@@ -124,9 +124,10 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
 function Fato({ rotulo, valor, extra }: { rotulo: string; valor: string; extra?: string }) {
   return (
     <Box sx={{ minWidth: 0 }}>
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textTransform: 'uppercase', letterSpacing: 0.4, fontWeight: 700 }}>{rotulo}</Typography>
-      <Typography variant="body2" fontWeight={700} noWrap>{valor}</Typography>
-      {extra && <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{extra}</Typography>}
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textTransform: 'uppercase', letterSpacing: 0.4, fontWeight: 700, fontSize: 11, lineHeight: 1.4 }}>{rotulo}</Typography>
+      <Typography variant="body2" fontWeight={700} noWrap>
+        {valor}{extra && <Typography component="span" variant="caption" color="text.secondary"> · {extra}</Typography>}
+      </Typography>
     </Box>
   );
 }
@@ -134,11 +135,11 @@ function Fato({ rotulo, valor, extra }: { rotulo: string; valor: string; extra?:
 /** As etapas da última rodada, em sequência, cada uma na cor do resultado (cinza: não rodou). */
 function Etapas({ a }: { a: Automacao }) {
   return (
-    <Stack direction="row" spacing={0.5} sx={{ mt: 1.5 }}>
+    <Stack direction="row" spacing={0.5} sx={{ mt: 1 }}>
       {a.etapas.map((e) => (
         <Tooltip key={e.nome} title={`${e.nome}: ${e.resumo}`}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Box sx={{ height: 6, borderRadius: 3, bgcolor: corEtapa(e.resultado) }} />
+            <Box sx={{ height: 5, borderRadius: 3, bgcolor: corEtapa(e.resultado) }} />
             <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', mt: 0.25 }}>{e.nome}</Typography>
           </Box>
         </Tooltip>
@@ -151,11 +152,11 @@ function Etapas({ a }: { a: Automacao }) {
 export function FaixaHistorico({ rodadas }: { rodadas: Rodada[] }) {
   const certas = Math.round(taxaDeAcerto(rodadas) * rodadas.length);
   return (
-    <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1.5 }}>
+    <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
       <Stack direction="row" spacing={0.4}>
         {[...rodadas].reverse().map((r) => (
           <Tooltip key={r.inicio} title={`${dataHoraBr(r.inicio)} · ${r.resumo}`}>
-            <Box sx={{ width: 12, height: 12, borderRadius: 0.75, bgcolor: `${RESULTADOS[r.resultado].cor}.main`, opacity: r === rodadas[0] ? 1 : 0.75 }} />
+            <Box sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: `${RESULTADOS[r.resultado].cor}.main`, opacity: r === rodadas[0] ? 1 : 0.75 }} />
           </Tooltip>
         ))}
       </Stack>
