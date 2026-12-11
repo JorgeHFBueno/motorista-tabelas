@@ -4,6 +4,10 @@ import {
   camposDoForm, dataBr, filtrarManutencoes, formVazio, hojeIso, manutencaoDoDocumento, ordenarManutencoes, validarManutencao,
   type ManutencaoAlmoxarifado,
 } from '../src/features/almoxarifado/manutencoesDominio';
+import {
+  aberta, abertasPorPessoa, fraseMovimentacao, hojeIso as hojeMov, limitesDoDia, motivoLimpo, movimentacaoDoDocumento, pessoasDaTela, tempoDentro,
+  validarMotivo, type Movimentacao,
+} from '../src/features/almoxarifado/movimentacaoDominio';
 
 // Almoxarifado › Manutenções (2026-12-02; The Manuscript, almoxarifado-manutencoes.md).
 const agora = new Date(2026, 11, 2, 10, 0);
@@ -53,4 +57,54 @@ test('almoxarifado: a document is read defensively; dates show as dd/mm/aaaa', (
   assert.equal(lido.atualizadoPor, null);
   assert.equal(dataBr('2026-12-01'), '01/12/2026');
   assert.equal(dataBr(''), '—');
+});
+
+// Almoxarifado › Movimentação (2026-12-11; The Manuscript, almoxarifado-movimentacoes.md).
+const mv = (id: string, pessoaId: string, nome: string, entrou: Date | null, extra: Partial<Movimentacao> = {}): Movimentacao =>
+  ({ id, pessoa: { id: pessoaId, nome }, entrouEm: entrou, entradaPor: null, saiuEm: null, saidaPor: null, motivo: '', ...extra });
+
+test('movimentação: the sentence says when the person came in and, once closed, when they left and why', () => {
+  const aberto = mv('a', '1', 'Fulano', new Date(2026, 11, 11, 8, 5));
+  assert.equal(fraseMovimentacao(aberto), 'Fulano entrou no almoxarifado às 08:05 11/12.');
+  const fechado = { ...aberto, saiuEm: new Date(2026, 11, 11, 9, 40), motivo: 'Buscar luvas' };
+  assert.equal(fraseMovimentacao(fechado), 'Fulano entrou no almoxarifado às 08:05 11/12, saiu às 09:40 11/12. O motivo foi Buscar luvas');
+  assert.equal(tempoDentro(fechado), '1 h 35 min');
+  assert.equal(tempoDentro(aberto, new Date(2026, 11, 11, 8, 17)), '12 min');
+});
+
+test('movimentação: documents become visits; Firestore timestamps and missing fields are tolerated', () => {
+  const t = { toDate: () => new Date(2026, 11, 11, 7, 0) };
+  const m = movimentacaoDoDocumento('x', { pessoa: { id: '9', nome: 'Ana' }, entrouEm: t, saiuEm: null, entradaPor: { uid: 'u', nome: 'Jorge' }, motivo: '' });
+  assert.deepEqual(m.pessoa, { id: '9', nome: 'Ana' });
+  assert.equal(m.entrouEm?.getHours(), 7);
+  assert.equal(aberta(m), true);
+  assert.deepEqual(m.entradaPor, { uid: 'u', nome: 'Jorge' });
+  assert.equal(movimentacaoDoDocumento('y', {}).pessoa.nome, '');
+});
+
+test('movimentação: the reason is required, trimmed and up to 500 characters', () => {
+  assert.equal(validarMotivo('   '), 'Escreva o motivo.');
+  assert.equal(validarMotivo('x'.repeat(501)), 'O motivo tem no máximo 500 caracteres.');
+  assert.equal(validarMotivo(' Buscar luvas '), null);
+  assert.equal(motivoLimpo(' Buscar luvas '), 'Buscar luvas');
+});
+
+test('movimentação: people inside come first (by entry time), then by name; people inside but out of the board stay', () => {
+  const abertas = abertasPorPessoa([
+    mv('a', '2', 'Bruno', new Date(2026, 11, 11, 9, 0)),
+    mv('b', '9', 'Saiu do quadro', new Date(2026, 11, 11, 8, 0)),
+    mv('c', '3', 'Carla', new Date(2026, 11, 11, 7, 0), { saiuEm: new Date(2026, 11, 11, 7, 30), motivo: 'x' }),
+  ]);
+  const pessoas = [{ id: '3', nome: 'Carla' }, { id: '1', nome: 'Ágata' }, { id: '2', nome: 'Bruno' }];
+  assert.deepEqual(pessoasDaTela(pessoas, abertas).map((p) => p.nome), ['Saiu do quadro', 'Bruno', 'Ágata', 'Carla']);
+  assert.deepEqual(pessoasDaTela(pessoas, abertas, 'agata').map((p) => p.nome), ['Ágata']);
+});
+
+test('movimentação: two open visits of the same person point to the oldest; a day covers local midnight to midnight', () => {
+  const abertas = abertasPorPessoa([mv('nova', '1', 'Ana', new Date(2026, 11, 11, 10, 0)), mv('velha', '1', 'Ana', new Date(2026, 11, 10, 10, 0))]);
+  assert.equal(abertas.get('1')?.id, 'velha');
+  const { inicio, fim } = limitesDoDia('2026-12-31');
+  assert.deepEqual([inicio.getFullYear(), inicio.getMonth(), inicio.getDate(), inicio.getHours()], [2026, 11, 31, 0]);
+  assert.deepEqual([fim.getFullYear(), fim.getMonth(), fim.getDate()], [2027, 0, 1]);
+  assert.equal(hojeMov(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
 });

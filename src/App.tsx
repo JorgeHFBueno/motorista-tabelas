@@ -48,6 +48,7 @@ const ComprasPage = lazy(() => import('./features/compras/ComprasPage'));
 const ResultadoObrasPage = lazy(() => import('./features/resultado-obras/ResultadoObrasPage'));
 const DashboardFinanceiroPage = lazy(() => import('./features/dashboard-financeiro/DashboardFinanceiroPage'));
 const ManutencoesAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/ManutencoesAlmoxarifadoPage'));
+const MovimentacaoAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/MovimentacaoAlmoxarifadoPage'));
 const NegociosPage = lazy(() => import('./features/comercial/NegociosPage'));
 const ContatosPage = lazy(() => import('./features/comercial/ContatosPage'));
 const ObraDetalhesPage = lazy(() => import('./features/obras/ObraDetalhesPage'));
@@ -249,9 +250,10 @@ export default function App() {
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0') && veArea(p, 'automacoes')} />}>
               <Route path="automacoes/retro" element={<AutomacoesRetroPage />} />
             </Route>
-            {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão. The Manuscript, 19_ALMOXARIFADO.md. */}
+            {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão; Movimentação (2026-12-11), quem entra e por quê. The Manuscript, 19_ALMOXARIFADO.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>
               <Route path="almoxarifado/manutencoes" element={<ManutencoesAlmoxarifadoPage />} />
+              <Route path="almoxarifado/movimentacao" element={<MovimentacaoAlmoxarifadoPage />} />
             </Route>
             {/* /testes: provas de conceito e de interface com dados fictícios (nada grava no Firestore). O MKIII foi para a
                 produção (/engenharia/cronograma) em 2026-11-17. O MKI é o mock do detalhe da obra com os LOTEs em lista

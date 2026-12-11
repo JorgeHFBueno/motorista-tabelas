@@ -26,6 +26,7 @@ import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import HandymanOutlinedIcon from '@mui/icons-material/HandymanOutlined';
+import TransferWithinAStationOutlinedIcon from '@mui/icons-material/TransferWithinAStationOutlined';
 import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
@@ -135,7 +136,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     ],
   },
   {
-    // Almoxarifado (2026-12-02; The Manuscript, 19_ALMOXARIFADO.md): por enquanto, só as Manutenções dos itens.
+    // Almoxarifado (2026-12-02; The Manuscript, 19_ALMOXARIFADO.md): as Manutenções dos itens e a Movimentação (2026-12-11).
     label: 'Almoxarifado',
     icon: <Inventory2OutlinedIcon fontSize="large" />,
     color: '#F4F1EA',
@@ -143,6 +144,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     acesso: ['almoxarifado'],
     children: [
       { label: 'Manutenções', to: '/almoxarifado/manutencoes', icon: <HandymanOutlinedIcon />, descricao: 'O que foi feito em cada item do almoxarifado, e quando' },
+      { label: 'Movimentação', to: '/almoxarifado/movimentacao', icon: <TransferWithinAStationOutlinedIcon />, descricao: 'Quem entrou no almoxarifado, quando saiu e por quê' },
     ],
   },
   {

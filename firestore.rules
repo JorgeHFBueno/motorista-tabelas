@@ -2457,6 +2457,28 @@ service cloud.firestore {
       allow delete: if editaArea('almoxarifado');
     }
 
+    // Movimentação (2026-12-11; Manuscript 01_FIRESTORE/COLECOES/almoxarifado-movimentacoes.md): um documento por visita ao
+    // almoxarifado. 'ver' lê; 'editar' abre a visita ("Entrou": hora do servidor, sem saída) e a fecha uma vez ("Saiu":
+    // hora do servidor e o motivo), assinando com o próprio uid. Nada mais muda e nada se apaga: o registro é a prova.
+    match /almoxarifado-movimentacoes/{movimentacaoId} {
+      allow read: if veArea('almoxarifado');
+      allow create: if editaArea('almoxarifado')
+        && request.resource.data.keys().hasOnly(['schemaVersion', 'pessoa', 'entrouEm', 'entradaPor', 'saiuEm', 'saidaPor', 'motivo'])
+        && request.resource.data.schemaVersion == 1
+        && request.resource.data.pessoa is map && request.resource.data.pessoa.keys().hasOnly(['id', 'nome'])
+        && request.resource.data.pessoa.id is string && request.resource.data.pessoa.id.size() > 0 && request.resource.data.pessoa.id.size() <= 40
+        && request.resource.data.pessoa.nome is string && request.resource.data.pessoa.nome.size() > 0 && request.resource.data.pessoa.nome.size() <= 200
+        && request.resource.data.entrouEm == request.time
+        && comercialPessoa(request.resource.data.entradaPor)
+        && request.resource.data.saiuEm == null && request.resource.data.saidaPor == null && request.resource.data.motivo == '';
+      allow update: if editaArea('almoxarifado') && resource.data.saiuEm == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['saiuEm', 'saidaPor', 'motivo'])
+        && request.resource.data.saiuEm == request.time
+        && comercialPessoa(request.resource.data.saidaPor)
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() > 0 && request.resource.data.motivo.size() <= 500;
+      allow delete: if false;
+    }
+
 
     // ERP, Aprovar página (Manuscript 01_FIRESTORE/COLECOES/erp-aprovacoes.md, 2026-11-26): a última decisão do
     // financeiro sobre cada página do /erp; id = a página com pontos no lugar das barras (erp.pessoas.:codigo). Quem vê o
