@@ -1,12 +1,30 @@
-// Almoxarifado › Máquinas (2026-12-11): esqueleto, sem gravação. Cada máquina do almoxarifado com as suas retiradas (quem
-// pegou, para quê; a devolução fecha o mesmo registro), as manutenções de /almoxarifado/manutencoes com o mesmo número do
-// item e, ao inativar, "que fim levou". As máquinas e quem pega virão do ERP por consulta (o Samuel termina); até lá, dados
-// de exemplo em memória. Contrato (campos pendentes): The Manuscript, 03_APLICACAO_WEB/19_ALMOXARIFADO.md#máquinas.
+// Almoxarifado › Máquinas (2026-12-11): cada máquina do almoxarifado com as suas retiradas (quem pegou, para quê; a devolução
+// fecha o mesmo registro), as manutenções de /almoxarifado/manutencoes com o mesmo número (o código do subcentro) e, ao
+// inativar, "que fim levou". As máquinas, as pessoas e os gastos vêm do ERP (Function almoxarifadoMaquinasErp, Queries 113, 114
+// e 54); as retiradas e o fim ainda não são gravados. Contrato: The Manuscript, 03_APLICACAO_WEB/19_ALMOXARIFADO.md.
 // Regras puras (sem Firebase), para os testes.
 import type { ManutencaoAlmoxarifado, PessoaRef } from './manutencoesDominio';
 
-/** Quem pegou: por ora, uma pessoa do quadro do Friday (ou um nome escrito à mão, com `id` vazio). Virá do ERP. */
+/** Quem pegou: uma pessoa do ERP (cod_pessoa e nome), ou um nome escrito à mão, com `id` vazio. */
 export type PessoaRetirada = { id: string; nome: string };
+
+/** Uma máquina como a Function a devolve (Query 113: cada máquina é um subcentro do centro de custo 8, MAQUINAS). */
+export type MaquinaErp = {
+  codigo: string;
+  nome: string;
+  /** situacao_subcentro do Elevor (0 = ativo). */
+  situacao: number | null;
+  situacaoVinculo: number | null;
+  centroCusto: string;
+  centrosLigados: string;
+  ultimaAlteracao: string | null;
+  aquisicao: { data: string | null; empresa: string | null; nota: string | null; fornecedor: string | null; valor: number | null };
+  notas: { quantidade: number; primeira: string | null; ultima: string | null; gasto: number };
+};
+/** Uma pessoa da Query 114 (funcionários e quem retirou material nos últimos 12 meses). */
+export type PessoaErp = { id: string; nome: string; funcionario: boolean; ativo: boolean; notasAlmox12m: number; ultimaNotaAlmox: string | null };
+/** Uma nota da Query 54; `valor` é o resultado (negativo na despesa). */
+export type GastoErp = { data: string | null; empresa: string; conta: string; contaDescricao: string; natureza: string; numeroNota: string; fornecedor: string; valor: number };
 
 export const DESTINOS = ['Venda', 'Descarte (lixo)', 'Ferro-velho', 'Doação', 'Perda ou roubo', 'Outro'] as const;
 export type Destino = typeof DESTINOS[number];
@@ -16,12 +34,14 @@ export type FimMaquina = { destino: Destino; descricao: string; data: string; po
 
 export type Maquina = {
   id: string;
-  /** O número do item: liga a máquina às manutenções de /almoxarifado/manutencoes. */
+  /** O número do item (o código do subcentro no ERP): liga a máquina às manutenções de /almoxarifado/manutencoes. */
   numero: string;
   nome: string;
-  /** null: ativa. */
+  /** null: não inativada aqui. */
   fim: FimMaquina | null;
-  /** Só na demonstração: a máquina veio de um número do registro de manutenções, não dos exemplos. */
+  /** Os dados do ERP; ausente na máquina que só existe no registro de manutenções. */
+  erp?: MaquinaErp;
+  /** A máquina veio de um número do registro de manutenções que não está no ERP. */
   doRegistroDeManutencoes?: boolean;
 };
 
@@ -39,11 +59,6 @@ export type Retirada = {
   observacao: string;
 };
 
-/** Os dados da máquina que virão do ERP; no esqueleto, todos pendentes. */
-export const CAMPOS_ERP = [
-  'Código no ERP', 'Grupo / categoria', 'Marca', 'Modelo', 'Nº de série', 'Patrimônio', 'Data de aquisição', 'Valor de aquisição',
-  'Fornecedor', 'Nota fiscal de compra', 'Localização no almoxarifado', 'Centro de custo',
-] as const;
 
 export const LIMITES_MAQUINA = { nomePessoa: 200, finalidade: 500, observacao: 500, descricaoFim: 1000 } as const;
 
@@ -53,7 +68,16 @@ const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLo
 /** Número do item comparável: sem espaços nas pontas, sem diferença de maiúsculas e de zeros à esquerda ("012" = "12"). */
 export const chaveNumero = (n: string) => semAcento(n.trim()).replace(/^0+(?=\d)/, '');
 
-export const ativa = (m: Maquina) => m.fim === null;
+/** Inativa no ERP: situacao_subcentro diferente de 0. */
+export const inativaNoErp = (m: Maquina) => m.erp !== undefined && m.erp.situacao !== 0;
+export const ativa = (m: Maquina) => m.fim === null && !inativaNoErp(m);
+
+/** As máquinas do ERP como máquinas da tela (id e número = código do subcentro). */
+export const maquinaDoErp = (e: MaquinaErp): Maquina => ({ id: e.codigo, numero: e.codigo, nome: e.nome, fim: null, erp: e });
+
+/** As pessoas que a retirada sugere: as ativas no ERP, por nome. */
+export const pessoasDaRetirada = (pessoas: readonly PessoaErp[]): PessoaRetirada[] =>
+  pessoas.filter((p) => p.ativo).map((p) => ({ id: p.id, nome: p.nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 export const aberta = (r: Retirada) => r.devolvidaEm === null;
 
 /** A retirada aberta de cada máquina (no máximo uma). */
@@ -74,18 +98,18 @@ export function manutencoesDaMaquina(manutencoes: readonly ManutencaoAlmoxarifad
 }
 
 /**
- * As máquinas da tela: as do exemplo mais uma para cada número do item que só existe no registro de manutenções (com o nome
- * da manutenção mais recente), para as manutenções reais aparecerem no esqueleto.
+ * As máquinas da tela: as do ERP mais uma para cada número do item que só existe no registro de manutenções (com o nome da
+ * manutenção mais recente), para essas manutenções também aparecerem.
  */
-export function maquinasDaTela(exemplos: readonly Maquina[], manutencoes: readonly ManutencaoAlmoxarifado[]): Maquina[] {
-  const conhecidas = new Set(exemplos.map((m) => chaveNumero(m.numero)));
+export function maquinasDaTela(doErp: readonly Maquina[], manutencoes: readonly ManutencaoAlmoxarifado[]): Maquina[] {
+  const conhecidas = new Set(doErp.map((m) => chaveNumero(m.numero)));
   const extras = new Map<string, Maquina>();
   for (const m of [...manutencoes].sort((a, b) => b.data.localeCompare(a.data))) {
     const chave = chaveNumero(m.numeroItem);
     if (!chave || conhecidas.has(chave) || extras.has(chave)) continue;
     extras.set(chave, { id: `manut-${chave}`, numero: m.numeroItem.trim(), nome: m.nomeItem.trim() || '(sem nome)', fim: null, doRegistroDeManutencoes: true });
   }
-  return [...exemplos, ...extras.values()];
+  return [...doErp, ...extras.values()];
 }
 
 export type Situacao = { tipo: 'disponivel' | 'em-uso' | 'inativa'; texto: string };
@@ -95,9 +119,40 @@ const doisDigitos = (n: number) => String(n).padStart(2, '0');
 export const horaDia = (d: Date | null) => (d ? `${doisDigitos(d.getHours())}:${doisDigitos(d.getMinutes())} ${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}` : '—');
 /** AAAA-MM-DD → dd/mm/aaaa. */
 export const dataBr = (iso: string) => (DATA.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '—');
+/** "AAAA-MM-DD" ou "AAAA-MM-DDTHH:mm" do ERP → "dd/mm/aaaa" ou "dd/mm/aaaa hh:mm". */
+export const dataErpBr = (v: string | null) => (v ? `${dataBr(v.slice(0, 10))}${v.length > 10 ? ` ${v.slice(11, 16)}` : ''}` : null);
+export const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const NAO_INFORMADO = 'não informado no ERP';
+/** As linhas da aba Dados do ERP (Query 113). */
+export function camposDoErp(e: MaquinaErp): Array<[string, string]> {
+  const ou = (v: string | null) => v || NAO_INFORMADO;
+  const a = e.aquisicao;
+  return [
+    ['Código do subcentro', e.codigo],
+    ['Centro de custo', ou(e.centroCusto)],
+    ['Centros ligados', ou(e.centrosLigados)],
+    ['Situação no ERP', e.situacao === 0 ? 'Ativa' : e.situacao === null ? NAO_INFORMADO : `Inativa (${e.situacao})`],
+    ['Situação do vínculo', e.situacaoVinculo === null ? NAO_INFORMADO : String(e.situacaoVinculo)],
+    ['Última alteração no ERP', ou(dataErpBr(e.ultimaAlteracao))],
+    ['Data da compra', ou(dataErpBr(a.data))],
+    ['Empresa da compra', ou(a.empresa)],
+    ['Nota da compra', ou(a.nota)],
+    ['Fornecedor da compra', ou(a.fornecedor)],
+    ['Valor da compra', a.valor === null ? NAO_INFORMADO : reais(a.valor)],
+    ['Notas lançadas na máquina', String(e.notas.quantidade)],
+    ['Primeira nota', ou(dataErpBr(e.notas.primeira))],
+    ['Última nota', ou(dataErpBr(e.notas.ultima))],
+    ['Gasto nas notas', reais(e.notas.gasto)],
+  ];
+}
+
+/** Soma das notas da Query 54 (o resultado: despesa negativa). */
+export const totalGastos = (gastos: readonly GastoErp[]) => Math.round(gastos.reduce((t, g) => t + g.valor, 0) * 100) / 100;
 
 export function situacaoMaquina(maquina: Maquina, abertaDaMaquina: Retirada | undefined): Situacao {
   if (maquina.fim) return { tipo: 'inativa', texto: `Inativa · ${maquina.fim.destino}` };
+  if (inativaNoErp(maquina)) return { tipo: 'inativa', texto: 'Inativa no ERP' };
   if (abertaDaMaquina) return { tipo: 'em-uso', texto: `Com ${abertaDaMaquina.pessoa.nome} desde ${horaDia(abertaDaMaquina.retiradaEm)}` };
   return { tipo: 'disponivel', texto: 'Disponível' };
 }
@@ -105,7 +160,7 @@ export function situacaoMaquina(maquina: Maquina, abertaDaMaquina: Retirada | un
 /** Busca por número, nome ou quem está com a máquina; as inativas só com `mostrarInativas`. Em uso primeiro, depois pelo número. */
 export function filtrarMaquinas(maquinas: readonly Maquina[], abertas: Map<string, Retirada>, busca: string, mostrarInativas: boolean): Maquina[] {
   const b = semAcento(busca.trim());
-  const ordem = (m: Maquina) => (m.fim ? 2 : abertas.has(m.id) ? 0 : 1);
+  const ordem = (m: Maquina) => (!ativa(m) ? 2 : abertas.has(m.id) ? 0 : 1);
   return maquinas
     .filter((m) => (mostrarInativas || ativa(m)) && (!b || semAcento(`${m.numero} ${m.nome} ${abertas.get(m.id)?.pessoa.nome ?? ''}`).includes(b)))
     .sort((a, c) => ordem(a) - ordem(c) || a.numero.localeCompare(c.numero, 'pt-BR', { numeric: true }) || a.id.localeCompare(c.id));
@@ -142,7 +197,7 @@ type Resultado = { estado: Estado } | { erro: string };
 export function retirar(estado: Estado, dados: { id: string; maquinaId: string; pessoa: PessoaRetirada; finalidade: string; por: PessoaRef | null; agora: Date }): Resultado {
   const maquina = estado.maquinas.find((m) => m.id === dados.maquinaId);
   if (!maquina) return { erro: 'Máquina não encontrada.' };
-  if (maquina.fim) return { erro: 'A máquina está inativa.' };
+  if (!ativa(maquina)) return { erro: 'A máquina está inativa.' };
   if (abertasPorMaquina(estado.retiradas).has(maquina.id)) return { erro: 'A máquina já está retirada. Registre a devolução antes.' };
   const problema = validarRetirada(dados.pessoa.nome, dados.finalidade);
   if (problema) return { erro: problema };

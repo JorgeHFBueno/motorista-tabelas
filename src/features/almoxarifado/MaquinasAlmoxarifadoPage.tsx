@@ -25,6 +25,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableHead,
   TableRow,
   Tabs,
   TextField,
@@ -39,18 +40,17 @@ import { editaArea } from '../../services/credenciais';
 import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import { ouvirManutencoes } from './manutencoesDados';
 import { hojeIso, type ManutencaoAlmoxarifado } from './manutencoesDominio';
+import { gastosDaMaquina, maquinasDoErp } from './maquinasDados';
 import {
-  CAMPOS_ERP, DESTINOS, LIMITES_MAQUINA, abertasPorMaquina, dataBr, devolver, filtrarMaquinas, fraseRetirada, horaDia, inativar,
-  manutencoesDaMaquina, maquinasDaTela, retiradasDaMaquina, retirar, situacaoMaquina, type Estado, type Maquina, type PessoaRetirada,
-  type Retirada,
+  DESTINOS, LIMITES_MAQUINA, abertasPorMaquina, camposDoErp, dataBr, dataErpBr, devolver, filtrarMaquinas, fraseRetirada, horaDia,
+  inativar, maquinaDoErp, manutencoesDaMaquina, maquinasDaTela, pessoasDaRetirada, reais, retiradasDaMaquina, retirar, situacaoMaquina,
+  totalGastos, type Estado, type GastoErp, type Maquina, type PessoaRetirada, type Retirada,
 } from './maquinasDominio';
-import { estadoExemplo } from './maquinasExemplo';
-import { pessoasDaMovimentacao } from './movimentacaoDados';
 
-// Almoxarifado › Máquinas (2026-12-11; The Manuscript, 03_APLICACAO_WEB/19_ALMOXARIFADO.md#máquinas): ESQUELETO, sem gravação.
-// A lista das máquinas, cada uma com as retiradas (Retirar abre, Devolver fecha o mesmo registro), as manutenções reais de
-// /almoxarifado/manutencoes com o mesmo número do item, os dados que virão do ERP (pendentes) e Inativar com "que fim levou".
-// As máquinas e quem pega virão do ERP por consulta; até lá, exemplos em memória e as pessoas do quadro do Friday.
+// Almoxarifado › Máquinas (2026-12-11; The Manuscript, 03_APLICACAO_WEB/19_ALMOXARIFADO.md#almoxarifadomaquinas). As máquinas,
+// as pessoas e os gastos vêm do ERP (Function almoxarifadoMaquinasErp: Queries 113, 114 e 54). Cada máquina tem as retiradas
+// (Retirar abre, Devolver fecha o mesmo registro), as manutenções reais de /almoxarifado/manutencoes com o mesmo número (o
+// código do subcentro), os gastos e os dados do ERP, e Inativar com "que fim levou". Retiradas e fim AINDA NÃO SÃO GRAVADOS.
 type Acao = { tipo: 'retirar'; maquina: Maquina } | { tipo: 'devolver'; retirada: Retirada; maquina: Maquina } | { tipo: 'inativar'; maquina: Maquina };
 
 const COR_SITUACAO = { disponivel: 'success', 'em-uso': 'warning', inativa: 'default' } as const;
@@ -58,7 +58,9 @@ const COR_SITUACAO = { disponivel: 'success', 'em-uso': 'warning', inativa: 'def
 export default function MaquinasAlmoxarifadoPage() {
   const { authorizationProfile } = useAuth();
   const podeEditar = editaArea(authorizationProfile, 'almoxarifado');
-  const [estado, setEstado] = useState<Estado>(() => estadoExemplo());
+  const [estado, setEstado] = useState<Estado>({ maquinas: [], retiradas: [] });
+  const [carregouErp, setCarregouErp] = useState(false);
+  const [pessoas, setPessoas] = useState<PessoaRetirada[]>([]);
   const [manutencoes, setManutencoes] = useState<ManutencaoAlmoxarifado[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
@@ -66,6 +68,20 @@ export default function MaquinasAlmoxarifadoPage() {
   const [selecionadaId, setSelecionadaId] = useState<string | null>(null);
   const [acao, setAcao] = useState<Acao | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+
+  useEffect(() => {
+    let ativo = true;
+    maquinasDoErp().then((r) => {
+      if (!ativo) return;
+      setEstado((e) => ({ ...e, maquinas: r.maquinas.map(maquinaDoErp) }));
+      setPessoas(pessoasDaRetirada(r.pessoas));
+      setCarregouErp(true);
+    }).catch((err) => {
+      console.error('Erro ao consultar as máquinas no ERP', err);
+      if (ativo) { setCarregouErp(true); setErro('Não foi possível consultar as máquinas no ERP. Recarregue a página para tentar de novo.'); }
+    });
+    return () => { ativo = false; };
+  }, []);
 
   useEffect(() => ouvirManutencoes(setManutencoes, (err) => {
     console.error('Erro ao carregar as manutenções do almoxarifado', err);
@@ -91,8 +107,8 @@ export default function MaquinasAlmoxarifadoPage() {
   return (
     <Container maxWidth="xl" sx={{ py: 3 }}>
       <Alert severity="info" sx={{ mb: 2 }}>
-        Esqueleto em demonstração: as máquinas e as retiradas são exemplos e nada é gravado (some ao sair da tela). As máquinas
-        e quem pega virão do ERP. As manutenções são as reais de Almoxarifado › Manutenções, ligadas pelo número do item.
+        Em teste: as máquinas, as pessoas e os gastos vêm do ERP, e as manutenções são as de Almoxarifado › Manutenções, ligadas
+        pelo número (o código da máquina no ERP). As retiradas, as devoluções e as inativações ainda não são gravadas: somem ao sair da tela.
       </Alert>
       {erro && <Alert severity="error" sx={{ mb: 2 }}>{erro}</Alert>}
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-start">
@@ -107,7 +123,7 @@ export default function MaquinasAlmoxarifadoPage() {
             <FormControlLabel control={<Switch size="small" checked={mostrarInativas} onChange={(e) => setMostrarInativas(e.target.checked)} />}
               label={<Typography variant="body2">Mostrar inativas</Typography>} />
           </Stack>
-          {!manutencoes ? <LoadingFallback /> : (
+          {!manutencoes || !carregouErp ? <LoadingFallback /> : (
             <List dense sx={{ maxHeight: { md: 'calc(100vh - 330px)' }, overflow: 'auto' }}>
               {visiveis.map((m) => {
                 const s = situacaoMaquina(m, abertas.get(m.id));
@@ -135,7 +151,7 @@ export default function MaquinasAlmoxarifadoPage() {
       </Stack>
 
       {acao?.tipo === 'retirar' && (
-        <RetirarDialog maquina={acao.maquina} onClose={() => setAcao(null)}
+        <RetirarDialog maquina={acao.maquina} pessoas={pessoas} onClose={() => setAcao(null)}
           onConfirmar={(pessoa, finalidade, por) => aplicar(
             retirar(comMaquina(estado, acao.maquina), { id: `r-${Date.now()}`, maquinaId: acao.maquina.id, pessoa, finalidade, por, agora: new Date() }),
             `${acao.maquina.nome} retirada por ${pessoa.nome.trim()}.`)} />
@@ -168,7 +184,7 @@ function FichaMaquina({ maquina, retirada, retiradas, manutencoes, podeEditar, o
           <Typography variant="h6">{maquina.numero} · {maquina.nome}</Typography>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.5 }} flexWrap="wrap" useFlexGap>
             <Chip size="small" color={COR_SITUACAO[s.tipo]} label={s.texto} />
-            {maquina.doRegistroDeManutencoes && <Chip size="small" variant="outlined" label="Do registro de manutenções" />}
+            {maquina.doRegistroDeManutencoes && <Chip size="small" variant="outlined" label="Só no registro de manutenções (não está no ERP)" />}
           </Stack>
         </Box>
         {podeEditar && !maquina.fim && (
@@ -193,7 +209,8 @@ function FichaMaquina({ maquina, retirada, retiradas, manutencoes, podeEditar, o
       <Tabs value={aba} onChange={(_, v: number) => setAba(v)} sx={{ px: 1, borderBottom: 1, borderColor: 'divider' }} variant="scrollable">
         <Tab label={`Retiradas (${retiradas.length})`} />
         <Tab label={`Manutenções (${manutencoes.length})`} />
-        <Tab label="Dados do ERP" />
+        <Tab label="Gastos (ERP)" disabled={!maquina.erp} />
+        <Tab label="Dados do ERP" disabled={!maquina.erp} />
       </Tabs>
       {aba === 0 && (
         <List dense>
@@ -225,15 +242,15 @@ function FichaMaquina({ maquina, retirada, retiradas, manutencoes, podeEditar, o
           )}
         </List>
       )}
-      {aba === 2 && (
+      {aba === 2 && maquina.erp && <GastosMaquina codigo={maquina.erp.codigo} />}
+      {aba === 3 && maquina.erp && (
         <Box sx={{ p: 2 }}>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Estes dados virão do ERP por consulta. Ainda não estão ligados.</Typography>
           <Table size="small">
             <TableBody>
-              {CAMPOS_ERP.map((c) => (
-                <TableRow key={c}>
-                  <TableCell sx={{ fontWeight: 600, width: 240 }}>{c}</TableCell>
-                  <TableCell><Typography variant="body2" color="text.disabled">pendente (ERP)</Typography></TableCell>
+              {camposDoErp(maquina.erp).map(([rotulo, valor]) => (
+                <TableRow key={rotulo}>
+                  <TableCell sx={{ fontWeight: 600, width: 240 }}>{rotulo}</TableCell>
+                  <TableCell sx={{ color: valor === 'não informado no ERP' ? 'text.disabled' : undefined }}>{valor}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -244,28 +261,61 @@ function FichaMaquina({ maquina, retirada, retiradas, manutencoes, podeEditar, o
   );
 }
 
+// As notas da máquina no ERP (Query 54), lidas ao abrir a aba.
+function GastosMaquina({ codigo }: { codigo: string }) {
+  const [gastos, setGastos] = useState<{ codigo: string; lista: GastoErp[] | null; erro: boolean }>({ codigo, lista: null, erro: false });
+  useEffect(() => {
+    let ativo = true;
+    gastosDaMaquina(codigo).then((lista) => { if (ativo) setGastos({ codigo, lista, erro: false }); }).catch((err) => {
+      console.error('Erro ao consultar os gastos da máquina no ERP', err);
+      if (ativo) setGastos({ codigo, lista: null, erro: true });
+    });
+    return () => { ativo = false; };
+  }, [codigo]);
+  if (gastos.codigo !== codigo || (!gastos.lista && !gastos.erro)) return <LoadingFallback />;
+  if (!gastos.lista) return <Alert severity="error" sx={{ m: 2 }}>Não foi possível consultar os gastos no ERP.</Alert>;
+  const lista = gastos.lista;
+  return (
+    <Box sx={{ p: 2, overflowX: 'auto' }}>
+      <Typography variant="body2" sx={{ mb: 1 }}>
+        {lista.length} nota(s) no ERP · resultado <strong>{reais(totalGastos(lista))}</strong>
+      </Typography>
+      <Table size="small">
+        <TableHead>
+          <TableRow>{['Data', 'Nota', 'Fornecedor', 'Conta', 'Natureza', 'Valor'].map((t) => <TableCell key={t} sx={{ fontWeight: 700 }}>{t}</TableCell>)}</TableRow>
+        </TableHead>
+        <TableBody>
+          {lista.map((g, i) => (
+            <TableRow key={`${g.numeroNota}-${i}`}>
+              <TableCell sx={{ whiteSpace: 'nowrap' }}>{dataErpBr(g.data) ?? '—'}</TableCell>
+              <TableCell>{g.numeroNota || '—'}</TableCell>
+              <TableCell>{g.fornecedor || '—'}</TableCell>
+              <TableCell>{g.contaDescricao || g.conta || '—'}</TableCell>
+              <TableCell>{g.natureza || '—'}</TableCell>
+              <TableCell align="right" sx={{ whiteSpace: 'nowrap', color: g.valor < 0 ? 'error.main' : undefined }}>{reais(g.valor)}</TableCell>
+            </TableRow>
+          ))}
+          {!lista.length && <TableRow><TableCell colSpan={6}><Typography variant="body2" color="text.secondary">Nenhuma nota desta máquina no ERP.</Typography></TableCell></TableRow>}
+        </TableBody>
+      </Table>
+    </Box>
+  );
+}
+
 // Sugestões sem diferença de acento e maiúsculas; no máximo 50 na lista.
 const filtrarPessoas = createFilterOptions<PessoaRetirada>({ limit: 50, stringify: (p) => p.nome });
 
-function RetirarDialog({ maquina, onClose, onConfirmar }: {
-  maquina: Maquina; onClose: () => void; onConfirmar: (pessoa: PessoaRetirada, finalidade: string, por: ReturnType<typeof usePessoaAtual>) => string | null;
+function RetirarDialog({ maquina, pessoas, onClose, onConfirmar }: {
+  maquina: Maquina; pessoas: PessoaRetirada[]; onClose: () => void; onConfirmar: (pessoa: PessoaRetirada, finalidade: string, por: ReturnType<typeof usePessoaAtual>) => string | null;
 }) {
   const autor = usePessoaAtual();
-  const [pessoas, setPessoas] = useState<PessoaRetirada[]>([]);
   const [pessoa, setPessoa] = useState<PessoaRetirada | null>(null);
   const [nome, setNome] = useState('');
   const [finalidade, setFinalidade] = useState('');
   const [erro, setErro] = useState<string | null>(null);
 
-  useEffect(() => {
-    let ativo = true;
-    pessoasDaMovimentacao().then((p) => { if (ativo) setPessoas(p); })
-      .catch((err) => console.error('Erro ao carregar as pessoas do Friday', err));
-    return () => { ativo = false; };
-  }, []);
-
   function confirmar() {
-    // Escolheu da lista: a pessoa do Friday; escreveu outro nome: só o nome.
+    // Escolheu da lista: a pessoa do ERP; escreveu outro nome: só o nome.
     const quem = pessoa && pessoa.nome === nome ? pessoa : { id: '', nome };
     setErro(onConfirmar(quem, finalidade, autor ?? null));
   }
@@ -282,7 +332,7 @@ function RetirarDialog({ maquina, onClose, onConfirmar }: {
             renderOption={(props, p) => <li {...props} key={p.id}>{p.nome}</li>}
             renderInput={(params) => (
               <TextField {...params} label="Quem está pegando" required autoFocus autoComplete="off"
-                helperText="Por ora, a lista do quadro do Friday (ou escreva o nome). Virá do ERP." />
+                helperText="Pessoas do ERP: funcionários e quem retirou material nos últimos 12 meses (ou escreva o nome)." />
             )} />
           <TextField label="Finalidade" value={finalidade} onChange={(e) => setFinalidade(e.target.value)} required multiline minRows={2}
             placeholder="Para que vai usar" slotProps={{ htmlInput: { maxLength: LIMITES_MAQUINA.finalidade } }} />
