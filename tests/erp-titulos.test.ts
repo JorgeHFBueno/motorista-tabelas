@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ehAdiantamento, FILTRO_ADIANTAMENTOS, filtrarAdiantamentos, FILTRO_TITULOS, filtrarTitulos, parcelasDaCondicao, parcelasDoDocumento, MEIOS_PAGAMENTO, SITUACOES_TITULO, TITULOS_EXEMPLO, titulosDaNota,
+  ehAdiantamento, FILTRO_TITULOS, filtrarTitulos, parcelasDaCondicao, parcelasDoDocumento, MEIOS_PAGAMENTO, SITUACOES_TITULO, TITULOS_EXEMPLO, titulosDaNota,
   vencido,
 } from '../src/features/erp/financeiro/titulosExemplo';
 import {
@@ -14,7 +14,6 @@ import { relatorioEstoque } from '../src/features/erp/estoques/relatoriosEstoque
 import { SALDOS as SALDOS_ESTOQUE } from '../src/features/erp/estoques/estoquesExemplo';
 import { CONTAS_BANCO as CONTAS_SALDO, PROJECOES_EXEMPLO as PROJECOES_FICHA, saldoDaConta as saldoContaBanco } from '../src/features/erp/financeiro/fluxoExemplo';
 import { EXTRATO_BANCO as EXTRATO_PEND, REGRAS_IGNORAR as IGNORAR_FICHA, REGRAS_LANCAMENTO as REGRAS_FICHA } from '../src/features/erp/financeiro/conciliacaoExemplo';
-import { CHEQUES_EXEMPLO, FILTRO_CHEQUES, filtrarCheques, STATUS_CHEQUES } from '../src/features/erp/financeiro/chequesExemplo';
 import {
   CONCILIACOES_INICIAIS, CONTAS_CONCILIACAO, EXTRATO_BANCO, lerOfx, montarGrade, situacaoDoDia,
 } from '../src/features/erp/financeiro/conciliacaoExemplo';
@@ -240,28 +239,6 @@ CHARSET:1252
     { data: '2026-11-27', valor: 1500, fitid: 'A2', documento: '', historico: 'PIX RECEBIDO' },
   ]);
   assert.throws(() => lerOfx('qualquer coisa'), /OFX/);
-});
-
-test('Cheques: one default status; search by number, holder or bank; type, status and due date filters', () => {
-  assert.equal(STATUS_CHEQUES.filter((x) => x.padrao).length, 1);
-  assert.ok(CHEQUES_EXEMPLO.every((x) => STATUS_CHEQUES.some((st) => st.id === x.status)));
-  const todos = filtrarCheques(FILTRO_CHEQUES);
-  assert.equal(todos.length, CHEQUES_EXEMPLO.length);
-  assert.ok(todos.every((x, i) => i === 0 || todos[i - 1].vencimento >= x.vencimento));
-  assert.deepEqual(filtrarCheques({ ...FILTRO_CHEQUES, busca: 'joao' }).map((x) => x.numero).sort(), ['000112', '000118']);
-  assert.deepEqual(filtrarCheques({ ...FILTRO_CHEQUES, tipo: 'E' }).map((x) => x.id), [7]);
-  assert.ok(filtrarCheques({ ...FILTRO_CHEQUES, status: '4' }).every((x) => x.status === 4));
-  assert.ok(filtrarCheques({ ...FILTRO_CHEQUES, de: '2026-12-01', ate: '2026-12-31' }).every((x) => x.vencimento.startsWith('2026-12')));
-});
-
-test('Adiantamentos/Empréstimos: titles with the advance situation; open by default, both types', () => {
-  const abertos = filtrarAdiantamentos(FILTRO_ADIANTAMENTOS);
-  assert.ok(abertos.length > 0 && abertos.every((t) => ehAdiantamento(t) && !t.cancelado));
-  assert.ok(abertos.some((t) => t.tipo === 'P') && abertos.some((t) => t.tipo === 'R'));
-  assert.ok(filtrarAdiantamentos({ ...FILTRO_ADIANTAMENTOS, situacao: 'cancelados' }).every((t) => t.cancelado));
-  assert.ok(filtrarAdiantamentos({ ...FILTRO_ADIANTAMENTOS, tipo: 'R' }).every((t) => t.tipo === 'R'));
-  const usado = abertos.find((t) => t.numero === 'ADT-0008')!;
-  assert.equal(usado.valor - usado.saldo, 5000);
 });
 
 test('every baixa has its recibo with the same value, and the recibo is reconciled when its bank entry is', () => {

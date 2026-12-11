@@ -486,6 +486,11 @@
       "collectionGroup": "erp-conciliacoes",
       "fieldPath": "movimentos",
       "indexes": []
+    },
+    {
+      "collectionGroup": "erp-cheques",
+      "fieldPath": "movimentacoes",
+      "indexes": []
     }
   ]
 }

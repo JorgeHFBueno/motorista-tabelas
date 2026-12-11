@@ -1,5 +1,5 @@
 // Títulos do ERP com dados reais (Módulo 2 — Financeiro, 2026-12-10): as regras puras da consulta e da ficha de /erp/titulos (parte 1)
-// e da baixa e da exclusão de baixa (parte 2) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
+// da baixa e da exclusão de baixa (parte 2) e dos cheques e adiantamentos (parte 5) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
 // (functions/test/erpTitulos.test.mjs e erpBaixas.test.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -9,6 +9,9 @@ import {
 import {
   buscaDaExclusao, FILTRO_EXCLUSAO, linhaDaBaixa, linhasDaExclusao, liquidoDaLinha, pedidoDaBaixa, problemaDosTitulos, type ReciboErp,
 } from '../src/features/erp/financeiro/baixasRegras';
+import {
+  chequeDaFicha, FILTRO_ADIANTAMENTOS, FILTRO_CHEQUES, filtrarAdiantamentos, filtrarCheques, formDoCheque, formVazio, movimentou, STATUS_CHEQUES, TROCAS, type ChequeErp,
+} from '../src/features/erp/financeiro/chequesRegras';
 
 const linha = (x: Partial<LinhaTitulo>): LinhaTitulo => ({
   codigo: '1000000', tipo: 'P', empresa: '1', pessoa: '508', nomePessoa: 'AÇOS TESTE', numero: 'NF 4525', sequencia: 1, parcelas: 1, tipoDocumento: '1', situacao: '1',
@@ -100,4 +103,43 @@ test('Exclusão de Baixas: searches by receipt, date or person and lists one lin
   assert.deepEqual(linhasDaExclusao(rs, { ...FILTRO_EXCLUSAO, sequencia: '2' }).map((b) => b.titulo), ['2']);
   assert.deepEqual(linhasDaExclusao(rs, { ...FILTRO_EXCLUSAO, tipo: 'R' }).map((b) => b.titulo), ['4']);
   assert.deepEqual(linhasDaExclusao(rs, { ...FILTRO_EXCLUSAO, numero: 'nf 99' }), []);
+});
+
+// Parte 5: cheques e adiantamentos (chequesRegras.ts).
+const cheque = (codigo: string, x: Partial<ChequeErp> = {}): ChequeErp => ({
+  codigo, tipo: 'R', empresa: '1', pessoa: '7', nomePessoa: 'CONSTRUTORA TESTE', numero: '000851', banco: 'BANCO A', titular: 'MARIA EXEMPLO', documentoTitular: '',
+  valor: 100, data: '2026-12-01', vencimento: '2026-12-10', observacao: '', status: 'aberto', conta: '', liquidado: false, dataLiquidacao: '', movimentacoes: [], ...x,
+});
+
+test('Cheques: search by number, holder, bank or client; type, status and due date; newest due first', () => {
+  const lista = [cheque('1'), cheque('2', { numero: '000112', titular: 'JOÃO MODELO', vencimento: '2026-12-20', status: 'compensado' }), cheque('3', { tipo: 'E', vencimento: '2026-11-01' })];
+  assert.deepEqual(filtrarCheques(lista, FILTRO_CHEQUES).map((c) => c.codigo), ['2', '1', '3']);
+  assert.deepEqual(filtrarCheques(lista, { ...FILTRO_CHEQUES, busca: 'joao' }).map((c) => c.codigo), ['2']);
+  assert.deepEqual(filtrarCheques(lista, { ...FILTRO_CHEQUES, busca: 'construtora' }).length, 3);
+  assert.deepEqual(filtrarCheques(lista, { ...FILTRO_CHEQUES, tipo: 'E' }).map((c) => c.codigo), ['3']);
+  assert.deepEqual(filtrarCheques(lista, { ...FILTRO_CHEQUES, status: 'compensado' }).map((c) => c.codigo), ['2']);
+  assert.deepEqual(filtrarCheques(lista, { ...FILTRO_CHEQUES, de: '2026-12-01', ate: '2026-12-15' }).map((c) => c.codigo), ['1']);
+  assert.equal(STATUS_CHEQUES.filter((s) => s.padrao).length, 1);
+  assert.deepEqual(TROCAS.compensado, ['devolvido']);
+  assert.equal(movimentou(cheque('1', { movimentacoes: [{ data: '2026-12-10', status: 'compensado', conta: '5', movimento: '1000000', observacao: '' }] })), true);
+});
+
+test('Cheques: the form to the Function, digits of the holder document, and the first problem', () => {
+  const f = { ...formVazio('2026-12-11'), empresa: '1', pessoa: '7', numero: ' 000851 ', valor: '4.800,00', vencimento: '2026-12-20', documentoTitular: '123.456.789-09' };
+  const r = chequeDaFicha(f, '2026-12-11') as Record<string, unknown>;
+  assert.equal(r.valor, 4800); assert.equal(r.numero, '000851'); assert.equal(r.documentoTitular, '12345678909');
+  assert.match(chequeDaFicha({ ...f, pessoa: '' }, '2026-12-11') as string, /cliente/);
+  assert.match(chequeDaFicha({ ...f, documentoTitular: '123' }, '2026-12-11') as string, /11 ou 14/);
+  assert.match(chequeDaFicha({ ...f, vencimento: '' }, '2026-12-11') as string, /vencimento/);
+  assert.equal(formDoCheque(cheque('1', { documentoTitular: '12345678000195', valor: 4800 })).documentoTitular, '12.345.678/0001-95');
+});
+
+test('Adiantamentos: advance titles by type, situation (open/cancelled), person and period; newest first', () => {
+  const t = (codigo: string, x: Partial<TituloErp> = {}): TituloErp => ({ ...titulo({ codigo, situacao: '2', numero: `ADT-${codigo}` }), ...x });
+  const lista = [t('1'), t('2', { tipo: 'R', emissao: '2026-12-05' }), t('3', { cancelamento: { motivo: 'erro', quando: '2026-12-02', uid: 'x' } })];
+  assert.deepEqual(filtrarAdiantamentos(lista, FILTRO_ADIANTAMENTOS).map((x) => x.codigo), ['2', '1']);
+  assert.deepEqual(filtrarAdiantamentos(lista, { ...FILTRO_ADIANTAMENTOS, situacao: 'cancelados' }).map((x) => x.codigo), ['3']);
+  assert.deepEqual(filtrarAdiantamentos(lista, { ...FILTRO_ADIANTAMENTOS, tipo: 'P', situacao: 'ambos' }).map((x) => x.codigo), ['1', '3'].sort().reverse());
+  assert.deepEqual(filtrarAdiantamentos(lista, { ...FILTRO_ADIANTAMENTOS, de: '2026-12-02' }).map((x) => x.codigo), ['2']);
+  assert.deepEqual(filtrarAdiantamentos(lista, { ...FILTRO_ADIANTAMENTOS, numero: 'adt-1' }).map((x) => x.codigo), ['1']);
 });

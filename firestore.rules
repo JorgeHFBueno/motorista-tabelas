@@ -2497,6 +2497,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ERP, cheques (Financeiro parte 5, 2026-12-11; Manuscript 01_FIRESTORE/COLECOES/erp-cheques.md): o cheque com as movimentações de
+    // status dentro e o CPF/CNPJ do titular em claro. Só adm2 lê; gravam as Functions erpChequeGravar, erpChequeStatus e erpChequeExcluir.
+    match /erp-cheques/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;

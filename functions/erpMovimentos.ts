@@ -151,6 +151,7 @@ export function createErpMovimentosService(store: ErpMovimentosStore, hoje = hoj
       const m = await t.lerMovimento(cod);
       if (!m) throw new HttpsError('not-found', `Não existe o lançamento ${cod}.`);
       if (m.origem.tipo === 'recibo') throw new HttpsError('failed-precondition', `É o pagamento do recibo ${m.origem.codigo}: exclua pela Exclusão de Baixas.`);
+      if (m.origem.tipo === 'cheque') throw new HttpsError('failed-precondition', 'É a compensação (ou a devolução) de um cheque: mude o status do cheque.');
       const par = m.contrapartida ? await t.lerMovimento(m.contrapartida.movimento) : null;
       const todos = par ? [m, par] : [m];
       const saldos = await Promise.all(todos.map((x) => t.lerSaldos(x.conta)));

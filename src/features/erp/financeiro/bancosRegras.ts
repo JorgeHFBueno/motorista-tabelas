@@ -9,7 +9,7 @@ export type MesSaldo = { entradas: number; saidas: number; saldo: number };
 export type Saldos = Record<string, MesSaldo>;
 export type MovimentoErp = {
   codigo: string; conta: string; empresa: string; data: string; natureza: 'E' | 'S'; valor: number; historico: string; documento: string;
-  pessoa: string; nomePessoa: string; origem: { tipo: 'recibo' | 'lancamento' | 'transferencia'; codigo: string };
+  pessoa: string; nomePessoa: string; origem: { tipo: 'recibo' | 'lancamento' | 'transferencia' | 'cheque'; codigo: string };
   rateio: Array<{ plano: string; centro: string; subcentro: string; valor: number }>; /** O código da conciliação (parte 4), ou null. */ conciliacao: string | null;
   saldoInicial?: boolean; contrapartida?: { conta: string; movimento: string };
 };

@@ -168,14 +168,3 @@ export function parcelasDaCondicao(condicao: number, total: number, emissao: str
 }
 
 export const ehAdiantamento = (t: TituloExemplo) => t.situacao === SITUACAO_ADIANTAMENTO;
-export type FiltroAdiantamentos = { empresa: string; pessoa: string; de: string; ate: string; numero: string; tipo: string; situacao: string };
-export const FILTRO_ADIANTAMENTOS: FiltroAdiantamentos = { empresa: '', pessoa: '', de: '', ate: '', numero: '', tipo: 'A', situacao: 'abertos' };
-
-/** Consulta de Adiantamentos/Empréstimos (FN_AdiantamentosConsulta): Tipo em Ambos e Situação em Abertos; pela data, o mais novo primeiro. */
-export function filtrarAdiantamentos(f: FiltroAdiantamentos) {
-  return TITULOS_EXEMPLO.filter((t) => ehAdiantamento(t) && (f.tipo === 'A' || t.tipo === f.tipo)
-    && (f.situacao === 'ambos' || (f.situacao === 'cancelados' ? t.cancelado : !t.cancelado))
-    && (!f.empresa || t.empresa === Number(f.empresa)) && (!f.pessoa || t.pessoa === f.pessoa)
-    && (!f.de || t.emissao >= f.de) && (!f.ate || t.emissao <= f.ate) && (!f.numero.trim() || t.numero.toLowerCase().includes(f.numero.trim().toLowerCase())))
-    .sort((a, b) => b.emissao.localeCompare(a.emissao) || b.id - a.id);
-}
