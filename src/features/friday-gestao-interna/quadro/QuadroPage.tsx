@@ -307,7 +307,7 @@ export default function QuadroPage() {
       )}
       {atividade && (
         <Modal titulo={`Atividade — ${quadro.nome}`} largura={720} onClose={() => setAtividade(false)}>
-          <RegistroAtividade filtro={{ quadro_id: quadroId }} />
+          <RegistroAtividade filtro={{ quadro_id: quadroId }} buscarItem />
         </Modal>
       )}
       {importar && <ImportarExcel quadroId={quadroId} nomeItem={nomeItem} colunas={colunas} grupos={grupos} sub={dados.sub} acoes={q} usuarios={nav.usuarios} onFechar={() => setImportar(false)} />}

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Activity, Archive, Building2, CornerLeftUp, ListTree, Zap, MessageCircle, Paperclip, Rows3, Trash2, X } from 'lucide-react';
+import { Activity, Archive, Building2, CornerLeftUp, ListTree, Zap, MessageCircle, Paperclip, Rows3, Search, Trash2, X } from 'lucide-react';
 import { listar, type Row } from '../api.ts';
 import { useNav } from '../nav.tsx';
 import { Avatar, Editavel, raizPortal } from '../ui/base.tsx';
-import { NOME_TRAVADO } from '../util.ts';
+import { atividadesDoItem, NOME_TRAVADO } from '../util.ts';
 import { Celula } from './Celula.tsx';
 import { Arquivos, Atualizacoes } from './Atualizacoes.tsx';
 import { TabelaSubitens, type OpsItens } from './Subitens.tsx';
@@ -85,27 +85,47 @@ const ACAO: Record<string, string> = {
   arquivou: 'arquivou', restaurou: 'restaurou', importou: 'importou',
 };
 
-export function RegistroAtividade({ filtro }: { filtro: Record<string, number> }) {
+const MOSTRADAS = 300;
+
+// Registro de atividade do item (filtro com item_id) ou do quadro. No do quadro, `buscarItem` mostra a busca por item:
+// a consulta já traz todas as atividades do quadro, e a busca filtra aqui, sem leitura a mais.
+export function RegistroAtividade({ filtro, buscarItem = false }: { filtro: Record<string, number>; buscarItem?: boolean }) {
   const nav = useNav();
   const [lista, setLista] = useState<Row[] | null>(null);
+  const [busca, setBusca] = useState('');
   const chave = JSON.stringify(filtro);
-  useEffect(() => { listar('atividades', { ...JSON.parse(chave), _limite: 300 }).then(setLista); }, [chave]);
+  useEffect(() => { listar('atividades', { ...JSON.parse(chave), _limite: buscarItem ? 10000 : MOSTRADAS }).then(setLista); }, [chave, buscarItem]);
   if (!lista) return <p className="muted">Carregando…</p>;
   if (!lista.length) return <div className="vazio-painel"><Activity size={36} /><p>Nenhuma atividade registrada.</p></div>;
+  const filtradas = buscarItem ? atividadesDoItem(lista, busca) : lista;
   return (
-    <ul className="atividades">
-      {lista.map(a => {
-        const u = nav.usuarios.find(x => x.id === a.usuario_id);
-        return (
-          <li key={a.id}>
-            <small className="muted">{a.criado_em.slice(5, 16).replace('-', '/')}</small>
-            {a.automacao_id ? <span className="avatar avatar-auto" title="Automação"><Zap size={13} /></span> : <Avatar nome={u?.nome ?? '?'} cor={u?.cor} tamanho={22} />}
-            <span className="at-item" title={a.item_nome}>{a.item_nome}</span>
-            <DescricaoAtividade a={a} nomePessoa={u?.nome} />
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      {buscarItem && (
+        <label className="busca-barra arquivo-busca">
+          <Search size={15} />
+          <input placeholder="Filtrar por item" value={busca} onChange={e => setBusca(e.target.value)} />
+          {busca && <button className="btn-icone" title="Limpar o filtro" onClick={() => setBusca('')}><X size={14} /></button>}
+        </label>
+      )}
+      {!filtradas.length ? <div className="vazio-painel"><Activity size={36} /><p>Nenhuma atividade de item com esse nome.</p></div> : (
+        <ul className="atividades">
+          {filtradas.slice(0, MOSTRADAS).map(a => {
+            const u = nav.usuarios.find(x => x.id === a.usuario_id);
+            return (
+              <li key={a.id}>
+                <small className="muted">{a.criado_em.slice(5, 16).replace('-', '/')}</small>
+                {a.automacao_id ? <span className="avatar avatar-auto" title="Automação"><Zap size={13} /></span> : <Avatar nome={u?.nome ?? '?'} cor={u?.cor} tamanho={22} />}
+                {buscarItem && a.item_nome
+                  ? <button className="at-item fr-btn-link" title={`Filtrar por “${a.item_nome}”`} onClick={() => setBusca(a.item_nome)}>{a.item_nome}</button>
+                  : <span className="at-item" title={a.item_nome}>{a.item_nome}</span>}
+                <DescricaoAtividade a={a} nomePessoa={u?.nome} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {filtradas.length > MOSTRADAS && <p className="muted">Mostrando as {MOSTRADAS} mais recentes de {filtradas.length}.{busca ? '' : ' Filtre por item para ver as mais antigas.'}</p>}
+    </>
   );
 }
 

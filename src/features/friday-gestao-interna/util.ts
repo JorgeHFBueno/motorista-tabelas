@@ -210,3 +210,15 @@ export function larguraDoConteudo(tabelas: HTMLTableElement[], indice: number, n
   cols.forEach((c, k) => { if (c) c.style.width = antes[k]; });
   return Math.min(max, Math.ceil(w) + 4);
 }
+
+/**
+ * Filtro por item da Atividade do quadro: os itens cujo nome (em alguma atividade) tem todas as palavras da busca, sem
+ * diferença de maiúsculas e acentos, e todas as atividades desses itens, inclusive as gravadas com um nome antigo.
+ */
+export function atividadesDoItem<T extends Record<string, unknown>>(lista: T[], busca: string): T[] {
+  const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
+  if (!palavras.length) return lista;
+  const ids = new Set(lista.filter(a => { const nome = semAcento(String(a.item_nome ?? '')); return palavras.every(p => nome.includes(p)); }).map(a => a.item_id));
+  return lista.filter(a => ids.has(a.item_id));
+}
