@@ -1,6 +1,6 @@
 // Regras da API da Central dos robôs (automacoesApi.ts), sem Firestore, para serem testadas: a chave, a conferência de
 // cada envio do vigia e do chat (cadastro, volta, rodada avulsa, revisão, correção, caderno de casos, diagnóstico) e os avisos
-// no sino: o problema que fica aberto e o gerente (o chat) fora do ar.
+// no sino: o problema que fica aberto, o gerente (o chat) fora do ar e o vigia sem sinal (automacoesVigia.ts).
 // O vigia do Samuel lê os robôs na máquina do robô e, no fim de cada volta, manda o que viu; a WEB guarda e mostra.
 // Campo desconhecido não derruba o envio (pedido do Samuel, 2026-12-11): é ignorado e volta em `camposIgnorados`.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
@@ -42,7 +42,9 @@ export const LIMITES = {
 export const DIAS_DE_RODADA = 90;
 /** O problema aberto há 30 minutos sem ninguém pegar vai para o sino (como o e-mail do vigia). */
 export const MINUTOS_PARA_AVISAR = 30;
-/** O horário do vigia, em Brasília (seg a sex): o gerente fora do ar só avisa dentro dele. */
+/** Vigia sem volta há mais de 15 minutos está sem sinal (a mesma regra da tela, adaptar.ts). */
+export const MINUTOS_SEM_SINAL = 15;
+/** O horário do vigia, em Brasília (seg a sex): o gerente fora do ar e o vigia sem sinal só avisam dentro dele. */
 export const HORARIO_DO_VIGIA = { inicio: '07:30', fim: '18:00' };
 
 /** Ids do vigia: robô, etapa, ação, rodada, problema e ficha (letras, números, `-`, `_` e `.`). */
@@ -538,6 +540,14 @@ export function conferirCorrecao(corpo: unknown): { correcao: Correcao; camposIg
 
 // ---------------------------------------------------------------- sino
 
+const emBrasilia = (d: Date) => new Date(d.getTime() - 3 * 3_600_000);
+const noHorarioDoVigia = (d: Date, inicio = HORARIO_DO_VIGIA.inicio) => {
+  const hora = emBrasilia(d).toISOString().slice(11, 16);
+  return ![0, 6].includes(emBrasilia(d).getUTCDay()) && hora >= inicio && hora <= HORARIO_DO_VIGIA.fim;
+};
+/** "15/12 09:40", em Brasília. */
+const dataHora = (d: Date) => emBrasilia(d).toISOString().replace(/^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2}).*/, '$2/$1 $3');
+
 /**
  * O gerente como fica no estado, e se esta volta avisa o dono da chave: fora do ar há 30 minutos, no horário do vigia, uma vez
  * por queda (`avisadoEm` segue enquanto `desde` for o mesmo). Vigia que não manda o campo não mostra nada.
@@ -548,21 +558,40 @@ export function gerenteNoEstado(volta: Volta, anterior: unknown): { gerente: (Ge
   if (g.vivo) return { gerente: { ...g, avisadoEm: null }, avisar: false };
   const antes = (anterior ?? {}) as AnyRecord;
   const avisadoEm = data(antes.desde)?.getTime() === g.desde.getTime() ? data(antes.avisadoEm) : null;
-  const brasilia = new Date(volta.voltaEm.getTime() - 3 * 3_600_000);
-  const hora = brasilia.toISOString().slice(11, 16);
-  const noHorario = ![0, 6].includes(brasilia.getUTCDay()) && hora >= HORARIO_DO_VIGIA.inicio && hora <= HORARIO_DO_VIGIA.fim;
-  const avisar = !avisadoEm && noHorario && volta.voltaEm.getTime() - g.desde.getTime() >= MINUTOS_PARA_AVISAR * 60_000;
+  const avisar = !avisadoEm && noHorarioDoVigia(volta.voltaEm) && volta.voltaEm.getTime() - g.desde.getTime() >= MINUTOS_PARA_AVISAR * 60_000;
   return { gerente: { ...g, avisadoEm: avisar ? volta.voltaEm : avisadoEm }, avisar };
 }
 
 /** O aviso do gerente fora do ar, sem o criadoEm; `id` é um por queda. */
 export function avisoDoGerente(desde: Date) {
-  const brasilia = new Date(desde.getTime() - 3 * 3_600_000).toISOString();
   return {
     id: `aut_gerente_${desde.getTime()}`,
     aviso: {
       area: 'automacoes', tipo: 'automacoes_gerente', titulo: 'Gerente dos robôs fora do ar',
-      mensagem: `O chat "Central dos robôs" está sem sinal desde ${brasilia.slice(8, 10)}/${brasilia.slice(5, 7)} ${brasilia.slice(11, 16)}. Abra o chat na máquina do robô.`,
+      mensagem: `O chat "Central dos robôs" está sem sinal desde ${dataHora(desde)}. Abra o chat na máquina do robô.`,
+      rota: '/automacoes', local: 'Central dos robôs', origem: { colecao: 'automacoes', id: 'estado' }, lida: false,
+    },
+  };
+}
+
+/**
+ * Vigia sem sinal, pela mesma regra da tela: no horário dele, mais de 15 minutos sem volta (a partir das 07:45, porque a
+ * primeira é às 07:30). Devolve a hora da última volta quando é para avisar; uma vez por queda: `avisadaVolta` é a última
+ * volta da queda já avisada.
+ */
+export function vigiaParaAvisar(estadoDoc: AnyRecord | undefined, agora: Date): Date | null {
+  const ultima = data(estadoDoc?.voltaEm);
+  if (!ultima || !noHorarioDoVigia(agora, '07:45') || agora.getTime() - ultima.getTime() <= MINUTOS_SEM_SINAL * 60_000) return null;
+  return data(estadoDoc?.vigiaAvisadaVolta)?.getTime() === ultima.getTime() ? null : ultima;
+}
+
+/** O aviso do vigia sem sinal, sem o criadoEm; `id` é um por queda. */
+export function avisoDoVigia(ultimaVolta: Date) {
+  return {
+    id: `aut_vigia_${ultimaVolta.getTime()}`,
+    aviso: {
+      area: 'automacoes', tipo: 'automacoes_vigia', titulo: 'Máquina dos robôs sem sinal',
+      mensagem: `A última leitura do vigia foi em ${dataHora(ultimaVolta)}. A máquina do robô pode estar desligada, sem internet ou sem ninguém logado; até ela voltar, os robôs podem não rodar.`,
       rota: '/automacoes', local: 'Central dos robôs', origem: { colecao: 'automacoes', id: 'estado' }, lida: false,
     },
   };

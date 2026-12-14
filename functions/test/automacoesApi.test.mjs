@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, avisoDoGerente, avisoDoProblema, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
+  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoVigia, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
   conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
   formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema,
-  marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar,
+  marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, vigiaParaAvisar, voltaPodeGravar,
 } from '../lib/automacoesApiDominio.js';
 
 // Central dos robôs (2026-12-11): a API pela qual o vigia do Samuel envia cadastro, voltas, caderno e diagnósticos.
@@ -221,6 +221,28 @@ test('manager offline: one bell per outage, after 30 minutes, only in the vigia 
   const { id, aviso } = avisoDoGerente(new Date('2026-12-15T12:40:00Z'));
   assert.match(aviso.mensagem, /desde 15\/12 09:40/);
   assert.match(id, /^aut_gerente_\d+$/);
+});
+
+test('vigia without signal: more than 15 minutes, only in its hours, once per outage', () => {
+  const t = (iso) => ({ toDate: () => new Date(iso) });
+  const avisa = (agora, voltaEm, avisada) => vigiaParaAvisar({ voltaEm: voltaEm && t(voltaEm), vigiaAvisadaVolta: avisada && t(avisada) }, new Date(agora))?.toISOString() ?? null;
+  const ultima = '2026-12-15T13:00:00.000Z'; // terça, 10:00
+  assert.equal(avisa('2026-12-15T10:15:00-03:00', ultima), null, '15 minutos ainda não');
+  assert.equal(avisa('2026-12-15T10:30:00-03:00', ultima), ultima);
+  assert.equal(avisa('2026-12-15T10:45:00-03:00', ultima, ultima), null, 'a mesma queda não repete');
+  assert.equal(avisa('2026-12-16T09:00:00-03:00', ultima, ultima), null, 'nem no dia seguinte');
+  assert.equal(avisa('2026-12-15T15:00:00-03:00', '2026-12-15T14:30:00-03:00', ultima), '2026-12-15T17:30:00.000Z', 'voltou e caiu: outra queda');
+  const noite = '2026-12-15T19:45:00-03:00';
+  assert.equal(avisa('2026-12-15T20:30:00-03:00', noite), null, 'à noite as voltas são raras');
+  assert.equal(avisa('2026-12-16T07:30:00-03:00', noite), null, 'a primeira volta é às 07:30');
+  assert.equal(avisa('2026-12-16T07:45:00-03:00', noite), '2026-12-15T22:45:00.000Z', 'não voltou de manhã');
+  assert.equal(avisa('2026-12-15T18:15:00-03:00', '2026-12-15T17:55:00-03:00'), null, 'fora do horário');
+  assert.equal(avisa('2026-12-19T10:00:00-03:00', ultima), null, 'sábado');
+  assert.equal(avisa('2026-12-15T10:30:00-03:00', undefined), null, 'antes da primeira volta');
+  assert.equal(vigiaParaAvisar(undefined, new Date('2026-12-15T13:30:00Z')), null);
+  const { id, aviso } = avisoDoVigia(new Date(ultima));
+  assert.match(aviso.mensagem, /foi em 15\/12 10:00\./);
+  assert.equal(id, `aut_vigia_${Date.parse(ultima)}`);
 });
 
 test('casos: autonomy sugerir/sozinho/nunca, content mark changes with the content', () => {

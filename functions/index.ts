@@ -33,6 +33,7 @@ export { cronoObraApi } from './cronoObraApi.js';
 export { preFabricadosApi } from './preFabricadosApi.js';
 export { cronoLogApi } from './cronoLogApi.js';
 export { automacoesApi } from './automacoesApi.js';
+export { automacoesVigia } from './automacoesVigia.js';
 export { logisticaPessoasFriday } from './logisticaPessoas.js';
 export { almoxarifadoPessoasFriday } from './almoxarifadoPessoas.js';
 export { almoxarifadoMaquinasErp } from './almoxarifadoMaquinas.js';

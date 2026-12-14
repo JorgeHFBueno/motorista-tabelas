@@ -205,15 +205,19 @@ async function gravarCorrecao(idCorrecao: string, corpo: unknown, pessoa: Pessoa
   return { ok: true, link: correcao.link, camposIgnorados };
 }
 
+/** Quem vê a Central: o adm2 e quem tem a área. */
+export async function quemVeACentral(): Promise<string[]> {
+  const [adm2, comArea] = await Promise.all([
+    db.collection('funcionarios').where('perfis.adm2', '==', true).get(),
+    db.collection('funcionarios').where('areas.automacoes', 'in', ['ver', 'editar']).get(),
+  ]);
+  return destinatariosDoAviso([...adm2.docs, ...comArea.docs].map((d) => ({ id: d.id, data: d.data() })));
+}
+
 /** O problema aberto há 30 minutos vai para o sino de quem vê a área; `avisadoEm` evita repetir. */
 async function avisarNoSino(problemas: { id: string; data: AnyRecord }[]) {
   if (!problemas.length) return;
-  const [adm2, comArea, cadastro] = await Promise.all([
-    db.collection('funcionarios').where('perfis.adm2', '==', true).get(),
-    db.collection('funcionarios').where('areas.automacoes', 'in', ['ver', 'editar']).get(),
-    CADASTRO.get(),
-  ]);
-  const uids = destinatariosDoAviso([...adm2.docs, ...comArea.docs].map((d) => ({ id: d.id, data: d.data() })));
+  const [uids, cadastro] = await Promise.all([quemVeACentral(), CADASTRO.get()]);
   const nomes = new Map<string, string>((cadastro.get('robos') ?? []).map((r: AnyRecord) => [r.id, r.nome]));
   for (const p of problemas) {
     const aviso = comGrupo(avisoDoProblema(p.id, p.data, nomes.get(p.data.robo) ?? null), `automacoes:${p.id}`, uids);
