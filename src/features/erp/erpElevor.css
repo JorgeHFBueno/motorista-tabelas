@@ -421,7 +421,8 @@
 .erp-elevor .conc-ok { color: var(--ledur-success); }
 .erp-elevor .conc-ok svg { width: 20px; height: 20px; }
 .erp-elevor .btn.conc-aceitar { height: 26px; padding: 0 10px; font-size: 12px; }
-.erp-elevor .conc-fim { width: 70px; text-align: center; }
+.erp-elevor .conc-fim { width: 104px; text-align: center; white-space: nowrap; }
+.erp-elevor .conc-fim .conc-aceitar + input { margin-left: 6px; }
 .erp-elevor .conc-legenda { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; font-size: 12px; }
 .erp-elevor .conc-legenda span { padding: 2px 8px; border-radius: 3px; }
 .erp-elevor .conc-rodape { display: flex; align-items: center; justify-content: space-between; margin: 10px 0; }

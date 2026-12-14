@@ -73,11 +73,27 @@ const ext = (codigo: string, data: string, valor: number, x: Partial<LinhaExtrat
 test('Conciliação: suggestions pair the same signed value within 3 days, the closest first, each movement once', () => {
   const movs = [mov('1', '2026-12-01', 'S', 250), mov('2', '2026-12-05', 'S', 250), mov('3', '2026-12-05', 'E', 250), mov('4', '2026-12-05', 'S', 99, { conciliacao: '9' })];
   const pares = sugestoes([ext('a', '2026-12-05', -250), ext('b', '2026-12-04', -250), ext('c', '2026-12-05', 250), ext('d', '2026-12-05', -99), ext('e', '2026-12-05', -250, { ignorado: true })], movs);
-  assert.equal(pares.get('a')?.codigo, '2');
-  assert.equal(pares.get('b')?.codigo, '1');
-  assert.equal(pares.get('c')?.codigo, '3');
-  assert.equal(pares.has('d'), false, 'the movement is already reconciled');
-  assert.equal(pares.has('e'), false, 'ignored line');
+  assert.deepEqual(pares.map((s) => `${s.extratos.map((x) => x.codigo).join()}:${s.mv.codigo}`).sort(), ['a:2', 'b:1', 'c:3'], 'd is already reconciled and e is ignored');
+});
+
+test('Conciliação: a receipt with several titles is suggested with one bank line per title, only when all are there', () => {
+  const recibo = (codigo: string, data: string, valores: number[], x: Partial<MovimentoErp> = {}) => mov(codigo, data, 'S', valores.reduce((a, b) => a + b, 0), {
+    origem: { tipo: 'recibo', codigo }, baixas: valores.map((valor, i) => ({ titulo: String(i), valor })), ...x });
+  const nomes = (ex: LinhaExtratoErp[], movs: MovimentoErp[]) => sugestoes(ex, movs).map((s) => `${s.extratos.map((x) => x.codigo).join('+')}:${s.mv.codigo}`).sort();
+  const banco = [ext('a', '2026-12-05', -100), ext('b', '2026-12-05', -50.5), ext('c', '2026-12-06', -100), ext('d', '2026-12-05', 50.5)];
+  // Dois títulos do mesmo valor usam linhas diferentes; a entrada de 50,50 não serve para uma saída.
+  assert.deepEqual(nomes(banco, [recibo('1', '2026-12-05', [100, 50.5, 100])]), ['a+b+c:1']);
+  // Falta uma linha: nada pela metade.
+  assert.deepEqual(nomes(banco, [recibo('1', '2026-12-05', [100, 50.5, 70])]), []);
+  // O banco mostrou um valor só: casa pelo total.
+  assert.deepEqual(nomes([ext('t', '2026-12-05', -150.5)], [recibo('1', '2026-12-05', [100, 50.5])]), ['t:1']);
+  // O recibo inteiro vem antes do lançamento solto do mesmo valor, que fica com a linha que sobra.
+  assert.deepEqual(nomes(banco, [mov('9', '2026-12-05', 'S', 100), recibo('1', '2026-12-05', [100, 50.5])]), ['a+b:1', 'c:9']);
+  // Longe demais (mais de 3 dias).
+  assert.deepEqual(nomes(banco, [recibo('1', '2026-12-12', [100, 50.5])]), []);
+  // Na grade, o lançamento fica ao lado da primeira linha e o grupo aparece junto, no dia dela.
+  const g = montarGrade('2026-12-05', '2026-12-06', '2026-12-11', banco, [recibo('1', '2026-12-05', [100, 50.5, 100])], 0);
+  assert.deepEqual(g.map((l) => `${l.tipo}:${l.ex?.codigo ?? ''}:${l.mv?.codigo ?? ''}:${l.grupo?.length ?? ''}`), ['sug:a:1:3', 'sug:b::', 'sug:c::', 'ex:d::', 'saldo:::', 'saldo:::']);
 });
 
 test('Conciliação: the grid groups a reconciliation, then suggestion, bank-only, ignored and system-only, with day balances', () => {

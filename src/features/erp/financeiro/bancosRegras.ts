@@ -11,6 +11,7 @@ export type MovimentoErp = {
   codigo: string; conta: string; empresa: string; data: string; natureza: 'E' | 'S'; valor: number; historico: string; documento: string;
   pessoa: string; nomePessoa: string; origem: { tipo: 'recibo' | 'lancamento' | 'transferencia' | 'cheque' | 'adiantamento' | 'nota'; codigo: string };
   rateio: Array<{ plano: string; centro: string; subcentro: string; valor: number }>; /** O código da conciliação (parte 4), ou null. */ conciliacao: string | null;
+  /** O que o recibo pagou: cada título e o líquido dele. */ baixas?: Array<{ titulo: string; valor: number }>;
   saldoInicial?: boolean; contrapartida?: { conta: string; movimento: string };
 };
 

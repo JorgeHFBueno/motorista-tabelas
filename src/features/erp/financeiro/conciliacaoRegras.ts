@@ -1,7 +1,7 @@
 // Extrato do banco e conciliação do ERP com dados reais (Módulo 2 — Financeiro, parte 4, 2026-12-11): as regras puras de
 // /erp/financeiro/conciliacao, sem Firebase, para os testes. As linhas do OFX vivem em erp-extratos (gravadas pela Function
 // erpExtratoImportar) e as conciliações em erp-conciliacoes; cada lado guarda o código da sua conciliação no campo `conciliacao`.
-// A grade põe banco e sistema lado a lado, dia a dia, com as sugestões de par (mesmo valor, até 3 dias) e o saldo do dia. The
+// A grade põe banco e sistema lado a lado, dia a dia, com as sugestões (mesmo valor, até 3 dias; no recibo, uma linha por título) e o saldo do dia. The
 // Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md ("Projeto do banco do Financeiro") e 01_FIRESTORE/COLECOES/erp-financeiro.md.
 import { comSinal, type MovimentoErp } from './bancosRegras';
 
@@ -11,22 +11,50 @@ export type LinhaExtratoErp = {
 
 export type LinhaGrade = {
   tipo: 'conc' | 'sug' | 'ex' | 'ig' | 'mv' | 'saldo';
-  ex?: LinhaExtratoErp | null; mv?: MovimentoErp | null; cid?: string; dia?: string; saldoEx?: number; saldoMv?: number;
+  ex?: LinhaExtratoErp | null; mv?: MovimentoErp | null; /** As linhas do banco da sugestão (na linha do lançamento). */ grupo?: string[]; cid?: string; dia?: string; saldoEx?: number; saldoMv?: number;
 };
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 const maisDias = (dia: string, n: number) => new Date(Date.parse(`${dia}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 const diasEntre = (a: string, b: string) => Math.abs(Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86400000));
 
-/** Pares sugeridos entre o que está sem conciliação: mesmo valor (com sinal), mesma conta, até 3 dias de diferença, o mais perto. */
-export function sugestoes(extrato: LinhaExtratoErp[], movs: MovimentoErp[]): Map<string, MovimentoErp> {
-  const usados = new Set<string>();
-  const pares = new Map<string, MovimentoErp>();
-  for (const x of extrato.filter((e) => !e.conciliacao && !e.ignorado)) {
-    const candidatos = movs.filter((m) => !m.conciliacao && !usados.has(m.codigo) && m.conta === x.conta && Math.abs(comSinal(m) - x.valor) < 0.005 && diasEntre(m.data, x.data) <= 3);
-    const m = candidatos.sort((a, b) => diasEntre(a.data, x.data) - diasEntre(b.data, x.data))[0];
-    if (m) { pares.set(x.codigo, m); usados.add(m.codigo); }
+/** Uma sugestão: o lançamento e as linhas do banco dele (uma, ou uma por título do recibo). */
+export type Sugestao = { mv: MovimentoErp; extratos: LinhaExtratoErp[] };
+
+/**
+ * O que casa entre o que está sem conciliação, na mesma conta e com até 3 dias de diferença, o mais perto primeiro:
+ * 1. o recibo de vários títulos com uma linha do banco para cada título (o banco paga boleto a boleto; o lançamento guarda o valor de
+ *    cada baixa). Só sugere se achar todas as linhas;
+ * 2. o lançamento com uma linha do mesmo valor (também o recibo de vários títulos que o banco mostra num valor só).
+ */
+export function sugestoes(extrato: LinhaExtratoErp[], movs: MovimentoErp[]): Sugestao[] {
+  const livres = extrato.filter((e) => !e.conciliacao && !e.ignorado);
+  const abertos = movs.filter((m) => !m.conciliacao);
+  const usadas = new Set<string>();
+  const feitos = new Set<string>();
+  const r: Sugestao[] = [];
+  /** A linha livre mais perto do dia do lançamento com esse valor (com sinal). */
+  const linhaDe = (m: MovimentoErp, valor: number, fora: Set<string>) => livres
+    .filter((x) => !usadas.has(x.codigo) && !fora.has(x.codigo) && x.conta === m.conta && Math.abs(x.valor - valor) < 0.005 && diasEntre(m.data, x.data) <= 3)
+    .sort((a, b) => diasEntre(a.data, m.data) - diasEntre(b.data, m.data))[0];
+  const aceitar = (mv: MovimentoErp, linhas: LinhaExtratoErp[]) => { linhas.forEach((x) => usadas.add(x.codigo)); feitos.add(mv.codigo); r.push({ mv, extratos: linhas }); };
+  for (const m of abertos) {
+    const valores = (m.baixas ?? []).map((b) => b.valor).filter((v) => v > 0);
+    if (valores.length < 2) continue;
+    const linhas: LinhaExtratoErp[] = [];
+    for (const v of valores) {
+      const x = linhaDe(m, m.natureza === 'E' ? v : -v, new Set(linhas.map((l) => l.codigo)));
+      if (!x) break;
+      linhas.push(x);
+    }
+    if (linhas.length === valores.length && Math.abs(r2(linhas.reduce((s, x) => s + x.valor, 0)) - comSinal(m)) < 0.005) aceitar(m, linhas);
   }
-  return pares;
+  for (const x of livres) {
+    if (usadas.has(x.codigo)) continue;
+    const m = abertos.filter((c) => !feitos.has(c.codigo) && c.conta === x.conta && Math.abs(comSinal(c) - x.valor) < 0.005 && diasEntre(c.data, x.data) <= 3)
+      .sort((a, b) => diasEntre(a.data, x.data) - diasEntre(b.data, x.data))[0];
+    if (m) aceitar(m, [x]);
+  }
+  return r;
 }
 
 /**
@@ -37,8 +65,9 @@ export function sugestoes(extrato: LinhaExtratoErp[], movs: MovimentoErp[]): Map
 export function montarGrade(de: string, ate: string, hoje: string, extrato: LinhaExtratoErp[], movs: MovimentoErp[], saldoAnterior: number): LinhaGrade[] {
   const ex = extrato.filter((x) => x.data >= de && x.data <= ate);
   const mv = movs.filter((m) => m.data >= de && m.data <= ate && !m.saldoInicial);
-  const pares = sugestoes(ex, mv);
-  const comPar = new Set([...pares.values()].map((m) => m.codigo));
+  const sugeridas = sugestoes(ex, mv);
+  const comPar = new Set(sugeridas.map((s) => s.mv.codigo));
+  const daLinha = new Map(sugeridas.flatMap((s) => s.extratos.map((x) => [x.codigo, s] as const)));
   const feitos = new Set<string>();
   const out: LinhaGrade[] = [];
   const grupo = (cid: string) => {
@@ -47,6 +76,12 @@ export function montarGrade(de: string, ate: string, hoje: string, extrato: Linh
     const lx = ex.filter((x) => x.conciliacao === cid), lm = mv.filter((m) => m.conciliacao === cid);
     for (let k = 0; k < Math.max(lx.length, lm.length); k++) out.push({ tipo: 'conc', ex: lx[k] ?? null, mv: lm[k] ?? null, cid });
   };
+  // A sugestão aparece inteira no dia da primeira linha dela, com o lançamento ao lado da primeira.
+  const sugestao = (s: Sugestao) => {
+    if (feitos.has(`s${s.mv.codigo}`)) return;
+    feitos.add(`s${s.mv.codigo}`);
+    s.extratos.forEach((x, k) => out.push(k ? { tipo: 'sug', ex: x, mv: null } : { tipo: 'sug', ex: x, mv: s.mv, grupo: s.extratos.map((l) => l.codigo) }));
+  };
   const fim = ate < hoje ? ate : hoje;
   let saldoEx = saldoAnterior, saldoMv = saldoAnterior;
   for (let dia = de; dia <= fim; dia = maisDias(dia, 1)) {
@@ -54,7 +89,7 @@ export function montarGrade(de: string, ate: string, hoje: string, extrato: Linh
     for (const x of doDiaEx) {
       if (x.conciliacao) grupo(x.conciliacao);
       else if (x.ignorado) out.push({ tipo: 'ig', ex: x });
-      else if (pares.has(x.codigo)) out.push({ tipo: 'sug', ex: x, mv: pares.get(x.codigo) });
+      else if (daLinha.has(x.codigo)) sugestao(daLinha.get(x.codigo)!);
       else out.push({ tipo: 'ex', ex: x });
     }
     for (const m of doDiaMv) {

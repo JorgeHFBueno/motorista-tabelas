@@ -24,7 +24,7 @@ import { AVISO_TITULOS_REAL, opcao } from './titulosRegras';
 
 // /erp/financeiro/conciliacao: Conciliação Bancária (FN_ConciliacaoBancaria do Elevor) com dados reais (Módulo 2 — Financeiro, parte 4,
 // 2026-12-11), como a do ERP do Samuel: o extrato do banco (erp-extratos, do OFX) e o do sistema (erp-movimentos) lado a lado, dia a
-// dia, com as cores do Elevor. Aceitar (par sugerido: mesmo valor, até 3 dias), Vincular Selecionados (N para N, as somas iguais),
+// dia, com as cores do Elevor. Aceitar (sugestão: mesmo valor, até 3 dias; no recibo de vários títulos, uma linha do banco por título), Vincular Selecionados (N para N, as somas iguais),
 // Lançar a partir de uma linha do banco (já conciliando), Ignorar a linha, desfazer (✓) e Arquivo (o OFX é lido no navegador; só as
 // transações vão à Function, e o mesmo arquivo de novo não duplica). Conciliação Resumida: ✓/✗ por conta e dia. As regras de
 // lançamento automático ainda são de demonstração (vêm com a limpeza das do Elevor). The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
@@ -160,9 +160,11 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
       <td className="num">{moeda(comSinal(m))}</td>
       <td className="conc-fim">
         {l.tipo === 'conc' && l.cid && botaoOk(l.cid)}
-        {l.tipo === 'sug' && l.ex && <button type="button" className="btn conc-aceitar" title="Conciliar este par" disabled={ocupado}
-          onClick={() => void fazer(() => conciliar([l.ex!.codigo], [m.codigo]), 'Conciliado.')}>Aceitar</button>}
-        {l.tipo === 'mv' && marcaMv(m)}
+        {l.tipo === 'sug' && l.grupo && <button type="button" className="btn conc-aceitar" disabled={ocupado}
+          title={l.grupo.length > 1 ? `Conciliar com as ${l.grupo.length} linhas do banco, uma por título` : 'Conciliar este par'}
+          onClick={() => void fazer(() => conciliar(l.grupo!, [m.codigo]), l.grupo!.length > 1 ? `Conciliado com ${l.grupo!.length} linhas do banco.` : 'Conciliado.')}>
+          Aceitar{l.grupo.length > 1 ? ` (${l.grupo.length})` : ''}</button>}
+        {(l.tipo === 'mv' || l.tipo === 'sug') && marcaMv(m)}
       </td>
     </>;
   };
