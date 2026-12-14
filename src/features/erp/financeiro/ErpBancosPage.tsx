@@ -22,7 +22,7 @@ import { AVISO_TITULOS_REAL, opcao } from './titulosRegras';
 // saldo de fim de mês de erp-saldos e os movimentos de erp-movimentos), Lançamentos (direto na conta, sem título; também o saldo
 // inicial), Transferências (sai de uma conta e entra na outra), Troca de Arquivos (o OFX fica na Conciliação) e Saldos (o saldo de
 // cada conta no fim do mês). Gravar e excluir vão às Functions erpMovimentoGravar e erpMovimentoExcluir; o movimento de uma baixa sai
-// pela Exclusão de Baixas. The Manuscript, 01_FIRESTORE/COLECOES/erp-movimentos.md.
+// pela Exclusão de Baixas. The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 const ABAS = [
   { id: 'extrato', rotulo: 'Consulta Extrato' }, { id: 'lancamento', rotulo: 'Lançamentos' }, { id: 'transferencia', rotulo: 'Transferências' },

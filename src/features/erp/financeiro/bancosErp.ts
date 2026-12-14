@@ -6,7 +6,7 @@ import type { MovimentoErp, Saldos } from './bancosRegras';
 
 // Bancos/Caixa do ERP com dados reais (Módulo 2 — Financeiro, parte 3, 2026-12-11): a leitura de erp-movimentos e erp-saldos e a
 // gravação pelas Functions erpMovimentoGravar e erpMovimentoExcluir. As regras puras ficam em bancosRegras.ts. The Manuscript,
-// 01_FIRESTORE/COLECOES/erp-movimentos.md.
+// 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 /** Os movimentos do período: de uma conta (índice conta + data, até 5.000) ou de todas (até 3 meses, até 3.000). */
 export async function buscarMovimentos(busca: { conta: string; de: string; ate: string }): Promise<MovimentoErp[]> {

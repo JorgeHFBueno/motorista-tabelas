@@ -2,7 +2,7 @@
 // /erp/exclusao-baixas, sem Firebase, para os testes. A baixa é um recibo (erp-recibos) gravado pela Function erpBaixar, que confere
 // de novo e grava, na mesma transação, as baixas nos títulos, um movimento no banco pelo líquido (escolha B) e o saldo da conta; a
 // erpBaixaExcluir desfaz o recibo inteiro. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md ("Projeto do banco do Financeiro")
-// e 01_FIRESTORE/COLECOES/erp-recibos.md.
+// e 01_FIRESTORE/COLECOES/erp-financeiro.md.
 import { lerValor, valorCampo, type TituloErp } from './titulosRegras';
 
 export type ItemRecibo = {

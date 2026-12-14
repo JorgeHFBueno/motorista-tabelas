@@ -2,7 +2,7 @@
 // /erp/cheques/:id, /erp/cheques/status e /erp/adiantamentos, sem Firebase, para os testes. O cheque vive em erp-cheques e é gravado
 // pelas Functions erpChequeGravar, erpChequeStatus e erpChequeExcluir; os status são os 3 do Elevor, fixos. O adiantamento é um
 // título com a situação de tipo 99 (CRÉDITO/ADIANTAMENTO), como no Elevor e no ERP do Samuel: lança-se e cancela-se pelo Lançamento
-// de Títulos e usa-se pela baixa. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md e 01_FIRESTORE/COLECOES/erp-cheques.md.
+// de Títulos e usa-se pela baixa. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md e 01_FIRESTORE/COLECOES/erp-financeiro.md.
 import { lerValor, valorCampo, type TituloErp } from './titulosRegras';
 
 export type StatusCheque = 'aberto' | 'compensado' | 'devolvido';

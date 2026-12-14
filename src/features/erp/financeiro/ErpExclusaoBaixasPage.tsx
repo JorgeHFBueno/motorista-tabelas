@@ -17,7 +17,7 @@ import { AVISO_TITULOS_REAL, opcao } from './titulosRegras';
 // Pesquisar busca os recibos (erp-recibos) pelo pagamento, pela data ou pela pessoa, e mostra uma linha por título baixado; a escolhida
 // mostra os dados dela, só leitura. Excluir chama a Function erpBaixaExcluir, que desfaz o recibo inteiro (todas as baixas dele, o
 // lançamento no banco e o saldo da conta); pagamento conciliado não sai. ?pagamento=<recibo> já abre pesquisado. Fora, como no ERP do
-// Samuel: "Solicitar Liberação"/"Liberar" com login e senha do Elevor. The Manuscript, 01_FIRESTORE/COLECOES/erp-recibos.md.
+// Samuel: "Solicitar Liberação"/"Liberar" com login e senha do Elevor. The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 const TIPOS = [{ valor: 'P' as const, rotulo: 'Pagar' }, { valor: 'R' as const, rotulo: 'Receber' }];
 const linha = (rotulo: string, campo: ReactNode, classe = '') => <div className={`eb-linha ${classe}`}><span className="eb-rotulo">{rotulo}</span>{campo}</div>;

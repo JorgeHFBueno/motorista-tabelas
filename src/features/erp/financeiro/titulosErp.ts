@@ -8,7 +8,7 @@ import { linhaDoTitulo, type LinhaTitulo, type TituloErp } from './titulosRegras
 
 // Títulos do ERP com dados reais (Módulo 2 — Financeiro, parte 1, 2026-12-10): a leitura de erp-titulos e a gravação pelas Functions
 // erpTituloGravar, erpTituloCancelar e erpTituloExcluir. As regras puras ficam em titulosRegras.ts. The Manuscript,
-// 01_FIRESTORE/COLECOES/erp-titulos.md.
+// 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 /**
  * Escolha E (aprovada pelo responsável, à espera do financeiro): de onde vêm os títulos em aberto. 'indice' lê a lista pronta

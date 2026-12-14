@@ -5,7 +5,7 @@ import type { LinhaExtratoErp } from './conciliacaoRegras';
 
 // Extrato do banco e conciliação do ERP com dados reais (Módulo 2 — Financeiro, parte 4, 2026-12-11): a leitura de erp-extratos e as
 // Functions erpExtratoImportar, erpConciliar, erpConciliarLancando, erpDesconciliar e erpExtratoIgnorar. As regras puras ficam em
-// conciliacaoRegras.ts. The Manuscript, 01_FIRESTORE/COLECOES/erp-extratos.md.
+// conciliacaoRegras.ts. The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 /** As linhas do extrato do período: de uma conta (índice conta + data, até 5.000) ou de todas (Conciliação Resumida, até 5.000). */
 export async function buscarExtratos(busca: { conta: string; de: string; ate: string }): Promise<LinhaExtratoErp[]> {

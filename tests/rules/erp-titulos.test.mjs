@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-// ERP, títulos (Manuscript 01_FIRESTORE/COLECOES/erp-titulos.md): erp-titulos/{codigo} e a lista dos abertos erp-indices/titulos-abertos-P/R;
+// ERP, títulos (Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): erp-titulos/{codigo} e a lista dos abertos erp-indices/titulos-abertos-P/R;
 // as baixas (parte 2): erp-recibos, erp-movimentos e erp-saldos; o extrato e a conciliação (parte 4): erp-extratos e erp-conciliacoes; e os cheques (parte 5): erp-cheques.
 // No começo só adm2 lê; ninguém grava pelo cliente (as Functions erpTituloGravar, erpTituloCancelar e erpTituloExcluir gravam).
 const projectId = 'demo-firebase-rules';

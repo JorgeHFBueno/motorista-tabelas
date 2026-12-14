@@ -7,7 +7,7 @@ import type { TituloErp } from './titulosRegras';
 
 // Cheques e adiantamentos do ERP com dados reais (Módulo 2 — Financeiro, parte 5, 2026-12-11): a leitura de erp-cheques e dos títulos
 // de adiantamento (erp-titulos pela situação) e as Functions erpChequeGravar, erpChequeStatus e erpChequeExcluir. As regras puras ficam
-// em chequesRegras.ts. The Manuscript, 01_FIRESTORE/COLECOES/erp-cheques.md.
+// em chequesRegras.ts. The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 type Estado<T> = { chave: string; dados: T; erro: string };
 const erroLeitura = (e: { code?: string }) => (e.code === 'permission-denied' ? 'Sem acesso aos cheques.' : 'Não foi possível ler os cheques.');

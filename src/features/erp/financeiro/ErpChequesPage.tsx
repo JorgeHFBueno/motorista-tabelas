@@ -13,7 +13,7 @@ import { AVISO_TITULOS_REAL } from './titulosRegras';
 
 // /erp/cheques: Consulta de Cheques com dados reais (Módulo 2 — Financeiro, parte 5, 2026-12-11), como a do ERP do Samuel: Pesquisa
 // (número, titular, banco ou cliente), Tipo, Status e Vencimento, e a grade Cod, Tipo, Número, Banco, Titular, Valor, Vencimento e
-// Status. Lê erp-cheques (os 262 do Elevor cabem numa leitura) e filtra aqui. The Manuscript, 01_FIRESTORE/COLECOES/erp-cheques.md.
+// Status. Lê erp-cheques (os 262 do Elevor cabem numa leitura) e filtra aqui. The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 export default function ErpChequesPage() {
   useTituloPagina('Consulta de Cheques');

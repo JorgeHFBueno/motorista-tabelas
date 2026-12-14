@@ -2533,14 +2533,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // ERP, títulos (Contas a Pagar/Receber; Manuscript 01_FIRESTORE/COLECOES/erp-titulos.md, 2026-12-10): só adm2 lê; gravam as Functions
+    // ERP, títulos (Contas a Pagar/Receber; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md, 2026-12-10): só adm2 lê; gravam as Functions
     // erpTituloGravar, erpTituloCancelar e erpTituloExcluir.
     match /erp-titulos/{codigo} {
       allow read: if isAdm2();
       allow write: if false;
     }
 
-    // ERP, baixas (Manuscript 01_FIRESTORE/COLECOES/erp-recibos.md, erp-movimentos.md e erp-saldos.md; Financeiro parte 2, 2026-12-10):
+    // ERP, baixas (Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md; Financeiro parte 2, 2026-12-10):
     // o recibo, o movimento no banco/caixa e o saldo mês a mês da conta. Só adm2 lê; gravam as Functions erpBaixar e erpBaixaExcluir
     // e, no lançamento manual e na transferência (parte 3), erpMovimentoGravar e erpMovimentoExcluir.
     match /erp-recibos/{codigo} {
@@ -2556,7 +2556,7 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // ERP, extrato do banco e conciliação (Financeiro parte 4, 2026-12-11; Manuscript 01_FIRESTORE/COLECOES/erp-extratos.md): as linhas
+    // ERP, extrato do banco e conciliação (Financeiro parte 4, 2026-12-11; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): as linhas
     // do OFX e as conciliações. Só adm2 lê; gravam as Functions erpExtratoImportar, erpConciliar, erpConciliarLancando,
     // erpDesconciliar e erpExtratoIgnorar.
     match /erp-extratos/{codigo} {
@@ -2568,7 +2568,7 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // ERP, cheques (Financeiro parte 5, 2026-12-11; Manuscript 01_FIRESTORE/COLECOES/erp-cheques.md): o cheque com as movimentações de
+    // ERP, cheques (Financeiro parte 5, 2026-12-11; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): o cheque com as movimentações de
     // status dentro e o CPF/CNPJ do titular em claro. Só adm2 lê; gravam as Functions erpChequeGravar, erpChequeStatus e erpChequeExcluir.
     match /erp-cheques/{codigo} {
       allow read: if isAdm2();

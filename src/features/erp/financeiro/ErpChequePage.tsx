@@ -14,7 +14,7 @@ import { AVISO_TITULOS_REAL, opcao } from './titulosRegras';
 // Empresa, Cliente/Forn., Número, Banco, Titular e CPF/CNPJ, Data Lançamento, Valor, Vencimento e OBS; o cheque novo nasce Aberto.
 // No cheque gravado, o status e as movimentações: Compensado (escolhendo a conta) lança o valor no banco e liquida; Devolvido depois de
 // compensado lança o estorno; Aberto de novo reapresenta. O cheque que já lançou no banco não muda de dados nem se exclui. Gravar,
-// status e Excluir vão às Functions erpChequeGravar, erpChequeStatus e erpChequeExcluir. The Manuscript, 01_FIRESTORE/COLECOES/erp-cheques.md.
+// status e Excluir vão às Functions erpChequeGravar, erpChequeStatus e erpChequeExcluir. The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 const linha = (rotulo: string, campo: ReactNode) => <div className="form-linha"><div className="form-rotulo">{rotulo}</div><div className="form-controle">{campo}</div></div>;
 

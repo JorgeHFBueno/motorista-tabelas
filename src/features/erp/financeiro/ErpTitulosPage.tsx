@@ -16,7 +16,7 @@ import { AVISO_TITULOS_REAL, buscaGeral, FILTRO_TITULOS, filtrarTitulos, opcao, 
 // /erp/titulos: Consulta Contas a Pagar/Receber (FN_LancamentosConsulta do Elevor) com dados reais (Módulo 2 — Financeiro, parte 1,
 // 2026-12-10). "Em aberto" lê a fonte dos abertos (titulosErp.ts; escolha E) e filtra no navegador; "Geral" busca no banco por
 // período (emissão ou vencimento) ou pelo cliente. Tipo, Títulos, Empresa e Cliente no alto e "Mais Opções" na ordem do Elevor;
-// embaixo, Novo | Pagar marcados (a baixa, /erp/baixa, parte 2). The Manuscript, 01_FIRESTORE/COLECOES/erp-titulos.md.
+// embaixo, Novo | Pagar marcados (a baixa, /erp/baixa, parte 2). The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 const SEM_DADO = 'Ainda não existe no ERP; o filtro não é usado.';
 

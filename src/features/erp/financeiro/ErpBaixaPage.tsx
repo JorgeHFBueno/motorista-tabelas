@@ -13,7 +13,7 @@ import { AVISO_TITULOS_REAL, lerValor, opcao, type TituloErp } from './titulosRe
 // ERP do Samuel. Com ?titulos=1,2: paga ou recebe os títulos marcados na Consulta, num recibo só (um título: Parcial ou Total, multa,
 // juros e descontos; vários: uma linha por título). Sem títulos: procura o título em aberto pelo tipo, empresa, cliente e número.
 // Gravar chama a Function erpBaixar, que grava o recibo, as baixas, UM movimento no banco pelo líquido (escolha B) e o saldo da conta.
-// The Manuscript, 01_FIRESTORE/COLECOES/erp-recibos.md.
+// The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 function Linha({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return <div className="form-linha"><div className="form-rotulo">{rotulo}</div><div className="form-controle">{children}</div></div>;

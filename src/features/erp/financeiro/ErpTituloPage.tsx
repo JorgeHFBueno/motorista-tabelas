@@ -19,7 +19,7 @@ import {
 // Título a pagar ou a receber, com as seções recolhidas do Elevor (Outros Dados, Pagamento, Referenciar Documento, Arquivos), o rateio
 // por centro de custo (plano, centro e subcentro dos catálogos reais) e, no título gravado, as baixas e as parcelas do documento.
 // `novo` abre vazio; com condição de pagamento, mostra as parcelas que a Function vai gravar. Gravar, Cancelar (com o motivo) e
-// Excluir vão às Functions; Pagar/Receber abre a baixa (/erp/baixa, parte 2). The Manuscript, 01_FIRESTORE/COLECOES/erp-titulos.md.
+// Excluir vão às Functions; Pagar/Receber abre a baixa (/erp/baixa, parte 2). The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 const LINHA_VAZIA: LinhaRateio = { plano: '', centro: '', subcentro: '', valor: '' };
 type Copia = { f: FormTitulo; rateio: LinhaRateio[] };

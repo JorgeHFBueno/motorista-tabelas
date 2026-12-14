@@ -2,7 +2,7 @@
 // para os testes. O movimento vive em erp-movimentos (do recibo, pela baixa; do lançamento manual e da transferência, pela Function
 // erpMovimentoGravar) e o saldo de fim de mês de cada conta em erp-saldos/{conta} (escolha C). O extrato de uma conta lê o saldo do
 // mês anterior e os movimentos do mês do começo do período até o fim, e monta o saldo linha a linha. The Manuscript,
-// 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md ("Projeto do banco do Financeiro") e 01_FIRESTORE/COLECOES/erp-movimentos.md.
+// 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md ("Projeto do banco do Financeiro") e 01_FIRESTORE/COLECOES/erp-financeiro.md.
 import { lerValor } from './titulosRegras';
 
 export type MesSaldo = { entradas: number; saidas: number; saldo: number };

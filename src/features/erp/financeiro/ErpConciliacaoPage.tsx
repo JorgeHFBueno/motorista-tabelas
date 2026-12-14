@@ -27,7 +27,7 @@ import { AVISO_TITULOS_REAL, opcao } from './titulosRegras';
 // dia, com as cores do Elevor. Aceitar (par sugerido: mesmo valor, até 3 dias), Vincular Selecionados (N para N, as somas iguais),
 // Lançar a partir de uma linha do banco (já conciliando), Ignorar a linha, desfazer (✓) e Arquivo (o OFX é lido no navegador; só as
 // transações vão à Function, e o mesmo arquivo de novo não duplica). Conciliação Resumida: ✓/✗ por conta e dia. As regras de
-// lançamento automático ainda são de demonstração (vêm com a limpeza das do Elevor). The Manuscript, 01_FIRESTORE/COLECOES/erp-extratos.md.
+// lançamento automático ainda são de demonstração (vêm com a limpeza das do Elevor). The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 const POR_PAGINA = 50;
 const DIAS_RESUMO = 10;

@@ -6,7 +6,7 @@ import { AVISO_TITULOS_REAL } from './titulosRegras';
 // /erp/cheques/status: Status de Cheques (CL_ChequesStatus do Elevor) com dados reais (Módulo 2 — Financeiro, parte 5, 2026-12-11).
 // O Elevor tem só 3 status, sem conta nem plano configurados (Aberto, o padrão; Compensado, que movimenta e liquida; Devolvido, que
 // desfaz): no ERP eles são fixos, e a tela só mostra o que cada um faz. A conta da compensação é escolhida no próprio cheque.
-// The Manuscript, 01_FIRESTORE/COLECOES/erp-cheques.md.
+// The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 export default function ErpStatusChequesPage() {
   useTituloPagina('Status de Cheques');

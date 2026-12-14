@@ -1,7 +1,7 @@
 // Títulos do ERP com dados reais (Módulo 2 — Financeiro, parte 1, 2026-12-10): as regras puras das telas de /erp/titulos (consulta e
 // ficha), sem Firebase, para os testes. O título vive em erp-titulos/{codigo} e é gravado pelas Functions erpTituloGravar,
 // erpTituloCancelar e erpTituloExcluir (functions/erpTitulos.ts, que confere de novo). The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md
-// ("Projeto do banco do Financeiro") e 01_FIRESTORE/COLECOES/erp-titulos.md.
+// ("Projeto do banco do Financeiro") e 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 export type Item = Record<string, string>;
 export type RateioTitulo = { plano: string; centro: string; subcentro: string; valor: number };

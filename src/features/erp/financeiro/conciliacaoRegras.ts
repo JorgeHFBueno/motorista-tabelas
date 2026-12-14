@@ -2,7 +2,7 @@
 // /erp/financeiro/conciliacao, sem Firebase, para os testes. As linhas do OFX vivem em erp-extratos (gravadas pela Function
 // erpExtratoImportar) e as conciliações em erp-conciliacoes; cada lado guarda o código da sua conciliação no campo `conciliacao`.
 // A grade põe banco e sistema lado a lado, dia a dia, com as sugestões de par (mesmo valor, até 3 dias) e o saldo do dia. The
-// Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md ("Projeto do banco do Financeiro") e 01_FIRESTORE/COLECOES/erp-extratos.md.
+// Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md ("Projeto do banco do Financeiro") e 01_FIRESTORE/COLECOES/erp-financeiro.md.
 import { comSinal, type MovimentoErp } from './bancosRegras';
 
 export type LinhaExtratoErp = {
