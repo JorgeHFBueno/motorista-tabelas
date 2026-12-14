@@ -18,7 +18,8 @@ import {
 import { NOTA_DA_MAQUINA, linkDaFicha, notasDoRobo, semLinksDoObsidian } from './acervo';
 import { comDetalhe } from './adaptar';
 import { fecharProblema, useAgora, useCentral, useDetalhe } from './dados';
-import RoboEstado from './RoboEstado';
+import RoboLed from './RoboLed';
+import { rostoDe } from './rostosLed';
 import { FaixaHistorico } from './AutomacoesPage';
 import './automacoes.css';
 
@@ -70,7 +71,7 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
 
         <Paper variant="outlined" sx={{ borderWidth: 3, borderColor: res.cor, borderRadius: 3, p: { xs: 2, md: 3 }, mb: 2.5 }}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} alignItems={{ sm: 'center' }}>
-            <RoboEstado resultado={resultadoDe(a)} dormindo={atual?.naoRodou} tamanho={130} />
+            <RoboLed modelo="monitor" rosto={rostoDe(a)} resultado={resultadoDe(a)} largura={150} />
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                 <Typography variant="h5" fontWeight={800}>{a.nome}</Typography>

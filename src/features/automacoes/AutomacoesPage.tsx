@@ -10,7 +10,8 @@ import {
 import { ACERVO } from './acervo';
 import { vigiaSemSinal } from './adaptar';
 import { useAgora, useCentral } from './dados';
-import RoboEstado from './RoboEstado';
+import RoboLed from './RoboLed';
+import { rostoDe } from './rostosLed';
 import SeletorVisual from './SeletorVisual';
 import './automacoes.css';
 
@@ -97,7 +98,7 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
               {a.atual?.resumo ?? a.descricao}
             </Typography>
           </Box>
-          <RoboEstado resultado={r} dormindo={a.atual?.naoRodou} tamanho={76} />
+          <RoboLed modelo="painel" rosto={rostoDe(a)} resultado={r} largura={96} />
         </Stack>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5, mt: 1 }}>

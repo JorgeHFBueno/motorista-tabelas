@@ -8,6 +8,7 @@ import { linkDaFicha, notasDoRobo, semLinksDoObsidian } from '../src/features/au
 import { comDetalhe, montarCentral, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
 import { conversaDoDiretor, conversaDoPreso, dormindo } from '../src/features/dev-toys/hub/prisao/falas';
 import { alvoNaFrente, livre, montarMapa } from '../src/features/dev-toys/hub/prisao/mapa';
+import { COLUNAS, LINHAS, ROSTOS, corDoRosto, rostoDe, rostoNoInstante } from '../src/features/automacoes/rostosLed';
 import { AUTOMACOES } from './automacoes-exemplo';
 
 // Central dos robôs (/automacoes; esqueleto em 2026-12-10, real em 2026-12-11): regras, adaptador do Firestore e Retro. 2026-12-10 é uma quinta-feira.
@@ -211,4 +212,29 @@ test('acervo: links to the note of each robot and to the case file; Obsidian lin
   assert.deepEqual(notasDoRobo('robo_novo'), []);
   assert.equal(linkDaFicha('ERP não abriu a tempo'), `${base}03%20Recursos/Casos%20dos%20rob%C3%B4s/ERP%20n%C3%A3o%20abriu%20a%20tempo.md`);
   assert.equal(semLinksDoObsidian('ver [[SIEG]] e [[Robô de OFX|o robô]]'), 'ver SIEG e o robô');
+});
+
+// Os rostos de LED (2026-12-14): a mesma grade no painel, no monitor e nos robôs da Prisão.
+test('rostosLed: every face fills the 12 x 8 grid', () => {
+  for (const [nome, { quadros }] of Object.entries(ROSTOS)) {
+    for (const q of quadros) {
+      assert.equal(q.length, LINHAS, nome);
+      for (const linha of q) assert.match(linha, new RegExp(`^[.#osf]{${COLUNAS}}$`), nome);
+    }
+  }
+});
+
+test('rostosLed: the running robot is blue and the one that did not run sleeps, in the color of its card', () => {
+  const conc = porId('conciliacao');
+  assert.equal(rostoDe(conc), 'erro');
+  assert.equal(rostoDe({ ...conc, rotulo: 'Rodando' }), 'rodando');
+  assert.notEqual(corDoRosto('rodando', 'ok'), corDoRosto('ok', 'ok'));
+  assert.equal(rostoDe(porId('ponto')), 'dorme');
+  assert.equal(corDoRosto('dorme', 'erro'), corDoRosto('erro', 'erro'));
+  assert.equal(rostoDe(porId('ofx')), 'sem_dados');
+});
+
+test('rostosLed: without a reading, the dots go 1, 2, 3 and then blink "..." twice more', () => {
+  const pontos = Array.from({ length: 9 }, (_, i) => (rostoNoInstante('sem_dados', i * 500 + 1)[3].match(/##/g) ?? []).length);
+  assert.deepEqual(pontos, [1, 2, 3, 0, 3, 0, 3, 0, 1]);
 });
