@@ -428,3 +428,30 @@ export function conferirFinanceiro(f: FontesFinanceiro, documentos: Record<strin
   r.push(`info  maior documento: ${maior?.[0]} com ${Math.round((maior?.[1] ?? 0) / 1024)} KB (o limite é 1.024 KB)`);
   return r;
 }
+
+// ---------------- regras de lançamento automático da conciliação (2026-12-14)
+
+/** "31/12/2050" (como o Elevor guarda) → "2050-12-31"; vazio quando não vem. */
+const diaBrasileiro = (v: unknown) => { const r = texto(v).match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return r ? `${r[3]}-${r[2]}-${r[1]}` : ''; };
+const valorOuVazio = (v: unknown) => (numero(v) ? String(r2(numero(v))) : '');
+
+/**
+ * 360-financeiro-bancos-caixa-extratos-config → erp-catalogos/regras-conciliacao (as 21 do Elevor, pelo código dele). Todas valem para
+ * entradas e saídas, porque o Elevor não separa. A regra que repete o filtro de outra de código menor entra inativa: nunca seria usada.
+ * Saem o histórico padrão, o banco de transferência e o destino (vazios ou sem uso nas 21).
+ */
+export function regrasConciliacaoDoElevor(linhas: Linha[]): Array<Record<string, string>> {
+  const vistos = new Set<string>();
+  return [...linhas].sort((a, b) => Number(a.Cod) - Number(b.Cod)).map((l) => {
+    const filtro = {
+      texto: texto(l.HistoricoExtrato, 80).toUpperCase(), documento: texto(l.Documento, 40).toUpperCase(), conta: codigo(l.CodBancos),
+      valorDe: valorOuVazio(l.ValorInicial), valorAte: valorOuVazio(l.ValorFinal), dataDe: diaBrasileiro(l.DataInicial), dataAte: diaBrasileiro(l.DataFinal),
+    };
+    const cod = codigo(l.Cod), plano = codigo(l.CodPlanoContas), chave = JSON.stringify(filtro);
+    if (!cod || !plano || (!filtro.texto && !filtro.documento)) throw new Error(`Regras da conciliação: ${cod || 'sem código'} sem plano ou sem texto e documento.`);
+    if (codigo(l.CodBancoTransferencia)) throw new Error(`Regras da conciliação: ${cod} é de transferência, que o ERP ainda não lança por regra.`);
+    const repetida = vistos.has(chave);
+    vistos.add(chave);
+    return { codigo: cod, ...filtro, valePara: 'A', plano, centro: codigo(l.CodCentrosCusto), historico: texto(l.Historico).toUpperCase(), ativo: repetida ? '' : '1' };
+  });
+}

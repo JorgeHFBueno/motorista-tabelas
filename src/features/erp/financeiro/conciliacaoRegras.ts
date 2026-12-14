@@ -10,7 +10,7 @@ export type LinhaExtratoErp = {
 };
 
 export type LinhaGrade = {
-  tipo: 'conc' | 'sug' | 'ex' | 'ig' | 'mv' | 'saldo';
+  tipo: 'conc' | 'sug' | 'regra' | 'ex' | 'ig' | 'mv' | 'saldo'; /** A regra que lança a linha do banco. */ regra?: RegraConciliacao;
   ex?: LinhaExtratoErp | null; mv?: MovimentoErp | null; /** As linhas do banco da sugestão (na linha do lançamento). */ grupo?: string[]; cid?: string; dia?: string; saldoEx?: number; saldoMv?: number;
 };
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
@@ -57,12 +57,43 @@ export function sugestoes(extrato: LinhaExtratoErp[], movs: MovimentoErp[]): Sug
   return r;
 }
 
+// ---------------- regras de lançamento automático (2026-12-14)
+
+/** Uma regra de erp-catalogos/regras-conciliacao (ou -ignorar, sem plano, centro, histórico e valePara). */
+export type RegraConciliacao = Record<string, string>;
+export type RegrasConciliacao = { lancar: RegraConciliacao[]; ignorar: RegraConciliacao[] };
+const comparavel = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+
+/**
+ * A linha do extrato casa com a regra quando atende a tudo o que está preenchido: o texto contido no histórico, o documento igual, a
+ * conta, entrada ou saída, a faixa do valor (sem sinal) e a do dia. Regra inativa, ou sem texto e sem documento, não casa com nada.
+ */
+export function casaComRegra(x: LinhaExtratoErp, r: RegraConciliacao): boolean {
+  const valor = Math.abs(x.valor);
+  return r.ativo === '1' && Boolean(r.texto || r.documento)
+    && (!r.texto || comparavel(x.historico).includes(comparavel(r.texto))) && (!r.documento || comparavel(x.documento) === comparavel(r.documento))
+    && (!r.conta || r.conta === x.conta) && (r.valePara !== 'E' || x.valor > 0) && (r.valePara !== 'S' || x.valor < 0)
+    && (!r.valorDe || valor >= Number(r.valorDe) - 0.005) && (!r.valorAte || valor <= Number(r.valorAte) + 0.005)
+    && (!r.dataDe || x.data >= r.dataDe) && (!r.dataAte || x.data <= r.dataAte);
+}
+/** A regra que lança a linha: a de menor código entre as que casam; nenhuma se a linha está nas que se ignoram. */
+export function regraDaLinha(x: LinhaExtratoErp, regras: RegrasConciliacao): RegraConciliacao | null {
+  if (regras.ignorar.some((r) => casaComRegra(x, r))) return null;
+  return regras.lancar.filter((r) => casaComRegra(x, r)).sort((a, b) => Number(a.codigo) - Number(b.codigo))[0] ?? null;
+}
+/** O lançamento que a regra propõe para a linha (o que a Function erpConciliarLancando recebe). */
+export const lancamentoDaRegra = (x: LinhaExtratoErp, r: RegraConciliacao) =>
+  ({ plano: r.plano, centro: r.centro ?? '', subcentro: '', historico: (r.historico || x.historico).slice(0, 200) });
+
 /**
  * A grade da Conciliação Detalhada: banco e sistema lado a lado, dia a dia. O conciliado aparece agrupado (as linhas e os lançamentos
- * da mesma conciliação juntos, no dia da primeira); depois a sugestão, a linha só do banco, a ignorada e o lançamento só do sistema;
+ * da mesma conciliação juntos, no dia da primeira); depois a sugestão, a linha que uma regra lança, a só do banco, a ignorada e o
+ * lançamento só do sistema;
  * no fim de cada dia, o "Saldo do Dia" de cada lado, partindo do saldo anterior do sistema (o OFX não traz o saldo de cada dia).
  */
-export function montarGrade(de: string, ate: string, hoje: string, extrato: LinhaExtratoErp[], movs: MovimentoErp[], saldoAnterior: number): LinhaGrade[] {
+export function montarGrade(
+  de: string, ate: string, hoje: string, extrato: LinhaExtratoErp[], movs: MovimentoErp[], saldoAnterior: number, regras: RegrasConciliacao = { lancar: [], ignorar: [] },
+): LinhaGrade[] {
   const ex = extrato.filter((x) => x.data >= de && x.data <= ate);
   const mv = movs.filter((m) => m.data >= de && m.data <= ate && !m.saldoInicial);
   const sugeridas = sugestoes(ex, mv);
@@ -90,7 +121,10 @@ export function montarGrade(de: string, ate: string, hoje: string, extrato: Linh
       if (x.conciliacao) grupo(x.conciliacao);
       else if (x.ignorado) out.push({ tipo: 'ig', ex: x });
       else if (daLinha.has(x.codigo)) sugestao(daLinha.get(x.codigo)!);
-      else out.push({ tipo: 'ex', ex: x });
+      else {
+        const regra = regraDaLinha(x, regras);
+        out.push(regra ? { tipo: 'regra', ex: x, regra } : { tipo: 'ex', ex: x });
+      }
     }
     for (const m of doDiaMv) {
       if (m.conciliacao) grupo(m.conciliacao);

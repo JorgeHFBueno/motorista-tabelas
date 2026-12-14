@@ -402,6 +402,7 @@
 .erp-elevor .conc-titulos { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 12px; margin: 4px 0 6px; }
 .erp-elevor .conc-titulo { font-weight: 700; color: var(--texto-forte); }
 .erp-elevor .conc-selecionados { display: grid; grid-template-columns: 1fr 1fr auto; align-items: center; gap: 12px; margin: 6px 0; padding: 8px 10px; background: var(--grade-hover); border-radius: 4px; }
+.erp-elevor .conc-regras { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; padding: 8px 10px; background: #fdf3d9; border-radius: 4px; }
 .erp-elevor .conc-rolagem { overflow-x: auto; }
 .erp-elevor .conc-grade { width: 100%; border-collapse: collapse; font-size: 13px; }
 .erp-elevor .conc-grade th { text-align: left; font-weight: 700; padding: 6px; border-bottom: 1px solid var(--grade-linha); white-space: nowrap; }
@@ -434,7 +435,7 @@
 .erp-elevor .conc-resumo-seta button { border: 0; background: transparent; color: var(--link); cursor: pointer; }
 .erp-elevor .conc-resumo-seta button:disabled { opacity: 0.3; cursor: default; }
 .erp-elevor .texto-ok { color: var(--ledur-success); }
-.erp-elevor .conc-config { max-width: 900px; }
+.erp-elevor .conc-config { max-width: 1200px; }
 .erp-elevor .modal-fundo { position: fixed; inset: 0; background: rgb(0 0 0 / 0.35); display: flex; align-items: center; justify-content: center; z-index: 1400; }
 /* O Bootstrap (main.tsx) também tem .modal (display: none, fixed, altura 100%): desfeito aqui. */
 .erp-elevor .modal { display: block; position: relative; inset: auto; height: auto; max-height: calc(100vh - 32px); overflow-y: auto; z-index: auto;

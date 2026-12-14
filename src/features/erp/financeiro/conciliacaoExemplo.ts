@@ -10,14 +10,12 @@ import { CENTROS_CUSTO } from './titulosExemplo';
 export type LinhaExtratoBanco = { id: number; conta: string; data: string; documento: string; historico: string; valor: number; fitid: string };
 export type Conciliacao = { id: number; ex: number[]; mv: number[] };
 export type RegraLancamento = { id: number; documento: string; texto: string; plano: string; centro: string; historico: string };
-export type RegraIgnorar = { id: number; documento: string; texto: string };
 
 export const REGRAS_LANCAMENTO: RegraLancamento[] = [
   { id: 1, documento: '', texto: 'TAR MANUT CONTA', plano: PLANOS_BANCO[0], centro: CENTROS_CUSTO[1], historico: 'TARIFA BANCÁRIA' },
   { id: 2, documento: '', texto: 'IOF', plano: PLANOS_BANCO[1], centro: CENTROS_CUSTO[1], historico: 'IOF' },
   { id: 3, documento: '', texto: 'REND APLIC AUT', plano: PLANOS_BANCO[2], centro: CENTROS_CUSTO[1], historico: 'RENDIMENTO DE APLICAÇÃO' },
 ];
-export const REGRAS_IGNORAR: RegraIgnorar[] = [{ id: 1, documento: '', texto: 'SALDO APLIC AUT' }];
 
 /** Contas com extrato de banco (o caixa não tem OFX). */
 export const CONTAS_CONCILIACAO = CONTAS_BANCO.filter((c) => c.tipo !== 'caixa');

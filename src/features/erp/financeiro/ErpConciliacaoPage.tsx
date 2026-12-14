@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
@@ -18,16 +18,16 @@ import { data, hoje, moeda } from '../estoques/estoquesExemplo';
 import { buscarMovimentos, lerSaldos } from './bancosErp';
 import { comSinal, mesAnterior, saldoNoFimDe, type MovimentoErp } from './bancosRegras';
 import { buscarExtratos, conciliar, conciliarLancando, desconciliar, ignorarExtrato, importarExtrato } from './conciliacaoErp';
-import { REGRAS_IGNORAR, REGRAS_LANCAMENTO } from './conciliacaoExemplo';
-import { lerArquivoOfx, lerOfx, montarGrade, paraImportar, situacaoDoDia, type LinhaExtratoErp, type LinhaGrade } from './conciliacaoRegras';
+import { lancamentoDaRegra, lerArquivoOfx, lerOfx, montarGrade, paraImportar, situacaoDoDia, type LinhaExtratoErp, type LinhaGrade } from './conciliacaoRegras';
 import { AVISO_TITULOS_REAL, opcao } from './titulosRegras';
 
 // /erp/financeiro/conciliacao: Conciliação Bancária (FN_ConciliacaoBancaria do Elevor) com dados reais (Módulo 2 — Financeiro, parte 4,
 // 2026-12-11), como a do ERP do Samuel: o extrato do banco (erp-extratos, do OFX) e o do sistema (erp-movimentos) lado a lado, dia a
 // dia, com as cores do Elevor. Aceitar (sugestão: mesmo valor, até 3 dias; no recibo de vários títulos, uma linha do banco por título), Vincular Selecionados (N para N, as somas iguais),
 // Lançar a partir de uma linha do banco (já conciliando), Ignorar a linha, desfazer (✓) e Arquivo (o OFX é lido no navegador; só as
-// transações vão à Function, e o mesmo arquivo de novo não duplica). Conciliação Resumida: ✓/✗ por conta e dia. As regras de
-// lançamento automático ainda são de demonstração (vêm com a limpeza das do Elevor). The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
+// transações vão à Function, e o mesmo arquivo de novo não duplica). Conciliação Resumida: ✓/✗ por conta e dia. Regras de
+// lançamento automático (2026-12-14, erp-catalogos/regras-conciliacao): a linha do banco que casa com uma ganha a proposta, e Lançar (ou
+// Lançar todas) cria o lançamento e já concilia; nada se lança sozinho. The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 const POR_PAGINA = 50;
 const DIAS_RESUMO = 10;
@@ -72,7 +72,13 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
   const planos = useItensCatalogo('plano-contas').itens;
   const nomePlano = (c: string) => { const p = planos.find((x) => x.codigo === c); return p ? `${p.conta ?? ''} ${p.descricao}`.trim() : c; };
 
-  const linhas = useMemo(() => (dados ? montarGrade(dados.de, dados.ate, hoje(), dados.extrato, dados.movs, dados.saldoAnterior) : []), [dados]);
+  const regrasLancar = useItensCatalogo('regras-conciliacao').itens;
+  const regrasIgnorar = useItensCatalogo('regras-conciliacao-ignorar').itens;
+  const [confirmarRegras, setConfirmarRegras] = useState(false);
+
+  const linhas = useMemo(() => (dados
+    ? montarGrade(dados.de, dados.ate, hoje(), dados.extrato, dados.movs, dados.saldoAnterior, { lancar: regrasLancar, ignorar: regrasIgnorar }) : []), [dados, regrasLancar, regrasIgnorar]);
+  const comRegra = linhas.filter((l) => l.tipo === 'regra');
   const paginas = Math.max(1, Math.ceil(linhas.length / POR_PAGINA));
   const visiveis = todos ? linhas : linhas.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
   const somaEx = (dados?.extrato ?? []).filter((x) => selEx.has(x.codigo)).reduce((s, x) => s + x.valor, 0);
@@ -104,6 +110,22 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
     } catch (e) {
       setMensagem({ texto: mensagemDoErro(e), erro: true });
       setOcupado(false);
+    }
+  };
+  /** Lança todas as linhas que casam com uma regra, uma a uma; para no primeiro erro e diz quantas foram. */
+  const lancarRegras = async () => {
+    setConfirmarRegras(false);
+    setOcupado(true);
+    let feitas = 0;
+    try {
+      for (const l of comRegra) {
+        setMensagem({ texto: `Lançando ${feitas + 1} de ${comRegra.length}…` });
+        await conciliarLancando(l.ex!.codigo, lancamentoDaRegra(l.ex!, l.regra!));
+        feitas += 1;
+      }
+      await recarregar(undefined, { texto: `${feitas} linha(s) do banco lançada(s) e conciliada(s) pelas regras.` });
+    } catch (e) {
+      await recarregar(undefined, { texto: `${mensagemDoErro(e)} Foram lançadas ${feitas} de ${comRegra.length} linhas.`, erro: true });
     }
   };
   const importar = async (arq: File) => {
@@ -152,6 +174,14 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
   };
   const ladoSistema = (l: LinhaGrade) => {
     if (l.tipo === 'saldo') return <><td /><td className="conc-saldo-rot">Saldo do Dia {data(l.dia!)}</td><td /><td /><td className="num conc-saldo-val">{moeda(l.saldoMv!)}</td><td /></>;
+    if (l.tipo === 'regra') {
+      const p = lancamentoDaRegra(l.ex!, l.regra!);
+      return <>
+        <td>{data(l.ex!.data)}</td><td>{p.historico}</td><td className="muted small">Regra {l.regra!.codigo}</td><td className="small">{nomePlano(p.plano)}</td><td className="num">{moeda(l.ex!.valor)}</td>
+        <td className="conc-fim"><button type="button" className="btn conc-aceitar" title="Criar este lançamento e conciliar com a linha do banco" disabled={ocupado}
+          onClick={() => void fazer(() => conciliarLancando(l.ex!.codigo, p), 'Lançamento criado e conciliado.')}>Lançar</button></td>
+      </>;
+    }
     const m = l.mv;
     if (!m) return <><td /><td /><td /><td /><td /><td className="conc-fim">{l.tipo === 'conc' && l.cid && botaoOk(l.cid)}</td></>;
     return <>
@@ -213,6 +243,18 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
               <button className="btn primario" type="button" disabled={!bate || ocupado} onClick={() => void fazer(() => conciliar([...selEx], [...selMv]), 'Conciliado.')}>Vincular Selecionados</button>
             </div>
           )}
+          {comRegra.length > 1 && (
+            <div className="conc-regras">
+              {confirmarRegras ? <>
+                <span>Criar {comRegra.length} lançamentos pelas regras, somando <b>{moeda(comRegra.reduce((s, l) => s + l.ex!.valor, 0))}</b>, e conciliar com o banco?</span>
+                <button type="button" className="btn primario" disabled={ocupado} onClick={() => void lancarRegras()}>Lançar {comRegra.length}</button>
+                <button type="button" className="btn" disabled={ocupado} onClick={() => setConfirmarRegras(false)}>Cancelar</button>
+              </> : <>
+                <span>{comRegra.length} linhas do banco casam com uma regra de lançamento automático.</span>
+                <button type="button" className="btn" disabled={ocupado} onClick={() => setConfirmarRegras(true)}>Lançar todas</button>
+              </>}
+            </div>
+          )}
           <div className="conc-rolagem">
             <table className="conc-grade">
               <thead>
@@ -233,7 +275,7 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
             </table>
           </div>
           <div className="conc-legenda">
-            <span className="conc-conc">conciliado</span><span className="conc-sug">sugestão</span>
+            <span className="conc-conc">conciliado</span><span className="conc-sug">sugestão ou regra de lançamento</span>
             <span className="conc-ex">só no banco</span><span className="conc-ig">ignorada</span><span className="conc-mv">só no sistema</span><span className="conc-saldo">saldo do dia</span>
           </div>
           {!todos && paginas > 1 && (
@@ -320,34 +362,40 @@ function Resumida({ contas, de, ate }: { contas: Item[]; de: string; ate: string
   );
 }
 
-// "Configurações para Lançamentos Automáticos": ainda de demonstração. As regras reais vêm da limpeza das 21 regras do Elevor
-// (TAB_FinanceiroBancosCaixaExtratosConfig), na etapa seguinte; até lá a grade não propõe lançamento automático.
+/** "Configurações para Lançamentos Automáticos": as regras do catálogo real; Adicionar e cada linha abrem a ficha (/erp/cad/…). */
 function Configuracoes() {
-  const ficha = (cadastro: string, id: number | 'novo') => `/erp/cad/${cadastro}/${id}`;
+  const regras = useItensCatalogo('regras-conciliacao');
+  const ignorar = useItensCatalogo('regras-conciliacao-ignorar');
+  const contas = useItensCatalogo('contas-bancarias').itens;
+  const planos = useItensCatalogo('plano-contas').itens;
+  const centros = useItensCatalogo('centros-custo').itens;
+  const ficha = (cadastro: string, id: string) => `/erp/cad/${cadastro}/${id}`;
+  const nome = (itens: Item[], c: string) => itens.find((i) => i.codigo === c)?.descricao ?? c;
+  const entre = (de: string, ate: string, f: (x: string) => string) => (de && de === ate ? f(de) : [de && `de ${f(de)}`, ate && `até ${f(ate)}`].filter(Boolean).join(' '));
+  const filtro = (cadastro: string, r: Item) => <>
+    <td><Link to={ficha(cadastro, r.codigo)}>{r.codigo}</Link></td><td>{r.conta ? nome(contas, r.conta) : 'Todas'}</td><td><Link to={ficha(cadastro, r.codigo)}>{r.texto || '—'}</Link></td>
+    <td>{r.documento}</td><td>{entre(r.dataDe, r.dataAte, data)}</td><td>{entre(r.valorDe, r.valorAte, (x) => moeda(Number(x)))}</td>
+  </>;
+  const quadro = (cadastro: string, lido: typeof regras, colunas: string[], resto: (r: Item) => ReactNode) => (
+    <table className="grade compacta">
+      <thead><tr>{['Código', 'Conta', 'Histórico Extrato', 'Documento', 'Data', 'Valor', ...colunas].map((c) => <th key={c}>{c}</th>)}</tr></thead>
+      <tbody>
+        {lido.itens.map((r) => <tr key={r.codigo} className={r.ativo === '1' ? '' : 'muted'}>{filtro(cadastro, r)}{resto(r)}</tr>)}
+        {!lido.itens.length && <tr><td colSpan={6 + colunas.length} className="vazio">{lido.carregando ? 'Carregando…' : lido.erro || 'Nenhuma regra.'}</td></tr>}
+      </tbody>
+    </table>
+  );
   return (
     <div className="conc-config">
-      <div className="mensagem">Em demonstração: as regras abaixo são exemplos e ainda não lançam nada. As do Elevor entram numa próxima etapa.</div>
       <div className="secao-titulo">Lançamentos Automáticos</div>
-      <p className="muted small">Linha do extrato cujo histórico tem o texto da regra vira um lançamento com o plano de contas, o centro de custo e o histórico dela (Aceitar, na grade).</p>
+      <p className="muted small">A linha do extrato que casa com a regra ganha, na grade, a proposta de lançamento com o plano de contas, o centro de custo e o histórico dela. Nada é lançado sem clicar em Lançar.</p>
       <div className="conc-config-botao"><Link className="btn" to={ficha('regras-conciliacao', 'novo')}><AddCircleOutlineIcon /> Adicionar</Link></div>
-      <table className="grade compacta">
-        <thead><tr><th>Documento</th><th>Data</th><th>Valor</th><th>Histórico Extrato</th><th>Plano de Contas</th><th>Centro de Custo</th><th>Histórico</th></tr></thead>
-        <tbody>{REGRAS_LANCAMENTO.map((r) => (
-          <tr key={r.id}>
-            <td><Link to={ficha('regras-conciliacao', r.id)}>{r.documento || '—'}</Link></td><td /><td className="num" />
-            <td><Link to={ficha('regras-conciliacao', r.id)}>{r.texto}</Link></td><td>{r.plano}</td><td>{r.centro}</td><td>{r.historico}</td>
-          </tr>))}</tbody>
-      </table>
+      {quadro('regras-conciliacao', regras, ['Plano de Contas', 'Centro de Custo', 'Histórico', 'Situação'], (r) => <>
+        <td>{nome(planos, r.plano)}</td><td>{r.centro && nome(centros, r.centro)}</td><td>{r.historico || 'o do extrato'}</td><td>{r.ativo === '1' ? 'Ativa' : 'Inativa'}</td>
+      </>)}
       <div className="secao-titulo">Ignorar Lançamentos Automáticos</div>
       <div className="conc-config-botao"><Link className="btn" to={ficha('regras-conciliacao-ignorar', 'novo')}><AddCircleOutlineIcon /> Adicionar</Link></div>
-      <table className="grade compacta">
-        <thead><tr><th>Documento</th><th>Data</th><th>Valor</th><th>Histórico</th></tr></thead>
-        <tbody>{REGRAS_IGNORAR.map((r) => (
-          <tr key={r.id}>
-            <td><Link to={ficha('regras-conciliacao-ignorar', r.id)}>{r.documento || '—'}</Link></td><td /><td className="num" />
-            <td><Link to={ficha('regras-conciliacao-ignorar', r.id)}>{r.texto}</Link></td>
-          </tr>))}</tbody>
-      </table>
+      {quadro('regras-conciliacao-ignorar', ignorar, ['Situação'], (r) => <td>{r.ativo === '1' ? 'Ativa' : 'Inativa'}</td>)}
     </div>
   );
 }

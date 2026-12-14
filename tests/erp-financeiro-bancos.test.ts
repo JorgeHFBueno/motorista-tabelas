@@ -6,7 +6,9 @@ import { test } from 'node:test';
 import {
   buscaDoExtrato, filtroExtratoVazio, mesAnterior, montarExtrato, pedidoLancamento, pedidoTransferencia, saldoNoFimDe, saldosDasContas, type MovimentoErp,
 } from '../src/features/erp/financeiro/bancosRegras';
-import { lerOfx, montarGrade, paraImportar, situacaoDoDia, sugestoes, type LinhaExtratoErp } from '../src/features/erp/financeiro/conciliacaoRegras';
+import {
+  casaComRegra, lancamentoDaRegra, lerOfx, montarGrade, paraImportar, regraDaLinha, situacaoDoDia, sugestoes, type LinhaExtratoErp,
+} from '../src/features/erp/financeiro/conciliacaoRegras';
 
 const mov = (codigo: string, data: string, natureza: 'E' | 'S', valor: number, x: Partial<MovimentoErp> = {}): MovimentoErp => ({
   codigo, conta: '5', empresa: '1', data, natureza, valor, historico: 'TARIFA', documento: '', pessoa: '', nomePessoa: '',
@@ -105,6 +107,26 @@ test('Conciliação: the grid groups a reconciliation, then suggestion, bank-onl
   ]);
   const saldos = g.filter((l) => l.tipo === 'saldo');
   assert.deepEqual(saldos.map((l) => [l.dia, l.saldoEx, l.saldoMv]), [['2026-12-02', 500, 500], ['2026-12-03', 468.5, 477]]);
+});
+
+test('Regras da conciliação: a line matches everything filled in, the lowest code wins, ignored lines and existing pairs come first', () => {
+  const regra = (codigo: string, x: Record<string, string> = {}) => ({
+    codigo, texto: 'TARIFA', documento: '', conta: '', valorDe: '', valorAte: '', dataDe: '', dataAte: '', valePara: 'A', plano: '227', centro: '2', historico: '', ativo: '1', ...x });
+  const x = ext('a', '2026-12-05', -1.8, { historico: 'Tarifa com r liquidação', documento: 'COB1' });
+  assert.ok(casaComRegra(x, regra('1')));
+  assert.ok(casaComRegra(x, regra('1', { texto: 'LIQUIDACAO', documento: 'cob1', conta: '5', valorDe: '1.8', valorAte: '1.8', dataDe: '2026-12-01', dataAte: '2026-12-05', valePara: 'S' })));
+  for (const n of [{ texto: 'IOF' }, { documento: 'COB' }, { conta: '7' }, { valePara: 'E' }, { valorDe: '2' }, { valorAte: '1.5' }, { dataDe: '2026-12-06' }, { dataAte: '2026-12-04' }, { ativo: '' }, { texto: '' }]) {
+    assert.equal(casaComRegra(x, regra('1', n)), false, JSON.stringify(n));
+  }
+  const lancar = [regra('10', { plano: '1' }), regra('9', { plano: '2', historico: 'TARIFA BANCÁRIA' })];
+  assert.equal(regraDaLinha(x, { lancar, ignorar: [] })?.codigo, '9');
+  assert.equal(regraDaLinha(x, { lancar, ignorar: [regra('1', { documento: 'COB1' })] }), null);
+  assert.deepEqual(lancamentoDaRegra(x, lancar[1]), { plano: '2', centro: '2', subcentro: '', historico: 'TARIFA BANCÁRIA' });
+  assert.equal(lancamentoDaRegra(x, lancar[0]).historico, 'Tarifa com r liquidação', 'no text in the rule: the statement one');
+  // Na grade: o que já tem lançamento é sugestão, não regra.
+  const banco = [x, ext('b', '2026-12-05', -9, { historico: 'TARIFA' }), ext('c', '2026-12-05', -5, { historico: 'PIX' })];
+  const g = montarGrade('2026-12-05', '2026-12-05', '2026-12-11', banco, [mov('1', '2026-12-05', 'S', 9)], 0, { lancar, ignorar: [] });
+  assert.deepEqual(g.map((l) => `${l.tipo}:${l.ex?.codigo ?? ''}:${l.regra?.codigo ?? ''}`), ['regra:a:9', 'sug:b:', 'ex:c:', 'saldo::']);
 });
 
 test('Conciliação Resumida: ok when every line is reconciled or ignored and every movement reconciled', () => {

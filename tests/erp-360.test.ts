@@ -6,7 +6,7 @@ import {
 import { FAMILIAS_GRUPO, LIMPEZAS, MARCAS_UNIFICADAS, gruposDoElevor, mapaDeMarcas, marcasDoElevor, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
 import { codigoComDigito, digitoVerificador, itemLC116, textoDoHtml } from '../tools/erp-elevor/limpezaProdutos';
 import { cidadesDoElevor, cnpjValido, cpfValido, emailsDe, nascimentoLimpo, pessoasDoElevor, rgLimpo, soFuncionario, telefonesDe } from '../tools/erp-elevor/limpezaPessoas';
-import { conferirFinanceiro, consertarTexto, dataCorrigida, financeiroDoElevor, type FontesFinanceiro } from '../tools/erp-elevor/limpezaFinanceiro';
+import { conferirFinanceiro, consertarTexto, dataCorrigida, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from '../tools/erp-elevor/limpezaFinanceiro';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -422,4 +422,17 @@ test('limpeza Financeiro: mistyped year goes back, a boleto posted weeks ahead s
   assert.equal(dataCorrigida('2025-04-28', '2025-02-11'), '2025-04-28');
   assert.equal(dataCorrigida('2024-01-15', '2025-01-19'), '2024-01-15');
   assert.equal(consertarTexto('COMÃ©RCIO e AÇÃO'), 'COMÉRCIO e AÇÃO');
+});
+
+test('limpeza Regras da Conciliação: Elevor rules with the value and date ranges; the repeated filter comes inactive', () => {
+  const r = (Cod: number, mais: object) => ({
+    Cod, HistoricoExtrato: 'Resgate Automatico', Documento: '', CodBancos: 4, ValorInicial: 0, ValorFinal: 0, DataInicial: '', DataFinal: '', CodPlanoContas: 252, CodCentrosCusto: 2,
+    Historico: 'RESGATE AUTOMATICO', CodBancoTransferencia: 0, ...mais }) as never;
+  const itens = regrasConciliacaoDoElevor([
+    r(21, { CodCentrosCusto: 7 }), r(18, {}), r(5, { HistoricoExtrato: 'TARIFA', Documento: 'cob1', ValorInicial: 1.8, ValorFinal: 1.8, DataInicial: '01/10/2023', DataFinal: '31/12/2050' })]);
+  assert.deepEqual(itens.map((i) => [i.codigo, i.ativo]), [['5', '1'], ['18', '1'], ['21', '']]);
+  assert.deepEqual(itens[0], {
+    codigo: '5', texto: 'TARIFA', documento: 'COB1', conta: '4', valorDe: '1.8', valorAte: '1.8', dataDe: '2023-10-01', dataAte: '2050-12-31', valePara: 'A', plano: '252', centro: '2',
+    historico: 'RESGATE AUTOMATICO', ativo: '1' });
+  assert.throws(() => regrasConciliacaoDoElevor([r(1, { HistoricoExtrato: '' })]), /sem texto e documento/);
 });

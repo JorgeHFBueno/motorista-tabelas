@@ -228,6 +228,19 @@ function conferirTabelaPreco(item: Item, itens: Item[]): string {
   return '';
 }
 
+/** O que uma regra da conciliação exige da linha do extrato (2026-12-14): os campos iguais nas duas listas de regras. */
+const FILTRO_EXTRATO: DefCatalogo['campos'] = {
+  codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' }, texto: { max: 80 }, documento: { max: 40 }, conta: CODIGO,
+  valorDe: VALOR, valorAte: VALOR, dataDe: DATA, dataAte: DATA, ativo: MARCA,
+};
+/** Regras da conciliação: ao menos o texto ou o documento (senão a regra pegaria o extrato inteiro), e as faixas em ordem. */
+function conferirRegraConciliacao(item: Item): string {
+  if (!item.texto && !item.documento) return 'Informe o texto do histórico ou o documento.';
+  if (item.valorDe && item.valorAte && Number(item.valorDe) > Number(item.valorAte)) return 'O valor começa depois de terminar.';
+  if (item.dataDe && item.dataAte && item.dataDe > item.dataAte) return 'A data começa depois de terminar.';
+  return '';
+}
+
 /** Os catálogos que já estão no ERP de verdade, com os campos de cada item (texto em maiúsculas, como no Elevor). */
 export const CATALOGOS: Record<string, DefCatalogo> = {
   // Bancos/Caixa (2026-12-08): o código do Elevor (o da conta nova vem da Function); Tipo pela letra do Elevor (C Caixa, B Banco
@@ -474,6 +487,18 @@ export const CATALOGOS: Record<string, DefCatalogo> = {
       tipo: { obrigatorio: true, max: 1, padrao: /^[123]$/, invalido: 'Pavimento, Fase ou SubFase' },
     },
   },
+  // Regras da Conciliação (2026-12-14): a linha do extrato que casa com tudo o que está preenchido (o texto contido no histórico, o
+  // documento igual, a conta, a faixa do valor sem sinal e a do dia) ganha a proposta de lançamento com este plano, centro e histórico
+  // (vazio = o do extrato); `valePara` A entradas e saídas, E só entradas, S só saídas. A segunda lista é a das linhas que as regras
+  // não tocam. A Function não confere se o plano e a conta existem: a ficha só oferece os que existem, e erpConciliarLancando confere.
+  'regras-conciliacao': {
+    chave: 'codigo', rotulo: 'a regra', gerada: true, naLista: conferirRegraConciliacao,
+    campos: {
+      ...FILTRO_EXTRATO, valePara: { obrigatorio: true, max: 1, padrao: /^[AES]$/, invalido: 'uma opção da lista' },
+      plano: { ...CODIGO, obrigatorio: true }, centro: CODIGO, historico: { max: 200 },
+    },
+  },
+  'regras-conciliacao-ignorar': { chave: 'codigo', rotulo: 'a regra', gerada: true, naLista: conferirRegraConciliacao, campos: FILTRO_EXTRATO },
   // Vendedores (2026-12-08): os funcionários do Elevor, só com o necessário para pedido e comissão (sem CPF, endereço, telefone e banco).
   vendedores: {
     chave: 'codigo', rotulo: 'o vendedor', gerada: true, parecida: { campo: 'nome' },

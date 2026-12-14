@@ -13,7 +13,7 @@ import {
 import { relatorioEstoque } from '../src/features/erp/estoques/relatoriosEstoque';
 import { SALDOS as SALDOS_ESTOQUE } from '../src/features/erp/estoques/estoquesExemplo';
 import { CONTAS_BANCO as CONTAS_SALDO, PROJECOES_EXEMPLO as PROJECOES_FICHA, saldoDaConta as saldoContaBanco } from '../src/features/erp/financeiro/fluxoExemplo';
-import { EXTRATO_BANCO as EXTRATO_PEND, REGRAS_IGNORAR as IGNORAR_FICHA, REGRAS_LANCAMENTO as REGRAS_FICHA } from '../src/features/erp/financeiro/conciliacaoExemplo';
+import { EXTRATO_BANCO as EXTRATO_PEND } from '../src/features/erp/financeiro/conciliacaoExemplo';
 import {
   CONCILIACOES_INICIAIS, CONTAS_CONCILIACAO, EXTRATO_BANCO, lerOfx, montarGrade, situacaoDoDia,
 } from '../src/features/erp/financeiro/conciliacaoExemplo';
@@ -562,13 +562,14 @@ test('Cadastros simples: every definition is consistent (unique labels, sample v
     for (const k of [...Object.keys(def.novo), ...def.obrigatorios, ...Object.keys(def.tamanhos ?? {}), ...Object.keys(def.faixas ?? {})]) assert.ok(rotulos.includes(k), `${def.id}: ${k}`);
     for (const fl of def.filtros ?? []) assert.ok(rotulos.includes(fl.campo), `${def.id}: filtro ${fl.campo}`);
     assert.equal(filtrarCadastro(def, { ...filtroInicial(def), situacao: '' }).length, def.registros.length, def.id);
-    assert.ok(def.obrigatorios.length && conferirCadastro(def, {}).startsWith('Informe'), def.id);
+    // Ignorar Lançamentos Automáticos pede o texto ou o documento: quem confere é a Function.
+    if (def.id !== 'regras-conciliacao-ignorar') assert.ok(def.obrigatorios.length && conferirCadastro(def, {}).startsWith('Informe'), def.id);
   }
 });
 
 test('Cadastros simples: samples come from the other screens; filters and Gravar checks', () => {
   // Unidades, Marcas e Grupos de Produtos são catálogos reais: os registros vêm do Firestore (o teste abaixo).
-  for (const id of ['unidades', 'marcas', 'grupos-produtos', 'cidades', 'naturezas-operacao', 'aliquotas-interestaduais', 'motivos', 'mensagens', 'tabelas-preco', 'fases-obra', 'vendedores']) {
+  for (const id of ['unidades', 'marcas', 'grupos-produtos', 'cidades', 'naturezas-operacao', 'aliquotas-interestaduais', 'motivos', 'mensagens', 'tabelas-preco', 'fases-obra', 'vendedores', 'regras-conciliacao', 'regras-conciliacao-ignorar']) {
     assert.ok(cadastroSimples(id)!.real && !cadastroSimples(id)!.registros.length, id);
   }
   assert.equal(cadastroSimples('maquinas'), null, 'Máquinas aposentada (vazia no Elevor)');
@@ -948,12 +949,17 @@ test('Fichas novas: Projeções (consulta própria, Gerar Títulos só na penden
   assert.equal(conferirCadastro(prj, { ...ok, Valor: '0' }), 'Valor: no mínimo 0,01.');
   assert.equal(conferirCadastro(prj, { ...ok, 'Seq.': '1000' }), 'Seq.: um número de 1 a 999.');
   assert.equal(conferirCadastro(prj, { ...ok, Histórico: '' }), 'Informe Histórico.');
-  const regras = cadastroSimples('regras-conciliacao')!;
-  assert.equal(filtrarCadastro(regras, filtroInicial(regras)).length, REGRAS_FICHA.length);
-  assert.equal(conferirCadastro(regras, { 'Texto do histórico (contém)': 'IOF', 'Vale para': 'Só saídas', 'Plano de contas': '' }), 'Informe Plano de contas.');
-  const ignorar = cadastroSimples('regras-conciliacao-ignorar')!;
-  assert.equal(filtrarCadastro(ignorar, filtroInicial(ignorar)).length, IGNORAR_FICHA.length);
-  assert.equal(conferirCadastro(ignorar, { 'Histórico (contém)': '' }), 'Informe Histórico (contém).');
+  // As regras da Conciliação são catálogos reais desde 2026-12-14: os códigos viram opções na ficha e voltam como códigos.
+  const regra = { codigo: '5', texto: 'TARIFA', documento: 'COB1', conta: '5', valorDe: '1.8', valorAte: '1.8', dataDe: '', dataAte: '', valePara: 'S', plano: '227', centro: '2', historico: '', ativo: '1' };
+  const outros = { 'contas-bancarias': [{ codigo: '5', descricao: 'SICREDI', ativo: '1' }], 'plano-contas': [{ codigo: '227', descricao: 'TARIFAS', analitica: '1' }, { codigo: '1', descricao: 'ATIVO', analitica: '' }], 'centros-custo': [{ codigo: '2', descricao: 'ESCRITÓRIO' }] };
+  const regras = defDoCatalogo(cadastroSimples('regras-conciliacao')!, [regra, { ...regra, codigo: '6', ativo: '' }], outros);
+  assert.equal(filtrarCadastro(regras, filtroInicial(regras)).length, 1, 'only the active ones by default');
+  const valores = regras.registros[0].valores;
+  assert.deepEqual([valores.Conta, valores['Plano de contas'], valores['Vale para'], valores['Valor de'], valores.Ativo], ['5 - SICREDI', '227 - TARIFAS', 'Só saídas', '1,8', 'Sim']);
+  assert.deepEqual(itemDaFicha(regras, valores), regra);
+  assert.equal(conferirCadastro(regras, { ...valores, 'Plano de contas': '' }), 'Informe Plano de contas.');
+  const ignorar = defDoCatalogo(cadastroSimples('regras-conciliacao-ignorar')!, undefined, outros);
+  assert.equal(ignorar.registros.length, 0);
 });
 
 test('Relatório de Kardex: o saldo depois do último movimento de cada produto é o saldo do estoque; entradas e saídas positivas', () => {

@@ -169,3 +169,16 @@ test('erpCatalogoGravar: base cadastros — natureza CFOP digits and fiscal code
   assert.match(conferirItem(CATALOGOS.motivos, { codigo: '1', descricao: 'Outros', tipo: '0' }), /tipo/);
   assert.equal(conferirItem(CATALOGOS.mensagens, { codigo: '1', descricao: 'RED. BASE 70,589%', finalidade: '1' }).descricao, 'RED. BASE 70,589%');
 });
+
+test('Regras da conciliação: a text or a document is needed, ranges in order, and the new rule gets the next code', async () => {
+  const { service } = montar([{ codigo: '27', texto: 'CONSORCIO' }], 'regras-conciliacao');
+  const regra = { texto: 'tarifa', plano: '227', valePara: 'S', valorDe: '1,80', valorAte: '1.80', ativo: '1' };
+  const r = await service('adm', { catalogo: 'regras-conciliacao', novo: true, item: regra });
+  assert.deepEqual([r.item.codigo, r.item.texto, r.item.valorDe], ['28', 'TARIFA', '1.80']);
+  const recusa = (item, texto) => assert.rejects(service('adm', { catalogo: 'regras-conciliacao', novo: true, item }), texto);
+  await recusa({ ...regra, texto: '' }, /texto do histórico ou o documento/);
+  await recusa({ ...regra, valorDe: '5' }, /valor começa depois/);
+  await recusa({ ...regra, dataDe: '2026-12-10', dataAte: '2026-12-01' }, /data começa depois/);
+  await recusa({ ...regra, plano: '' }, /Informe plano/);
+  await recusa({ ...regra, valePara: 'X' }, /valePara/);
+});

@@ -65,7 +65,7 @@
   /* ---------------- Conciliação Bancária: as cores das linhas do Elevor, em tom escuro ---------------- */
   [data-tema="dark"] .erp-elevor .conc-grade tr.conc-conc td, [data-tema="dark"] .erp-elevor .conc-legenda .conc-conc { background: #173328; }
   [data-tema="dark"] .erp-elevor .conc-grade tr.conc-sug td, [data-tema="dark"] .erp-elevor .conc-grade tr.conc-regra td,
-  [data-tema="dark"] .erp-elevor .conc-legenda .conc-sug, [data-tema="dark"] .erp-elevor .conc-legenda .conc-regra { background: #352d16; }
+  [data-tema="dark"] .erp-elevor .conc-regras, [data-tema="dark"] .erp-elevor .conc-legenda .conc-sug, [data-tema="dark"] .erp-elevor .conc-legenda .conc-regra { background: #352d16; }
   [data-tema="dark"] .erp-elevor .conc-grade tr.conc-ex td, [data-tema="dark"] .erp-elevor .conc-legenda .conc-ex { background: #3a1f24; }
   [data-tema="dark"] .erp-elevor .conc-grade tr.conc-mv td, [data-tema="dark"] .erp-elevor .conc-legenda .conc-mv { background: #3a2619; }
   [data-tema="dark"] .erp-elevor .conc-grade tr.conc-saldo td, [data-tema="dark"] .erp-elevor .conc-legenda .conc-saldo { background: #1e4031; }

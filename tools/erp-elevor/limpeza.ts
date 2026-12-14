@@ -9,7 +9,7 @@ import { centrosCustoDoElevor, situacoesTituloDoElevor, subcentrosDoElevor, tipo
 import { bandeirasCartaoDoElevor, condicoesDoElevor, meiosPagamentoDoElevor } from './limpezaFinanceiroPagamentos';
 import { empresasDoElevor } from './limpezaEmpresas';
 import { contasBancariasDoElevor } from './limpezaContasBancarias';
-import { conferirFinanceiro, financeiroDoElevor, type FontesFinanceiro } from './limpezaFinanceiro';
+import { conferirFinanceiro, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from './limpezaFinanceiro';
 import {
   aliquotasDoElevor, fasesObraDoElevor, mensagensDoElevor, motivosDoElevor, naturezasDoElevor, tabelasPrecoDoElevor, vendedoresDoElevor,
 } from './limpezaCadastrosBase';
@@ -225,6 +225,10 @@ export const LIMPEZAS = {
   'tabelas-preco': limpeza({ origens: { linhas: '360-produtos-precos-tipos' }, converter: (f) => ({ 'erp-catalogos/tabelas-preco': { itens: tabelasPrecoDoElevor(f.linhas) } }) }),
   'fases-obra': limpeza({ origens: { linhas: '360-configurador-fases-obra' }, converter: (f) => ({ 'erp-catalogos/fases-obra': { itens: fasesObraDoElevor(f.linhas) } }) }),
   vendedores: limpeza({ origens: { linhas: '360-funcionarios' }, pessoal: true, converter: (f) => ({ 'erp-catalogos/vendedores': { itens: vendedoresDoElevor(f.linhas) } }) }),
+  // Regras de lançamento automático da Conciliação (2026-12-14; limpezaFinanceiro.ts). A lista das que se ignoram está vazia no Elevor.
+  'regras-conciliacao': limpeza({
+    origens: { linhas: '360-financeiro-bancos-caixa-extratos-config' }, converter: (f) => ({ 'erp-catalogos/regras-conciliacao': { itens: regrasConciliacaoDoElevor(f.linhas) } }),
+  }),
   // Financeiro (2026-12-14; limpezaFinanceiro.ts): títulos, recibos, movimentos, saldos, extratos, conciliações, cheques e a lista dos
   // abertos, tudo junto, porque um aponta para o outro. Decifra só o CPF/CNPJ do titular do cheque.
   financeiro: limpeza({

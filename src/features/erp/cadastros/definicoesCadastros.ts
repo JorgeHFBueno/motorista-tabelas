@@ -1,8 +1,7 @@
 import type { Campo, Item } from '../camposFicha';
 import { EMPRESAS } from '../estoques/estoquesExemplo';
 import { CENTROS_CUSTO } from '../financeiro/titulosExemplo';
-import { REGRAS_IGNORAR, REGRAS_LANCAMENTO } from '../financeiro/conciliacaoExemplo';
-import { CONTAS_BANCO, PLANOS_PROJECAO, PROJECOES_EXEMPLO } from '../financeiro/fluxoExemplo';
+import { PLANOS_PROJECAO, PROJECOES_EXEMPLO } from '../financeiro/fluxoExemplo';
 import { ORCAMENTO_EXEMPLO } from '../financeiro/orcamentoExemplo';
 import { PLANO_CONTAS_EXEMPLO } from '../financeiro/planoContasExemplo';
 import { PESSOAS_EXEMPLO, UFS } from '../pessoas/pessoasExemplo';
@@ -12,8 +11,8 @@ import type { DefCadastro, Registro, Valores } from './cadastroSimples';
 
 // As definições dos cadastros simples do ERP (2026-11-30), copiadas dos cadastros do ERP do Samuel (server/src/erp/cadastros/gerais.ts
 // e fiscal.ts) e dos mapas do Elevor. Com dados reais (`real`, erp-catalogos): Grupos de Produtos, Unidades, Marcas, Cidades, Naturezas
-// de Operação, Alíquotas Interestaduais, Motivos, Mensagens, Tabelas de Preços, Fases da Obra e Vendedores. Ainda em demonstração, com
-// os dados de exemplo das outras telas: os Configuradores de Status, o Orçamento, as Regras da Conciliação e as Projeções. Máquinas saiu
+// de Operação, Alíquotas Interestaduais, Motivos, Mensagens, Tabelas de Preços, Fases da Obra, Vendedores e as Regras da Conciliação. Ainda em demonstração, com
+// os dados de exemplo das outras telas: os Configuradores de Status, o Orçamento e as Projeções. Máquinas saiu
 // em 2026-12-08 (vazia no Elevor). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const AVISO_REAL = 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for alterado aqui é teste e será substituído na puxada real.';
@@ -556,46 +555,65 @@ const orcamento: DefCadastro = {
 // ---------------- Regras da Conciliação Bancária e Projeções (2026-12-03) ----------------
 // Os três que no ERP do Samuel são "operação do Financeiro" no formato de cadastro (server/src/erp/cadastros/financeiro.ts):
 // regras_conciliacao, regras_conciliacao_ignorar (abertas pela aba Configurações para Lançamentos Automáticos da Conciliação) e
-// projecoes (a ficha Lançamento de Projeções; a consulta é a tela própria /erp/financeiro/projecoes).
-const CONTAS_CONC = CONTAS_BANCO.map((c) => c.conta);
-const PLANOS_ANALITICOS = PLANO_CONTAS_EXEMPLO.filter((c) => c.analitica).map((c) => `${c.classificacao} - ${c.descricao}`);
-const VALE_PARA = ['Entradas e saídas', 'Só entradas', 'Só saídas'];
+// projecoes (a ficha Lançamento de Projeções; a consulta é a tela própria /erp/financeiro/projecoes). As regras têm dados reais desde
+// 2026-12-14: erp-catalogos/regras-conciliacao (as 21 do Elevor, TAB_FinanceiroBancosCaixaExtratosConfig) e regras-conciliacao-ignorar
+// (vazia no Elevor). Quem as usa é a grade da Conciliação (conciliacaoRegras.ts).
+const VALE_PARA = { A: 'Entradas e saídas', E: 'Só entradas', S: 'Só saídas' };
+const FILTRO_EXTRATO: Campo[] = [
+  t('Código', 'curto', { desabilitado: true }), t('Texto do histórico (contém)', 'cheio', { ajuda: 'ex.: TARIFA PACOTE' }),
+  t('Documento', 'medio', { ajuda: 'igual ao do extrato; vazio = qualquer documento' }), op('Conta', [], 'cheio', { ajuda: 'vazio = todas as contas' }),
+];
+const FAIXAS_EXTRATO: Campo[] = [
+  { rotulo: 'Valor de', tipo: 'moeda' }, { rotulo: 'Valor até', tipo: 'moeda', junto: true, ajuda: 'sem sinal; vazio = qualquer valor' },
+  { rotulo: 'Data de', tipo: 'data' }, { rotulo: 'Data até', tipo: 'data', junto: true, ajuda: 'vazio = qualquer dia' }, ATIVO,
+];
+const CAMPOS_EXTRATO = {
+  Código: 'codigo', 'Texto do histórico (contém)': 'texto', Documento: 'documento', Conta: 'conta', 'Valor de': 'valorDe', 'Valor até': 'valorAte',
+  'Data de': 'dataDe', 'Data até': 'dataAte', Ativo: 'ativo',
+};
+/** A faixa como texto na consulta ("1,80", "de 1 a 5", "até 5"). */
+const faixa = (de: string, ate: string, f = (x: string) => x) => (r: Registro) => {
+  const [a, b] = [r.valores[de] ?? '', r.valores[ate] ?? ''];
+  return a && a === b ? f(a) : [a && `de ${f(a)}`, b && `até ${f(b)}`].filter(Boolean).join(' ');
+};
+const diaBr = (d: string) => d.split('-').reverse().join('/');
+const TAMANHOS_EXTRATO = { 'Texto do histórico (contém)': 80, Documento: 40 };
 const regrasConciliacao: DefCadastro = {
   id: 'regras-conciliacao', titulo: 'Regras de Lançamento Automático', tituloFicha: 'Regras de Lançamento Automático', singular: 'regra', feminino: true,
-  elevor: 'FN_ConciliacaoBancaria (Configurações para Lançamentos Automáticos)', aviso: AVISO('as regras são as da Conciliação Bancária de exemplo'),
-  ajuda: 'Linha do extrato cujo histórico contém o texto vira lançamento com este plano de contas e já fica conciliada. Use só para tarifa, rendimento e IOF — nunca para título.',
-  pesquisa: { rotulo: 'Pesquisa:', campos: ['Texto do histórico (contém)', 'Histórico do lançamento'] }, situacao: { padrao: 'sim' },
+  elevor: 'FN_ConciliacaoBancaria (Configurações para Lançamentos Automáticos)', aviso: AVISO_REAL,
+  ajuda: 'A linha do extrato que casa com tudo o que estiver preenchido ganha a proposta deste lançamento na Conciliação (Lançar). Informe o texto do histórico ou o documento. '
+    + 'Se mais de uma regra casar, vale a de menor código. Use só para tarifa, aplicação, resgate, IOF e consórcio — nunca para título.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Texto do histórico (contém)', 'Documento', 'Histórico do lançamento'] }, situacao: { padrao: 'sim' },
   colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Texto do histórico (contém)', valor: v('Texto do histórico (contém)'), link: true },
-    { rotulo: 'Conta', valor: v('Conta') }, { rotulo: 'Vale para', valor: v('Vale para') }, { rotulo: 'Plano de contas', valor: v('Plano de contas') }],
+    { rotulo: 'Documento', valor: v('Documento') }, { rotulo: 'Conta', valor: v('Conta') }, { rotulo: 'Valor', valor: faixa('Valor de', 'Valor até') },
+    { rotulo: 'Vale para', valor: v('Vale para') }, { rotulo: 'Plano de contas', valor: v('Plano de contas') }],
   campos: [
-    t('Texto do histórico (contém)', 'cheio', { ajuda: 'ex.: TARIFA PACOTE' }), op('Conta', CONTAS_CONC, 'cheio', { ajuda: 'vazio = todas as contas' }),
-    op('Vale para', VALE_PARA, 'medio'), op('Plano de contas', PLANOS_ANALITICOS, 'cheio'), op('Centro de custo', CENTROS_CUSTO, 'medio'),
-    t('Histórico do lançamento', 'cheio', { ajuda: 'vazio = o histórico do extrato' }), t('Documento', 'medio', { ajuda: 'vazio = qualquer documento' }),
-    { rotulo: 'Data', tipo: 'data', ajuda: 'vazio = qualquer dia' }, { rotulo: 'Valor', tipo: 'moeda', ajuda: 'vazio = qualquer valor (vale para entrada e saída do mesmo valor)' }, ATIVO,
+    ...FILTRO_EXTRATO, op('Vale para', [], 'medio'), op('Plano de contas', [], 'cheio'), op('Centro de custo', [], 'medio'),
+    t('Histórico do lançamento', 'cheio', { ajuda: 'vazio = o histórico do extrato' }), ...FAIXAS_EXTRATO,
   ],
-  novo: { 'Vale para': VALE_PARA[0], Ativo: 'Sim' },
-  registros: REGRAS_LANCAMENTO.map((r) => reg(r.id, {
-    'Texto do histórico (contém)': r.texto, 'Vale para': VALE_PARA[0], 'Plano de contas': r.plano, 'Centro de custo': r.centro, 'Histórico do lançamento': r.historico,
-    Documento: r.documento, Ativo: 'Sim',
-  })),
-  ordem: porTexto('Texto do histórico (contém)'), obrigatorios: ['Texto do histórico (contém)', 'Vale para', 'Plano de contas'],
-  tamanhos: { 'Texto do histórico (contém)': 80, 'Histórico do lançamento': 200, Documento: 40 },
+  novo: { 'Vale para': VALE_PARA.A, Ativo: 'Sim' }, registros: [],
+  ordem: porId, obrigatorios: ['Vale para', 'Plano de contas'], tamanhos: { ...TAMANHOS_EXTRATO, 'Histórico do lançamento': 200 }, faixas: { 'Valor de': [0], 'Valor até': [0] },
+  real: {
+    catalogo: 'regras-conciliacao', chave: 'Código', mapas: { 'Vale para': VALE_PARA },
+    campos: { ...CAMPOS_EXTRATO, 'Vale para': 'valePara', 'Plano de contas': 'plano', 'Centro de custo': 'centro', 'Histórico do lançamento': 'historico' },
+    deOutros: {
+      Conta: { catalogo: 'contas-bancarias', filtro: (i) => i.ativo === '1' }, 'Plano de contas': { catalogo: 'plano-contas', filtro: (i) => i.analitica === '1' },
+      'Centro de custo': { catalogo: 'centros-custo' },
+    },
+  },
 };
 const regrasIgnorar: DefCadastro = {
   id: 'regras-conciliacao-ignorar', titulo: 'Ignorar Lançamentos Automáticos', tituloFicha: 'Ignorar Lançamentos Automáticos', singular: 'regra', feminino: true,
-  elevor: 'FN_ConciliacaoBancaria (Ignorar Lançamentos Automáticos)', aviso: AVISO('as regras são as da Conciliação Bancária de exemplo'),
-  ajuda: 'Linha do extrato que casa com tudo o que for preenchido aqui não vira lançamento pelas regras de lançamento automático.',
-  pesquisa: { rotulo: 'Pesquisa:', campos: ['Histórico (contém)', 'Documento'] }, situacao: { padrao: 'sim' },
-  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Conta', valor: v('Conta') }, { rotulo: 'Documento', valor: v('Documento') },
-    { rotulo: 'Data', valor: (r) => (r.valores.Data ? r.valores.Data.split('-').reverse().join('/') : '') }, { rotulo: 'Valor', valor: v('Valor'), num: true },
-    { rotulo: 'Histórico (contém)', valor: v('Histórico (contém)'), link: true }],
-  campos: [
-    op('Conta', CONTAS_CONC, 'cheio', { ajuda: 'vazio = todas as contas' }), t('Documento', 'medio'), { rotulo: 'Data', tipo: 'data' }, { rotulo: 'Valor', tipo: 'moeda' },
-    t('Histórico (contém)', 'cheio', { ajuda: 'ex.: APLICACAO AUTOMATICA' }), ATIVO,
-  ],
-  novo: { Ativo: 'Sim' },
-  registros: REGRAS_IGNORAR.map((r) => reg(r.id, { Documento: r.documento, 'Histórico (contém)': r.texto, Ativo: 'Sim' })),
-  ordem: porId, obrigatorios: ['Histórico (contém)'], tamanhos: { Documento: 40, 'Histórico (contém)': 80 },
+  elevor: 'FN_ConciliacaoBancaria (Ignorar Lançamentos Automáticos)', aviso: AVISO_REAL,
+  ajuda: 'A linha do extrato que casa com tudo o que for preenchido aqui não recebe proposta das regras de lançamento automático. Informe o texto do histórico ou o documento.',
+  pesquisa: { rotulo: 'Pesquisa:', campos: ['Texto do histórico (contém)', 'Documento'] }, situacao: { padrao: 'sim' },
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Texto do histórico (contém)', valor: v('Texto do histórico (contém)'), link: true },
+    { rotulo: 'Documento', valor: v('Documento') }, { rotulo: 'Conta', valor: v('Conta') }, { rotulo: 'Valor', valor: faixa('Valor de', 'Valor até') },
+    { rotulo: 'Data', valor: faixa('Data de', 'Data até', diaBr) }],
+  campos: [...FILTRO_EXTRATO, ...FAIXAS_EXTRATO],
+  novo: { Ativo: 'Sim' }, registros: [],
+  ordem: porId, obrigatorios: [], tamanhos: TAMANHOS_EXTRATO, faixas: { 'Valor de': [0], 'Valor até': [0] },
+  real: { catalogo: 'regras-conciliacao-ignorar', chave: 'Código', campos: CAMPOS_EXTRATO, deOutros: { Conta: { catalogo: 'contas-bancarias', filtro: (i) => i.ativo === '1' } } },
 };
 const PESSOAS_PROJECAO = [...new Set([...PESSOAS_EXEMPLO.map((p) => p.nome), ...PROJECOES_EXEMPLO.map((x) => x.pessoa).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 const projecoes: DefCadastro = {
