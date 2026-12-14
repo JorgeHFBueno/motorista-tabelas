@@ -9,7 +9,7 @@ import { app, db, storage } from '../../firebase';
 import { authorizationProfileFromData, getAuthorizationProfile } from '../../services/authorizationProfile';
 import { entraNoFriday } from './acesso.ts';
 import { functions } from './funcoes.ts';
-import { CORES, fmtNumeroColuna, NOME_TRAVADO, nomeEspelhado } from './util.ts';
+import { CORES, fmtNumeroColuna, NOME_TRAVADO, nomeEspelhado, nomePadraoDeItem } from './util.ts';
 import { converterColuna, nomeDoAlvo, type Alvo } from './quadro/mudarTipo.ts';
 import { colunasQueVe, TIPOS_RESTRINGIVEIS, valoresComRestritas } from './quadro/restritas.ts';
 import type { Coluna } from './quadro/tipos.ts';
@@ -297,7 +297,7 @@ const camposAtivos = (r: { campos?: CampoOficial[] } | undefined) => (r?.campos 
 const subOficial = (r: Registro | undefined, subQuadroId: unknown) =>
   (r?.subitens?.situacao === 'ativo' && Number(r.subitens.quadro_id) === Number(subQuadroId) ? r.subitens : undefined);
 // Escopo oficial de um quadro: o próprio quadro oficial ou o quadro de subitens dele (quando os subitens são oficiais).
-type EscopoOficial = { registro: Registro; campos: CampoOficial[]; subChave: string | null; quadroPrincipal: number };
+type EscopoOficial = { registro: Registro; campos: CampoOficial[]; subChave: string | null; quadroPrincipal: number; nomeItem: unknown };
 async function escopoOficial(quadroId: unknown): Promise<EscopoOficial | null> {
   const quadro = await buscar('quadros', quadroId);
   if (!quadro) return null;
@@ -306,10 +306,12 @@ async function escopoOficial(quadroId: unknown): Promise<EscopoOficial | null> {
   if (!principal?.cadastro) return null;
   const registro = await registroDe(principal.cadastro);
   if (!registro) return null;
-  if (!sub) return { registro, campos: camposAtivos(registro), subChave: null, quadroPrincipal: principal.id };
+  if (!sub) return { registro, campos: camposAtivos(registro), subChave: null, quadroPrincipal: principal.id, nomeItem: principal.nome_item };
   const s = subOficial(registro, quadro.id);
-  return s ? { registro, campos: camposAtivos(s), subChave: s.chave, quadroPrincipal: principal.id } : null;
+  return s ? { registro, campos: camposAtivos(s), subChave: s.chave, quadroPrincipal: principal.id, nomeItem: quadro.nome_item } : null;
 }
+/** Quadro de nome espelhado (veículos) e item ainda com o nome padrão: não vira registro (ver nomePadraoDeItem). */
+const esperaNome = (e: EscopoOficial, nome: unknown) => e.subChave == null && !!e.registro.nome_espelho?.length && nomePadraoDeItem(nome, e.nomeItem);
 async function campoOficialDa(coluna: Row): Promise<(EscopoOficial & { campo: CampoOficial }) | null> {
   const e = await escopoOficial(coluna.quadro_id);
   const campo = e?.campos.find(c => c.coluna_id === coluna.id);
@@ -1439,9 +1441,10 @@ export const criar = emPortugues(async function criar(r: Recurso, corpo: unknown
   // Num cadastro existente, a Function decide: obras-v2 cria o contrato na hora; os demais deixam o item sem vínculo até a
   // próxima conciliação. O subitem novo vira uma entrada no registro do item pai, se o pai estiver vinculado (ex.: LOTE).
   // Chave que já existe (ex.: obra com o nome de outra): o item não fica no quadro sem registro; sai daqui e a tela avisa.
+  // Veículos (nome espelhado): o item com o nome padrão ("Novo item") espera o nome digitado para virar registro (atualizar).
   if (r === 'itens') {
     const e = await escopoOficial(row.quadro_id);
-    if (e) {
+    if (e && !esperaNome(e, row.nome)) {
       await gravarOficial(row.id, 'vincular').catch(async err => {
         if (chaveRepetida(err)) { await deleteDoc(ref('itens', row.id)); throw new Error(`${(err as Error).message} O item não foi criado.`); }
         throw err;
@@ -1495,6 +1498,18 @@ export const atualizar = emPortugues(async function atualizar(r: Recurso, id: nu
       await updateDoc(ref('itens', id), { nome: antes.nome, busca: prefixosBusca(antes.nome), atualizado_em: agora() });
       throw new Error(`${(err as Error).message} O nome voltou para “${antes.nome}”.`);
     });
+  }
+  // Veículo criado com o nome padrão e ainda sem vínculo: com o nome digitado, vira registro (identificador repetido é
+  // recusado e o nome volta).
+  if (r === 'itens' && !antes.vinculo && mudou.includes('nome') && !antes.excluido_em) {
+    const e = await escopoOficial(antes.quadro_id);
+    if (e && esperaNome(e, antes.nome) && !esperaNome(e, dados.nome)) {
+      await gravarOficial(id, 'vincular').catch(async err => {
+        if (!chaveRepetida(err)) throw err;
+        await updateDoc(ref('itens', id), { nome: antes.nome, busca: prefixosBusca(antes.nome), atualizado_em: agora() });
+        throw new Error(`${(err as Error).message} O nome voltou para “${antes.nome}”.`);
+      });
+    }
   }
   // Grupo oficial: item movido de grupo ou grupo renomeado — o documento oficial acompanha o nome do grupo.
   if (r === 'itens' && antes.vinculo && antes.vinculo.sub == null && mudou.includes('grupo_id')

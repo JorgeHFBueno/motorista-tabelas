@@ -58,6 +58,16 @@ export function nomeEspelhado(caminhos: string[], doc: Record<string, unknown> |
   return partes.join(' ');
 }
 export const NOME_TRAVADO = 'O nome vem do cadastro (identificador e nome) e não muda pelo quadro.';
+/**
+ * Nome que a tela dá ao item criado sem nome digitado ("Novo item" no botão, no Kanban e no calendário; "Novo <nome do
+ * item do quadro>" no botão), sem contar maiúsculas e espaços. Num quadro de nome espelhado (veículos), o item com este
+ * nome fica sem vínculo até ganhar um nome de verdade: ligado, o nome vira o identificador e trava.
+ */
+export function nomePadraoDeItem(nome: unknown, nomeItem?: unknown): boolean {
+  const n = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+  const v = n(nome);
+  return v === 'novo item' || (n(nomeItem) !== '' && v === `novo ${n(nomeItem)}`);
+}
 /** Valor numérico exibido (desfaz o ×10). */
 export const numeroExibido = (config: ConfigNumero, v: unknown) => Number(v) / (config?.x10 ? 10 : 1);
 /** Número escrito em texto: "20", "20,5", "1.234,5", "20 t", "R$ 3,50". null quando não há número. */
