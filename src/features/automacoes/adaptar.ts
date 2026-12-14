@@ -128,7 +128,7 @@ export function comDetalhe(base: Automacao, rodadas: RodadaDoc[], casos: AnyReco
     etapas: atualDoc?.etapas.length ? etapas(atualDoc.etapas, cadastroRobo ?? {}) : a.etapas,
     historico: rodadas.filter((r) => r !== atualDoc),
     casos: casos.filter((c) => c.arquivada !== true).map((c): Caso => ({
-      id: c.id, nome: texto(c.nome) ?? c.id, vezes: typeof c.ocorrencias === 'number' ? c.ocorrencias : undefined, sintoma: texto(c.sintoma) ?? null,
+      id: c.id, nome: texto(c.nome) ?? c.id, vezes: typeof c.ocorrencias === 'number' ? c.ocorrencias : undefined, ultimaEm: emBrasilia(c.ultimaEm), sintoma: texto(c.sintoma) ?? null,
       causa: texto(c.causa) ?? null, solucao: texto(c.conserto) ?? null, comando: texto(c.comando) ?? null, comoConferir: texto(c.comoConferir) ?? null,
       autonomia: texto(c.autonomia) ?? null, rascunho: c.rascunho === true,
     })),

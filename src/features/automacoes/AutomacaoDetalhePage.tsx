@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import Markdown from 'react-markdown';
 import { Link as RouterLink, useParams } from 'react-router-dom';
+import remarkGfm from 'remark-gfm';
 import {
   Alert, Box, Button, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent, DialogTitle, Link, Paper, Snackbar, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
@@ -10,9 +12,10 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import {
-  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataHoraBr, duracaoTexto, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
+  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
   type Automacao,
 } from './automacoes';
+import { NOTA_DA_MAQUINA, linkDaFicha, notasDoRobo, semLinksDoObsidian } from './acervo';
 import { comDetalhe } from './adaptar';
 import { fecharProblema, useAgora, useCentral, useDetalhe } from './dados';
 import RoboEstado from './RoboEstado';
@@ -22,7 +25,7 @@ import './automacoes.css';
 /**
  * /automacoes/:id (área automacoes): os detalhes técnicos de um robô: o que aconteceu e o que fazer (causa, passos, como
  * conferir, caso conhecido e o diagnóstico do chat, quando houver), as etapas e saídas da última rodada, o trecho do log,
- * as últimas 30 rodadas, a ficha técnica e as fichas do caderno de casos. O que o vigia ainda não mandou fica "a
+ * as últimas 30 rodadas, a ficha técnica, as notas do acervo e as fichas do caderno de casos. O que o vigia ainda não mandou fica "a
  * confirmar". "Marcar como resolvido" fecha o problema (quem edita a área); a volta seguinte do vigia fica sabendo. O
  * "Pode fazer" é da fase 2.
  */
@@ -57,6 +60,7 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
   const proxima = proximaExecucao(a.agenda, agora);
   const res = RESULTADOS[resultadoDe(a)];
   const atual = a.atual;
+  const notas = notasDoRobo(a.id);
 
   return (
     <>
@@ -102,18 +106,18 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
             </Typography>
             {a.pendencia.diagnostico?.texto && (
               <Secao titulo={`Diagnóstico${a.pendencia.diagnostico.por ? ` (${a.pendencia.diagnostico.por})` : ''}`}>
-                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{a.pendencia.diagnostico.texto}</Typography>
+                <Texto>{a.pendencia.diagnostico.texto}</Texto>
               </Secao>
             )}
-            {a.pendencia.causa && <Secao titulo="Causa"><Typography variant="body2">{a.pendencia.causa}</Typography></Secao>}
+            {a.pendencia.causa && <Secao titulo="Causa"><Texto>{a.pendencia.causa}</Texto></Secao>}
             {a.pendencia.oQueFazer.length > 0 && (
               <Secao titulo="O que fazer">
                 <Box component="ol" sx={{ m: 0, pl: 2.5 }}>
-                  {a.pendencia.oQueFazer.map((p) => <Typography key={p} component="li" variant="body2" sx={{ mb: 0.5 }}>{p}</Typography>)}
+                  {a.pendencia.oQueFazer.map((p) => <li key={p}><Texto>{p}</Texto></li>)}
                 </Box>
               </Secao>
             )}
-            {a.pendencia.comoConferir && <Secao titulo="Como conferir"><Typography variant="body2">{a.pendencia.comoConferir}</Typography></Secao>}
+            {a.pendencia.comoConferir && <Secao titulo="Como conferir"><Texto>{a.pendencia.comoConferir}</Texto></Secao>}
             {a.pendencia.caso && <Secao titulo="Caso conhecido"><Typography variant="body2">{a.casos.find((c) => c.id === a.pendencia?.caso)?.nome ?? a.pendencia.caso}</Typography></Secao>}
             {!a.pendencia.causa && !a.pendencia.oQueFazer.length && !a.pendencia.diagnostico?.texto && (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>Caso novo, ainda sem ficha nem diagnóstico: o chat do Samuel explica; o trecho do log está abaixo.</Typography>
@@ -219,21 +223,36 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
               </Stack>
             </Bloco>
 
+            <Bloco titulo="Acervo">
+              <Stack spacing={0.75} alignItems="flex-start">
+                {[...notas, NOTA_DA_MAQUINA].map((n) => <Link key={n.nome} href={n.link} target="_blank" rel="noreferrer" variant="body2">{n.nome}</Link>)}
+                <Typography variant="caption" color="text.secondary">
+                  {notas.length ? 'O que falta nesta ficha costuma estar na nota do robô.' : 'Este robô ainda não tem nota ligada à Central.'} A da máquina tem as tarefas e os horários. Abre no GitHub, para quem tem acesso ao acervo.
+                </Typography>
+              </Stack>
+            </Bloco>
+
             <Bloco titulo="Caderno de casos">
               {a.casos.length === 0 ? <Vazio texto="Nenhuma ficha ligada a este robô." /> : (
                 <Stack spacing={1.5}>
                   {a.casos.map((c) => (
                     <Box key={c.id ?? c.nome} sx={{ border: 1, borderColor: 'divider', borderRadius: 2, p: 1.5 }}>
                       <Stack direction="row" justifyContent="space-between" spacing={1}>
-                        <Typography variant="body2" fontWeight={800}>{c.nome}{c.rascunho ? ' (rascunho)' : ''}</Typography>
-                        {c.vezes !== undefined && <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>{c.vezes} {c.vezes === 1 ? 'vez' : 'vezes'}</Typography>}
+                        <Typography variant="body2" fontWeight={800}>
+                          {c.rascunho ? `${c.nome} (rascunho)` : <Link href={linkDaFicha(c.nome)} target="_blank" rel="noreferrer">{c.nome}</Link>}
+                        </Typography>
+                        {c.vezes !== undefined && (
+                          <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
+                            {c.vezes} {c.vezes === 1 ? 'vez' : 'vezes'}{c.vezes > 0 && c.ultimaEm ? ` · última em ${dataBr(c.ultimaEm)}` : ''}
+                          </Typography>
+                        )}
                       </Stack>
-                      {c.sintoma && <Typography variant="body2" sx={{ mt: 0.5 }}><b>Sintoma:</b> {c.sintoma}</Typography>}
-                      {c.causa && <Typography variant="body2" sx={{ mt: 0.5 }}><b>Causa:</b> {c.causa}</Typography>}
-                      {c.solucao && <Typography variant="body2"><b>Conserto:</b> {c.solucao}</Typography>}
-                      {c.comando && <Typography variant="body2"><b>Comando:</b> <Box component="code" sx={{ fontSize: 12 }}>{c.comando}</Box></Typography>}
-                      {c.comoConferir && <Typography variant="body2"><b>Como conferir:</b> {c.comoConferir}</Typography>}
-                      {c.autonomia && <Typography variant="caption" color="text.secondary">Autonomia: {c.autonomia}</Typography>}
+                      {c.sintoma && <Secao titulo="Sintoma"><Texto>{c.sintoma}</Texto></Secao>}
+                      {c.causa && <Secao titulo="Causa"><Texto>{c.causa}</Texto></Secao>}
+                      {c.solucao && <Secao titulo="Conserto"><Texto>{c.solucao}</Texto></Secao>}
+                      {c.comando && <Secao titulo="Comando"><Box component="code" sx={{ fontSize: 12, wordBreak: 'break-word' }}>{c.comando}</Box></Secao>}
+                      {c.comoConferir && <Secao titulo="Como conferir"><Texto>{c.comoConferir}</Texto></Secao>}
+                      {c.autonomia && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Autonomia: {c.autonomia}</Typography>}
                     </Box>
                   ))}
                 </Stack>
@@ -274,10 +293,15 @@ function Vazio({ texto }: { texto: string }) {
   return <Typography variant="body2" color="text.secondary">{texto}</Typography>;
 }
 
+/** Texto das fichas e do diagnóstico, escrito em Markdown no acervo (listas, negrito e código). */
+function Texto({ children }: { children: string }) {
+  return <Box className="aut-texto"><Markdown remarkPlugins={[remarkGfm]}>{semLinksDoObsidian(children)}</Markdown></Box>;
+}
+
 function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <Box sx={{ mt: 1.5 }}>
-      <Typography variant="caption" fontWeight={800} sx={{ textTransform: 'uppercase', letterSpacing: 0.4 }}>{titulo}</Typography>
+      <Typography variant="caption" fontWeight={800} sx={{ display: 'block', textTransform: 'uppercase', letterSpacing: 0.4 }}>{titulo}</Typography>
       {children}
     </Box>
   );

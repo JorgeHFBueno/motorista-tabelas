@@ -4,6 +4,7 @@ import {
   DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, ordenarAutomacoes, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
+import { linkDaFicha, notasDoRobo, semLinksDoObsidian } from '../src/features/automacoes/acervo';
 import { comDetalhe, montarCentral, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
 import { conversaDoDiretor, conversaDoPreso, dormindo } from '../src/features/dev-toys/hub/prisao/falas';
 import { alvoNaFrente, livre, montarMapa } from '../src/features/dev-toys/hub/prisao/mapa';
@@ -201,4 +202,13 @@ test('central: vigia without signal only in its hours (weekdays 07:30–18:00), 
   assert.equal(vigiaSemSinal('2026-12-10T17:55', '2026-12-10T19:00'), false, 'fora do horário');
   assert.equal(vigiaSemSinal('2026-12-11T17:55', '2026-12-12T11:00'), false, 'sábado');
   assert.equal(vigiaSemSinal(null, '2026-12-10T10:00'), true);
+});
+
+test('acervo: links to the note of each robot and to the case file; Obsidian links become plain names', () => {
+  const base = 'https://github.com/samuelnogueiraledur-ctrl/acervo-ledur/blob/main/';
+  const caminhos = (id: string) => notasDoRobo(id).map((n) => decodeURIComponent(n.link.slice(base.length)));
+  assert.deepEqual(caminhos('cno'), ['01 Projetos/Solicitação de CNO das obras.md', '01 Projetos/Solicitação de CND das obras.md']);
+  assert.deepEqual(notasDoRobo('robo_novo'), []);
+  assert.equal(linkDaFicha('ERP não abriu a tempo'), `${base}03%20Recursos/Casos%20dos%20rob%C3%B4s/ERP%20n%C3%A3o%20abriu%20a%20tempo.md`);
+  assert.equal(semLinksDoObsidian('ver [[SIEG]] e [[Robô de OFX|o robô]]'), 'ver SIEG e o robô');
 });

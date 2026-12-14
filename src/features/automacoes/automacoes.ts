@@ -31,7 +31,7 @@ export type Pendencia = {
 };
 /** Ficha do caderno de casos (enviada pelo vigia em PUT /casos). */
 export type Caso = {
-  id?: string; nome: string; vezes?: number; sintoma?: string | null; causa?: string | null; solucao?: string | null; comando?: string | null;
+  id?: string; nome: string; vezes?: number; ultimaEm?: string | null; sintoma?: string | null; causa?: string | null; solucao?: string | null; comando?: string | null;
   comoConferir?: string | null; autonomia?: string | null; rascunho?: boolean;
 };
 export type Rodada = { inicio: string; fim: string | null; resultado: Resultado; resumo: string };

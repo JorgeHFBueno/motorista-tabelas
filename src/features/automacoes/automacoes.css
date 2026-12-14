@@ -5,6 +5,13 @@
 
 .aut-log { background: #0f151b; border-radius: 8px; color: #dde3e8; font: 12px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; margin: 0; max-height: 320px; overflow: auto; padding: 12px 14px; white-space: pre-wrap; }
 
+.aut-texto { font-size: 0.875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.aut-texto > * { margin: 0 0 6px; }
+.aut-texto > :last-child { margin-bottom: 0; }
+.aut-texto ol, .aut-texto ul { padding-left: 20px; }
+.aut-texto li + li { margin-top: 3px; }
+.aut-texto code { font-size: 12px; }
+
 .robo { flex: none; overflow: visible; }
 .robo-ok .robo-corpo { animation: robo-pula 2.4s ease-in-out infinite; }
 .robo-ok .robo-brilho { animation: robo-brilha 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }

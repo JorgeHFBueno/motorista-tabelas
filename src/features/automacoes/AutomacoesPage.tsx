@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Card, CardActionArea, Chip, CircularProgress, Container, Stack, Tooltip, Typography } from '@mui/material';
+import { Alert, Box, Card, CardActionArea, Chip, CircularProgress, Container, Link, Stack, Tooltip, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import PanToolRounded from '@mui/icons-material/PanToolRounded';
 import {
   RESULTADOS, agendaTexto, contarPorResultado, corEtapa, dataHoraBr, duracaoTexto, ordenarAutomacoes,
   proximaExecucao, resultadoDe, rodadasDe, rotuloDe, type Automacao, type Rodada,
 } from './automacoes';
+import { ACERVO } from './acervo';
 import { vigiaSemSinal } from './adaptar';
 import { useAgora, useCentral } from './dados';
 import RoboEstado from './RoboEstado';
@@ -47,7 +48,10 @@ export default function AutomacoesPage() {
         </Stack>
       </Box>
 
-      <SeletorVisual atual="normal" />
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: 2.5 }}>
+        <SeletorVisual atual="normal" />
+        <Link href={ACERVO} target="_blank" rel="noreferrer" variant="body2" fontWeight={700}>Abrir o acervo</Link>
+      </Stack>
 
       {erro && <Alert severity="error" sx={{ mb: 2 }}>Não foi possível ler a Central: {erro}</Alert>}
       {semSinal && (
