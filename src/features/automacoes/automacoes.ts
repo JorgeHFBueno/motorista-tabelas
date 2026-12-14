@@ -48,13 +48,15 @@ export type Automacao = {
   pasta?: string;
   relatorios?: string;
   log?: string;
-  /** Grava no ERP: as etapas que gravam só rodam com o "Pode fazer". */
+  /** Grava no ERP (na hora marcada, sozinho: o "Pode fazer" da fase 2 ainda não existe). */
   grava?: boolean;
   dependeDe?: string[];
   /** Fora do cadastro (saiu do robos.json) ou desligado: vai para o fim, em cinza. */
   ativo?: boolean;
   /** Rótulo do estado do vigia quando não é o da cor (Rodando, Não roda hoje, Desligado…). */
   rotulo?: string;
+  /** O horário de hoje ainda não chegou: a cor e os dados são os da última rodada. */
+  aguardaHorario?: boolean;
   /** A cor do estado do vigia; sem ela, a da última rodada. */
   resultado?: Resultado;
   /** Problemas abertos do robô (a pendência mostrada é o mais recente). */

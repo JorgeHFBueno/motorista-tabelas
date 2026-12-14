@@ -28,10 +28,11 @@ import './automacoes.css';
  */
 export default function AutomacaoDetalhePage() {
   const { id } = useParams();
-  const central = useCentral();
+  const central = useCentral(false); // o detalhe já lê as rodadas do robô
   const detalhe = useDetalhe(id);
   const base = automacaoPorId(central.automacoes, id);
-  if (central.carregando) return <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>;
+  // A cor do robô que aguarda o horário vem da última rodada: espera as rodadas para não piscar em cinza.
+  if (central.carregando || (base && !base.atual && detalhe.carregando)) return <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>;
   if (!base) {
     return (
       <Container maxWidth="md" sx={{ py: 4 }}>
@@ -198,7 +199,7 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
                 <Info rotulo="Pasta" valor={a.pasta ?? A_CONFIRMAR} mono={Boolean(a.pasta)} />
                 {a.relatorios && <Info rotulo="Relatórios" valor={a.relatorios} mono />}
                 <Info rotulo="Log" valor={a.log ?? A_CONFIRMAR} mono={Boolean(a.log)} />
-                <Info rotulo="Grava no ERP" valor={a.grava === undefined ? A_CONFIRMAR : a.grava ? 'Sim: as etapas que gravam esperam o "Pode fazer"' : 'Não: só leitura'} />
+                <Info rotulo="Grava no ERP" valor={a.grava === undefined ? A_CONFIRMAR : a.grava ? 'Sim' : 'Não'} />
                 {a.dependeDe?.length ? (
                   <Box>
                     <Typography variant="caption" color="text.secondary" fontWeight={700}>Depende de</Typography>

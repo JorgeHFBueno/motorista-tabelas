@@ -4,7 +4,7 @@ import {
   DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, ordenarAutomacoes, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
-import { comDetalhe, montarCentral, resultadoDoEstado, rodadaDoDoc, vigiaSemSinal } from '../src/features/automacoes/adaptar';
+import { comDetalhe, montarCentral, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
 import { conversaDoDiretor, conversaDoPreso, dormindo } from '../src/features/dev-toys/hub/prisao/falas';
 import { alvoNaFrente, livre, montarMapa } from '../src/features/dev-toys/hub/prisao/mapa';
 import { AUTOMACOES } from './automacoes-exemplo';
@@ -159,6 +159,40 @@ test('central detail: the current round brings log and outputs; the others becom
   assert.deepEqual(d.historico.map((r) => r.resultado), ['ok']);
   assert.deepEqual(rodadasDe(d).map((r) => r.inicio), ['2026-12-10T07:20', '2026-12-09T07:20']);
   assert.deepEqual(d.casos.map((c) => [c.nome, c.vezes, c.solucao]), [['Pix sem Aceitar', 2, 'Conciliar à mão']]);
+});
+
+test('central: before today\'s time the robot keeps the color and the data of its last round; yellow is only for a partial round', () => {
+  const volta = { voltaEm: ts('2026-12-14T11:55:00Z'), robos: {
+    subcentro: { estado: 'aguardando', rodada: null, inicio: null },
+    cno: { estado: 'aguardando', rodada: null, inicio: null },
+    ponto: { estado: 'aguardando', rodada: null, inicio: null },
+    novo: { estado: 'aguardando', rodada: null, inicio: null },
+    parcial: { estado: 'aguardando', rodada: 'parcial_1', inicio: ts('2026-12-14T10:20:00Z') },
+    varredura: { estado: 'ok', rodada: null, inicio: null },
+    sieg: { estado: 'fora_do_dia', rodada: null, inicio: null },
+    compras: { estado: 'desligado', rodada: null, inicio: null },
+  } };
+  assert.deepEqual(semRodada(volta), ['cno', 'compras', 'novo', 'ponto', 'sieg', 'subcentro', 'varredura']);
+  assert.deepEqual(semRodada(undefined), []);
+  const rodada = (robo: string, estado_: string) => rodadaDoDoc(`${robo}_1`, { estado: estado_, inicio: ts('2026-12-11T21:00:00Z'), fim: ts('2026-12-11T21:01:00Z') });
+  const ultimas = { subcentro: rodada('subcentro', 'ok'), cno: rodada('cno', 'falha'), ponto: rodada('ponto', 'nao_rodou'), varredura: rodada('varredura', 'ok'), sieg: rodada('sieg', 'ok') };
+  const cad = { robos: [...Object.keys(volta.robos).map((id) => ({ id, nome: id, ativo: id !== 'compras' })), { id: 'saiu', nome: 'saiu', ativo: false }] };
+  const { automacoes } = montarCentral(cad, volta, [], ultimas);
+  assert.deepEqual(Object.fromEntries(automacoes.map((a) => [a.id, [resultadoDe(a), rotuloDe(a), a.atual?.inicio ?? null]])), {
+    subcentro: ['ok', 'Aguarda o horário', '2026-12-11T18:00'],
+    cno: ['erro', 'Erro', '2026-12-11T18:00'],
+    ponto: ['erro', 'Não rodou', '2026-12-11T18:00'],
+    novo: ['sem_dados', 'Aguarda o horário', null],
+    parcial: ['aguardando', 'Aguardando', '2026-12-14T07:20'],
+    varredura: ['ok', 'Tudo certo', '2026-12-11T18:00'],
+    sieg: ['sem_dados', 'Não roda hoje', '2026-12-11T18:00'],
+    compras: ['sem_dados', 'Desligado', null],
+    saiu: ['sem_dados', 'Fora do cadastro', null],
+  });
+  // O detalhe chega ao mesmo resultado pelas rodadas que ele já lê, sem repetir a última no histórico.
+  const semUltimas = montarCentral(cad, volta, []).automacoes.find((a) => a.id === 'subcentro')!;
+  const d = comDetalhe(semUltimas, [ultimas.subcentro], [], undefined);
+  assert.deepEqual([resultadoDe(d), d.atual?.resumo, rodadasDe(d).length], ['ok', 'Tudo certo', 1]);
 });
 
 test('central: vigia without signal only in its hours (weekdays 07:30–18:00), after 15 minutes', () => {
