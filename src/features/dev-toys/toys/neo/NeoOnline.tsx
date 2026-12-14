@@ -118,29 +118,29 @@ export default function NeoOnline({ onVoltar }: { onVoltar: () => void }) {
                     <>
                       {NAIPES.map((n) => (
                         <button key={n} type="button" className={naipeVermelho(n) ? 'dt-neo-vermelho' : undefined} data-principal={n === NAIPES[0] || undefined} onClick={() => jogar(escolhido, n)}>
-                          [<NaipeSvg naipe={n} className="dt-naipe" /> {n.toUpperCase()}]
+                          <span className="dt-rotulo"><NaipeSvg naipe={n} className="dt-naipe" /> {n.toUpperCase()}</span>
                         </button>
                       ))}
-                      <button type="button" onClick={() => setCuringa(null)}>[Voltar]</button>
+                      <button type="button" onClick={() => setCuringa(null)}><span className="dt-rotulo">Voltar</span></button>
                     </>
                   ) : minhaVez ? (
                     <>
                       {partida.comprou === null ? (
-                        <button type="button" data-principal={!principal || undefined} onClick={() => agirOnline({ tipo: 'comprar' })}>[Comprar]</button>
+                        <button type="button" data-principal={!principal || undefined} onClick={() => agirOnline({ tipo: 'comprar' })}><span className="dt-rotulo">Comprar</span></button>
                       ) : (
-                        <button type="button" onClick={() => agirOnline({ tipo: 'passar' })}>[Passar]</button>
+                        <button type="button" onClick={() => agirOnline({ tipo: 'passar' })}><span className="dt-rotulo">Passar</span></button>
                       )}
                       {minhas.length === 2 && (
                         <button type="button" className={gritar ? 'dt-jogo-escolhida' : undefined} aria-pressed={gritar} onClick={() => setGritar((g) => !g)}>
-                          [ULTIMA!]
+                          <span className="dt-rotulo">ULTIMA!</span>
                         </button>
                       )}
                     </>
                   ) : null}
-                  <button type="button" onClick={() => gravar(desistirNeo(jogo, eu))} disabled={s.ocupado}>[Desistir]</button>
+                  <button type="button" onClick={() => gravar(desistirNeo(jogo, eu))} disabled={s.ocupado}><span className="dt-rotulo">Desistir</span></button>
                 </>
               ) : (
-                <button type="button" data-principal onClick={() => s.deixar(sala)}>[Sair]</button>
+                <button type="button" data-principal onClick={() => s.deixar(sala)}><span className="dt-rotulo">Sair</span></button>
               )}
             </div>
             {emJogo && !minhaVez && !s.ocupado && <BotaoJogue sala={sala} />}

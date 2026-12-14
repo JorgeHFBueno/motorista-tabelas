@@ -58,6 +58,16 @@ export function nomeEspelhado(caminhos: string[], doc: Record<string, unknown> |
   return partes.join(' ');
 }
 export const NOME_TRAVADO = 'O nome vem do cadastro (identificador e nome) e não muda pelo quadro.';
+/**
+ * Nome que a tela dá ao item criado sem nome digitado ("Novo item" no botão, no Kanban e no calendário; "Novo <nome do
+ * item do quadro>" no botão), sem contar maiúsculas e espaços. Num quadro de nome espelhado (veículos), o item com este
+ * nome fica sem vínculo até ganhar um nome de verdade: ligado, o nome vira o identificador e trava.
+ */
+export function nomePadraoDeItem(nome: unknown, nomeItem?: unknown): boolean {
+  const n = (s: unknown) => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+  const v = n(nome);
+  return v === 'novo item' || (n(nomeItem) !== '' && v === `novo ${n(nomeItem)}`);
+}
 /** Valor numérico exibido (desfaz o ×10). */
 export const numeroExibido = (config: ConfigNumero, v: unknown) => Number(v) / (config?.x10 ? 10 : 1);
 /** Número escrito em texto: "20", "20,5", "1.234,5", "20 t", "R$ 3,50". null quando não há número. */
@@ -209,4 +219,16 @@ export function larguraDoConteudo(tabelas: HTMLTableElement[], indice: number, n
   }
   cols.forEach((c, k) => { if (c) c.style.width = antes[k]; });
   return Math.min(max, Math.ceil(w) + 4);
+}
+
+/**
+ * Filtro por item da Atividade do quadro: os itens cujo nome (em alguma atividade) tem todas as palavras da busca, sem
+ * diferença de maiúsculas e acentos, e todas as atividades desses itens, inclusive as gravadas com um nome antigo.
+ */
+export function atividadesDoItem<T extends Record<string, unknown>>(lista: T[], busca: string): T[] {
+  const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const palavras = semAcento(busca).split(/\s+/).filter(Boolean);
+  if (!palavras.length) return lista;
+  const ids = new Set(lista.filter(a => { const nome = semAcento(String(a.item_nome ?? '')); return palavras.every(p => nome.includes(p)); }).map(a => a.item_id));
+  return lista.filter(a => ids.has(a.item_id));
 }

@@ -73,19 +73,22 @@ export default function VinteUmToy() {
   return (
     <div className="dt-21 dt-jogo" ref={raiz} tabIndex={-1} onKeyDown={teclas}>
       <BarraDeFichas fichas={fichas} naMesa={naMesa} />
-      <p className="dt-21-rotulo">
-        BANCA
-        {mesa.banca.length > 0 && <span className="dt-21-pontos">{pontosBanca}{jogando ? ' + ?' : ''}</span>}
-      </p>
-      <div className="dt-21-mao">
-        {banca.map((c, i) => <CartaView key={i} carta={c} virada={jogando && i === 1} />)}
-      </div>
-      <p className="dt-21-rotulo">
-        VOCE
-        {mesa.jogador.length > 0 && <span className="dt-21-pontos">{meus.total}{meus.macia ? ' MACIO' : ''}</span>}
-      </p>
-      <div className="dt-21-mao">
-        {mesa.jogador.map((c, i) => <CartaView key={i} carta={c} />)}
+      {/* a mesa: no tema do Cassino, o feltro verde */}
+      <div className="dt-21-feltro">
+        <p className="dt-21-rotulo">
+          BANCA
+          {mesa.banca.length > 0 && <span className="dt-21-pontos">{pontosBanca}{jogando ? ' + ?' : ''}</span>}
+        </p>
+        <div className="dt-21-mao">
+          {banca.map((c, i) => <CartaView key={i} carta={c} virada={jogando && i === 1} />)}
+        </div>
+        <p className="dt-21-rotulo">
+          VOCE
+          {mesa.jogador.length > 0 && <span className="dt-21-pontos">{meus.total}{meus.macia ? ' MACIO' : ''}</span>}
+        </p>
+        <div className="dt-21-mao">
+          {mesa.jogador.map((c, i) => <CartaView key={i} carta={c} />)}
+        </div>
       </div>
 
       <p className="dt-jogo-aviso" aria-live="polite">
@@ -95,9 +98,9 @@ export default function VinteUmToy() {
       <div className="dt-jogo-botoes" data-opcoes>
         {jogando ? (
           <>
-            <button type="button" data-principal onClick={() => acao(pedir)}>[Pedir]</button>
-            <button type="button" onClick={() => acao(parar)}>[Parar]</button>
-            {podeDobrar({ ...mesa, fichas: carteira.fichas }) && <button type="button" onClick={() => acao(dobrar)}>[Dobrar]</button>}
+            <button type="button" data-principal onClick={() => acao(pedir)}><span className="dt-rotulo">Pedir</span></button>
+            <button type="button" onClick={() => acao(parar)}><span className="dt-rotulo">Parar</span></button>
+            {podeDobrar({ ...mesa, fichas: carteira.fichas }) && <button type="button" onClick={() => acao(dobrar)}><span className="dt-rotulo">Dobrar</span></button>}
           </>
         ) : quebrado ? (
           <SemFichas carteira={carteira} />
@@ -113,10 +116,10 @@ export default function VinteUmToy() {
                 disabled={revelando || a > carteira.fichas}
                 onClick={() => guardar({ ...placar, aposta: a })}
               >
-                [{a}]
+                <span className="dt-rotulo">{a}</span>
               </button>
             ))}
-            <button type="button" data-principal onClick={novaMao} disabled={revelando || placar.aposta > carteira.fichas}>[Distribuir]</button>
+            <button type="button" data-principal onClick={novaMao} disabled={revelando || placar.aposta > carteira.fichas}><span className="dt-rotulo">Distribuir</span></button>
           </>
         )}
       </div>

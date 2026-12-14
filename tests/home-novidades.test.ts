@@ -25,6 +25,20 @@ test('novidade: escopo vira etiqueta e área; geral aparece para todos; técnico
   assert.equal(lerCommits('2026-11-30\tfeat(erp): a\r\n2026-11-29\tchore: b\n2026-11-28\tfeat(friday): c').length, 2);
 });
 
+test('novidade: nada ligado ao Retr0 (DEV, corvo, mascote) vai para a lista, nem com escopo geral (2026-12-11)', () => {
+  for (const linha of [
+    '2026-11-30\tfeat(dev): favicon da aba em /dev',
+    '2026-11-25\tfeat(corvo): placa com o corvo confuso',
+    '2026-12-10\tfeat(ferramentas): ferramenta Corvo — o corvo 3D, para quem usa o corvo nos avisos (Retr0)',
+    '2026-11-25\tfeat(pwa): aviso de atualização com o corvo — teclando',
+    '2026-12-09\tfeat(avisos): desenhos de obra no lugar do corvo — ponte e galpão',
+    '2026-11-25\tfeat(avisos): right-click menu and reactions; /dev invite and "JOGUE" between Retr0',
+    '2026-12-11\tfeat(menu): visual Retro só para quem tem a credencial',
+  ]) assert.equal(lerCommit(linha), null, linha);
+  // palavras parecidas não contam
+  assert.equal(lerCommit('2026-12-11\tfeat(cadastros): ajuste retroativo de devoluções em /devolucoes')?.texto, 'Ajuste retroativo de devoluções em /devolucoes');
+});
+
 test('novidades da pessoa: as gerais e as das áreas que ela vê, até 10', () => {
   const lista = lerCommits(['2026-11-30\tfeat(erp): a', '2026-11-30\tfeat(web): b', '2026-11-30\tfeat(friday): c', '2026-11-30\tfeat(cronograma): d'].join('\n'));
   assert.deepEqual(novidadesPara(lista, (a) => a === 'friday').map((n) => n.texto), ['B', 'C']);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import CrtView, { type Desenhar } from '../../crt/CrtView';
 import { ESCALA } from '../../escala';
 import {
-  EVENTO_VIVEIRO, FAMINTO, alimentar, atualizar, estagio, fomeAgora, gostei, gravarViveiro, lerViveiro, nomeDe,
+  EVENTO_VIVEIRO, FAMINTO, LENTIDAO_FAMINTO, alimentar, atualizar, estagio, fomeAgora, gostei, gravarViveiro, lerViveiro, nomeDe,
   registrarXerox, type Criatura, type Resultado, type Viveiro,
 } from './criaturas';
 import { NOME_ESTAGIO, NOME_PLANO, paramsDe, proximoEstagio, visualDe } from './genoma';
@@ -22,7 +22,6 @@ const TEXTOS_POR_XEROX = 3;
 const XEROX = { alvo: 60, maximo: 110 }; // palavras: a partir de 60, termina na primeira frase completa
 const FONTE = 14; // px a 100%; diminui só quando o texto não cabe na janela
 const FONTE_MIN = 7;
-const LENTIDAO_FAMINTO = 0.6;
 const AVISO_MS = 6000;
 
 // "Xerox de um Xerox": textos escolhidos pelo responsável (copiados com autorização dele), sem acento nem aspas curvas.

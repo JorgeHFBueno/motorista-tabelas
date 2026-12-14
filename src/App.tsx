@@ -136,7 +136,6 @@ const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCot
 const TestePedidosCompraPage = lazy(() => import('./features/testes/pedidos-compra/TestePedidosCompraPage'));
 const AutomacoesPage = lazy(() => import('./features/automacoes/AutomacoesPage'));
 const AutomacaoDetalhePage = lazy(() => import('./features/automacoes/AutomacaoDetalhePage'));
-const AutomacoesRetroPage = lazy(() => import('./features/automacoes/retro/AutomacoesRetroPage'));
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
 const HistoricoMotoristaPage = lazy(() => import('./features/saida-chegada/HistoricoMotoristaPage'));
 const ComoUsarPage = lazy(() => import('./features/saida-chegada/ComoUsarPage'));
@@ -249,7 +248,6 @@ export default function App() {
             </Route>
             {/* Visual Retro (a prisão em pixel art): a credencial Retr0 (nem o adm2 entra sem ela) e a área, para ler os dados. */}
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0') && veArea(p, 'automacoes')} />}>
-              <Route path="automacoes/retro" element={<AutomacoesRetroPage />} />
             </Route>
             {/* Almoxarifado (2026-12-02): Manutenções dos itens, digitadas à mão; Movimentação (2026-12-11), quem entra e por quê; Máquinas (2026-12-11), esqueleto sem gravação. The Manuscript, 19_ALMOXARIFADO.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>

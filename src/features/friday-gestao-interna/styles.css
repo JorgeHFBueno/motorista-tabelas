@@ -440,6 +440,7 @@ body.arrastando-coluna .friday-root, body.arrastando-coluna .friday-root * { cur
 .friday-root .atividades li { display: grid; grid-template-columns: 82px 26px minmax(80px, 180px) 1fr; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--borda-suave); font-size: 13px; }
 .friday-root .atividades li:last-child { border-bottom: 0; }
 .friday-root .at-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.friday-root .atividades button.at-item { display: block; min-width: 0; text-align: left; }
 .friday-root .at-desc s { color: var(--texto-3); }
 
 /* ---------------- kanban ---------------- */

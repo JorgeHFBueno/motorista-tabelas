@@ -17,7 +17,7 @@ export default function SeletorVisual({ atual, escuro = false }: { atual: 'norma
 
   return (
     <ToggleButtonGroup size="small" exclusive value={atual} sx={{ mb: 2.5 }}
-      onChange={(_, v: 'normal' | 'retro' | null) => { if (v && v !== atual) navigate(v === 'retro' ? '/automacoes/retro' : '/automacoes'); }}>
+      onChange={(_, v: 'normal' | 'retro' | null) => { if (v && v !== atual) navigate(v === 'retro' ? '/dev?local=prisao' : '/automacoes'); }}>
       <ToggleButton value="normal" sx={{ px: 2.5, fontWeight: 700, ...cores }}>Normal</ToggleButton>
       {podeRetro ? (
         <ToggleButton value="retro" sx={{ px: 2.5, fontWeight: 700, ...cores }}>Retro</ToggleButton>

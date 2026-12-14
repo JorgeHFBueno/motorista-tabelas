@@ -68,7 +68,7 @@ export function SemFichas({ carteira }: { carteira: Carteira }) {
     <>
       <span>SEM FICHAS.</span>
       <button type="button" data-principal onClick={pegar}>
-        [Mesada de {MESADA}]
+        <span className="dt-rotulo">Mesada de {MESADA}</span>
       </button>
     </>
   );

@@ -299,26 +299,26 @@ export default function PokerToy() {
 
         <div className="dt-jogo-botoes" data-opcoes>
           {!mesa ? (
-            podeSentar ? <button type="button" data-principal onClick={sentar}>[Sentar com {Math.min(ENTRADA, carteira.fichas)}]</button> : <SemFichas carteira={carteira} />
+            podeSentar ? <button type="button" data-principal onClick={sentar}><span className="dt-rotulo">Sentar com {Math.min(ENTRADA, carteira.fichas)}</span></button> : <SemFichas carteira={carteira} />
           ) : o ? (
             <>
-              <button type="button" onClick={() => jogar({ tipo: 'desistir' })}>[Desistir]</button>
+              <button type="button" onClick={() => jogar({ tipo: 'desistir' })}><span className="dt-rotulo">Desistir</span></button>
               {o.podePassar
-                ? <button type="button" data-principal onClick={() => jogar({ tipo: 'passar' })}>[Passar]</button>
-                : <button type="button" data-principal onClick={() => jogar({ tipo: 'pagar' })}>[Pagar {o.pagar}{o.pagar === eu?.fichas ? ' ALL-IN' : ''}]</button>}
-              {o.podeAumentar && o.minimo < o.maximo && <button type="button" onClick={() => jogar({ tipo: 'aumentar', total: o.minimo })}>[Aumentar a {o.minimo}]</button>}
-              {o.podeAumentar && potTotal > o.minimo && potTotal < o.maximo && <button type="button" onClick={() => jogar({ tipo: 'aumentar', total: potTotal })}>[Pote: a {potTotal}]</button>}
-              {o.podeAumentar && <button type="button" onClick={() => jogar({ tipo: 'aumentar', total: o.maximo })}>[All-in {o.maximo}]</button>}
+                ? <button type="button" data-principal onClick={() => jogar({ tipo: 'passar' })}><span className="dt-rotulo">Passar</span></button>
+                : <button type="button" data-principal onClick={() => jogar({ tipo: 'pagar' })}><span className="dt-rotulo">Pagar {o.pagar}{o.pagar === eu?.fichas ? ' ALL-IN' : ''}</span></button>}
+              {o.podeAumentar && o.minimo < o.maximo && <button type="button" onClick={() => jogar({ tipo: 'aumentar', total: o.minimo })}><span className="dt-rotulo">Aumentar a {o.minimo}</span></button>}
+              {o.podeAumentar && potTotal > o.minimo && potTotal < o.maximo && <button type="button" onClick={() => jogar({ tipo: 'aumentar', total: potTotal })}><span className="dt-rotulo">Pote: a {potTotal}</span></button>}
+              {o.podeAumentar && <button type="button" onClick={() => jogar({ tipo: 'aumentar', total: o.maximo })}><span className="dt-rotulo">All-in {o.maximo}</span></button>}
             </>
           ) : fim ? (
             quebrou
-              ? <button type="button" data-principal onClick={levantar}>[Sair da mesa]</button>
+              ? <button type="button" data-principal onClick={levantar}><span className="dt-rotulo">Sair da mesa</span></button>
               : venceu
-                ? <button type="button" data-principal onClick={levantar}>[Levantar com {eu?.fichas}]</button>
+                ? <button type="button" data-principal onClick={levantar}><span className="dt-rotulo">Levantar com {eu?.fichas}</span></button>
                 : (
                   <>
-                    <button type="button" data-principal onClick={() => proximaMao(mesa)}>[Proxima mao]</button>
-                    <button type="button" onClick={levantar}>[Levantar com {eu?.fichas}]</button>
+                    <button type="button" data-principal onClick={() => proximaMao(mesa)}><span className="dt-rotulo">Proxima mao</span></button>
+                    <button type="button" onClick={levantar}><span className="dt-rotulo">Levantar com {eu?.fichas}</span></button>
                   </>
                 )
           ) : (

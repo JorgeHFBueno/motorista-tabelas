@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { alvosPara } from '../src/features/friday-gestao-interna/quadro/mudarTipo.ts';
 import type { Coluna } from '../src/features/friday-gestao-interna/quadro/tipos.ts';
-import { nomeEspelhado } from '../src/features/friday-gestao-interna/util.ts';
+import { nomeEspelhado, nomePadraoDeItem } from '../src/features/friday-gestao-interna/util.ts';
 
 // Veículos (friday-cadastros/veiculos_v2_frota.nome_espelho): identificador e nome, juntados com espaço.
 const ESPELHO = ['identificacao.identificador', 'identificacao.nome'];
@@ -29,6 +29,18 @@ test('parte vazia ou ausente fica de fora; sem nada, vazio (a tela usa o nome gu
   assert.equal(nomeEspelhado(ESPELHO, veiculo('ABC-1D23', null)), 'ABC-1D23');
   assert.equal(nomeEspelhado(ESPELHO, veiculo('  ', 'Strada')), 'Strada');
   assert.equal(nomeEspelhado(ESPELHO, undefined), '');
+});
+
+// Regressão de 2026-12-11: o botão "Novo item" do quadro FROTA criava o veículo "NOVO ITEM", com o nome travado.
+test('nome padrão do item criado sem nome digitado: espera o nome para virar veículo', () => {
+  assert.equal(nomePadraoDeItem('Novo item'), true);
+  assert.equal(nomePadraoDeItem('  NOVO   ITEM '), true);
+  assert.equal(nomePadraoDeItem('Novo veículo', 'Veículo'), true);
+  assert.equal(nomePadraoDeItem('Novo veículo'), false);
+  assert.equal(nomePadraoDeItem('MLS-5I46 Mercedes Accelo 1016', 'Item'), false);
+  assert.equal(nomePadraoDeItem('Novo item 2'), false);
+  assert.equal(nomePadraoDeItem(''), false);
+  assert.equal(nomePadraoDeItem(undefined, ''), false);
 });
 
 const coluna = (tipo: Coluna['tipo'], config: Record<string, unknown>, oficial = true): Coluna =>

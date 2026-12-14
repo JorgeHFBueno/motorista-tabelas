@@ -9,10 +9,10 @@ import {
   validarMotivo, type Movimentacao,
 } from '../src/features/almoxarifado/movimentacaoDominio';
 import {
-  abertasPorMaquina, chaveNumero, devolver, filtrarMaquinas, fraseRetirada, inativar, manutencoesDaMaquina, maquinasDaTela, retirar,
-  retiradasDaMaquina, situacaoMaquina, validarFim, validarRetirada, type Estado,
+  abertasPorMaquina, ativa, camposDoErp, chaveNumero, devolver, filtrarMaquinas, fraseRetirada, inativar, manutencoesDaMaquina, maquinaDoErp,
+  maquinasDaTela, pessoasDaRetirada, retirar, retiradasDaMaquina, situacaoMaquina, totalGastos, validarFim, validarRetirada, type Estado,
+  type MaquinaErp, type Retirada,
 } from '../src/features/almoxarifado/maquinasDominio';
-import { estadoExemplo } from '../src/features/almoxarifado/maquinasExemplo';
 
 // Almoxarifado › Manutenções (2026-12-02; The Manuscript, almoxarifado-manutencoes.md).
 const agora = new Date(2026, 11, 2, 10, 0);
@@ -114,19 +114,56 @@ test('movimentação: two open visits of the same person point to the oldest; a 
   assert.equal(hojeMov(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
 });
 
-// Almoxarifado › Máquinas (2026-12-11): esqueleto sem gravação (The Manuscript, 19_ALMOXARIFADO.md#máquinas).
+// Almoxarifado › Máquinas (2026-12-11): máquinas, pessoas e gastos do ERP; retiradas e fim ainda em memória
+// (The Manuscript, 19_ALMOXARIFADO.md#almoxarifadomaquinas).
 const hora = new Date(2026, 11, 11, 10, 0);
 const eu = { uid: 'u1', nome: 'Almoxarife' };
-const base = (): Estado => estadoExemplo(hora);
+const erp = (codigo: string, nome: string, extra: Partial<MaquinaErp> = {}): MaquinaErp => ({
+  codigo, nome, situacao: 0, situacaoVinculo: 0, centroCusto: '8 - MAQUINAS', centrosLigados: '8', ultimaAlteracao: '2026-08-21T14:14',
+  aquisicao: { data: null, empresa: null, nota: null, fornecedor: null, valor: null },
+  notas: { quantidade: 2, primeira: '2026-08-21', ultima: '2026-09-30', gasto: 2707.47 }, ...extra,
+});
+const ret = (id: string, maquinaId: string, nome: string, horasAtras: number, devolvida: boolean): Retirada => ({
+  id, maquinaId, pessoa: { id: '', nome }, finalidade: 'x', retiradaEm: new Date(hora.getTime() - horasAtras * 3_600_000), retiradaPor: null,
+  devolvidaEm: devolvida ? hora : null, devolucaoPor: null, observacao: '',
+});
+const base = (): Estado => ({
+  maquinas: [
+    erp('42', 'GERADOR 25991'), erp('206', 'BATE-ESTACA'), erp('43', 'GERADOR 25992'), erp('168', 'ROMPEDOR'),
+    erp('99', 'BETONEIRA VELHA', { situacao: 1 }),
+  ].map(maquinaDoErp),
+  retiradas: [ret('r1', '42', 'ANA', 2, false), ret('r2', '43', 'BRUNO SOUZA', 26, false), ret('r3', '42', 'CARLA', 50, true)],
+});
+
+test('máquinas: an ERP machine uses the subcentro code as id and number; situação other than 0 is inactive', () => {
+  const [m] = base().maquinas;
+  assert.deepEqual([m.id, m.numero, m.nome, m.fim], ['42', '42', 'GERADOR 25991', null]);
+  const velha = base().maquinas.find((x) => x.id === '99')!;
+  assert.equal(ativa(velha), false);
+  assert.equal(situacaoMaquina(velha, undefined).texto, 'Inativa no ERP');
+  const campos = new Map(camposDoErp(m.erp!));
+  assert.equal(campos.get('Situação no ERP'), 'Ativa');
+  assert.equal(campos.get('Valor da compra'), 'não informado no ERP');
+  assert.equal(campos.get('Última alteração no ERP'), '21/08/2026 14:14');
+  assert.equal(campos.get('Primeira nota'), '21/08/2026');
+  assert.match(campos.get('Gasto nas notas') ?? '', /2\.707,47/);
+});
+
+test('máquinas: the withdrawal list suggests active ERP people by name; gastos total the result', () => {
+  const p = (id: string, nome: string, ativo: boolean) => ({ id, nome, funcionario: true, ativo, notasAlmox12m: 0, ultimaNotaAlmox: null });
+  assert.deepEqual(pessoasDaRetirada([p('2', 'BRUNO', true), p('1', 'ANA', true), p('3', 'ANTIGO', false)]), [{ id: '1', nome: 'ANA' }, { id: '2', nome: 'BRUNO' }]);
+  const g = (valor: number) => ({ data: null, empresa: '', conta: '', contaDescricao: '', natureza: '', numeroNota: '', fornecedor: '', valor });
+  assert.equal(totalGastos([g(285.1), g(-729.9), g(-0.1)]), -444.9);
+});
 
 test('máquinas: a withdrawal opens a record, and the return closes the same record once', () => {
-  const r1 = retirar(base(), { id: 'n1', maquinaId: 'ex-2', pessoa: { id: '9', nome: '  Ana   Souza ' }, finalidade: ' Quebrar piso ', por: eu, agora: hora });
+  const r1 = retirar(base(), { id: 'n1', maquinaId: '206', pessoa: { id: '9', nome: '  Ana   Souza ' }, finalidade: ' Quebrar piso ', por: eu, agora: hora });
   assert.ok('estado' in r1);
-  const aberta1 = abertasPorMaquina(r1.estado.retiradas).get('ex-2');
+  const aberta1 = abertasPorMaquina(r1.estado.retiradas).get('206');
   assert.equal(aberta1?.id, 'n1');
   assert.equal(aberta1?.pessoa.nome, 'Ana Souza');
   assert.equal(aberta1?.finalidade, 'Quebrar piso');
-  assert.equal(situacaoMaquina(r1.estado.maquinas.find((m) => m.id === 'ex-2')!, aberta1).tipo, 'em-uso');
+  assert.equal(situacaoMaquina(r1.estado.maquinas.find((m) => m.id === '206')!, aberta1).tipo, 'em-uso');
 
   const depois = new Date(hora.getTime() + 3_600_000);
   const r2 = devolver(r1.estado, { retiradaId: 'n1', observacao: ' ok ', por: eu, agora: depois });
@@ -135,15 +172,15 @@ test('máquinas: a withdrawal opens a record, and the return closes the same rec
   const fechada = r2.estado.retiradas.find((r) => r.id === 'n1')!;
   assert.equal(fechada.devolvidaEm, depois);
   assert.equal(fechada.observacao, 'ok');
-  assert.equal(abertasPorMaquina(r2.estado.retiradas).has('ex-2'), false);
+  assert.equal(abertasPorMaquina(r2.estado.retiradas).has('206'), false);
   assert.deepEqual(devolver(r2.estado, { retiradaId: 'n1', observacao: '', por: eu, agora: depois }), { erro: 'Esta retirada já foi devolvida.' });
   assert.match(fraseRetirada(fechada), /^Ana Souza pegou às 10:00 11\/12, devolveu às 11:00 11\/12\. Finalidade: Quebrar piso$/);
 });
 
 test('máquinas: one open withdrawal per machine; inactive machines cannot be withdrawn; person and purpose are required', () => {
   const p = { id: '', nome: 'Beto' };
-  assert.match((retirar(base(), { id: 'n', maquinaId: 'ex-1', pessoa: p, finalidade: 'x', por: eu, agora: hora }) as { erro: string }).erro, /já está retirada/);
-  assert.match((retirar(base(), { id: 'n', maquinaId: 'ex-8', pessoa: p, finalidade: 'x', por: eu, agora: hora }) as { erro: string }).erro, /inativa/);
+  assert.match((retirar(base(), { id: 'n', maquinaId: '42', pessoa: p, finalidade: 'x', por: eu, agora: hora }) as { erro: string }).erro, /já está retirada/);
+  assert.match((retirar(base(), { id: 'n', maquinaId: '99', pessoa: p, finalidade: 'x', por: eu, agora: hora }) as { erro: string }).erro, /inativa/);
   assert.match(validarRetirada('  ', 'x') ?? '', /quem/);
   assert.match(validarRetirada('Beto', ' ') ?? '', /finalidade/);
   assert.match(validarRetirada('Beto', 'x'.repeat(501)) ?? '', /finalidade/);
@@ -151,31 +188,33 @@ test('máquinas: one open withdrawal per machine; inactive machines cannot be wi
 });
 
 test('máquinas: inactivating asks for destination, description and a non-future date, and refuses a machine in use', () => {
-  const dados = { maquinaId: 'ex-3', destino: 'Venda', descricao: 'Vendida ao fulano', data: '2026-12-10', por: eu, hoje: '2026-12-11' };
+  const dados = { maquinaId: '168', destino: 'Venda', descricao: 'Vendida ao fulano', data: '2026-12-10', por: eu, hoje: '2026-12-11' };
   const r = inativar(base(), dados);
   assert.ok('estado' in r);
-  const m = r.estado.maquinas.find((x) => x.id === 'ex-3')!;
+  const m = r.estado.maquinas.find((x) => x.id === '168')!;
   assert.deepEqual(m.fim, { destino: 'Venda', descricao: 'Vendida ao fulano', data: '2026-12-10', por: eu });
   assert.equal(situacaoMaquina(m, undefined).texto, 'Inativa · Venda');
-  assert.match((inativar(base(), { ...dados, maquinaId: 'ex-1' }) as { erro: string }).erro, /retirada/);
-  assert.match((inativar(base(), { ...dados, maquinaId: 'ex-8' }) as { erro: string }).erro, /já está inativa/);
+  assert.match((inativar(base(), { ...dados, maquinaId: '42' }) as { erro: string }).erro, /retirada/);
+  assert.match((inativar(r.estado, dados) as { erro: string }).erro, /já está inativa/);
+  assert.ok('estado' in inativar(base(), { ...dados, maquinaId: '99' }), 'a machine inactive in the ERP can still record its end');
   assert.match(validarFim('Sumiu', 'x', '2026-12-10', '2026-12-11') ?? '', /destino/);
   assert.match(validarFim('Outro', ' ', '2026-12-10', '2026-12-11') ?? '', /que fim/);
   assert.match(validarFim('Outro', 'x', '2026-12-12', '2026-12-11') ?? '', /futuro/);
   assert.match(validarFim('Outro', 'x', '', '2026-12-11') ?? '', /data/);
 });
 
-test('máquinas: maintenance records link by item number (case, spaces and leading zeros ignored); unknown numbers become machines', () => {
+test('máquinas: maintenance records link by number (case, spaces and leading zeros ignored); numbers not in the ERP become machines', () => {
   const manut = [
-    m('a', 'ex-001', '2026-12-01'), m('b', ' EX-001 ', '2026-12-05'), m('c', '012', '2026-11-01', { nomeItem: 'Lixadeira velha' }),
-    m('d', '12', '2026-12-03', { nomeItem: 'Lixadeira' }), m('e', '  ', '2026-12-03'),
+    m('a', '042', '2026-12-01'), m('b', ' 42 ', '2026-12-05'), m('c', 'ex-12', '2026-11-01', { nomeItem: 'Lixadeira velha' }),
+    m('d', 'EX-12', '2026-12-03', { nomeItem: 'Lixadeira' }), m('e', '  ', '2026-12-03'),
   ];
   const { maquinas } = base();
   assert.deepEqual(manutencoesDaMaquina(manut, maquinas[0]).map((x) => x.id), ['b', 'a']);
   assert.equal(chaveNumero('0012'), '12');
   const tela = maquinasDaTela(maquinas, manut);
   const extras = tela.filter((x) => x.doRegistroDeManutencoes);
-  assert.deepEqual(extras.map((x) => [x.numero, x.nome]), [['12', 'Lixadeira']]);
+  assert.deepEqual(extras.map((x) => [x.numero, x.nome]), [['EX-12', 'Lixadeira']]);
+  assert.equal(extras[0].erp, undefined);
   assert.deepEqual(manutencoesDaMaquina(manut, extras[0]).map((x) => x.id), ['d', 'c']);
 });
 
@@ -183,10 +222,10 @@ test('máquinas: the list shows machines in use first, hides inactive ones unles
   const { maquinas, retiradas } = base();
   const abertas = abertasPorMaquina(retiradas);
   const lista = filtrarMaquinas(maquinas, abertas, '', false);
-  assert.deepEqual(lista.slice(0, 2).map((x) => x.id), ['ex-1', 'ex-5']);
-  assert.equal(lista.some((x) => x.id === 'ex-8'), false);
-  assert.equal(filtrarMaquinas(maquinas, abertas, '', true).at(-1)?.id, 'ex-8');
-  assert.deepEqual(filtrarMaquinas(maquinas, abertas, 'exemplo b', false).map((x) => x.id), ['ex-5']);
-  assert.deepEqual(filtrarMaquinas(maquinas, abertas, 'BETONEIRA', true).map((x) => x.id), ['ex-8']);
-  assert.deepEqual(retiradasDaMaquina(retiradas, 'ex-1').map((r) => r.id), ['rx-1', 'rx-3']);
+  assert.deepEqual(lista.slice(0, 2).map((x) => x.id), ['42', '43']);
+  assert.equal(lista.some((x) => x.id === '99'), false);
+  assert.equal(filtrarMaquinas(maquinas, abertas, '', true).at(-1)?.id, '99');
+  assert.deepEqual(filtrarMaquinas(maquinas, abertas, 'bruno souza', false).map((x) => x.id), ['43']);
+  assert.deepEqual(filtrarMaquinas(maquinas, abertas, 'BETONEIRA', true).map((x) => x.id), ['99']);
+  assert.deepEqual(retiradasDaMaquina(retiradas, '42').map((r) => r.id), ['r1', 'r3']);
 });

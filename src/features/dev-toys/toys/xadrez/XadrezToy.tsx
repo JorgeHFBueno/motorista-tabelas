@@ -132,12 +132,10 @@ function XadrezContraBot({ onOnline }: { onOnline: () => void }) {
         <div className="dt-xz-lado">
           <p className="dt-jogo-legenda">BOT {nomeBot}</p>
           <div className="dt-xz-perdidas">{perdeuBranca.map((x, i) => <PecaView key={i} p={x} className="dt-xz-mini" />)}</div>
-          <p className="dt-xz-aviso" aria-live="polite">{aviso}</p>
-          <div className="dt-xz-perdidas">{perdeuPreta.map((x, i) => <PecaView key={i} p={x} className="dt-xz-mini" />)}</div>
-          <p className="dt-jogo-legenda">VOCE . BRANCAS</p>
+          <p className="dt-xz-aviso dt-jogo-aviso" aria-live="polite">{aviso}</p>
           <div className="dt-jogo-botoes dt-xz-botoes" data-opcoes>
             {partida && !partida.resultado ? (
-              <button type="button" onClick={desistir}>[Desistir]</button>
+              <button type="button" onClick={desistir}><span className="dt-rotulo">Desistir</span></button>
             ) : (
               <>
                 {quebrado && <SemFichas carteira={carteira} />}
@@ -150,14 +148,16 @@ function XadrezContraBot({ onOnline }: { onOnline: () => void }) {
                     disabled={n.aposta > carteira.fichas}
                     onClick={() => setNivel(i)}
                   >
-                    [{n.nome} {'premio' in n ? `GRATIS, PAGA ${n.premio}` : n.aposta}]
+                    <span className="dt-rotulo">{n.nome} {'premio' in n ? `GRATIS, PAGA ${n.premio}` : n.aposta}</span>
                   </button>
                 ))}
-                <button type="button" data-principal onClick={comecar} disabled={OPCOES[nivel].aposta > carteira.fichas}>[Jogar]</button>
-                <button type="button" onClick={onOnline}>[Online]</button>
+                <button type="button" data-principal onClick={comecar} disabled={OPCOES[nivel].aposta > carteira.fichas}><span className="dt-rotulo">Jogar</span></button>
+                <button type="button" onClick={onOnline}><span className="dt-rotulo">Online</span></button>
               </>
             )}
           </div>
+          <div className="dt-xz-perdidas">{perdeuPreta.map((x, i) => <PecaView key={i} p={x} className="dt-xz-mini" />)}</div>
+          <p className="dt-jogo-legenda">VOCE . BRANCAS</p>
         </div>
       </div>
     </div>

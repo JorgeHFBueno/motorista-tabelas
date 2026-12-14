@@ -40,7 +40,7 @@ export function TabuleiroXadrez({ pos, ultimo, selecionada, destinos, ativo, xeq
   const casas = pos.tab.map((p, i) => ({ p, i }));
   return (
     <div className="dt-xz-tabuleiro" ref={tabuleiro} role="grid" aria-label="Tabuleiro" onKeyDown={setas}>
-      {(invertido ? casas.reverse() : casas).map(({ p, i }) => {
+      {(invertido ? casas.reverse() : casas).map(({ p, i }, k) => {
         const escura = ((i >> 3) + (i & 7)) % 2 === 1;
         const alvo = destinos.some((m) => m.para === i);
         const classes = [
@@ -56,6 +56,8 @@ export function TabuleiroXadrez({ pos, ultimo, selecionada, destinos, ativo, xeq
             type="button"
             className={classes}
             data-casa={i}
+            data-col={k >> 3 === 7 ? nomeCasa(i)[0] : undefined}
+            data-lin={(k & 7) === 0 ? nomeCasa(i)[1] : undefined}
             tabIndex={ativo ? 0 : -1}
             aria-label={`${nomeCasa(i)}${p !== '.' ? ` ${NOME_PECA[p.toLowerCase()]} ${corDe(p) === 'b' ? 'branco' : 'preto'}` : ''}${alvo ? ', destino' : ''}`}
             onClick={() => onCasa(i)}
