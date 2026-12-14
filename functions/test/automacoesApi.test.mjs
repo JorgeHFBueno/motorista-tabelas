@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, avisoDoProblema, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirDiagnostico, conferirRodadaAvulsa,
-  conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm, formatoChaveAutomacoes, hashChaveAutomacoes, idAvisoDoProblema,
+  EntradaInvalida, avisoDoGerente, avisoDoProblema, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
+  conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
+  formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema,
   marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar,
 } from '../lib/automacoesApiDominio.js';
 
@@ -182,6 +183,44 @@ test('sensitive robot: no text anywhere, not even in the steps, the error or the
   const e = estadoDosRobos(v, {}, new Set(['ponto'])).ponto;
   assert.doesNotMatch(JSON.stringify(e), /NOME/);
   assert.equal(e.motivo.tipo, 'sem_logon');
+});
+
+test('review: confirms or says what was wrong; the note is required only when it does not match', () => {
+  assert.deepEqual(conferirRevisao({ formato: 1, confere: true }).revisao, { confere: true, nota: null });
+  const r = conferirRevisao({ formato: 1, confere: false, nota: 'Faltou o extrato.', por: 'chat' });
+  assert.deepEqual([r.revisao.nota, r.camposIgnorados], ['Faltou o extrato.', ['revisao.por']]);
+  assert.throws(() => conferirRevisao({ formato: 1, confere: false }), /nota: obrigatório/);
+  assert.throws(() => conferirRevisao({ formato: 1 }), /confere/);
+  assert.throws(() => conferirRevisao({ formato: 1, confere: true, nota: 'x'.repeat(501) }), /500/);
+});
+
+test('fix: commit linked to the repository of its owner; unknown repository stays without a link', () => {
+  const c = (extra = {}) => conferirCorrecao({ formato: 1, robos: ['conlicitacao'], repositorio: 'central-robos', commit: 'BEE6A58', descricao: 'Mostra o erro real.', em: '2026-12-14T14:05:00-03:00', ...extra }).correcao;
+  assert.equal(c().link, 'https://github.com/samuelnogueiraledur-ctrl/central-robos/commit/bee6a58');
+  assert.match(c({ repositorio: 'AutConC' }).link, /JorgeHFBueno\/AutConC/);
+  assert.deepEqual([c({ repositorio: 'outro' }).link, c({ repositorio: 'constructor' }).link, c().problema], [null, null, null]);
+  for (const ruim of [{ robos: [] }, { commit: 'abc' }, { commit: '../../x' }, { descricao: '' }, { em: '2026-12-14T14:05:00' }, { repositorio: 'a/b' }]) assert.throws(() => c(ruim), EntradaInvalida, JSON.stringify(ruim));
+});
+
+test('manager offline: one bell per outage, after 30 minutes, only in the vigia hours', () => {
+  const g = (voltaEm, gerente, antes) => gerenteNoEstado(conferirVolta({ formato: 1, voltaEm, robos: [], gerente }), antes);
+  const fora = { vivo: false, desde: '2026-12-15T09:40:00-03:00' };
+  assert.deepEqual(g('2026-12-15T10:00:00-03:00', undefined), { gerente: null, avisar: false }, 'o vigia de hoje não manda');
+  assert.equal(g('2026-12-15T10:05:00-03:00', fora).avisar, false, '25 minutos');
+  const avisou = g('2026-12-15T10:10:00-03:00', fora);
+  assert.deepEqual([avisou.avisar, avisou.gerente.avisadoEm.toISOString()], [true, '2026-12-15T13:10:00.000Z']);
+  const depois = g('2026-12-15T10:15:00-03:00', fora, avisou.gerente);
+  assert.deepEqual([depois.avisar, depois.gerente.avisadoEm.toISOString()], [false, '2026-12-15T13:10:00.000Z'], 'a mesma queda não repete');
+  assert.deepEqual(g('2026-12-15T10:20:00-03:00', { vivo: true, desde: '2026-12-15T10:18:00-03:00' }, depois.gerente).gerente, { vivo: true, desde: null, avisadoEm: null });
+  assert.equal(g('2026-12-15T12:00:00-03:00', { vivo: false, desde: '2026-12-15T11:00:00-03:00' }, avisou.gerente).avisar, true, 'outra queda');
+  assert.equal(g('2026-12-15T19:45:00-03:00', fora).avisar, false, 'à noite não avisa');
+  assert.equal(g('2026-12-16T07:30:00-03:00', fora).avisar, true, 'e avisa na primeira volta da manhã');
+  assert.equal(g('2026-12-19T12:30:00-03:00', fora).avisar, false, 'sábado');
+  assert.throws(() => g('2026-12-15T10:00:00-03:00', { vivo: false }), /gerente.desde/);
+  assert.throws(() => g('2026-12-15T10:00:00-03:00', { vivo: 'sim' }), /gerente.vivo/);
+  const { id, aviso } = avisoDoGerente(new Date('2026-12-15T12:40:00Z'));
+  assert.match(aviso.mensagem, /desde 15\/12 09:40/);
+  assert.match(id, /^aut_gerente_\d+$/);
 });
 
 test('casos: autonomy sugerir/sozinho/nunca, content mark changes with the content', () => {

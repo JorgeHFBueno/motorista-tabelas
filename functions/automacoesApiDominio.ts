@@ -1,5 +1,6 @@
 // Regras da API da Central dos robôs (automacoesApi.ts), sem Firestore, para serem testadas: a chave, a conferência de
-// cada envio do vigia (cadastro, volta, rodada avulsa, caderno de casos, diagnóstico) e o aviso no sino do problema que fica aberto.
+// cada envio do vigia e do chat (cadastro, volta, rodada avulsa, revisão, correção, caderno de casos, diagnóstico) e os avisos
+// no sino: o problema que fica aberto e o gerente (o chat) fora do ar.
 // O vigia do Samuel lê os robôs na máquina do robô e, no fim de cada volta, manda o que viu; a WEB guarda e mostra.
 // Campo desconhecido não derruba o envio (pedido do Samuel, 2026-12-11): é ignorado e volta em `camposIgnorados`.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
@@ -35,12 +36,14 @@ export const AUTONOMIAS = ['sugerir', 'sozinho', 'nunca'] as const;
 
 export const LIMITES = {
   robos: 60, agenda: 20, etapas: 20, acoes: 20, rodadas: 30, problemas: 30, casos: 300, saidas: 20, passos: 10, ids: 100,
-  nome: 120, descricao: 1000, caminho: 300, resumo: 300, titulo: 300, longo: 2000, passo: 500, log: 8000, ficha: 4000, rotulo: 80, valor: 200,
+  nota: 500, nome: 120, descricao: 1000, caminho: 300, resumo: 300, titulo: 300, longo: 2000, passo: 500, log: 8000, ficha: 4000, rotulo: 80, valor: 200,
 };
 /** Rodadas ficam 90 dias (campo `expiraEm`, política de TTL do Firestore). */
 export const DIAS_DE_RODADA = 90;
 /** O problema aberto há 30 minutos sem ninguém pegar vai para o sino (como o e-mail do vigia). */
 export const MINUTOS_PARA_AVISAR = 30;
+/** O horário do vigia, em Brasília (seg a sex): o gerente fora do ar só avisa dentro dele. */
+export const HORARIO_DO_VIGIA = { inicio: '07:30', fim: '18:00' };
 
 /** Ids do vigia: robô, etapa, ação, rodada, problema e ficha (letras, números, `-`, `_` e `.`). */
 export const idValido = (v: unknown, max = 40): v is string => typeof v === 'string' && v.length <= max && /^[a-z0-9][a-z0-9._-]*$/i.test(v);
@@ -211,10 +214,12 @@ export type Problema = {
   id: string; robo: string; rodada: string | null; titulo: string; causa: string | null; oQueFazer: string[]; comoConferir: string | null;
   caso: string | null; acoes: string[];
 };
+/** O gerente: o chat do Samuel que explica e corrige. `desde` é o último sinal dele, só quando está fora do ar. */
+export type Gerente = { vivo: true; desde: null } | { vivo: false; desde: Date };
 export type Volta = {
   voltaEm: Date; vigia: { versao: string | null; maquina: string | null }; cadastroVersao: string | null;
   robos: { id: string; estado: Estado; rodada: string | null }[]; rodadas: Rodada[]; problemas: Problema[];
-  tratados: { id: string; caso: string | null; em: Date | null }[]; fechadosRecebidos: string[]; camposIgnorados: string[];
+  tratados: { id: string; caso: string | null; em: Date | null }[]; fechadosRecebidos: string[]; gerente: Gerente | null; camposIgnorados: string[];
 };
 
 const estado = (v: unknown, onde: string, permitidos: readonly string[] = ESTADOS): any => {
@@ -294,7 +299,7 @@ export function conferirRodadaAvulsa(idRodada: string, corpo: unknown): { rodada
 /** Uma volta do vigia: o estado de todos os robôs, as rodadas novas ou mudadas e os problemas novos. */
 export function conferirVolta(corpo: unknown): Volta {
   const l = new Leitor();
-  const v = l.objeto(corpo, 'volta', ['formato', 'voltaEm', 'vigia', 'cadastroVersao', 'robos', 'rodadas', 'problemas', 'tratados', 'fechadosRecebidos']);
+  const v = l.objeto(corpo, 'volta', ['formato', 'voltaEm', 'vigia', 'cadastroVersao', 'robos', 'rodadas', 'problemas', 'tratados', 'fechadosRecebidos', 'gerente']);
   formato(v);
   const vigia = v.vigia === undefined || v.vigia === null ? {} : l.objeto(v.vigia, 'vigia', ['versao', 'maquina']);
   const robos = lista(v.robos, 'robos', LIMITES.robos).map((r, i) => {
@@ -326,10 +331,17 @@ export function conferirVolta(corpo: unknown): Volta {
     voltaEm: horario(v.voltaEm, 'voltaEm')!,
     vigia: { versao: texto(vigia.versao, 'vigia.versao', LIMITES.rotulo), maquina: texto(vigia.maquina, 'vigia.maquina', LIMITES.rotulo) },
     cadastroVersao: texto(v.cadastroVersao, 'cadastroVersao', 128),
-    robos, rodadas, problemas, tratados,
+    robos, rodadas, problemas, tratados, gerente: conferirGerente(v.gerente, l),
     fechadosRecebidos: ids(v.fechadosRecebidos, 'fechadosRecebidos', LIMITES.ids, LIMITES.ids),
     camposIgnorados: l.ignorados,
   };
+}
+
+function conferirGerente(v: unknown, l: Leitor): Gerente | null {
+  if (v === undefined || v === null) return null;
+  const x = l.objeto(v, 'gerente', ['vivo', 'desde']);
+  if (typeof x.vivo !== 'boolean') throw new EntradaInvalida('gerente.vivo: verdadeiro ou falso.');
+  return x.vivo ? { vivo: true, desde: null } : { vivo: false, desde: horario(x.desde, 'gerente.desde')! };
 }
 
 /** Causa, passos, como conferir e caso: opcionais (um caso novo, sem ficha, ainda não tem conserto). */
@@ -484,7 +496,77 @@ export function conferirDiagnostico(corpo: unknown) {
   return { diagnostico: d, camposIgnorados: l.ignorados };
 }
 
+// ---------------------------------------------------------------- PUT /rodadas/{id}/revisao e PUT /correcoes/{id}
+
+/** A revisão diária do chat: a tela batia com o log? Se não, a nota diz o que estava errado. */
+export function conferirRevisao(corpo: unknown): { revisao: { confere: boolean; nota: string | null }; camposIgnorados: string[] } {
+  const l = new Leitor();
+  const x = l.objeto(corpo, 'revisao', ['formato', 'confere', 'nota']);
+  formato(x);
+  if (typeof x.confere !== 'boolean') throw new EntradaInvalida('revisao.confere: verdadeiro ou falso.');
+  return { revisao: { confere: x.confere, nota: texto(x.nota, 'revisao.nota', LIMITES.nota, !x.confere) }, camposIgnorados: l.ignorados };
+}
+
+export type Correcao = { robos: string[]; problema: string | null; repositorio: string; commit: string; link: string | null; descricao: string; em: Date };
+
+/** Os repositórios das correções e de quem é cada um (lista do Samuel, 2026-12-14). O link sai daqui, e não do JS do site, que é público. */
+const DONO_DO_REPOSITORIO = new Map(Object.entries({
+  'central-robos': 'samuelnogueiraledur-ctrl', 'financeiro-ledur': 'samuelnogueiraledur-ctrl', 'obras-erp': 'samuelnogueiraledur-ctrl',
+  'cno-cnd-obras': 'samuelnogueiraledur-ctrl', 'friday-robo': 'samuelnogueiraledur-ctrl', 'plannix-erp': 'samuelnogueiraledur-ctrl', AutConC: 'JorgeHFBueno',
+}));
+
+/** Um conserto de código: o commit, os robôs a que vale e, se houver, o problema que o pediu. Repositório fora da lista fica sem link. */
+export function conferirCorrecao(corpo: unknown): { correcao: Correcao; camposIgnorados: string[] } {
+  const l = new Leitor();
+  const x = l.objeto(corpo, 'correcao', ['formato', 'robos', 'problema', 'repositorio', 'commit', 'descricao', 'em']);
+  formato(x);
+  const robos = ids(x.robos, 'correcao.robos', LIMITES.robos);
+  if (!robos.length) throw new EntradaInvalida('correcao.robos: ao menos um robô.');
+  const repositorio = id(x.repositorio, 'correcao.repositorio', LIMITES.ids);
+  if (typeof x.commit !== 'string' || !/^[0-9a-f]{7,40}$/i.test(x.commit)) throw new EntradaInvalida('correcao.commit: de 7 a 40 letras e números do commit.');
+  const commit = x.commit.toLowerCase();
+  const dono = DONO_DO_REPOSITORIO.get(repositorio) ?? null;
+  return {
+    correcao: {
+      robos, problema: x.problema === undefined || x.problema === null ? null : id(x.problema, 'correcao.problema', LIMITES.ids), repositorio, commit,
+      link: dono && `https://github.com/${dono}/${repositorio}/commit/${commit}`,
+      descricao: texto(x.descricao, 'correcao.descricao', LIMITES.nota, true)!, em: horario(x.em, 'correcao.em')!,
+    },
+    camposIgnorados: l.ignorados,
+  };
+}
+
 // ---------------------------------------------------------------- sino
+
+/**
+ * O gerente como fica no estado, e se esta volta avisa o dono da chave: fora do ar há 30 minutos, no horário do vigia, uma vez
+ * por queda (`avisadoEm` segue enquanto `desde` for o mesmo). Vigia que não manda o campo não mostra nada.
+ */
+export function gerenteNoEstado(volta: Volta, anterior: unknown): { gerente: (Gerente & { avisadoEm: Date | null }) | null; avisar: boolean } {
+  const g = volta.gerente;
+  if (!g) return { gerente: null, avisar: false };
+  if (g.vivo) return { gerente: { ...g, avisadoEm: null }, avisar: false };
+  const antes = (anterior ?? {}) as AnyRecord;
+  const avisadoEm = data(antes.desde)?.getTime() === g.desde.getTime() ? data(antes.avisadoEm) : null;
+  const brasilia = new Date(volta.voltaEm.getTime() - 3 * 3_600_000);
+  const hora = brasilia.toISOString().slice(11, 16);
+  const noHorario = ![0, 6].includes(brasilia.getUTCDay()) && hora >= HORARIO_DO_VIGIA.inicio && hora <= HORARIO_DO_VIGIA.fim;
+  const avisar = !avisadoEm && noHorario && volta.voltaEm.getTime() - g.desde.getTime() >= MINUTOS_PARA_AVISAR * 60_000;
+  return { gerente: { ...g, avisadoEm: avisar ? volta.voltaEm : avisadoEm }, avisar };
+}
+
+/** O aviso do gerente fora do ar, sem o criadoEm; `id` é um por queda. */
+export function avisoDoGerente(desde: Date) {
+  const brasilia = new Date(desde.getTime() - 3 * 3_600_000).toISOString();
+  return {
+    id: `aut_gerente_${desde.getTime()}`,
+    aviso: {
+      area: 'automacoes', tipo: 'automacoes_gerente', titulo: 'Gerente dos robôs fora do ar',
+      mensagem: `O chat "Central dos robôs" está sem sinal desde ${brasilia.slice(8, 10)}/${brasilia.slice(5, 7)} ${brasilia.slice(11, 16)}. Abra o chat na máquina do robô.`,
+      rota: '/automacoes', local: 'Central dos robôs', origem: { colecao: 'automacoes', id: 'estado' }, lida: false,
+    },
+  };
+}
 
 /** Problemas abertos há 30 minutos ou mais que ainda não foram para o sino. */
 export function problemasParaAvisar(problemas: { id: string; data: AnyRecord }[], agora: Date): { id: string; data: AnyRecord }[] {

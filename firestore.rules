@@ -1763,6 +1763,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Os consertos de código que o chat do Samuel registra (PUT /correcoes/{id}, 2026-12-14).
+    match /automacoes-correcoes/{correcaoId} {
+      allow read: if veArea('automacoes');
+      allow write: if false;
+    }
+
     match /automacoes-casos/{casoId} {
       allow read: if veArea('automacoes');
       allow write: if false;

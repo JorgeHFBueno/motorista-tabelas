@@ -41,7 +41,11 @@ export type Rodada = {
   prevista?: string;
   /** A causa real da falha, numa linha (do registro do próprio robô). */
   erro?: string;
+  /** O chat conferiu a rodada com o log; a nota diz o que não conferia. */
+  revisao?: { confere: boolean; nota?: string };
 };
+/** Um conserto de código que o chat do Samuel registrou (PUT /correcoes/{id}). */
+export type Correcao = { id: string; descricao: string; em: string | null; repositorio: string; commit: string; link: string | null; problema: string | null };
 
 export type Automacao = {
   id: string;
@@ -75,6 +79,7 @@ export type Automacao = {
   /** Rodadas anteriores conhecidas, da mais recente para a mais antiga. */
   historico: Rodada[];
   casos: Caso[];
+  correcoes?: Correcao[];
 };
 
 // ---------------------------------------------------------------- datas

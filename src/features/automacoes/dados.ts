@@ -1,14 +1,14 @@
 // Central dos robôs: leitura do Firestore (o que o vigia gravou pela automacoesApi) e a única escrita da tela, "Marcar como
 // resolvido". Leituras: o painel escuta 3 coisas (cadastro, estado e os problemas abertos): 3 leituras ao abrir e 1 a cada
 // volta do vigia (~130 por dia útil com a tela aberta o dia todo), e 1 a cada aviso de início ou fim de um robô, mais a última rodada dos robôs sem rodada na volta (até
-// 3 por robô ao abrir, e de novo só quando essa lista muda); o detalhe lê até 30 rodadas do robô e as fichas dele, ao abrir e
+// 3 por robô ao abrir, e de novo só quando essa lista muda); o detalhe lê até 30 rodadas do robô, as fichas e até 20 correções dele, ao abrir e
 // quando a rodada atual muda.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
 import { useEffect, useState } from 'react';
 import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore';
 import { db } from '../../firebase';
-import { agoraBrasilia, ordenarRodadas } from './automacoes';
-import { montarCentral, rodadaDoDoc, semRodada, type Central, type RodadaDoc } from './adaptar';
+import { agoraBrasilia, ordenarRodadas, type Correcao } from './automacoes';
+import { correcaoDoDoc, montarCentral, rodadaDoDoc, semRodada, type Central, type RodadaDoc } from './adaptar';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -56,16 +56,17 @@ export function useCentral(comUltimas = true): EstadoCentral {
 }
 
 /**
- * As últimas 30 rodadas do robô e as fichas do caderno ligadas a ele. `marca` identifica a rodada atual: quando ela muda (o
+ * As últimas 30 rodadas do robô, as fichas do caderno e as últimas 20 correções ligadas a ele. `marca` identifica a rodada atual: quando ela muda (o
  * robô começou ou terminou), lê de novo, para o log e o histórico acompanharem o estado ao vivo; null espera o painel.
  */
 export function useDetalhe(roboId: string | undefined, marca: string | null) {
   const [rodadas, setRodadas] = useState<RodadaDoc[]>([]);
   const [casos, setCasos] = useState<AnyRecord[]>([]);
+  const [correcoes, setCorrecoes] = useState<Correcao[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
-  useEffect(() => { setRodadas([]); setCasos([]); setCarregando(true); }, [roboId]);
+  useEffect(() => { setRodadas([]); setCasos([]); setCorrecoes([]); setCarregando(true); }, [roboId]);
 
   useEffect(() => {
     if (!roboId || marca === null) return undefined;
@@ -73,15 +74,17 @@ export function useDetalhe(roboId: string | undefined, marca: string | null) {
     Promise.all([
       getDocs(query(collection(db, 'automacoes-rodadas'), where('robo', '==', roboId), orderBy('inicio', 'desc'), limit(30))),
       getDocs(query(collection(db, 'automacoes-casos'), where('robos', 'array-contains', roboId))),
-    ]).then(([r, c]) => {
+      getDocs(query(collection(db, 'automacoes-correcoes'), where('robos', 'array-contains', roboId), orderBy('em', 'desc'), limit(20))),
+    ]).then(([r, c, k]) => {
       if (!vivo) return;
       setRodadas(r.docs.map((d) => rodadaDoDoc(d.id, d.data())));
       setCasos(c.docs.map((d) => ({ id: d.id, ...d.data() })));
+      setCorrecoes(k.docs.map((d) => correcaoDoDoc(d.id, d.data())));
     }).catch((e: Error) => { if (vivo) setErro(e.message); }).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
   }, [roboId, marca]);
 
-  return { rodadas, casos, carregando, erro };
+  return { rodadas, casos, correcoes, carregando, erro };
 }
 
 /** "Marcar como resolvido": fecha o problema aberto, assinado (as Rules conferem); a volta seguinte avisa o vigia. */

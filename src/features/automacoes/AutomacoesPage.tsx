@@ -24,7 +24,7 @@ import './automacoes.css';
  */
 export default function AutomacoesPage() {
   const agora = useAgora();
-  const { automacoes, ultimaVolta, carregando, erro } = useCentral();
+  const { automacoes, ultimaVolta, gerenteForaDesde, carregando, erro } = useCentral();
   const lista = useMemo(() => ordenarAutomacoes(automacoes), [automacoes]);
   const contagem = contarPorResultado(lista.filter((a) => a.ativo !== false));
   const esperando = lista.filter((a) => a.pendencia).length;
@@ -59,6 +59,12 @@ export default function AutomacoesPage() {
         <Alert severity="warning" sx={{ mb: 2 }}>
           Vigia sem sinal: {ultimaVolta ? `a última volta foi em ${dataHoraBr(ultimaVolta)}` : 'nenhuma volta recebida'}. No horário dele (seg–sex, 07:30 às 18:00) ele volta a cada 5 minutos;
           a máquina do robô pode estar desligada ou sem ninguém logado.
+        </Alert>
+      )}
+      {!carregando && gerenteForaDesde && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          Gerente fora do ar desde {dataHoraBr(gerenteForaDesde)}. Os robôs e o vigia continuam; o que para é a explicação dos problemas novos, até o Samuel
+          abrir o chat "Central dos robôs" na máquina do robô.
         </Alert>
       )}
       {carregando ? (

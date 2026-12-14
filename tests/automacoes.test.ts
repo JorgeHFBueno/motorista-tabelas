@@ -6,7 +6,7 @@ import {
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
 import { linkDaFicha, notasDoRobo, semLinksDoObsidian } from '../src/features/automacoes/acervo';
-import { comDetalhe, montarCentral, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
+import { comDetalhe, correcaoDoDoc, montarCentral, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
 import { conversaDoDiretor, conversaDoPreso, dormindo } from '../src/features/dev-toys/hub/prisao/falas';
 import { alvoNaFrente, livre, montarMapa } from '../src/features/dev-toys/hub/prisao/mapa';
 import { COLUNAS, LINHAS, ROSTOS, corDoRosto, rostoDe, rostoNoInstante } from '../src/features/automacoes/rostosLed';
@@ -240,6 +240,18 @@ test('central detail: a running robot shows the live round and keeps the earlier
   assert.deepEqual([rotuloDe(d), resultadoDe(d), d.atual?.resumo, d.atual?.rodando], ['Rodando', 'erro', 'Rodando', true]);
   const [h] = porHorario(rodadasDe(d));
   assert.deepEqual([h.ultima.id, h.anteriores.map((r) => r.id)], ['c_2', ['c_1']]);
+});
+
+test('review, fixes and manager: the review counts only for the state it saw; short commit; banner only when offline', () => {
+  const r = (revisao: object | undefined, estado_ = 'ok') => rodadaDoDoc('x', { estado: estado_, inicio: ts('2026-12-15T10:20:00Z'), revisao }).revisao;
+  assert.deepEqual(r({ confere: true, nota: null, estado: 'ok' }), { confere: true, nota: undefined });
+  assert.deepEqual(r({ confere: false, nota: 'Faltou o extrato.', estado: 'falha' }, 'falha'), { confere: false, nota: 'Faltou o extrato.' });
+  assert.equal(r({ confere: true, estado: 'ok' }, 'falha'), undefined, 'a rodada mudou depois da revisão');
+  assert.equal(r(undefined), undefined);
+  const c = correcaoDoDoc('k', { descricao: 'Mostra o erro real.', em: ts('2026-12-14T17:05:00Z'), repositorio: 'outro', commit: 'bee6a58d1234', link: null });
+  assert.deepEqual([c.em, c.commit, c.link, c.problema], ['2026-12-14T14:05', 'bee6a58', null, null]);
+  const fora = (gerente?: object) => montarCentral(cadastro, { ...estado, gerente }, []).gerenteForaDesde;
+  assert.deepEqual([fora(), fora({ vivo: true, desde: null }), fora({ vivo: false, desde: ts('2026-12-15T12:40:00Z') })], [null, null, '2026-12-15T09:40']);
 });
 
 test('central: vigia without signal only in its hours (weekdays 07:30–18:00), after 15 minutes', () => {

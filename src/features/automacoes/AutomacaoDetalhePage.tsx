@@ -13,7 +13,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import {
   RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, horaPrevista, porHorario, proximaExecucao, resultadoDe, rodadasDe,
-  rotuloDaRodada, rotuloDe, type Automacao, type Rodada,
+  rotuloDaRodada, rotuloDe, type Automacao, type Correcao, type Rodada,
 } from './automacoes';
 import { NOTA_DA_MAQUINA, linkDaFicha, notasDoRobo, semLinksDoObsidian } from './acervo';
 import { comDetalhe } from './adaptar';
@@ -45,7 +45,7 @@ export default function AutomacaoDetalhePage() {
     );
   }
   const doCadastro = (Array.isArray(central.cadastro?.robos) ? central.cadastro!.robos : []).find((r: { id: string }) => r.id === id);
-  const a = comDetalhe(base, detalhe.rodadas, detalhe.casos, doCadastro);
+  const a = { ...comDetalhe(base, detalhe.rodadas, detalhe.casos, doCadastro), correcoes: detalhe.correcoes };
   return <Detalhe a={a} lista={central.automacoes} carregando={detalhe.carregando} erro={detalhe.erro} />;
 }
 
@@ -62,6 +62,8 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
   const res = RESULTADOS[resultadoDe(a)];
   const atual = a.atual;
   const notas = notasDoRobo(a.id);
+  const correcoes = a.correcoes ?? [];
+  const doProblema = correcoes.filter((c) => a.pendencia?.id && c.problema === a.pendencia.id);
 
   return (
     <>
@@ -122,6 +124,7 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
             )}
             {a.pendencia.comoConferir && <Secao titulo="Como conferir"><Texto>{a.pendencia.comoConferir}</Texto></Secao>}
             {a.pendencia.caso && <Secao titulo="Caso conhecido"><Typography variant="body2">{a.casos.find((c) => c.id === a.pendencia?.caso)?.nome ?? a.pendencia.caso}</Typography></Secao>}
+            {doProblema.length > 0 && <Secao titulo="Correções feitas"><Correcoes lista={doProblema} /></Secao>}
             {!a.pendencia.causa && !a.pendencia.oQueFazer.length && !a.pendencia.diagnostico?.texto && (
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>Caso novo, ainda sem ficha nem diagnóstico: o chat do Samuel explica; o trecho do log está abaixo.</Typography>
             )}
@@ -233,6 +236,8 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
               </Stack>
             </Bloco>
 
+            {correcoes.length > 0 && <Bloco titulo="Correções"><Correcoes lista={correcoes} /></Bloco>}
+
             <Bloco titulo="Caderno de casos">
               {a.casos.length === 0 ? <Vazio texto="Nenhuma ficha ligada a este robô." /> : (
                 <Stack spacing={1.5}>
@@ -292,9 +297,34 @@ function LinhaRodada({ r, tentativa, atual = false, anterior = false }: { r: Rod
         {detalhe && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{detalhe}</Typography>}
       </TableCell>
       <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.naoRodou ? '—' : duracaoTexto(r.inicio, r.fim)}</TableCell>
-      <TableCell><Chip size="small" color={r.rodando ? 'info' : RESULTADOS[r.resultado].chip} label={rotuloDaRodada(r)} /></TableCell>
-      <TableCell>{r.resumo}{r.erro && r.erro !== r.resumo && <Erro texto={r.erro} />}</TableCell>
+      <TableCell><Chip size="small" color={r.rodando ? 'info' : RESULTADOS[r.resultado].chip} label={rotuloDaRodada(r)} />
+        {r.revisao && (
+          <Typography variant="caption" color={r.revisao.confere ? 'text.secondary' : 'warning.dark'} sx={{ display: 'block', mt: 0.25, whiteSpace: 'nowrap' }}>
+            {r.revisao.confere ? 'Revisado pelo chat' : 'Revisado: não conferia'}
+          </Typography>
+        )}
+      </TableCell>
+      <TableCell>
+        {r.resumo}{r.erro && r.erro !== r.resumo && <Erro texto={r.erro} />}
+        {r.revisao?.nota && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>Revisão: {r.revisao.nota}</Typography>}
+      </TableCell>
     </TableRow>
+  );
+}
+
+/** Os consertos de código, do mais novo para o mais antigo, com o link do commit (abre para quem tem acesso ao repositório). */
+function Correcoes({ lista }: { lista: Correcao[] }) {
+  return (
+    <Stack spacing={1.25}>
+      {lista.map((c) => (
+        <Box key={c.id}>
+          <Typography variant="body2">{c.descricao}</Typography>
+          <Typography variant="caption" color="text.secondary">
+            {c.em ? `${dataHoraBr(c.em)} · ` : ''}{c.repositorio} {c.link ? <Link href={c.link} target="_blank" rel="noreferrer">{c.commit}</Link> : c.commit}
+          </Typography>
+        </Box>
+      ))}
+    </Stack>
   );
 }
 

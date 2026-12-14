@@ -5,8 +5,8 @@
 // APIs; o banco guarda só o hash. Cabeçalho: `X-Automacoes-Chave: auto_...`. Consultar pede ver a área; gravar, editá-la
 // (o adm2 sempre). O Admin SDK não passa pelas Rules: a permissão é conferida aqui.
 // Rotas: GET /eu; PUT /cadastro; POST /voltas; PUT /rodadas/{id} (a rodada avulsa: o robô avisa na hora em que começa e
-// termina, sem esperar a volta); PUT /casos; PUT /problemas/{id}/diagnostico (fase 1.5: o chat do Samuel escreve o
-// diagnóstico na WEB).
+// termina, sem esperar a volta); PUT /casos; e as do chat do Samuel: PUT /problemas/{id}/diagnostico, PUT /rodadas/{id}/revisao
+// e PUT /correcoes/{id}.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md. Regras puras: automacoesApiDominio.ts.
 import { onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -16,9 +16,9 @@ import { editaArea } from './credenciais.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import { comGrupo } from './avisosGrupo.js';
 import {
-  EntradaInvalida, avisoDoProblema, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirDiagnostico, conferirRodadaAvulsa,
-  conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm, formatoChaveAutomacoes, hashChaveAutomacoes, idAvisoDoProblema, idValido,
-  LIMITES, marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar, type Rodada,
+  EntradaInvalida, avisoDoGerente, avisoDoProblema, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
+  conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
+  formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema, idValido, LIMITES, marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar, type Rodada,
 } from './automacoesApiDominio.js';
 
 type AnyRecord = Record<string, any>;
@@ -29,6 +29,7 @@ const ESTADO = db.collection('automacoes').doc('estado');
 const RODADAS = db.collection('automacoes-rodadas');
 const PROBLEMAS = db.collection('automacoes-problemas');
 const CASOS = db.collection('automacoes-casos');
+const CORRECOES = db.collection('automacoes-correcoes');
 
 class Recusa extends Error {
   constructor(readonly status: number, mensagem: string) { super(mensagem); }
@@ -59,6 +60,11 @@ const docDaRodada = (r: Rodada, via: 'volta' | 'avulsa') => ({
   origem: r.origem, prevista: r.prevista, codigo: r.codigo, erro: r.erro, maquina: r.maquina, motivo: r.motivo,
   via, recebidaEm: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromDate(expiraEm(r.inicio)),
 });
+/** Troca a rodada inteira, menos a revisão do chat, que é de outra rota. */
+const gravarRodada = (tx: FirebaseFirestore.Transaction, r: Rodada, via: 'volta' | 'avulsa') => {
+  const dados = docDaRodada(r, via);
+  tx.set(RODADAS.doc(r.id), dados, { mergeFields: Object.keys(dados) });
+};
 const sensiveisDe = (estado: AnyRecord) => new Set<string>(Array.isArray(estado.sensiveis) ? estado.sensiveis : []);
 const dataDe = (v: unknown): Date | null => (v && typeof (v as AnyRecord).toDate === 'function' ? (v as AnyRecord).toDate() : null);
 
@@ -90,16 +96,22 @@ async function receberVolta(corpo: unknown, pessoa: Pessoa) {
     const ultimaVolta = dataDe(antes.voltaEm);
     const nova = !ultimaVolta || volta.voltaEm.getTime() >= ultimaVolta.getTime();
     if (nova) {
+      const { gerente, avisar } = gerenteNoEstado(volta, antes.gerente);
+      // O aviso vai só para o dono da chave (o Samuel), na mesma transação: ou fica avisado e marcado, ou nada.
+      if (avisar && volta.gerente?.desde) {
+        const { id, aviso } = avisoDoGerente(volta.gerente.desde);
+        tx.set(db.collection('avisos').doc(pessoa.uid).collection('itens').doc(id), { ...comGrupo(aviso, id, [pessoa.uid]), criadoEm: FieldValue.serverTimestamp() });
+      }
       tx.set(ESTADO, {
         voltaEm: ts(volta.voltaEm), recebidaEm: FieldValue.serverTimestamp(), vigia: volta.vigia, enviadaPor: quem(pessoa),
-        robos: estadoDosRobos(volta, antes.robos, sensiveis),
+        robos: estadoDosRobos(volta, antes.robos, sensiveis), gerente,
       // mergeFields: estes campos são trocados inteiros (robô que não veio na volta sai do mapa e fica "sem leitura"); a
       // versão do cadastro e os sensíveis, gravados pelo PUT /cadastro, ficam.
-      }, { mergeFields: ['voltaEm', 'recebidaEm', 'vigia', 'enviadaPor', 'robos'] });
+      }, { mergeFields: ['voltaEm', 'recebidaEm', 'vigia', 'enviadaPor', 'robos', 'gerente'] });
     }
     for (const r of volta.rodadas) {
       // Robô sensível (hoje, o do ponto): só o estado e o horário, mesmo que o envio traga mais.
-      if (voltaPodeGravar(guardadas.get(r.id), r)) tx.set(RODADAS.doc(r.id), docDaRodada(sensiveis.has(r.robo) ? semTextos(r) : r, 'volta'));
+      if (voltaPodeGravar(guardadas.get(r.id), r)) gravarRodada(tx, sensiveis.has(r.robo) ? semTextos(r) : r, 'volta');
     }
     return { estadoAntes: antes, maisNova: nova };
   });
@@ -161,12 +173,36 @@ async function receberRodada(idRodada: string, corpo: unknown) {
     const estado = docEstado.data() ?? {};
     const rodada = sensiveisDe(estado).has(enviada.robo) ? semTextos(enviada) : enviada;
     if (!avulsaPodeGravar(docRodada.data(), rodada)) return { gravada: false, estadoAtualizado: false };
-    tx.set(ref, docDaRodada(rodada, 'avulsa'));
+    gravarRodada(tx, rodada, 'avulsa');
     const doRobo = estadoComAvulsa(rodada, estado.robos?.[rodada.robo], dataDe(estado.voltaEm));
     if (doRobo) tx.set(ESTADO, { robos: { ...estado.robos, [rodada.robo]: doRobo } }, { mergeFields: ['robos'] });
     return { gravada: true, estadoAtualizado: !!doRobo };
   });
   return { ok: true, rodada: idRodada, ...r, camposIgnorados };
+}
+
+/**
+ * PUT /rodadas/{id}/revisao: o chat conferiu se a tela bate com o log. Não muda a cor: a rodada errada é reenviada antes, com
+ * o estado certo. Guarda o estado revisado: se ele mudar depois, a tela volta a mostrá-la como não revisada.
+ */
+async function gravarRevisao(idRodada: string, corpo: unknown, pessoa: Pessoa) {
+  const { revisao, camposIgnorados } = conferirRevisao(corpo);
+  if (!idValido(idRodada, LIMITES.ids)) throw new Recusa(404, 'Rodada não encontrada.');
+  await db.runTransaction(async (tx) => {
+    const [estado, rodada] = await tx.getAll(ESTADO, RODADAS.doc(idRodada));
+    if (!rodada.exists) throw new Recusa(404, 'Rodada não encontrada.');
+    const nota = sensiveisDe(estado.data() ?? {}).has(rodada.get('robo')) ? null : revisao.nota;
+    tx.update(rodada.ref, { revisao: { confere: revisao.confere, nota, estado: rodada.get('estado'), por: quem(pessoa), em: FieldValue.serverTimestamp() } });
+  });
+  return { ok: true, camposIgnorados };
+}
+
+/** PUT /correcoes/{id}: um conserto de código, com o commit; repetir atualiza a mesma correção. */
+async function gravarCorrecao(idCorrecao: string, corpo: unknown, pessoa: Pessoa) {
+  if (!idValido(idCorrecao, LIMITES.ids)) throw new EntradaInvalida(`id da correção inválido (letras, números, "-", "_" e "." até ${LIMITES.ids}).`);
+  const { correcao, camposIgnorados } = conferirCorrecao(corpo);
+  await CORRECOES.doc(idCorrecao).set({ ...correcao, em: ts(correcao.em), enviadaPor: quem(pessoa), recebidaEm: FieldValue.serverTimestamp() });
+  return { ok: true, link: correcao.link, camposIgnorados };
 }
 
 /** O problema aberto há 30 minutos vai para o sino de quem vê a área; `avisadoEm` evita repetir. */
@@ -224,18 +260,22 @@ async function gravarDiagnostico(idProblema: string, corpo: unknown, pessoa: Pes
   return { ok: true, camposIgnorados };
 }
 
-const ROTAS = 'GET /eu; PUT /cadastro; POST /voltas; PUT /rodadas/{id}; PUT /casos; PUT /problemas/{id}/diagnostico.';
-const caminhoDaRota = (p: string[]) =>
-  p.length === 3 && p[0] === 'problemas' && p[2] === 'diagnostico' ? 'problemas/{id}/diagnostico' : p.length === 2 && p[0] === 'rodadas' ? 'rodadas/{id}' : p.join('/');
+const CONHECIDAS = [
+  'GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /rodadas/{id}', 'PUT /rodadas/{id}/revisao', 'PUT /correcoes/{id}', 'PUT /casos', 'PUT /problemas/{id}/diagnostico',
+];
+/** O caminho do pedido como está em CONHECIDAS, com `{id}` no lugar do id. */
+const caminhoDaRota = (partes: string[]) => {
+  const comId = [partes[0], '{id}', ...partes.slice(2)].join('/');
+  return partes.length > 1 && CONHECIDAS.some((r) => r.endsWith(` /${comId}`)) ? comId : partes.join('/');
+};
 
 export const automacoesApi = onRequest({ region: 'southamerica-east1', timeoutSeconds: 60, memory: '256MiB', maxInstances: 2, invoker: 'public' }, async (req, res) => {
   try {
     const partes = req.path.split('/').filter(Boolean);
     const rota = `${req.method} /${caminhoDaRota(partes)}`;
-    const conhecidas = ['GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /rodadas/{id}', 'PUT /casos', 'PUT /problemas/{id}/diagnostico'];
-    if (!conhecidas.includes(rota)) {
-      const existe = conhecidas.some((r) => r.split(' ')[1] === rota.split(' ')[1]);
-      throw new Recusa(existe ? 405 : 404, `${existe ? 'Método não aceito' : 'Rota desconhecida'}. ${ROTAS}`);
+    if (!CONHECIDAS.includes(rota)) {
+      const existe = CONHECIDAS.some((r) => r.split(' ')[1] === rota.split(' ')[1]);
+      throw new Recusa(existe ? 405 : 404, `${existe ? 'Método não aceito' : 'Rota desconhecida'}. ${CONHECIDAS.join('; ')}.`);
     }
     const { pessoa, chaveId, edita } = await pessoaDoPedido(req.get('x-automacoes-chave'));
     logger.info('automacoes-api', { uid: pessoa.uid, chave: chaveId, metodo: req.method, rota: req.path });
@@ -245,6 +285,8 @@ export const automacoesApi = onRequest({ region: 'southamerica-east1', timeoutSe
     if (rota === 'PUT /cadastro') resposta = await trocarCadastro(req.body, pessoa);
     else if (rota === 'POST /voltas') resposta = await receberVolta(req.body, pessoa);
     else if (rota === 'PUT /rodadas/{id}') resposta = await receberRodada(partes[1], req.body);
+    else if (rota === 'PUT /rodadas/{id}/revisao') resposta = await gravarRevisao(partes[1], req.body, pessoa);
+    else if (rota === 'PUT /correcoes/{id}') resposta = await gravarCorrecao(partes[1], req.body, pessoa);
     else if (rota === 'PUT /casos') resposta = await trocarCasos(req.body, pessoa);
     else resposta = await gravarDiagnostico(partes[1], req.body, pessoa);
     if (resposta.camposIgnorados?.length) logger.warn('automacoes-api: campos ignorados', { rota, campos: resposta.camposIgnorados.slice(0, 50) });

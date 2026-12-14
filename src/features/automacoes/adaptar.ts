@@ -1,7 +1,7 @@
 // Central dos robôs: o que o vigia gravou pela automacoesApi (automacoes/cadastro, automacoes/estado, automacoes-problemas,
 // automacoes-rodadas e automacoes-casos) no modelo das telas (automacoes.ts). Sem Firebase, para ser testado.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
-import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type Caso, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida } from './automacoes';
+import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type Caso, type Correcao, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida } from './automacoes';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,7 +84,8 @@ export function comUltima(a: Automacao, ultima: RodadaDoc | undefined, cadastroR
 export const semRodada = (estado: AnyRecord | undefined): string[] =>
   Object.entries((estado?.robos ?? {}) as Record<string, AnyRecord>).filter(([, e]) => !e?.inicio).map(([id]) => id).sort();
 
-export type Central = { automacoes: Automacao[]; ultimaVolta: string | null; maquina: string | null };
+/** `gerenteForaDesde`: o último sinal do gerente (o chat do Samuel), quando a última volta o achou fora do ar. */
+export type Central = { automacoes: Automacao[]; ultimaVolta: string | null; maquina: string | null; gerenteForaDesde: string | null };
 
 /** Cadastro + estado + problemas abertos → um robô por linha do cadastro (e os que só aparecem no estado). */
 export function montarCentral(cadastro: AnyRecord | undefined, estado: AnyRecord | undefined, abertos: { id: string; data: AnyRecord }[], ultimas: Record<string, RodadaDoc> = {}): Central {
@@ -117,7 +118,7 @@ export function montarCentral(cadastro: AnyRecord | undefined, estado: AnyRecord
       historico: [], casos: [],
     }, ultimas[id], c);
   });
-  return { automacoes, ultimaVolta: emBrasilia(estado?.voltaEm), maquina };
+  return { automacoes, ultimaVolta: emBrasilia(estado?.voltaEm), maquina, gerenteForaDesde: estado?.gerente?.vivo === false ? emBrasilia(estado.gerente.desde) : null };
 }
 
 export type RodadaDoc = Rodada & { id: string; saidas: Saida[]; log: string[]; etapas: AnyRecord[]; relatorio: string | null; registro?: string };
@@ -127,10 +128,18 @@ export function rodadaDoDoc(id: string, r: AnyRecord): RodadaDoc {
   return {
     id, inicio: emBrasilia(r.inicio) ?? '', fim: emBrasilia(r.fim), resultado: resultadoDoEstado(r.estado), resumo: resumoDe(r) ?? '—',
     naoRodou: r.estado === 'nao_rodou', rodando: r.estado === 'rodando', prevista: texto(r.prevista), erro: erroDe(r), registro: registroDe(r),
+    // A revisão vale para o estado que o chat viu: se a rodada mudou depois, falta revisar de novo.
+    revisao: r.revisao && r.revisao.estado === r.estado ? { confere: r.revisao.confere === true, nota: texto(r.revisao.nota) } : undefined,
     saidas: saidas(r.saidas), log: typeof r.log === 'string' ? r.log.split(/\r?\n/) : [], etapas: Array.isArray(r.etapas) ? r.etapas : [],
     relatorio: texto(r.relatorio) ?? null,
   };
 }
+
+/** Uma correção de automacoes-correcoes. */
+export const correcaoDoDoc = (id: string, c: AnyRecord): Correcao => ({
+  id, descricao: texto(c.descricao) ?? '', em: emBrasilia(c.em), repositorio: texto(c.repositorio) ?? '', commit: (texto(c.commit) ?? '').slice(0, 7),
+  link: texto(c.link) ?? null, problema: texto(c.problema) ?? null,
+});
 
 /** O robô do painel com as rodadas e as fichas do detalhe: a atual leva saídas, log e etapas da rodada guardada. */
 export function comDetalhe(base: Automacao, lidas: RodadaDoc[], casos: AnyRecord[], cadastroRobo: AnyRecord | undefined): Automacao {
@@ -139,7 +148,7 @@ export function comDetalhe(base: Automacao, lidas: RodadaDoc[], casos: AnyRecord
   const atualDoc = a.atual ? rodadas.find((r) => r.id === a.atual!.id) ?? rodadas.find((r) => r.inicio === a.atual!.inicio) : undefined;
   return {
     ...a,
-    atual: a.atual && atualDoc ? { ...a.atual, saidas: atualDoc.saidas.length ? atualDoc.saidas : a.atual.saidas, log: atualDoc.log, prevista: atualDoc.prevista, registro: atualDoc.registro } : a.atual,
+    atual: a.atual && atualDoc ? { ...a.atual, saidas: atualDoc.saidas.length ? atualDoc.saidas : a.atual.saidas, log: atualDoc.log, prevista: atualDoc.prevista, registro: atualDoc.registro, revisao: atualDoc.revisao } : a.atual,
     etapas: atualDoc?.etapas.length ? etapas(atualDoc.etapas, cadastroRobo ?? {}) : a.etapas,
     historico: rodadas.filter((r) => r !== atualDoc),
     casos: casos.filter((c) => c.arquivada !== true).map((c): Caso => ({

@@ -1,6 +1,20 @@
 {
   "indexes": [
     {
+      "collectionGroup": "automacoes-correcoes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "robos",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "em",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "automacoes-rodadas",
       "queryScope": "COLLECTION",
       "fields": [
