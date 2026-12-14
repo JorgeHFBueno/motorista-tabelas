@@ -527,7 +527,7 @@
 .erp-elevor.exclusao-baixas .campo.eb-numero { width: 112px; }
 .erp-elevor.exclusao-baixas .campo.eb-seq { width: 56px; }
 .erp-elevor.exclusao-baixas .campo.eb-data { width: 150px; }
-.erp-elevor.exclusao-baixas .campo.eb-pgto { width: 60px; padding: 0 6px; }
+.erp-elevor.exclusao-baixas .campo.eb-pgto { width: 11ch; padding: 0 6px; }
 .erp-elevor.exclusao-baixas .campo.eb-banco { width: 300px; }
 .erp-elevor.exclusao-baixas .eb-botoes { margin-top: 4px; }
 .erp-elevor.exclusao-baixas .eb-divisa { width: 600px; max-width: 100%; margin: 40px auto 16px; border: 0; border-top: 1px solid var(--divisoria); opacity: 1; }

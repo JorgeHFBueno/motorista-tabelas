@@ -6,6 +6,7 @@ import {
 import { FAMILIAS_GRUPO, LIMPEZAS, MARCAS_UNIFICADAS, gruposDoElevor, mapaDeMarcas, marcasDoElevor, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
 import { codigoComDigito, digitoVerificador, itemLC116, textoDoHtml } from '../tools/erp-elevor/limpezaProdutos';
 import { cidadesDoElevor, cnpjValido, cpfValido, emailsDe, nascimentoLimpo, pessoasDoElevor, rgLimpo, soFuncionario, telefonesDe } from '../tools/erp-elevor/limpezaPessoas';
+import { conferirFinanceiro, consertarTexto, dataCorrigida, financeiroDoElevor, type FontesFinanceiro } from '../tools/erp-elevor/limpezaFinanceiro';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -313,4 +314,112 @@ test('limpeza Pessoas: only the CPF is decrypted; only-employees stay out; phone
 test('limpeza Pessoas: CPF and CNPJ check digits', () => {
   assert.deepEqual(['52998224725', '52998224724', '11111111111', '123'].map(cpfValido), [true, false, false, false]);
   assert.deepEqual(['00000000000191', '00000000000192', '11111111111111'].map(cnpjValido), [true, false, false]);
+});
+
+// Um Elevor em miniatura, inventado: recibo de dois títulos com juros e desconto, acerto, boleto sem recibo, transferência com o ano
+// errado, adiantamento, nota à vista, cheque compensado e a conciliação N para N.
+const miniElevor = (): FontesFinanceiro => {
+  const t = (Cod: number, Tipo: string, Valor: number, ValorPago: number, mais: object = {}) => ({
+    Cod, Tipo, Valor, ValorPago, CodEmpresas: 1, CodClientes: 7, Numero: `NF${Cod}`, Sequencia: 1, TotalParcelas: null, CodFinanceiroTipoDocumentos: 20, CodFinanceiroTitulosSituacao: 1,
+    DataEmissao: '2026-01-05T00:00:00.000', DataVencimento: '2026-02-05T00:00:00.000', DataProgramacao: '2026-02-05T00:00:00.000', CodPlanoContas: 116, Adiantamento: 0, CodBancos: 0, ...mais });
+  const m = (Cod: number, CodBancos: number, Tipo: number, Valor: number, mais: object = {}) => ({
+    Cod, CodBancos, Tipo, Valor, CodEmpresas: 1, CodPlanoContas: 116, Data: '2026-02-05T00:00:00.000', DataCriacao: '2026-02-05T10:00:00.000', Historico: `MOV ${Cod}`, Numero: 'SN', ...mais });
+  const b = (Cod: number, CodFinanceiroTitulos: number, Valor: number, CodFinanceiroRecibos: number, mais: object = {}) => ({
+    Cod, CodFinanceiroTitulos, Valor, CodFinanceiroRecibos, Juros: 0, Multa: 0, Desconto: 0, CodBancos: 5, Data: '2026-02-05T00:00:00.000', DataCriacao: '2026-02-05T10:00:00.000', ...mais });
+  const x = (Cod: number, CodBancos: number, Valor: number, ID: string) => ({ Cod, CodBancos, Valor, ID, Data: '2026-02-05T00:00:00.000', Historico: 'pix', Documento: '1' });
+  return {
+    titulos: [
+      t(1, 'P', 100, 100, { Numero: 'A', Sequencia: 1 }), t(2, 'P', 200, 200, { Numero: 'A', Sequencia: 2 }), t(3, 'P', 50, 50, { Adiantamento: 1, CodFinanceiroAdiantamentos: 9, CodFinanceiroTitulosSituacao: 2 }),
+      t(4, 'R', 50, 50), t(5, 'R', 80, 80, { NossoNumero: '6001' }), t(6, 'P', 500, 100, { CodClientes: 99 }),
+    ],
+    rateioTitulos: [
+      { Cod: 1, CodFinanceiroTitulos: 1, CodCentrosCusto: 5, CodSubCentrosCusto: null, Valor: 100 }, { Cod: 2, CodFinanceiroTitulos: 2, CodCentrosCusto: 5, CodSubCentrosCusto: null, Valor: 200 },
+      { Cod: 3, CodFinanceiroTitulos: 3, CodCentrosCusto: 2, Valor: 50 }, { Cod: 4, CodFinanceiroTitulos: 3, CodCentrosCusto: 2, Valor: 50 }, // em dobro
+      { Cod: 5, CodFinanceiroTitulos: 4, CodCentrosCusto: 2, Valor: 50 }, { Cod: 6, CodFinanceiroTitulos: 5, CodCentrosCusto: 2, Valor: 80 },
+      { Cod: 7, CodFinanceiroTitulos: 6, CodCentrosCusto: 2, Valor: 300 }, { Cod: 8, CodFinanceiroTitulos: 6, CodCentrosCusto: 5, CodSubCentrosCusto: 49, Valor: 200 },
+    ],
+    baixas: [
+      b(11, 1, 100, 21, { Juros: 3 }), b(12, 2, 200, 21, { Desconto: 8 }), b(13, 3, 50, 22, { CodBancos: 12 }), b(14, 4, 50, 22, { CodBancos: 12 }), b(15, 5, 80, 0),
+      b(16, 6, 100, 23, { Data: '2026-12-26T00:00:00.000', DataCriacao: '2026-03-17T10:00:00.000' }),
+    ],
+    recibos: [
+      { Cod: 21, Tipo: 'P', Situacao: 'N', CodEmpresas: 1, Numero: 1 }, { Cod: 22, Tipo: 'A', Situacao: 'N', CodEmpresas: 1, Numero: 2 }, { Cod: 23, Tipo: 'P', Situacao: 'N', CodEmpresas: 1, Numero: 3 },
+      { Cod: 24, Tipo: 'C', Situacao: 'N', CodEmpresas: 1, CodFinanceiroAdiantamentos: 9, Valor: 50, Data: '2026-01-05T00:00:00.000', DataCriacao: '2026-01-05T10:00:00.000' },
+      { Cod: 25, Tipo: 'P', Situacao: 'C', CodEmpresas: 1, CodClientes: 7, Valor: 10, Data: '2028-07-22T00:00:00.000', DataCriacao: '2024-08-17T10:00:00.000', MotivoCancelamento: 'DATA ERRADA' },
+    ],
+    movimentos: [
+      m(101, 5, 1, 100, { CodFinanceiroTitulosPagamentos: 11 }), m(102, 5, 1, 3, { CodFinanceiroTitulosPagamentos: 11, ValorAdicionalBaixaTitulos: 1, CodPlanoContas: 226 }),
+      m(103, 5, 1, 200, { CodFinanceiroTitulosPagamentos: 12 }), m(104, 5, 0, 8, { CodFinanceiroTitulosPagamentos: 12, ValorAdicionalBaixaTitulos: 1, CodPlanoContas: 215 }),
+      m(105, 12, 1, 50, { CodFinanceiroTitulosPagamentos: 13 }), m(106, 12, 0, 50, { CodFinanceiroTitulosPagamentos: 14 }), m(107, 5, 0, 80, { CodFinanceiroTitulosPagamentos: 15 }),
+      m(108, 5, 1, 100, { CodFinanceiroTitulosPagamentos: 16, Data: '2026-12-26T00:00:00.000', DataCriacao: '2026-03-17T10:00:00.000' }),
+      m(109, 5, 1, 40, { TransferenciaEntreBancos: 1 }), m(110, 1, 0, 40, { TransferenciaEntreBancos: 1, CodFinanceiroBancosCaixaOrigemTransferencia: 109, Data: '2616-02-05T00:00:00.000' }),
+      m(111, 5, 0, 50, { CodFinanceiroAdiantamentos: 9, Adiantamento: 1, Historico: '99 - FULANO DE TAL - VALE', CodClientes: 99 }), m(112, 12, 0, 70, { CodNotas: 300 }),
+      m(113, 2, 1, 60, { CodCheques: 1, CodChequesMovimentacoes: 2 }), m(114, 12, 0, 60, { CodCheques: 1, CodChequesMovimentacoes: 2 }), m(115, 2, 0, 60, { CodCheques: 1, CodFinanceiroAdiantamentos: 8 }),
+      m(116, 1, 0, 1000, { Historico: 'saldo inicial', Data: '2025-12-31T00:00:00.000' }), m(117, 5, 1, 15, { Historico: 'COMÃ©RCIO' }), m(118, 5, 1, 15),
+    ],
+    rateioMovimentos: [{ Cod: 1, CodFinanceiroBancosCaixa: 101, CodCentrosCusto: 5, Valor: 100 }, { Cod: 2, CodFinanceiroBancosCaixa: 103, CodCentrosCusto: 5, Valor: 200 }],
+    extratos: [x(201, 5, -295, 'F1'), x(202, 5, 80, 'F2'), x(203, 5, 80, 'F2'), x(204, 5, -15, 'F4'), x(205, 1, 40, 'F5')],
+    pares: [
+      ...[101, 102, 103, 104].map((c, i) => ({ Cod: 301 + i, CodFinanceiroBancosCaixa: c, CodFinanceiroBancosCaixaExtratos: 201, LancamentoAutomatico: false })),
+      { Cod: 305, CodFinanceiroBancosCaixa: 107, CodFinanceiroBancosCaixaExtratos: 202, LancamentoAutomatico: true },
+      { Cod: 306, CodFinanceiroBancosCaixa: 117, CodFinanceiroBancosCaixaExtratos: 204 }, { Cod: 307, CodFinanceiroBancosCaixa: 118, CodFinanceiroBancosCaixaExtratos: 204 }, // dois para uma linha
+      { Cod: 308, CodFinanceiroBancosCaixa: 112, CodFinanceiroBancosCaixaExtratos: 205 }, // contas diferentes
+    ],
+    cheques: [{ cod: 1, Tipo: 'R', Status: 1, CodEmpresas: 1, CodClientes: 7, Numero: '55', Valor: 60, Data: '2026-02-01T00:00:00.000', Vencimento: '2026-02-04T00:00:00.000', DataLiquidacao: '2026-02-05T00:00:00.000', TitularCPFCNPJ: 'x', CodFinanceiroAdiantamentos: 8 }],
+    movCheques: [{ Cod: 1, CodCheques: 1, Status: 2, CodBancos: 0, Data: '2026-02-01T00:00:00.000' }, { Cod: 2, CodCheques: 1, Status: 1, CodBancos: 12, Data: '2026-02-05T00:00:00.000' }],
+    adiantamentos: [{ Cod: 9, Tipo: 'P', CodClientes: 7, Valor: 50, Situacao: 'N' }], formasAdiantamento: [{ Cod: 1, CodFinanceiroAdiantamentos: 9, Tipo: 1, Valor: 50, CodBancos: 5, Data: '2026-01-05T00:00:00.000' }],
+    ocorrencias: [{ Cod: 1, CodFinanceiroTitulos: 5, Data: '2026-01-06T00:00:00.000', Ocorrencia: '06 - Liquidação' }],
+  } as unknown as FontesFinanceiro;
+};
+
+test('limpeza Financeiro: one movement per receipt, with the interest and discount plans, the receipts split or created, and balances equal to Elevor', () => {
+  const f = miniElevor();
+  const { documentos: d, avisos } = financeiroDoElevor(f, new Map([['7', 'AÇOS TESTE']]), () => '529.982.247-25');
+  // O recibo 21: dois títulos, quatro movimentos no Elevor, um no ERP, pelo líquido e com os encargos nos planos deles.
+  assert.deepEqual([d['erp-recibos/21'].total, d['erp-recibos/21'].movimento, d['erp-recibos/21'].titulos], [295, '101', ['1', '2']]);
+  const m = d['erp-movimentos/101'];
+  assert.deepEqual([m.natureza, m.valor, m.elevor, m.origem], ['S', 295, ['101', '102', '103', '104'], { tipo: 'recibo', codigo: '21' }]);
+  assert.deepEqual(m.rateio, [
+    { plano: '116', centro: '5', subcentro: '', valor: 300 }, { plano: '226', centro: '', subcentro: '', valor: 3 }, { plano: '215', centro: '', subcentro: '', valor: -8 }]);
+  assert.equal(d['erp-movimentos/102'], undefined);
+  // O acerto (a pagar e a receber) vira dois recibos; a baixa do boleto sem recibo ganha o seu.
+  assert.deepEqual([d['erp-recibos/22'].tipo, d['erp-recibos/500022'].tipo, d['erp-recibos/22'].partes], ['P', 'R', ['22', '500022']]);
+  assert.deepEqual([d['erp-recibos/600015'].tipo, d['erp-recibos/600015'].total, d['erp-movimentos/107'].documento], ['R', 80, 'Recibo 600015']);
+  // Recibo do adiantamento e o cancelado ficam sem baixa e sem movimento; o cancelado mantém a data.
+  assert.deepEqual([d['erp-recibos/24'].titulos, d['erp-recibos/24'].movimento, d['erp-recibos/25'].situacao, d['erp-recibos/25'].data], [['3'], '', 'C', '2028-07-22']);
+  // Títulos: parcelas do mesmo documento, saldo, rateio em dobro, boleto e o nome tirado do histórico.
+  assert.deepEqual([d['erp-titulos/2'].grupo, d['erp-titulos/2'].parcelas, d['erp-titulos/2'].situacaoFinanceira], ['1', 2, 'baixado']);
+  assert.deepEqual([d['erp-titulos/6'].saldo, d['erp-titulos/6'].situacaoFinanceira, d['erp-titulos/6'].nomePessoa], [400, 'parcial', 'FULANO DE TAL']);
+  assert.deepEqual(d['erp-titulos/3'].rateio, [{ plano: '116', centro: '2', subcentro: '', valor: 50 }]);
+  assert.equal((d['erp-titulos/5'].boleto as { ocorrencias: unknown[] }).ocorrencias.length, 1);
+  assert.deepEqual((d['erp-indices/titulos-abertos-P'].itens as Array<{ codigo: string }>).map((i) => i.codigo), ['6']);
+  // Datas com o ano errado, dos dois lados da baixa.
+  assert.deepEqual([d['erp-recibos/23'].data, d['erp-movimentos/108'].data, (d['erp-titulos/6'].baixas as Array<{ data: string }>)[0].data, d['erp-movimentos/110'].data],
+    ['2025-12-26', '2025-12-26', '2025-12-26', '2026-02-05']);
+  // Origens: transferência, adiantamento, nota e cheque.
+  assert.deepEqual([d['erp-movimentos/110'].contrapartida, d['erp-movimentos/109'].rateio], [{ conta: '5', movimento: '109' }, []]);
+  assert.deepEqual(['111', '112', '113', '115', '116'].map((c) => (d[`erp-movimentos/${c}`].origem as { tipo: string }).tipo), ['adiantamento', 'nota', 'cheque', 'cheque', 'lancamento']);
+  assert.deepEqual([d['erp-movimentos/116'].saldoInicial, d['erp-movimentos/116'].rateio, d['erp-movimentos/117'].historico], [true, [], 'COMÉRCIO']);
+  const c = d['erp-cheques/1'];
+  assert.deepEqual([c.status, c.conta, c.liquidado, c.documentoTitular, (c.movimentacoes as Array<{ movimento: string }>).map((x) => x.movimento)], ['compensado', '12', true, '52998224725', ['', '114']]);
+  // Conciliação: o grupo N para N; a linha com dois lançamentos e o par entre contas ficam sem conciliar; o FITID repetido ganha "-2".
+  assert.deepEqual(d['erp-conciliacoes/301'], { codigo: '301', conta: '5', extratos: ['5_F1'], movimentos: ['101'], valor: -295, tipo: 'manual', uid: 'elevor' });
+  assert.equal(d['erp-conciliacoes/305'].tipo, 'lancamento');
+  assert.deepEqual([d['erp-movimentos/101'].conciliacao, d['erp-movimentos/117'].conciliacao, d['erp-extratos/1_F5'].conciliacao, d['erp-extratos/5_F2-2'].conciliacao], ['301', null, null, null]);
+  // Saldos por mês e a conferência com o Elevor.
+  assert.deepEqual(d['erp-saldos/5'].meses, { '2025-12': { entradas: 0, saidas: 100, saldo: -100 }, '2026-02': { entradas: 130, saidas: 365, saldo: -335 } });
+  const r = conferirFinanceiro(f, d);
+  assert.deepEqual(r.filter((l) => l.startsWith('DIFERENÇA')), []);
+  assert.ok(r.length > 15);
+  delete d['erp-movimentos/109'];
+  assert.ok(conferirFinanceiro(f, d).some((l) => l.startsWith('DIFERENÇA')), 'a missing side is caught');
+  assert.match(avisos.join(' '), /1 de acerto.*1 criados.*rateio em dobro/);
+});
+
+test('limpeza Financeiro: mistyped year goes back, a boleto posted weeks ahead stays, and double-decoded text is fixed', () => {
+  assert.equal(dataCorrigida('2616-02-02T00:00:00.000', '2026-02-02T10:00:00.000'), '2026-02-02');
+  assert.equal(dataCorrigida('2026-12-26', '2026-03-17'), '2025-12-26');
+  assert.equal(dataCorrigida('2025-04-28', '2025-02-11'), '2025-04-28');
+  assert.equal(dataCorrigida('2024-01-15', '2025-01-19'), '2024-01-15');
+  assert.equal(consertarTexto('COMÃ©RCIO e AÇÃO'), 'COMÉRCIO e AÇÃO');
 });

@@ -6,6 +6,7 @@
  * cifrados: decifrados só na memória para limpar (o vazio fica vazio) e cifrados de novo com a mesma chave, em rgCifrado e
  * nascimentoCifrado. Sexo, filiação, renda, profissão, estado civil, dados do trabalho e certificado digital ficam fora (nem são decifrados). */
 import type { Linha } from './bruto360';
+import { consertarTexto } from './limpezaFinanceiro';
 import { textoDoHtml } from './limpezaProdutos';
 
 export const PARTES_INDICE_PESSOAS = 2;
@@ -49,7 +50,7 @@ export type EntradaIndicePessoa = {
   cliente: boolean; fornecedor: boolean; transportador: boolean; ativo: boolean;
 };
 
-const texto = (v: unknown) => String(v ?? '').trim().replace(/\s+/g, ' ');
+const texto = (v: unknown) => consertarTexto(String(v ?? '')).trim().replace(/\s+/g, ' ');
 const verdade = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true';
 const codigoOuVazio = (v: unknown) => { const s = String(v ?? '').trim(); return ['', '0', '-1', 'null'].includes(s) ? '' : s; };
 const porCodigo = (linhas: Linha[], campo: string) => {

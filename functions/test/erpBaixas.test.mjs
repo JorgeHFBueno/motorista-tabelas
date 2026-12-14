@@ -104,7 +104,11 @@ test('erpBaixar: one receipt pays two titles, with ONE bank movement for the net
   assert.equal(mov.natureza, 'S'); assert.equal(mov.valor, 1407); assert.equal(mov.conta, '5');
   assert.deepEqual(mov.origem, { tipo: 'recibo', codigo: '1000000' });
   assert.deepEqual(mov.baixas, [{ titulo: '1000000', valor: 1012 }, { titulo: '1000001', valor: 395 }]);
-  assert.equal(mov.rateio.reduce((s, l) => s + l.valor, 0), 1400);
+  // O principal pelos planos do título; juros e multa no 226 e o desconto, negativo, no 215: o rateio soma o líquido.
+  assert.equal(mov.rateio.filter((l) => l.plano === '94').reduce((s, l) => s + l.valor, 0), 1400);
+  assert.equal(Math.round(mov.rateio.filter((l) => l.plano === '226').reduce((s, l) => s + l.valor, 0) * 100) / 100, 12);
+  assert.equal(Math.round(mov.rateio.filter((l) => l.plano === '215').reduce((s, l) => s + l.valor, 0) * 100) / 100, -5);
+  assert.equal(Math.round(mov.rateio.reduce((s, l) => s + l.valor, 0) * 100) / 100, 1407);
   assert.deepEqual(e.saldos[5]['2026-12'], { entradas: 0, saidas: 1407, saldo: 3593 });
   assert.deepEqual(e.abertos.P.map((i) => i.codigo), ['1000001']);
   assert.equal(e.abertos.P[0].saldo, 600);

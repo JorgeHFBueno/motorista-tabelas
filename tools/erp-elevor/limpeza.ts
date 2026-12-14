@@ -9,6 +9,7 @@ import { centrosCustoDoElevor, situacoesTituloDoElevor, subcentrosDoElevor, tipo
 import { bandeirasCartaoDoElevor, condicoesDoElevor, meiosPagamentoDoElevor } from './limpezaFinanceiroPagamentos';
 import { empresasDoElevor } from './limpezaEmpresas';
 import { contasBancariasDoElevor } from './limpezaContasBancarias';
+import { conferirFinanceiro, financeiroDoElevor, type FontesFinanceiro } from './limpezaFinanceiro';
 import {
   aliquotasDoElevor, fasesObraDoElevor, mensagensDoElevor, motivosDoElevor, naturezasDoElevor, tabelasPrecoDoElevor, vendedoresDoElevor,
 } from './limpezaCadastrosBase';
@@ -131,7 +132,18 @@ export type Limpeza<O extends string = string> = {
   chave?: true;
   /** Tem dado pessoal sem cifra (o nome e o e-mail dos vendedores): o limpar.ts não mostra amostra, como na que decifra. */
   pessoal?: true;
-  converter: (fontes: Record<O, Linha[]>, ctx: { decifrar: (valor: unknown) => unknown; cifrar: (valor: unknown) => string }) => Record<string, Record<string, unknown>>;
+  /** Documentos erp-* que a conversão consulta (o nome das pessoas, no índice compacto), pelo caminho. */
+  documentos?: string[];
+  converter: (fontes: Record<O, Linha[]>, ctx: ContextoLimpeza) => Record<string, Record<string, unknown>>;
+  /** Confronta o resultado com a origem; o limpar.ts mostra as linhas e não grava se alguma começar com DIFERENÇA. */
+  conferir?: (fontes: Record<O, Linha[]>, documentos: Record<string, Record<string, unknown>>) => string[];
+};
+export type ContextoLimpeza = {
+  decifrar: (valor: unknown) => unknown; cifrar: (valor: unknown) => string;
+  /** Os documentos pedidos em `documentos`, pelo caminho. */
+  lidos: Record<string, Record<string, unknown>>;
+  /** O que a conversão precisa contar a quem roda (casos tratados, sem valor sensível). */
+  avisar: (aviso: string) => void;
 };
 const limpeza = <O extends string>(l: Limpeza<O>) => l;
 
@@ -213,4 +225,23 @@ export const LIMPEZAS = {
   'tabelas-preco': limpeza({ origens: { linhas: '360-produtos-precos-tipos' }, converter: (f) => ({ 'erp-catalogos/tabelas-preco': { itens: tabelasPrecoDoElevor(f.linhas) } }) }),
   'fases-obra': limpeza({ origens: { linhas: '360-configurador-fases-obra' }, converter: (f) => ({ 'erp-catalogos/fases-obra': { itens: fasesObraDoElevor(f.linhas) } }) }),
   vendedores: limpeza({ origens: { linhas: '360-funcionarios' }, pessoal: true, converter: (f) => ({ 'erp-catalogos/vendedores': { itens: vendedoresDoElevor(f.linhas) } }) }),
+  // Financeiro (2026-12-14; limpezaFinanceiro.ts): títulos, recibos, movimentos, saldos, extratos, conciliações, cheques e a lista dos
+  // abertos, tudo junto, porque um aponta para o outro. Decifra só o CPF/CNPJ do titular do cheque.
+  financeiro: limpeza({
+    origens: {
+      titulos: '360-financeiro-titulos', rateioTitulos: '360-financeiro-titulos-centros-custo', baixas: '360-financeiro-titulos-pagamentos', recibos: '360-financeiro-recibos',
+      movimentos: '360-financeiro-bancos-caixa', rateioMovimentos: '360-financeiro-bancos-caixa-centros-custo', extratos: '360-financeiro-bancos-caixa-extratos',
+      pares: '360-financeiro-bancos-caixa-extratos-conciliacao', cheques: '360-cheques', movCheques: '360-cheques-movimentacoes', adiantamentos: '360-financeiro-adiantamentos',
+      formasAdiantamento: '360-financeiro-adiantamentos-formas-pagamento', ocorrencias: '360-financeiro-ocorrencias',
+    },
+    documentos: ['erp-indices/pessoas-0', 'erp-indices/pessoas-1'],
+    chave: true,
+    converter: (f, ctx) => {
+      const pessoas = new Map(Object.values(ctx.lidos).flatMap((d) => d.itens as Array<{ codigo: string; nome: string }>).map((p) => [String(p.codigo), p.nome]));
+      const { documentos, avisos } = financeiroDoElevor(f as FontesFinanceiro, pessoas, ctx.decifrar);
+      avisos.forEach(ctx.avisar);
+      return documentos;
+    },
+    conferir: (f, documentos) => conferirFinanceiro(f as FontesFinanceiro, documentos),
+  }),
 } satisfies Record<string, Limpeza>;

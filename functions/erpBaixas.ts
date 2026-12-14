@@ -27,7 +27,7 @@ export type Recibo = {
 };
 export type Movimento = {
   codigo: string; conta: string; empresa: string; data: string; natureza: 'E' | 'S'; valor: number; historico: string; pessoa: string; nomePessoa: string;
-  documento: string; origem: { tipo: 'recibo' | 'lancamento' | 'transferencia' | 'cheque'; codigo: string }; baixas: Array<{ titulo: string; valor: number }>;
+  documento: string; origem: { tipo: 'recibo' | 'lancamento' | 'transferencia' | 'cheque' | 'adiantamento' | 'nota'; codigo: string }; baixas: Array<{ titulo: string; valor: number }>;
   rateio: RateioTitulo[]; juros: number; multa: number; desconto: number; conciliacao: unknown;
   /** Lançamento manual que abre a conta (parte 3). */
   saldoInicial?: boolean;
@@ -66,6 +66,21 @@ export function rateioDoMovimento(partes: Array<{ valor: number; rateio: RateioT
     });
   }
   return [...soma.values()].filter((l) => l.valor > 0);
+}
+
+/**
+ * Os planos de contas dos encargos da baixa (2026-12-14), os mesmos que o Elevor lança: JUROS PAGOS A FORNECEDORES (226) e DESCONTOS
+ * OBTIDOS (215) no título a pagar; JUROS RECEBIDOS DE CLIENTES (216) e DESCONTOS CONCEDIDOS (222) no a receber. A multa vai com os juros.
+ */
+export const PLANOS_ENCARGOS = { P: { acrescimo: '226', desconto: '215' }, R: { acrescimo: '216', desconto: '222' } } as const;
+/** As linhas dos encargos no rateio do movimento, nos centros do título; o desconto é negativo, e o rateio soma o líquido do recibo. */
+export function rateioDosEncargos(tipo: 'P' | 'R', partes: Array<{ juros: number; multa: number; desconto: number; rateio: RateioTitulo[] }>): RateioTitulo[] {
+  const noPlano = (plano: string, valor: (p: (typeof partes)[number]) => number) =>
+    rateioDoMovimento(partes.filter((p) => valor(p) > 0).map((p) => ({ valor: valor(p), rateio: p.rateio.map((l) => ({ ...l, plano })) })));
+  return [
+    ...noPlano(PLANOS_ENCARGOS[tipo].acrescimo, (p) => r2(p.juros + p.multa)),
+    ...noPlano(PLANOS_ENCARGOS[tipo].desconto, (p) => p.desconto).map((l) => ({ ...l, valor: -l.valor })),
+  ];
 }
 
 const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max + 1) : '');
@@ -193,7 +208,10 @@ export function createErpBaixasService(store: ErpBaixasStore, hoje = hojeBrasili
         codigo: String(movimento), conta: p.conta, empresa, data: p.data, natureza: tipo === 'R' ? 'E' : 'S', valor: total, historico,
         pessoa: umaPessoa ? pessoas[0] : '', nomePessoa: umaPessoa ? itens[0].nomePessoa : '', documento: `Recibo ${recibo}`,
         origem: { tipo: 'recibo', codigo: String(recibo) }, baixas: itens.map((i) => ({ titulo: i.titulo, valor: i.liquido })),
-        rateio: rateioDoMovimento(itens.map((i, k) => ({ valor: i.valor, rateio: lidos[k].rateio }))),
+        rateio: [
+          ...rateioDoMovimento(itens.map((i, k) => ({ valor: i.valor, rateio: lidos[k].rateio }))),
+          ...rateioDosEncargos(tipo, itens.map((i, k) => ({ juros: i.juros, multa: i.multa, desconto: i.desconto, rateio: lidos[k].rateio }))),
+        ],
         juros: rec.juros, multa: rec.multa, desconto: rec.desconto, conciliacao: null,
       };
       const depois = lidos.map((x, k): Titulo => {

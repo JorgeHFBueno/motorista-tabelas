@@ -28,7 +28,7 @@ const ABAS = [
   { id: 'extrato', rotulo: 'Consulta Extrato' }, { id: 'lancamento', rotulo: 'Lançamentos' }, { id: 'transferencia', rotulo: 'Transferências' },
   { id: 'arquivos', rotulo: 'Troca de Arquivos' }, { id: 'saldos', rotulo: 'Saldos' },
 ];
-const ORIGEM = { recibo: 'Baixa', transferencia: 'Transferência', lancamento: 'Lançamento', cheque: 'Cheque' };
+const ORIGEM = { recibo: 'Baixa', transferencia: 'Transferência', lancamento: 'Lançamento', cheque: 'Cheque', adiantamento: 'Adiantamento', nota: 'Nota do Elevor' };
 type Item = Record<string, string>;
 const linha = (rotulo: string, campo: ReactNode) => <div className="form-linha"><div className="form-rotulo">{rotulo}</div><div className="form-controle">{campo}</div></div>;
 
@@ -172,13 +172,15 @@ function Extrato() {
           <tbody>
             {r.comSaldo && <tr className="linha-total"><td colSpan={6}>Saldo anterior a {data(f.de)}</td><td className="num">{moeda(r.saldoAnterior)}</td><td /></tr>}
             {r.linhas.map((m) => {
-              const plano = m.rateio.length === 1 ? nomePlano(m.rateio[0].plano) : m.rateio.length > 1 ? `${m.rateio.length} contas` : '';
+              const planos = [...new Set(m.rateio.map((l) => l.plano))];
+              const plano = planos.length === 1 ? nomePlano(planos[0]) : planos.length > 1 ? `${planos.length} contas` : '';
               return (
                 <tr key={m.codigo}>
                   <td>{nomeConta(m.conta)}</td><td>{data(m.data)}</td>
                   <td>{m.origem.tipo === 'recibo'
                     ? <Link className="linha-link" to={`/erp/exclusao-baixas?pagamento=${m.origem.codigo}`} title="Ver o pagamento">Recibo {m.origem.codigo}</Link>
-                    : m.origem.tipo === 'cheque' ? <Link className="linha-link" to={`/erp/cheques/${m.origem.codigo}`} title="Abrir o cheque">{m.documento}</Link> : m.documento}</td>
+                    : m.origem.tipo === 'cheque' ? <Link className="linha-link" to={`/erp/cheques/${m.origem.codigo}`} title="Abrir o cheque">{m.documento || `Cheque ${m.origem.codigo}`}</Link>
+                      : m.origem.tipo === 'adiantamento' ? <Link className="linha-link" to={`/erp/titulos/${m.origem.codigo}`} title="Abrir o título do adiantamento">{m.documento || `Título ${m.origem.codigo}`}</Link> : m.documento}</td>
                   <td>{m.historico}{m.origem.tipo !== 'recibo' && <span className="muted small"> · {m.saldoInicial ? 'Saldo inicial' : ORIGEM[m.origem.tipo]}</span>}
                     {m.contrapartida && <span className="muted small"> ({m.natureza === 'S' ? 'para' : 'de'} {nomeConta(m.contrapartida.conta)})</span>}</td>
                   <td className="small">{[plano, m.nomePessoa].filter(Boolean).join(' · ')}{mostrarCentros && m.rateio.length ? ` · ${m.rateio.map(nomeCentro).filter(Boolean).join(', ')}` : ''}</td>

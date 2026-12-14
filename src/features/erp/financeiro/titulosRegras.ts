@@ -21,7 +21,7 @@ export type LinhaTitulo = {
   planos: string[]; centros: string[]; historico: string; situacaoFinanceira: SituacaoFinanceira;
 };
 
-export const AVISO_TITULOS_REAL = 'Títulos do ERP em teste: ainda sem a puxada do Elevor. O que for gravado aqui é teste e será substituído na puxada real.';
+export const AVISO_TITULOS_REAL = 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for gravado aqui é teste e será substituído na puxada real.';
 
 export const linhaDoTitulo = (t: TituloErp, tipo?: 'P' | 'R'): LinhaTitulo => ({
   codigo: t.codigo, tipo: tipo ?? t.tipo, empresa: t.empresa, pessoa: t.pessoa, nomePessoa: t.nomePessoa, numero: t.numero, sequencia: t.sequencia,

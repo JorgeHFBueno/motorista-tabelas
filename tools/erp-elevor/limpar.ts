@@ -9,6 +9,7 @@
  *   node <scratchpad>/limpar.mjs --cadastro unidades --aplicar           → grava na produção
  *   node <scratchpad>/limpar.mjs --cadastro unidades --emulador 127.0.0.1:8080 --origem <pasta>
  *                                → grava no emulador a partir das linhas em <pasta>/<coleção 360-*>.json (uma por origem)
+ * Com --origem, a simulação também lê da pasta (e os documentos erp-* de apoio, em <coleção>_<id>.json).
  * Usa a sessão do Firebase CLI (firebase login) da conta do responsável; a REST com essa conta não passa pelas Rules. */
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -60,6 +61,13 @@ const lerValor = (v: ValorLido): unknown => {
   return Object.values(v)[0];
 };
 
+/** Valor de um documento erp-*, com listas e mapas. */
+const lerErp = (v: ValorLido): unknown => {
+  if ('mapValue' in v) return Object.fromEntries(Object.entries((v.mapValue as { fields?: Record<string, ValorLido> }).fields ?? {}).map(([k, x]) => [k, lerErp(x)]));
+  if ('arrayValue' in v) return ((v.arrayValue as { values?: ValorLido[] }).values ?? []).map(lerErp);
+  return lerValor(v);
+};
+
 /** Todos os documentos da coleção 360-* (paginando), sem o importadoEm. */
 async function lerColecao(colecao: string): Promise<Linha[]> {
   const linhas: Linha[] = [];
@@ -102,12 +110,18 @@ async function main() {
   }, cifrar: (v: unknown) => {
     if (!chave) throw new Error('Esta limpeza não pediu a chave.');
     return cifrar(v, chave)!;
-  } };
+  }, lidos: {} as Record<string, Record<string, unknown>>, avisar: (a: string) => { avisos.push(a); } };
+  const avisos: string[] = [];
+  for (const caminho of limpeza.documentos ?? []) {
+    ctx.lidos[caminho] = ORIGEM ? JSON.parse(readFileSync(`${ORIGEM}/${caminho.replace('/', '_')}.json`, 'utf8')) as Record<string, unknown>
+      : lerErp({ mapValue: { fields: (await chamar(`${base}/documents/${caminho}`, 'GET') as { fields: Record<string, ValorLido> }).fields } }) as Record<string, unknown>;
+  }
   const fontes: Record<string, Linha[]> = {};
   for (const [nome, colecao] of Object.entries(limpeza.origens)) {
     fontes[nome] = ORIGEM ? JSON.parse(readFileSync(`${ORIGEM}/${colecao}.json`, 'utf8')) as Linha[] : await lerColecao(colecao);
   }
-  const documentos = Object.entries(limpeza.converter(fontes, ctx));
+  const resultado = limpeza.converter(fontes, ctx);
+  const documentos = Object.entries(resultado);
   chave = null;
   console.log(`${APLICAR ? 'PRODUÇÃO' : EMULADOR ? `emulador ${EMULADOR}` : 'Simulação (nada é gravado)'}: ${
     Object.entries(limpeza.origens).map(([nome, colecao]) => `${colecao} (${fontes[nome].length})`).join(', ')} → ${documentos.length} documento(s)`);
@@ -116,6 +130,10 @@ async function main() {
   const porColecao = new Map<string, number>();
   for (const [caminho] of documentos) porColecao.set(caminho.split('/')[0], (porColecao.get(caminho.split('/')[0]) ?? 0) + 1);
   for (const [c, n] of porColecao) console.log(`  ${c}: ${n}`);
+  for (const a of avisos) console.log(`  • ${a}`);
+  const conferencia = limpeza.conferir?.(fontes, resultado) ?? [];
+  for (const c of conferencia) console.log(`  ${c}`);
+  if (conferencia.some((c) => c.startsWith('DIFERENÇA'))) throw new Error('A conferência achou diferença: nada foi gravado.');
   if (!limpeza.chave && !limpeza.pessoal) for (const [caminho, dados] of documentos.slice(0, 3)) console.log(caminho, JSON.stringify(dados, null, 1));
   if (!APLICAR && !EMULADOR) return;
   for (let i = 0; i < documentos.length; i += 500) {
