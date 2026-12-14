@@ -1,23 +1,25 @@
 // Central dos robôs: leitura do Firestore (o que o vigia gravou pela automacoesApi) e a única escrita da tela, "Marcar como
 // resolvido". Leituras: o painel escuta 3 coisas (cadastro, estado e os problemas abertos): 3 leituras ao abrir e 1 a cada
-// volta do vigia (~130 por dia útil com a tela aberta o dia todo); o detalhe lê até 30 rodadas do robô e as fichas dele.
+// volta do vigia (~130 por dia útil com a tela aberta o dia todo), mais a última rodada dos robôs sem rodada na volta (até 1
+// por robô ao abrir, e de novo só quando essa lista muda); o detalhe lê até 30 rodadas do robô e as fichas dele.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
 import { useEffect, useState } from 'react';
 import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { agoraBrasilia } from './automacoes';
-import { montarCentral, rodadaDoDoc, type Central, type RodadaDoc } from './adaptar';
+import { montarCentral, rodadaDoDoc, semRodada, type Central, type RodadaDoc } from './adaptar';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRecord = Record<string, any>;
 export type EstadoCentral = Central & { carregando: boolean; erro: string | null; cadastro: AnyRecord | undefined };
 
-/** O painel ao vivo: cadastro, estado e problemas abertos. */
-export function useCentral(): EstadoCentral {
+/** O painel ao vivo: cadastro, estado e problemas abertos; comUltimas busca a última rodada de quem veio sem rodada na volta. */
+export function useCentral(comUltimas = true): EstadoCentral {
   const [cadastro, setCadastro] = useState<AnyRecord | undefined>();
   const [estado, setEstado] = useState<AnyRecord | undefined>();
   const [abertos, setAbertos] = useState<{ id: string; data: DocumentData }[]>([]);
+  const [ultimas, setUltimas] = useState<Record<string, RodadaDoc> | null>(null);
   const [prontos, setProntos] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -35,7 +37,20 @@ export function useCentral(): EstadoCentral {
     return () => parar.forEach((p) => p());
   }, []);
 
-  return { ...montarCentral(cadastro, estado, abertos), cadastro, carregando: prontos !== 7 && !erro, erro };
+  const faltam = comUltimas ? semRodada(estado).join(',') : '';
+  useEffect(() => {
+    if (!faltam) return undefined;
+    let vivo = true;
+    Promise.all(faltam.split(',').map((id) =>
+      getDocs(query(collection(db, 'automacoes-rodadas'), where('robo', '==', id), orderBy('inicio', 'desc'), limit(1)))
+        .then((s) => s.docs.map((d) => [id, rodadaDoDoc(d.id, d.data())] as const))))
+      .then((r) => { if (vivo) setUltimas(Object.fromEntries(r.flat())); })
+      .catch((e: Error) => { if (vivo) { setUltimas({}); setErro(e.message); } });
+    return () => { vivo = false; };
+  }, [faltam]);
+
+  const carregando = (prontos !== 7 || (Boolean(faltam) && !ultimas)) && !erro;
+  return { ...montarCentral(cadastro, estado, abertos, ultimas ?? {}), cadastro, carregando, erro };
 }
 
 /** As últimas 30 rodadas do robô e as fichas do caderno ligadas a ele. */

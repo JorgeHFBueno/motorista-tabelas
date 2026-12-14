@@ -101,7 +101,7 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
             extra={a.atual ? (a.atual.naoRodou ? 'não começou' : duracaoTexto(a.atual.inicio, a.atual.fim)) : undefined} />
           <Fato rotulo="Próxima" valor={proxima ? dataHoraBr(proxima) : '—'} />
           <Fato rotulo="Etapas" valor={a.etapas.length ? `${etapasOk} de ${a.etapas.length} certas` : '—'}
-            extra={a.grava === undefined ? undefined : a.grava ? 'grava no ERP' : 'só leitura'} />
+            extra={a.grava === undefined ? undefined : a.grava ? 'grava no ERP' : 'não grava no ERP'} />
         </Box>
 
         <Etapas a={a} />
