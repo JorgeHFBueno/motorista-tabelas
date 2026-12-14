@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { contarPorResultado, dataHoraBr, ordenarAutomacoes, resultadoDe, type Resultado } from '../../../automacoes/automacoes';
 import { vigiaSemSinal } from '../../../automacoes/adaptar';
 import { useAgora, useCentral } from '../../../automacoes/dados';
+import { rostoDe, type Rosto } from '../../../automacoes/rostosLed';
 import { CaixaDialogo, useDialogo } from '../Dialogo';
 import { TECLAS_ACAO, TECLAS_DIR, TECLAS_SAIR, andar, novoAtor, posicao, quadro, type Ator } from '../motor';
 import {
@@ -10,7 +11,7 @@ import {
 } from './falas';
 import { ALTURA, PASSO, TILE, alvoNaFrente, chaoDaCela, livre, montarMapa, type Alvo, type Cela, type Dir } from './mapa';
 import {
-  balao, desenharDiretor, desenharGuarda, desenharPreso, desenharPresoDormindo, desenharRetrato, desenharTile, fumaca, placaDaCela, zzz,
+  balao, desenharDiretor, desenharGuarda, desenharPreso, desenharPresoDormindo, desenharRetrato, desenharTile, fumaca, placaDaCela, rostoLed, zzz,
 } from './sprites';
 import './retro.css';
 
@@ -26,7 +27,7 @@ const ESCALA = 3;
 const PASSO_GUARDA_MS = 170;
 const PASSO_PRESO_MS = 420;
 
-type Preso = { cela: Cela; resultado: Resultado; dorme: boolean; ator: Ator; espera: number; chamado: readonly [number, number] | null };
+type Preso = { cela: Cela; resultado: Resultado; rosto: Rosto; dorme: boolean; ator: Ator; espera: number; chamado: readonly [number, number] | null };
 
 export default function PrisaoRetro({ onSair }: { onSair: () => void }) {
   const navigate = useNavigate();
@@ -66,7 +67,7 @@ export default function PrisaoRetro({ onSair }: { onSair: () => void }) {
     presosRef.current = mapa.celas.filter((c) => c.robo).map((c) => {
       const robo = c.robo!;
       return {
-        cela: c, resultado: resultadoDe(robo), dorme: dormindo(robo), chamado: null,
+        cela: c, resultado: resultadoDe(robo), rosto: rostoDe(robo), dorme: dormindo(robo), chamado: null,
         ator: novoAtor(c.inicio[0], c.inicio[1], 'baixo', PASSO_PRESO_MS), espera: 600 + Math.random() * 2400,
       };
     });
@@ -77,7 +78,7 @@ export default function PrisaoRetro({ onSair }: { onSair: () => void }) {
   useEffect(() => {
     for (const p of presosRef.current) {
       const robo = presos.find((a) => a.id === p.cela.robo?.id);
-      if (robo) p.resultado = resultadoDe(robo);
+      if (robo) { p.resultado = resultadoDe(robo); p.rosto = rostoDe(robo); }
     }
   }, [presos, mapa]);
 
@@ -192,23 +193,19 @@ export default function PrisaoRetro({ onSair }: { onSair: () => void }) {
         const [px, py] = posicao(p.ator);
         desenhos.push({
           y: py,
-          fazer: () => (p.dorme ? desenharPresoDormindo(ctx, Math.round(px), Math.round(py)) : desenharPreso(ctx, Math.round(px), Math.round(py), p.resultado, quadro(p.ator), tempo)),
+          fazer: () => (p.dorme ? desenharPresoDormindo(ctx, Math.round(px), Math.round(py), p.resultado, tempo) : desenharPreso(ctx, Math.round(px), Math.round(py), p.rosto, p.resultado, quadro(p.ator), tempo)),
         });
       }
       desenhos.sort((a, b) => a.y - b.y).forEach((d) => d.fazer());
 
-      // Celas sem leitura: no escuro, só os olhos.
+      // Celas sem leitura: no escuro, só a tela acesa.
       for (const p of presosRef.current) {
         if (p.resultado !== 'sem_dados') continue;
         const c = p.cela;
         ctx.fillStyle = 'rgba(4,7,11,0.84)';
         ctx.fillRect(c.x0 * TILE, (c.topo ? 1 : 9) * TILE, 4 * TILE, 3 * TILE);
-        if (Math.floor(tempo / 2600 + c.x0) % 5 !== 0) {
-          const [px, py] = posicao(p.ator);
-          ctx.fillStyle = '#c9d3dc';
-          ctx.fillRect(Math.round(px) + 6, Math.round(py) + 6, 1, 1);
-          ctx.fillRect(Math.round(px) + 9, Math.round(py) + 6, 1, 1);
-        }
+        const [px, py] = posicao(p.ator);
+        rostoLed(ctx, Math.round(px), Math.round(py) + (p.dorme ? 4 : 0), p.rosto, p.resultado, tempo);
       }
       // Celas vazias: luz apagada.
       for (const c of mapa.celas) {
@@ -222,10 +219,12 @@ export default function PrisaoRetro({ onSair }: { onSair: () => void }) {
         const [px, py] = posicao(p.ator);
         const x = Math.round(px);
         const y = Math.round(py);
+        // Acima da antena, sem passar do alto do mapa.
+        const alto = Math.max(y - 7, 12);
         if (p.dorme) zzz(ctx, x, y, tempo);
-        else if (p.resultado === 'erro') fumaca(ctx, x, y, tempo);
-        else if (p.resultado === 'aguardando' && Math.floor(tempo / 1600) % 3 !== 2) balao(ctx, x, y, '?', '#c97f10');
-        else if (p.resultado === 'ok' && Math.floor(tempo / 1000 + p.cela.x0) % 5 === 0) balao(ctx, x, y, '♪', '#1f7a52');
+        else if (p.rosto === 'erro') fumaca(ctx, x, y - 6, tempo);
+        else if (p.rosto === 'aguardando' && Math.floor(tempo / 1600) % 3 !== 2) balao(ctx, x, alto, '?', '#c97f10');
+        else if (p.rosto === 'ok' && Math.floor(tempo / 1000 + p.cela.x0) % 5 === 0) balao(ctx, x, alto, '♪', '#1f7a52');
       }
 
       // Placas das celas.
@@ -313,7 +312,7 @@ function Retrato({ conversa }: { conversa: Conversa }) {
       ctx.clearRect(0, 0, 80, 80);
       ctx.setTransform(4, 0, 0, 4, 8, 12);
       ctx.imageSmoothingEnabled = false;
-      desenharRetrato(ctx, r.tipo, r.resultado, r.tipo === 'preso' && r.dormindo, tempo);
+      desenharRetrato(ctx, r, tempo);
       raf = requestAnimationFrame(desenhar);
     };
     raf = requestAnimationFrame(desenhar);

@@ -1,7 +1,8 @@
 // Prisão do HUB do DEV (2026-12-11; antes, /automacoes/retro): a pixel art da prisão, desenhada por código (sem imagens). Tudo em coordenadas do
 // mundo (1 tile = 16 px); o canvas aplica a escala. Cores da paleta da Ledur (sem roxo), mais pedra, madeira e ferro.
 import type { Resultado } from '../../../automacoes/automacoes';
-import { corDoEstado } from './falas';
+import { COR_MOLDURA, corDoRosto, rostoNoInstante, type Rosto } from '../../../automacoes/rostosLed';
+import { corDoEstado, type Retrato } from './falas';
 import { PAREDES, TILE, tileEm, type Dir, type Mapa, type Tile } from './mapa';
 
 type Ctx = CanvasRenderingContext2D;
@@ -313,14 +314,10 @@ function guardaDeLado(ctx: Ctx, x: number, y: number, passo: number) {
   px(ctx, x + 10, y + 0, 2, 1, C.ouro);
 }
 
-function rostoDeRobo(ctx: Ctx, x: number, y: number, r: Resultado, dorme: boolean, tempo: number) {
+/** O rosto do diretor. */
+function rostoDeRobo(ctx: Ctx, x: number, y: number, r: Resultado, tempo: number) {
   // tela em x+5..x+10, y+5..y+7
   const cor = corDoEstado[r];
-  if (dorme) {
-    px(ctx, x + 5, y + 6, 2, 1, '#6f8ba3');
-    px(ctx, x + 9, y + 6, 2, 1, '#6f8ba3');
-    return;
-  }
   if (r === 'sem_dados') {
     const pisca = Math.floor(tempo / 2200) % 7 === 0;
     if (!pisca) { px(ctx, x + 6, y + 6, 1, 1, cor); px(ctx, x + 9, y + 6, 1, 1, cor); }
@@ -349,44 +346,73 @@ function rostoDeRobo(ctx: Ctx, x: number, y: number, r: Resultado, dorme: boolea
   }
 }
 
-/** Um preso: robô de macacão listrado, com a luz da antena na cor do estado. */
-export function desenharPreso(ctx: Ctx, x: number, y: number, r: Resultado, passo: number, tempo: number) {
-  const pulinho = r === 'ok' && Math.floor(tempo / 180) % 9 === 0 ? -1 : 0;
-  const treme = r === 'erro' && Math.floor(tempo / 90) % 2 === 0 ? 1 : 0;
-  sombra(ctx, x, y, 4);
+/**
+ * A cabeça do preso: um monitor com a tela de LED (12 × 8, as grades de rostosLed.ts), 1 px do mundo por LED. O canto da tela
+ * fica em (x + 2, y - 1).
+ */
+function cabecaLed(ctx: Ctx, x: number, y: number, rosto: Rosto, r: Resultado, tempo: number) {
+  px(ctx, x + 1, y - 3, 14, 12, C.navy);
+  px(ctx, x, y - 2, 16, 10, C.navy);
+  px(ctx, x + 1, y - 2, 14, 10, C.metal);
+  rostoLed(ctx, x, y, rosto, r, tempo);
+}
+
+/** Só a tela (também é o que se vê de quem está no escuro). */
+export function rostoLed(ctx: Ctx, x: number, y: number, rosto: Rosto, r: Resultado, tempo: number) {
+  px(ctx, x + 2, y - 1, 12, 8, '#0c1419');
+  const cor = corDoRosto(rosto, r);
+  rostoNoInstante(rosto, tempo).forEach((linha, l) => [...linha].forEach((c, i) => {
+    if (c !== '.') px(ctx, x + 2 + i, y - 1 + l, 1, 1, c === 'f' ? COR_MOLDURA : c === '-' ? '#5a2020' : cor);
+  }));
+}
+
+/** Blocos acesos na barra do peito, de 5. Rodando, em verde: é o que já andou. */
+const BARRA: Record<Rosto, number> = { ok: 5, rodando: 4, aguardando: 3, erro: 1, dorme: 0, sem_dados: 0 };
+
+/** O macacão listrado com a barra de LEDs no peito. */
+function macacao(ctx: Ctx, x: number, y: number, rosto: Rosto, r: Resultado) {
+  for (let k = 0; k < 5; k++) px(ctx, x + 2, y + 9 + k, 12, 1, k % 2 === 0 ? C.listraClara : C.navy);
+  px(ctx, x + 3, y + 10, 10, 3, C.navy);
+  const cor = corDoRosto(rosto === 'rodando' ? 'ok' : rosto, r);
+  for (let i = 0; i < 5; i++) px(ctx, x + 3 + i * 2, y + 10.5, 5 / 3, 2, i < BARRA[rosto] ? cor : '#2b3a47');
+}
+
+/** Um preso: robô de macacão listrado com o rosto de LED e a luz da antena na mesma cor. Braços para cima quando vai bem. */
+export function desenharPreso(ctx: Ctx, x: number, y: number, rosto: Rosto, r: Resultado, passo: number, tempo: number) {
+  const pulinho = rosto === 'ok' && Math.floor(tempo / 180) % 9 === 0 ? -1 : 0;
+  const treme = rosto === 'erro' && Math.floor(tempo / 90) % 2 === 0 ? 1 : 0;
+  sombra(ctx, x, y, 6);
   const bx = x + treme;
   const by = y + pulinho;
   // antena
-  px(ctx, bx + 8, by + 1, 1, 2, C.navy);
-  const acesa = r !== 'erro' || Math.floor(tempo / 250) % 2 === 0;
-  px(ctx, bx + 7, by - 1, 3, 2, acesa ? corDoEstado[r] : '#5a2020');
-  // cabeça
-  px(ctx, bx + 3, by + 3, 10, 6, C.navy);
-  px(ctx, bx + 4, by + 4, 8, 4, r === 'sem_dados' ? '#a3b0bc' : C.metal);
-  px(ctx, bx + 5, by + 5, 6, 3, C.navy);
-  rostoDeRobo(ctx, bx, by, r, false, tempo);
-  // macacão listrado com o número
-  for (let k = 0; k < 4; k++) px(ctx, bx + 4, by + 9 + k, 8, 1, k % 2 === 0 ? C.listraClara : C.navy);
-  px(ctx, bx + 6, by + 10, 4, 2, C.ouro);
-  // braços e rodinhas
+  px(ctx, bx + 7, by - 4, 2, 1, C.navy);
+  const acesa = rosto !== 'erro' || Math.floor(tempo / 250) % 2 === 0;
+  px(ctx, bx + 6, by - 7, 4, 3, acesa ? corDoRosto(rosto, r) : '#5a2020');
+  // braços
   const b = passo === 1 ? 1 : passo === 3 ? -1 : 0;
-  px(ctx, bx + 3, by + 9 + b, 1, 3, C.metalEsc);
-  px(ctx, bx + 12, by + 9 - b, 1, 3, C.metalEsc);
-  px(ctx, bx + 5, by + 13, 2, 2, C.metalMais);
-  px(ctx, bx + 9, by + 13, 2, 2, C.metalMais);
+  if (rosto === 'ok' || rosto === 'rodando') {
+    for (const [lado, d] of [[1, -1], [14, 1]] as const) {
+      px(ctx, bx + lado, by + 10, 1, 2, C.metalEsc);
+      px(ctx, bx + lado + d, by + 9, 1, 2, C.metalEsc);
+      px(ctx, bx + lado + d * 2, by + 7, 1, 3, C.metalEsc);
+    }
+  } else {
+    px(ctx, bx + 1, by + 9 + b, 1, 4, C.metalEsc);
+    px(ctx, bx + 14, by + 9 - b, 1, 4, C.metalEsc);
+  }
+  macacao(ctx, bx, by, rosto, r);
+  cabecaLed(ctx, bx, by, rosto, r, tempo);
+  px(ctx, bx + 4, by + 14, 3, 2, C.metalMais);
+  px(ctx, bx + 9, by + 14, 3, 2, C.metalMais);
 }
 
 /** Preso dormindo na cama (não rodou): só a cabeça no travesseiro e o cobertor. */
-export function desenharPresoDormindo(ctx: Ctx, x: number, y: number) {
-  px(ctx, x + 3, y + 1, 10, 6, C.navy);
-  px(ctx, x + 4, y + 2, 8, 4, C.metal);
-  px(ctx, x + 5, y + 3, 6, 2, C.navy);
-  px(ctx, x + 5, y + 4, 2, 1, '#6f8ba3');
-  px(ctx, x + 9, y + 4, 2, 1, '#6f8ba3');
-  px(ctx, x + 8, y - 1, 1, 2, C.navy);
-  px(ctx, x + 2, y + 8, 12, 20, C.azul);
-  px(ctx, x + 2, y + 8, 12, 1, C.azulEsc);
-  px(ctx, x + 2, y + 16, 12, 2, C.listraClara);
+export function desenharPresoDormindo(ctx: Ctx, x: number, y: number, r: Resultado, tempo: number) {
+  px(ctx, x + 7, y - 1, 2, 2, C.navy);
+  cabecaLed(ctx, x, y + 4, 'dorme', r, tempo);
+  px(ctx, x + 1, y + 12, 14, 16, C.azul);
+  px(ctx, x + 1, y + 12, 14, 1, C.azulEsc);
+  px(ctx, x + 1, y + 18, 14, 2, C.listraClara);
 }
 
 /** O diretor (o vigia): robô de bronze, quepe de oficial, terno e gravata. Sentado atrás da mesa. */
@@ -401,7 +427,7 @@ export function desenharDiretor(ctx: Ctx, x: number, y: number, r: Resultado, te
   px(ctx, x + 3, y + 3, 10, 7, C.bronzeEsc);
   px(ctx, x + 4, y + 4, 8, 5, C.bronze);
   px(ctx, x + 5, y + 5, 6, 3, C.navy);
-  rostoDeRobo(ctx, x, y, r, false, tempo);
+  rostoDeRobo(ctx, x, y, r, tempo);
   // monóculo
   px(ctx, x + 9, y + 4, 3, 1, C.ouro);
   px(ctx, x + 12, y + 5, 1, 3, C.ouro);
@@ -466,16 +492,8 @@ export function placaDaCela(ctx: Ctx, x: number, y: number, nome: string, cor: s
   ctx.fillText(texto, x + 8, y + 5.8);
 }
 
-/** Retrato para a janela de diálogo: o personagem em 16×16, centrado. */
-export function desenharRetrato(ctx: Ctx, tipo: 'preso' | 'diretor', r: Resultado, dorme: boolean, tempo: number) {
-  if (tipo === 'diretor') { desenharDiretor(ctx, 0, 0, r, tempo); return; }
-  if (dorme) {
-    px(ctx, 3, 3, 10, 6, C.navy);
-    px(ctx, 4, 4, 8, 4, C.metal);
-    px(ctx, 5, 5, 6, 3, C.navy);
-    rostoDeRobo(ctx, 0, 0, r, true, tempo);
-    for (let k = 0; k < 4; k++) px(ctx, 4, 9 + k, 8, 1, k % 2 === 0 ? C.listraClara : C.navy);
-    return;
-  }
-  desenharPreso(ctx, 0, 0, r, 0, tempo);
+/** Retrato para a janela de diálogo (quadro de 16 × 16, com 3 de folga em cima): o diretor inteiro; do preso, o busto. */
+export function desenharRetrato(ctx: Ctx, retrato: Exclude<Retrato, { tipo: 'nenhum' }>, tempo: number) {
+  if (retrato.tipo === 'diretor') { desenharDiretor(ctx, 0, 0, retrato.resultado, tempo); return; }
+  desenharPreso(ctx, 0, 4, retrato.rosto, retrato.resultado, 0, tempo);
 }

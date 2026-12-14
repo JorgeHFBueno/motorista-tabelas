@@ -3,8 +3,9 @@
 import {
   agendaTexto, contarPorResultado, dataHoraBr, duracaoTexto, proximaExecucao, resultadoDe, rotuloDe, type Automacao, type Resultado,
 } from '../../../automacoes/automacoes';
+import { rostoDe, type Rosto } from '../../../automacoes/rostosLed';
 
-export type Retrato = { tipo: 'preso'; resultado: Resultado; dormindo: boolean } | { tipo: 'diretor'; resultado: Resultado } | { tipo: 'nenhum' };
+export type Retrato = { tipo: 'preso'; resultado: Resultado; rosto: Rosto } | { tipo: 'diretor'; resultado: Resultado } | { tipo: 'nenhum' };
 export type Opcao = { rotulo: string; ficha?: string; sair?: boolean };
 export type Conversa = { falante: string; retrato: Retrato; paginas: string[]; opcoes: Opcao[] };
 
@@ -61,7 +62,7 @@ export function conversaDoPreso(a: Automacao, agora: string): Conversa {
 
   return {
     falante: r === 'sem_dados' ? '???' : apelido(a),
-    retrato: { tipo: 'preso', resultado: r, dormindo: dormindo(a) },
+    retrato: { tipo: 'preso', resultado: r, rosto: rostoDe(a) },
     paginas,
     opcoes: [{ rotulo: 'Ver a ficha completa', ficha: a.id }, VOLTAR],
   };
