@@ -212,22 +212,40 @@ export function cidadeDoLocal(local: unknown): { local: string; nome: string; uf
   return slug ? { local: texto, nome, uf: m ? m[2].toUpperCase() : null, slug } : null;
 }
 
-type ContratoNaCidade = { contratoId: string; obra: string; numeroContrato: string | null; lotes: { loteId: string; nome: string }[] };
+type LoteNaCidade = { loteId: string; nome: string; status: string | null; mestres: string[] };
+type ContratoNaCidade = { contratoId: string; obra: string; numeroContrato: string | null; lotes: LoteNaCidade[]; mestres: string[] };
+
+/** Semana do boletim em GET /previsao: `de` e `ate` juntos, ou nenhum dos dois (aí vale só o status do LOTE). */
+export function lerSemanaPrevisao(entrada: AnyRecord | undefined): { de: string; ate: string } | null {
+  const { de, ate } = lerFiltrosCronograma({ de: entrada?.de, ate: entrada?.ate });
+  if (!de && !ate) return null;
+  if (!de || !ate) throw new EntradaInvalida('Use "de" e "ate" juntos.');
+  return { de, ate };
+}
 
 /**
  * GET /previsao (pedido do responsável, 2026-12-04): as cidades que o boletim semanal de previsão do tempo cobre, uma
- * por município do Local dos contratos que têm LOTE com status "Em andamento" (LOTE ativo, sem `situacao`). Contrato
- * com LOTE em andamento e sem Local válido vai em `sem_local`, para o boletim avisar.
+ * por município do Local dos contratos com LOTE ativo (sem `situacao`) de status "Em andamento". Com a `semana`
+ * (2026-12-14), entram também os LOTEs com mestre alocado em algum dia dela, seja qual for o status (o apoio conta: há
+ * gente lá), pelas mesmas alocações que a tela reconhece. Contrato sem Local válido vai em `sem_local`, para o boletim avisar.
  */
-export function montarPrevisao(obras: Doc[]) {
+export function montarPrevisao(fontes: { obras: Doc[]; mestres?: Doc[]; alocacoes?: Doc[] }, semana: { de: string; ate: string } | null = null) {
+  const { obras } = fontes;
+  const alocacoes = semana
+    ? montarCronograma({ obras, mestres: fontes.mestres ?? [], alocacoes: fontes.alocacoes ?? [] }, { ...semana, contrato: null, mestre: null, status: [] }).alocacoes
+    : [];
+  const nomes = (linhas: { mestre: string }[]) => [...new Set(linhas.map((l) => l.mestre))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const cidades = new Map<string, { slug: string; nome: string; uf: string | null; local: string; contratos: ContratoNaCidade[] }>();
   const semLocal: (ContratoNaCidade & { local: string | null })[] = [];
   for (const doc of obras) {
     const contrato = contratoDe(doc);
     if (!contrato) continue;
-    const lotes = contrato.lotes.filter((l) => semAcento(l.status) === 'em andamento').map(({ loteId, nome }) => ({ loteId, nome }));
-    if (!lotes.length) continue;
-    const item = { contratoId: contrato.contratoId, obra: contrato.obra, numeroContrato: contrato.numeroContrato, lotes };
+    const doContrato = alocacoes.filter((a) => a.contratoId === contrato.contratoId);
+    const lotes = contrato.lotes
+      .map(({ loteId, nome, status }) => ({ loteId, nome, status, mestres: nomes(doContrato.filter((a) => a.loteId === loteId)) }))
+      .filter((l) => semAcento(l.status) === 'em andamento' || l.mestres.length);
+    if (!lotes.length && !doContrato.length) continue;
+    const item = { contratoId: contrato.contratoId, obra: contrato.obra, numeroContrato: contrato.numeroContrato, lotes, mestres: nomes(doContrato) };
     const cidade = cidadeDoLocal(doc.data?.local);
     if (!cidade) { semLocal.push({ ...item, local: opcional(doc.data?.local) }); continue; }
     const atual = cidades.get(cidade.slug) ?? { ...cidade, contratos: [] };
@@ -236,7 +254,10 @@ export function montarPrevisao(obras: Doc[]) {
   }
   const porObra = (a: ContratoNaCidade, b: ContratoNaCidade) => a.obra.localeCompare(b.obra, 'pt-BR');
   return {
-    criterio: 'Contratos com LOTE de status "Em andamento"; a cidade é o Local do contrato.',
+    criterio: semana
+      ? 'Contratos com LOTE de status "Em andamento" ou com mestre alocado entre "de" e "ate"; a cidade é o Local do contrato.'
+      : 'Contratos com LOTE de status "Em andamento"; a cidade é o Local do contrato.',
+    semana,
     cidades: [...cidades.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map((c) => ({ ...c, contratos: c.contratos.sort(porObra) })),
     sem_local: semLocal.sort(porObra),
   };

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, cidadeDoLocal, diasNT, lerApoio, montarPrevisao, formatoChaveCronoObra, hashChaveCronoObra, lerFiltrosCronograma, lerNaoTrabalhados, montarCronograma, pessoaDaChaveCronoObra,
+  EntradaInvalida, cidadeDoLocal, diasNT, lerApoio, lerSemanaPrevisao, montarPrevisao, formatoChaveCronoObra, hashChaveCronoObra, lerFiltrosCronograma, lerNaoTrabalhados, montarCronograma, pessoaDaChaveCronoObra,
 } from '../lib/cronoObraApiDominio.js';
 import { responderMcp } from '../lib/fridayMcp.js';
 
@@ -140,15 +140,46 @@ test('previsao: city from the contract Local, only contracts with a LOTE "Em and
   assert.equal(cidadeDoLocal('CORRIGIR'), null);
   assert.equal(cidadeDoLocal('  '), null);
   const contrato = (id, local, lotes, extra = {}) => ({ id, data: { friday: { ok: true }, nomeObra: `OBRA ${id}`, numeroContrato: id, local, lotes, ...extra } });
-  const r = montarPrevisao([
+  const r = montarPrevisao({ obras: [
     contrato('a', 'Ibirubá - RS', { l1: { nome: 'LOTE 1', status: 'Em andamento', ordem: 0 }, l2: { nome: 'LOTE 2', status: 'Parada', ordem: 1 } }),
     contrato('b', 'ibirubá - rs', { l1: { nome: 'LOTE 1', status: 'EM ANDAMENTO' } }),
     contrato('c', 'Ibarama - RS', { l1: { nome: 'LOTE 1', status: 'Finalizado' } }),
     contrato('d', 'Seberi - RS', { l1: { nome: 'LOTE 1', status: 'Em andamento', situacao: 'arquivado' } }),
     contrato('e', 'CORRIGIR', { l1: { nome: 'LOTE 1', status: 'Em andamento' } }),
     contrato('f', 'Arroio do Tigre - RS', { l1: { nome: 'LOTE 1', status: 'Em andamento' } }, { friday: { ok: false } }),
-  ]);
+  ] });
   assert.deepEqual(r.cidades.map((c) => [c.slug, c.contratos.map((x) => x.contratoId)]), [['ibiruba', ['a', 'b']]]);
-  assert.deepEqual(r.cidades[0].contratos[0].lotes, [{ loteId: 'l1', nome: 'LOTE 1' }]);
+  assert.deepEqual(r.cidades[0].contratos[0].lotes, [{ loteId: 'l1', nome: 'LOTE 1', status: 'Em andamento', mestres: [] }]);
+  assert.equal(r.semana, null);
   assert.deepEqual(r.sem_local.map((x) => [x.contratoId, x.local]), [['e', 'CORRIGIR']]);
+});
+
+test('previsao with the week: also the LOTEs with a master allocated in it, whatever the status', () => {
+  const contrato = (id, local, lotes) => ({ id, data: { friday: { ok: true }, nomeObra: `OBRA ${id}`, numeroContrato: id, local, lotes } });
+  const obras = [
+    contrato('a', 'Ibirubá - RS', { a1: { nome: 'LOTE 1', status: 'Em andamento' } }),
+    contrato('b', 'Ibirapuitã - RS', { b1: { nome: 'LOTE 1', status: 'Próxima a Iniciar' }, b2: { nome: 'LOTE 2', status: 'Não iniciada' } }),
+    contrato('c', 'Seberi - RS', { c1: { nome: 'LOTE 1', status: 'Próxima a Iniciar' } }),
+    contrato('d', 'CORRIGIR', { d1: { nome: 'LOTE 1', status: 'Não iniciada' } }),
+    contrato('e', 'Alegria - RS', { e1: { nome: 'LOTE 1', status: 'Não iniciada' } }),
+  ];
+  const mestres = [{ id: 'm1', data: { nome: 'VANDERLEI', cor: '2f6b5e' } }, { id: 'm2', data: { nome: 'DINE', cor: '6b4a2f' } }];
+  const periodo = (id, contratoId, obraId, mestreId, inicio, tempoPlanejado) => ({ id, data: { contratoId, ...(obraId ? { obraId } : {}), mestreId, inicio, tempoPlanejado, criadoPorFuncionarioId: 'u' } });
+  const alocacoes = [
+    periodo('1', 'b', 'b1', 'm1', '2026-12-14', 9),
+    periodo('2', 'c', 'c1', 'm1', '2026-12-01', 13), // ends on 13/12, the day before the week
+    periodo('3', 'd', 'd1', 'm2', '2026-12-20', 2), // starts on the last day of the week
+    periodo('4', 'e', null, 'm2', '2026-12-15', 1), // on the contract, with no LOTE
+  ];
+  const semana = lerSemanaPrevisao({ de: '2026-12-14', ate: '20/12/2026' });
+  assert.deepEqual(semana, { de: '2026-12-14', ate: '2026-12-20' });
+  const r = montarPrevisao({ obras, mestres, alocacoes }, semana);
+  assert.deepEqual(r.cidades.map((c) => c.slug), ['alegria', 'ibirapuita', 'ibiruba']);
+  assert.deepEqual(r.cidades[0].contratos[0].lotes, []);
+  assert.deepEqual(r.cidades[0].contratos[0].mestres, ['DINE']);
+  assert.deepEqual(r.cidades[1].contratos[0].lotes, [{ loteId: 'b1', nome: 'LOTE 1', status: 'Próxima a Iniciar', mestres: ['VANDERLEI'] }]);
+  assert.deepEqual(r.sem_local.map((x) => x.contratoId), ['d']);
+  assert.deepEqual(montarPrevisao({ obras, mestres, alocacoes }).cidades.map((c) => c.slug), ['ibiruba']);
+  assert.equal(lerSemanaPrevisao({}), null);
+  assert.throws(() => lerSemanaPrevisao({ de: '2026-12-14' }), EntradaInvalida);
 });

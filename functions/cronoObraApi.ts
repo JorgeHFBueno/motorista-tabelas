@@ -13,7 +13,7 @@ import { db } from './firebaseAdmin.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import { responderMcp, type FerramentaMcp } from './fridayMcp.js';
 import {
-  EntradaInvalida, formatoChaveCronoObra, hashChaveCronoObra, lerFiltrosCronograma, montarCronograma, montarPrevisao, pessoaDaChaveCronoObra, type Doc,
+  EntradaInvalida, formatoChaveCronoObra, hashChaveCronoObra, lerFiltrosCronograma, lerSemanaPrevisao, montarCronograma, montarPrevisao, pessoaDaChaveCronoObra, type Doc,
 } from './cronoObraApiDominio.js';
 
 type AnyRecord = Record<string, any>;
@@ -53,10 +53,18 @@ async function cronograma(consulta: AnyRecord | undefined) {
   return { ...montarCronograma({ obras: docs(obras), mestres: docs(mestres), alocacoes: docs(alocacoes) }, filtros), filtros, gerado_em: dataLocal() };
 }
 
-/** GET /previsao: as cidades das obras em andamento (LOTE "Em andamento"), para o boletim semanal de previsão do tempo. */
-async function previsao() {
-  const obras = await db.collection('obras-v2').where('friday.ok', '==', true).get();
-  return { ...montarPrevisao(docs(obras)), gerado_em: dataLocal() };
+/**
+ * GET /previsao: as cidades do boletim semanal de previsão do tempo. Contratos com LOTE "Em andamento"; com `de` e `ate`,
+ * também os que têm mestre alocado no período (aí lê os mestres e as alocações).
+ */
+async function previsao(consulta: AnyRecord | undefined) {
+  const semana = lerSemanaPrevisao(consulta);
+  const [obras, mestres, alocacoes] = await Promise.all([
+    db.collection('obras-v2').where('friday.ok', '==', true).get(),
+    semana ? db.collection('monday-mestres').get() : null,
+    semana ? db.collection('monday-cronograma').get() : null,
+  ]);
+  return { ...montarPrevisao({ obras: docs(obras), mestres: mestres ? docs(mestres) : [], alocacoes: alocacoes ? docs(alocacoes) : [] }, semana), gerado_em: dataLocal() };
 }
 
 // ---------------------------------------------------------------- MCP
@@ -83,9 +91,10 @@ const FERRAMENTAS: FerramentaMcp[] = [
   },
   {
     name: 'cidades_da_previsao', title: 'Cidades da previsão do tempo', escrita: false, annotations: leitura,
-    inputSchema: { type: 'object', properties: {} },
-    description: 'Cidades das obras em andamento (contratos com LOTE de status "Em andamento"), uma por município do Local do contrato, '
-      + 'com o slug, os contratos e os LOTEs; "sem_local" traz os contratos em andamento sem Local válido.',
+    inputSchema: { type: 'object', properties: { de: DATA, ate: DATA } },
+    description: 'Cidades do boletim de previsão do tempo, uma por município do Local do contrato: contratos com LOTE de status "Em andamento" '
+      + 'e, com "de" e "ate" (juntos), também os que têm mestre alocado no período, seja qual for o status. Traz o slug, os contratos, os LOTEs e os mestres; '
+      + '"sem_local" traz os contratos sem Local válido.',
   },
 ];
 const INSTRUCOES = 'CronoObra (área Engenharia da Ledur), só consulta, em nome da pessoa da chave. ler_cronograma traz o '
@@ -94,7 +103,7 @@ const INSTRUCOES = 'CronoObra (área Engenharia da Ledur), só consulta, em nome
 async function executarFerramenta(p: Pessoa, nome: string, args: AnyRecord): Promise<unknown> {
   if (nome === 'quem_sou_eu') return eu(p);
   if (nome === 'ler_cronograma') return cronograma(args);
-  if (nome === 'cidades_da_previsao') return previsao();
+  if (nome === 'cidades_da_previsao') return previsao(args);
   throw new Recusa(404, `Ferramenta desconhecida: ${nome}.`);
 }
 
@@ -130,8 +139,8 @@ export const cronoObraApi = onRequest({ region: 'southamerica-east1', timeoutSec
     let r: unknown;
     if (partes.length === 1 && partes[0] === 'eu') r = eu(pessoa);
     else if (partes.length === 1 && partes[0] === 'cronograma') r = await cronograma(req.query as AnyRecord);
-    else if (partes.length === 1 && partes[0] === 'previsao') r = await previsao();
-    else throw new Recusa(404, 'Rota desconhecida. Consulta (GET): /eu, /cronograma?de=&ate=&contrato=&mestre=&status=, /previsao. MCP (POST): /mcp.');
+    else if (partes.length === 1 && partes[0] === 'previsao') r = await previsao(req.query as AnyRecord);
+    else throw new Recusa(404, 'Rota desconhecida. Consulta (GET): /eu, /cronograma?de=&ate=&contrato=&mestre=&status=, /previsao?de=&ate=. MCP (POST): /mcp.');
     logger.info('cronoobra-api', { uid: pessoa.uid, chave: chaveId, metodo: req.method, rota: req.path });
     res.status(200).json(r);
   } catch (e) {
