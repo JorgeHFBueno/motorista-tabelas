@@ -1,7 +1,7 @@
 // Central dos robôs: o que o vigia gravou pela automacoesApi (automacoes/cadastro, automacoes/estado, automacoes-problemas,
 // automacoes-rodadas e automacoes-casos) no modelo das telas (automacoes.ts). Sem Firebase, para ser testado.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
-import { DIAS_UTEIS, agoraBrasilia, type AgendaParte, type Automacao, type Caso, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida } from './automacoes';
+import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type Caso, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida } from './automacoes';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -26,8 +26,22 @@ export function emBrasilia(v: unknown): string | null {
   return d && Number.isFinite(d.getTime()) ? agoraBrasilia(d) : null;
 }
 
+/** Por que não rodou, quando o vigia manda só o tipo (o robô sensível fica sem o texto). */
+const MOTIVO: Record<string, string> = {
+  tarefa_desligada: 'Não rodou: a tarefa está desabilitada no Agendador', maquina_desligada: 'Não rodou: a máquina estava desligada',
+  sem_logon: 'Não rodou: ninguém estava logado na máquina', nao_iniciou: 'Não rodou: a tarefa não iniciou',
+};
+
 const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const saidas = (v: unknown): Saida[] => (Array.isArray(v) ? v.filter((s) => s && typeof s.rotulo === 'string' && typeof s.valor === 'string') : []);
+
+/** O que houve na rodada, numa linha: o motivo de não ter rodado, o resumo ou, na falha, o erro; sem nada, undefined. */
+const resumoDe = (r: AnyRecord): string | undefined =>
+  (r.estado === 'nao_rodou' ? texto(r.motivo?.texto) ?? MOTIVO[r.motivo?.tipo] : undefined) ?? texto(r.resumo) ?? erroDe(r) ?? ROTULO[r.estado];
+const erroDe = (r: AnyRecord): string | undefined => (r.estado === 'falha' ? texto(r.erro) : undefined);
+/** O registro do próprio robô; vazio nas rodadas que o vigia deduziu pelo log ou pelo Agendador. */
+const registroDe = (r: AnyRecord): string | undefined => (r.origem === 'registro'
+  ? ['Pelo próprio robô', Number.isInteger(r.codigo) ? `código de saída ${r.codigo}` : '', texto(r.maquina) ?? ''].filter(Boolean).join(' · ') : undefined);
 
 function etapas(estadoEtapas: unknown, cadastro: AnyRecord): Etapa[] {
   const doCadastro = new Map<string, AnyRecord>((Array.isArray(cadastro.etapas) ? cadastro.etapas : []).map((e: AnyRecord) => [e.id, e]));
@@ -86,8 +100,8 @@ export function montarCentral(cadastro: AnyRecord | undefined, estado: AnyRecord
     const inicio = emBrasilia(e?.inicio);
     const doRobo = abertos.filter((p) => p.data.robo === id).sort((x, y) => String(emBrasilia(y.data.abertoEm)).localeCompare(String(emBrasilia(x.data.abertoEm))));
     const atual: Automacao['atual'] = e && inicio ? {
-      inicio, fim: emBrasilia(e.fim), resultado, resumo: texto(e.resumo) ?? ROTULO[e.estado] ?? (resultado === 'ok' ? 'Tudo certo' : 'Sem resumo'),
-      naoRodou: e.estado === 'nao_rodou', saidas: saidas(e.saidas), log: [],
+      id: texto(e.rodada), inicio, fim: emBrasilia(e.fim), resultado, resumo: resumoDe(e) ?? (resultado === 'ok' ? 'Tudo certo' : 'Sem resumo'),
+      naoRodou: e.estado === 'nao_rodou', rodando: e.estado === 'rodando', erro: erroDe(e), saidas: saidas(e.saidas), log: [],
     } : null;
     return comUltima({
       id, nome: texto(c.nome) ?? id, descricao: texto(c.descricao) ?? '', tecnologia: texto(c.tecnologia), agenda: Array.isArray(c.agenda) ? (c.agenda as AgendaParte[]) : null,
@@ -106,25 +120,26 @@ export function montarCentral(cadastro: AnyRecord | undefined, estado: AnyRecord
   return { automacoes, ultimaVolta: emBrasilia(estado?.voltaEm), maquina };
 }
 
-export type RodadaDoc = Rodada & { id: string; naoRodou: boolean; saidas: Saida[]; log: string[]; etapas: AnyRecord[]; relatorio: string | null };
+export type RodadaDoc = Rodada & { id: string; saidas: Saida[]; log: string[]; etapas: AnyRecord[]; relatorio: string | null; registro?: string };
 
 /** Uma rodada de automacoes-rodadas. */
 export function rodadaDoDoc(id: string, r: AnyRecord): RodadaDoc {
   return {
-    id, inicio: emBrasilia(r.inicio) ?? '', fim: emBrasilia(r.fim), resultado: resultadoDoEstado(r.estado), resumo: texto(r.resumo) ?? ROTULO[r.estado] ?? '—',
-    naoRodou: r.estado === 'nao_rodou',
+    id, inicio: emBrasilia(r.inicio) ?? '', fim: emBrasilia(r.fim), resultado: resultadoDoEstado(r.estado), resumo: resumoDe(r) ?? '—',
+    naoRodou: r.estado === 'nao_rodou', rodando: r.estado === 'rodando', prevista: texto(r.prevista), erro: erroDe(r), registro: registroDe(r),
     saidas: saidas(r.saidas), log: typeof r.log === 'string' ? r.log.split(/\r?\n/) : [], etapas: Array.isArray(r.etapas) ? r.etapas : [],
     relatorio: texto(r.relatorio) ?? null,
   };
 }
 
 /** O robô do painel com as rodadas e as fichas do detalhe: a atual leva saídas, log e etapas da rodada guardada. */
-export function comDetalhe(base: Automacao, rodadas: RodadaDoc[], casos: AnyRecord[], cadastroRobo: AnyRecord | undefined): Automacao {
+export function comDetalhe(base: Automacao, lidas: RodadaDoc[], casos: AnyRecord[], cadastroRobo: AnyRecord | undefined): Automacao {
+  const rodadas = ordenarRodadas(lidas);
   const a = comUltima(base, rodadas[0], cadastroRobo);
-  const atualDoc = a.atual ? rodadas.find((r) => r.inicio === a.atual!.inicio) : undefined;
+  const atualDoc = a.atual ? rodadas.find((r) => r.id === a.atual!.id) ?? rodadas.find((r) => r.inicio === a.atual!.inicio) : undefined;
   return {
     ...a,
-    atual: a.atual && atualDoc ? { ...a.atual, saidas: atualDoc.saidas.length ? atualDoc.saidas : a.atual.saidas, log: atualDoc.log } : a.atual,
+    atual: a.atual && atualDoc ? { ...a.atual, saidas: atualDoc.saidas.length ? atualDoc.saidas : a.atual.saidas, log: atualDoc.log, prevista: atualDoc.prevista, registro: atualDoc.registro } : a.atual,
     etapas: atualDoc?.etapas.length ? etapas(atualDoc.etapas, cadastroRobo ?? {}) : a.etapas,
     historico: rodadas.filter((r) => r !== atualDoc),
     casos: casos.filter((c) => c.arquivada !== true).map((c): Caso => ({

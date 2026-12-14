@@ -4,8 +4,9 @@
 // Cada chave pertence a uma pessoa (automacoes-chaves-api/{sha256 da chave}), criada e revogada pelo adm2 em Cadastros →
 // APIs; o banco guarda só o hash. Cabeçalho: `X-Automacoes-Chave: auto_...`. Consultar pede ver a área; gravar, editá-la
 // (o adm2 sempre). O Admin SDK não passa pelas Rules: a permissão é conferida aqui.
-// Rotas: GET /eu; PUT /cadastro; POST /voltas; PUT /casos; PUT /problemas/{id}/diagnostico (fase 1.5: o chat do Samuel
-// escreve o diagnóstico na WEB).
+// Rotas: GET /eu; PUT /cadastro; POST /voltas; PUT /rodadas/{id} (a rodada avulsa: o robô avisa na hora em que começa e
+// termina, sem esperar a volta); PUT /casos; PUT /problemas/{id}/diagnostico (fase 1.5: o chat do Samuel escreve o
+// diagnóstico na WEB).
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md. Regras puras: automacoesApiDominio.ts.
 import { onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -15,9 +16,9 @@ import { editaArea } from './credenciais.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import { comGrupo } from './avisosGrupo.js';
 import {
-  EntradaInvalida, avisoDoProblema, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirDiagnostico, conferirVolta, destinatariosDoAviso,
-  estadoDosRobos, expiraEm, formatoChaveAutomacoes, hashChaveAutomacoes, idAvisoDoProblema, idValido, LIMITES, marcaDoCaso, pessoaDaChaveAutomacoes,
-  problemasParaAvisar,
+  EntradaInvalida, avisoDoProblema, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirDiagnostico, conferirRodadaAvulsa,
+  conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm, formatoChaveAutomacoes, hashChaveAutomacoes, idAvisoDoProblema, idValido,
+  LIMITES, marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar, type Rodada,
 } from './automacoesApiDominio.js';
 
 type AnyRecord = Record<string, any>;
@@ -51,6 +52,16 @@ const quem = (p: Pessoa) => ({ uid: p.uid, nome: p.nome });
 const ts = (d: Date | null) => (d ? Timestamp.fromDate(d) : null);
 const iso = (v: unknown) => (v && typeof (v as AnyRecord).toDate === 'function' ? (v as AnyRecord).toDate().toISOString() : null);
 
+/** O documento da rodada; `via` diz se quem gravou foi a volta (o vigia já conferiu o log) ou a rodada avulsa. */
+const docDaRodada = (r: Rodada, via: 'volta' | 'avulsa') => ({
+  robo: r.robo, inicio: ts(r.inicio), fim: ts(r.fim), estado: r.estado, resumo: r.resumo, etapas: r.etapas, saidas: r.saidas, log: r.log,
+  relatorio: r.relatorio, agendador: r.agendador ? { ...r.agendador, ultimaExecucao: ts(r.agendador.ultimaExecucao) } : null,
+  origem: r.origem, prevista: r.prevista, codigo: r.codigo, erro: r.erro, maquina: r.maquina, motivo: r.motivo,
+  via, recebidaEm: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromDate(expiraEm(r.inicio)),
+});
+const sensiveisDe = (estado: AnyRecord) => new Set<string>(Array.isArray(estado.sensiveis) ? estado.sensiveis : []);
+const dataDe = (v: unknown): Date | null => (v && typeof (v as AnyRecord).toDate === 'function' ? (v as AnyRecord).toDate() : null);
+
 /** PUT /cadastro: troca o cadastro dos robôs; os que saíram ficam inativos. A versão e os sensíveis vão para o estado. */
 async function trocarCadastro(corpo: unknown, pessoa: Pessoa) {
   const { versao, robos, camposIgnorados } = conferirCadastro(corpo);
@@ -70,32 +81,28 @@ async function trocarCadastro(corpo: unknown, pessoa: Pessoa) {
  */
 async function receberVolta(corpo: unknown, pessoa: Pessoa) {
   const volta = conferirVolta(corpo);
-  const estadoAntes = (await ESTADO.get()).data() ?? {};
-  const sensiveis = new Set<string>(Array.isArray(estadoAntes.sensiveis) ? estadoAntes.sensiveis : []);
-  const ultimaVolta: Date | null = estadoAntes.voltaEm && typeof estadoAntes.voltaEm.toDate === 'function' ? estadoAntes.voltaEm.toDate() : null;
-  const maisNova = !ultimaVolta || volta.voltaEm.getTime() >= ultimaVolta.getTime();
-
-  const lote = db.batch();
-  if (maisNova) {
-    lote.set(ESTADO, {
-      voltaEm: ts(volta.voltaEm), recebidaEm: FieldValue.serverTimestamp(), vigia: volta.vigia, enviadaPor: quem(pessoa),
-      robos: estadoDosRobos(volta, estadoAntes.robos, sensiveis),
-    // mergeFields: estes campos são trocados inteiros (robô que não veio na volta sai do mapa e fica "sem leitura"); a
-    // versão do cadastro e os sensíveis, gravados pelo PUT /cadastro, ficam.
-    }, { mergeFields: ['voltaEm', 'recebidaEm', 'vigia', 'enviadaPor', 'robos'] });
-  }
-  for (const r of volta.rodadas) {
-    // Robô sensível (hoje, o do ponto): só o estado e o horário, mesmo que o envio traga mais.
-    const sensivel = sensiveis.has(r.robo);
-    lote.set(RODADAS.doc(r.id), {
-      robo: r.robo, inicio: ts(r.inicio), fim: ts(r.fim), estado: r.estado,
-      resumo: sensivel ? null : r.resumo, etapas: r.etapas, saidas: sensivel ? [] : r.saidas, log: sensivel ? null : r.log,
-      relatorio: r.relatorio,
-      agendador: r.agendador ? { ...r.agendador, ultimaExecucao: ts(r.agendador.ultimaExecucao) } : null,
-      recebidaEm: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromDate(expiraEm(r.inicio)),
-    });
-  }
-  await lote.commit();
+  // Em transação: a rodada avulsa (PUT /rodadas/{id}) mexe no mesmo estado, e nenhuma das duas pode apagar a outra.
+  const { estadoAntes, maisNova } = await db.runTransaction(async (tx) => {
+    const antes = (await tx.get(ESTADO)).data() ?? {};
+    const rodando = volta.rodadas.filter((r) => r.estado === 'rodando').map((r) => RODADAS.doc(r.id));
+    const guardadas = new Map((rodando.length ? await tx.getAll(...rodando) : []).map((d) => [d.id, d.data()]));
+    const sensiveis = sensiveisDe(antes);
+    const ultimaVolta = dataDe(antes.voltaEm);
+    const nova = !ultimaVolta || volta.voltaEm.getTime() >= ultimaVolta.getTime();
+    if (nova) {
+      tx.set(ESTADO, {
+        voltaEm: ts(volta.voltaEm), recebidaEm: FieldValue.serverTimestamp(), vigia: volta.vigia, enviadaPor: quem(pessoa),
+        robos: estadoDosRobos(volta, antes.robos, sensiveis),
+      // mergeFields: estes campos são trocados inteiros (robô que não veio na volta sai do mapa e fica "sem leitura"); a
+      // versão do cadastro e os sensíveis, gravados pelo PUT /cadastro, ficam.
+      }, { mergeFields: ['voltaEm', 'recebidaEm', 'vigia', 'enviadaPor', 'robos'] });
+    }
+    for (const r of volta.rodadas) {
+      // Robô sensível (hoje, o do ponto): só o estado e o horário, mesmo que o envio traga mais.
+      if (voltaPodeGravar(guardadas.get(r.id), r)) tx.set(RODADAS.doc(r.id), docDaRodada(sensiveis.has(r.robo) ? semTextos(r) : r, 'volta'));
+    }
+    return { estadoAntes: antes, maisNova: nova };
+  });
 
   // Problemas novos: create() não sobrescreve o que já existe (o vigia não repete, mas uma volta reenviada pode).
   const novos = (await Promise.all(volta.problemas.map((p) => PROBLEMAS.doc(p.id).create({
@@ -138,6 +145,28 @@ async function receberVolta(corpo: unknown, pessoa: Pessoa) {
     autorizacoes: [] as unknown[],
     camposIgnorados: volta.camposIgnorados,
   };
+}
+
+/**
+ * PUT /rodadas/{id}: o robô (pelo invólucro registrar.py) avisa que começou e, depois, que terminou. Grava a rodada e o
+ * estado só daquele robô. Não conta como volta (o "Vigia sem sinal" segue a POST /voltas) e não abre problema (é o vigia
+ * quem abre). Aviso atrasado não desfaz o que é mais novo: `gravada` e `estadoAtualizado` dizem o que valeu.
+ */
+async function receberRodada(idRodada: string, corpo: unknown) {
+  if (!idValido(idRodada, LIMITES.ids)) throw new EntradaInvalida(`id da rodada inválido (letras, números, "-", "_" e "." até ${LIMITES.ids}).`);
+  const { rodada: enviada, camposIgnorados } = conferirRodadaAvulsa(idRodada, corpo);
+  const ref = RODADAS.doc(idRodada);
+  const r = await db.runTransaction(async (tx) => {
+    const [docEstado, docRodada] = await tx.getAll(ESTADO, ref);
+    const estado = docEstado.data() ?? {};
+    const rodada = sensiveisDe(estado).has(enviada.robo) ? semTextos(enviada) : enviada;
+    if (!avulsaPodeGravar(docRodada.data(), rodada)) return { gravada: false, estadoAtualizado: false };
+    tx.set(ref, docDaRodada(rodada, 'avulsa'));
+    const doRobo = estadoComAvulsa(rodada, estado.robos?.[rodada.robo], dataDe(estado.voltaEm));
+    if (doRobo) tx.set(ESTADO, { robos: { ...estado.robos, [rodada.robo]: doRobo } }, { mergeFields: ['robos'] });
+    return { gravada: true, estadoAtualizado: !!doRobo };
+  });
+  return { ok: true, rodada: idRodada, ...r, camposIgnorados };
 }
 
 /** O problema aberto há 30 minutos vai para o sino de quem vê a área; `avisadoEm` evita repetir. */
@@ -195,13 +224,15 @@ async function gravarDiagnostico(idProblema: string, corpo: unknown, pessoa: Pes
   return { ok: true, camposIgnorados };
 }
 
-const ROTAS = 'GET /eu; PUT /cadastro; POST /voltas; PUT /casos; PUT /problemas/{id}/diagnostico.';
+const ROTAS = 'GET /eu; PUT /cadastro; POST /voltas; PUT /rodadas/{id}; PUT /casos; PUT /problemas/{id}/diagnostico.';
+const caminhoDaRota = (p: string[]) =>
+  p.length === 3 && p[0] === 'problemas' && p[2] === 'diagnostico' ? 'problemas/{id}/diagnostico' : p.length === 2 && p[0] === 'rodadas' ? 'rodadas/{id}' : p.join('/');
 
 export const automacoesApi = onRequest({ region: 'southamerica-east1', timeoutSeconds: 60, memory: '256MiB', maxInstances: 2, invoker: 'public' }, async (req, res) => {
   try {
     const partes = req.path.split('/').filter(Boolean);
-    const rota = `${req.method} /${partes.length === 3 && partes[0] === 'problemas' && partes[2] === 'diagnostico' ? 'problemas/{id}/diagnostico' : partes.join('/')}`;
-    const conhecidas = ['GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /casos', 'PUT /problemas/{id}/diagnostico'];
+    const rota = `${req.method} /${caminhoDaRota(partes)}`;
+    const conhecidas = ['GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /rodadas/{id}', 'PUT /casos', 'PUT /problemas/{id}/diagnostico'];
     if (!conhecidas.includes(rota)) {
       const existe = conhecidas.some((r) => r.split(' ')[1] === rota.split(' ')[1]);
       throw new Recusa(existe ? 405 : 404, `${existe ? 'Método não aceito' : 'Rota desconhecida'}. ${ROTAS}`);
@@ -213,6 +244,7 @@ export const automacoesApi = onRequest({ region: 'southamerica-east1', timeoutSe
     let resposta: AnyRecord;
     if (rota === 'PUT /cadastro') resposta = await trocarCadastro(req.body, pessoa);
     else if (rota === 'POST /voltas') resposta = await receberVolta(req.body, pessoa);
+    else if (rota === 'PUT /rodadas/{id}') resposta = await receberRodada(partes[1], req.body);
     else if (rota === 'PUT /casos') resposta = await trocarCasos(req.body, pessoa);
     else resposta = await gravarDiagnostico(partes[1], req.body, pessoa);
     if (resposta.camposIgnorados?.length) logger.warn('automacoes-api: campos ignorados', { rota, campos: resposta.camposIgnorados.slice(0, 50) });

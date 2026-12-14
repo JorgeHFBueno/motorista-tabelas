@@ -34,7 +34,14 @@ export type Caso = {
   id?: string; nome: string; vezes?: number; ultimaEm?: string | null; sintoma?: string | null; causa?: string | null; solucao?: string | null; comando?: string | null;
   comoConferir?: string | null; autonomia?: string | null; rascunho?: boolean;
 };
-export type Rodada = { inicio: string; fim: string | null; resultado: Resultado; resumo: string };
+export type Rodada = {
+  inicio: string; fim: string | null; resultado: Resultado; resumo: string;
+  id?: string; naoRodou?: boolean; rodando?: boolean;
+  /** O id do horário previsto: as tentativas com a mesma prevista são do mesmo horário. */
+  prevista?: string;
+  /** A causa real da falha, numa linha (do registro do próprio robô). */
+  erro?: string;
+};
 
 export type Automacao = {
   id: string;
@@ -62,7 +69,7 @@ export type Automacao = {
   /** Problemas abertos do robô (a pendência mostrada é o mais recente). */
   problemasAbertos?: number;
   /** A última rodada lida (sem ela, "sem leitura"). */
-  atual: (Rodada & { naoRodou?: boolean; saidas: Saida[]; log: string[] }) | null;
+  atual: (Rodada & { saidas: Saida[]; log: string[]; registro?: string }) | null;
   etapas: Etapa[];
   pendencia?: Pendencia;
   /** Rodadas anteriores conhecidas, da mais recente para a mais antiga. */
@@ -134,6 +141,30 @@ export const rotuloDe = (a: Automacao) => a.rotulo ?? (a.atual?.naoRodou ? 'Não
 
 /** A rodada atual e as anteriores conhecidas, da mais recente para a mais antiga. */
 export const rodadasDe = (a: Automacao): Rodada[] => (a.atual ? [a.atual, ...a.historico] : [...a.historico]);
+
+export const rotuloDaRodada = (r: Rodada) => (r.rodando ? 'Rodando' : r.naoRodou ? 'Não rodou' : RESULTADOS[r.resultado].rotulo);
+
+/** Da mais recente para a mais antiga, pelo fim (ou pelo início, se ainda roda): a refeita à mão pode ter o início do horário. */
+export const ordenarRodadas = <T extends Rodada>(rs: T[]): T[] =>
+  [...rs].sort((x, y) => (y.fim ?? y.inicio).localeCompare(x.fim ?? x.inicio) || y.inicio.localeCompare(x.inicio) || String(y.id).localeCompare(String(x.id)));
+
+/** As rodadas por horário: a última tentativa, que dá a cor, e as anteriores do mesmo horário. */
+export type Horario = { ultima: Rodada; anteriores: Rodada[] };
+export function porHorario(rodadas: Rodada[]): Horario[] {
+  const grupos = new Map<string, Rodada[]>();
+  for (const r of ordenarRodadas(rodadas)) {
+    const chave = r.prevista ?? r.id ?? r.inicio;
+    grupos.set(chave, [...(grupos.get(chave) ?? []), r]);
+  }
+  return [...grupos.values()].map(([ultima, ...anteriores]) => ({ ultima, anteriores }));
+}
+export const falhouAntes = (h: Horario) => h.anteriores.some((r) => r.resultado === 'erro');
+/** A hora prevista (HH:MM, do id `<robo>_AAAAMMDDTHHMM`), quando a rodada não começou nela. */
+export function horaPrevista(r: Rodada): string | null {
+  const m = /T(\d{2})(\d{2})$/.exec(r.prevista ?? '');
+  const hora = m && `${m[1]}:${m[2]}`;
+  return hora && hora !== r.inicio.slice(11, 16) ? hora : null;
+}
 
 /** Erros primeiro, depois as que aguardam, as que deram certo e as ainda sem leitura; empate pelo nome. */
 export const ordenarAutomacoes = (as: Automacao[]) =>

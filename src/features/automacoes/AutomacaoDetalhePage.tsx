@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
@@ -12,8 +12,8 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import {
-  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
-  type Automacao,
+  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, horaPrevista, porHorario, proximaExecucao, resultadoDe, rodadasDe,
+  rotuloDaRodada, rotuloDe, type Automacao, type Rodada,
 } from './automacoes';
 import { NOTA_DA_MAQUINA, linkDaFicha, notasDoRobo, semLinksDoObsidian } from './acervo';
 import { comDetalhe } from './adaptar';
@@ -33,8 +33,8 @@ import './automacoes.css';
 export default function AutomacaoDetalhePage() {
   const { id } = useParams();
   const central = useCentral(false); // o detalhe já lê as rodadas do robô
-  const detalhe = useDetalhe(id);
   const base = automacaoPorId(central.automacoes, id);
+  const detalhe = useDetalhe(id, central.carregando ? null : `${base?.atual?.id ?? ''}|${base?.atual?.fim ?? ''}`);
   // A cor do robô que aguarda o horário vem da última rodada: espera as rodadas para não piscar em cinza.
   if (central.carregando || (base && !base.atual && detalhe.carregando)) return <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>;
   if (!base) {
@@ -79,11 +79,13 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
               </Stack>
               <Typography color="text.secondary" sx={{ mt: 0.5 }}>{a.descricao}</Typography>
               {atual && <Typography fontWeight={700} sx={{ mt: 1, color: res.escura }}>{atual.resumo}</Typography>}
+              {atual?.erro && atual.erro !== atual.resumo && <Erro texto={atual.erro} />}
               <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
                 <Info rotulo="Última rodada" valor={atual ? `${dataHoraBr(atual.inicio)} · ${atual.naoRodou ? 'não começou' : duracaoTexto(atual.inicio, atual.fim)}` : 'ainda sem leitura'} />
                 <Info rotulo="Próxima" valor={proxima ? dataHoraBr(proxima) : '—'} />
                 <Info rotulo="Agenda" valor={agendaTexto(a.agenda)} />
                 <Info rotulo="Tecnologia" valor={a.tecnologia ?? A_CONFIRMAR} />
+                {atual?.registro && <Info rotulo="Registro" valor={atual.registro} />}
               </Stack>
               <FaixaHistorico rodadas={rodadas} />
             </Box>
@@ -180,13 +182,11 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
                       <TableRow><TableCell>Início</TableCell><TableCell>Duração</TableCell><TableCell>Resultado</TableCell><TableCell>Resumo</TableCell></TableRow>
                     </TableHead>
                     <TableBody>
-                      {rodadas.map((r, i) => (
-                        <TableRow key={`${r.inicio}-${i}`} selected={i === 0 && Boolean(atual)}>
-                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{dataHoraBr(r.inicio)}</TableCell>
-                          <TableCell sx={{ whiteSpace: 'nowrap' }}>{duracaoTexto(r.inicio, r.fim)}</TableCell>
-                          <TableCell><Chip size="small" color={RESULTADOS[r.resultado].chip} label={RESULTADOS[r.resultado].rotulo} /></TableCell>
-                          <TableCell>{r.resumo}</TableCell>
-                        </TableRow>
+                      {porHorario(rodadas).map((h, i) => (
+                        <Fragment key={h.ultima.id ?? h.ultima.inicio}>
+                          <LinhaRodada r={h.ultima} tentativa={h.anteriores.length ? h.anteriores.length + 1 : undefined} atual={i === 0 && Boolean(atual)} />
+                          {h.anteriores.map((r, k) => <LinhaRodada key={r.id ?? r.inicio} r={r} tentativa={h.anteriores.length - k} anterior />)}
+                        </Fragment>
                       ))}
                     </TableBody>
                   </Table>
@@ -279,6 +279,28 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
       <Snackbar open={Boolean(aviso)} autoHideDuration={6000} onClose={() => setAviso('')} message={aviso} />
     </>
   );
+}
+
+/** Uma rodada. As tentativas anteriores do mesmo horário ficam recuadas, debaixo da última. */
+function LinhaRodada({ r, tentativa, atual = false, anterior = false }: { r: Rodada; tentativa?: number; atual?: boolean; anterior?: boolean }) {
+  const prevista = horaPrevista(r);
+  const detalhe = [tentativa && `${tentativa}ª tentativa`, !anterior && prevista && `previsto ${prevista}`].filter(Boolean).join(' · ');
+  return (
+    <TableRow selected={atual}>
+      <TableCell sx={{ whiteSpace: 'nowrap', ...(anterior && { pl: 4 }) }}>
+        {dataHoraBr(r.inicio)}
+        {detalhe && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{detalhe}</Typography>}
+      </TableCell>
+      <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.naoRodou ? '—' : duracaoTexto(r.inicio, r.fim)}</TableCell>
+      <TableCell><Chip size="small" color={r.rodando ? 'info' : RESULTADOS[r.resultado].chip} label={rotuloDaRodada(r)} /></TableCell>
+      <TableCell>{r.resumo}{r.erro && r.erro !== r.resumo && <Erro texto={r.erro} />}</TableCell>
+    </TableRow>
+  );
+}
+
+/** A linha de erro que o robô registrou. */
+function Erro({ texto }: { texto: string }) {
+  return <Typography component="code" sx={{ display: 'block', mt: 0.5, fontFamily: 'monospace', fontSize: 12, color: 'error.dark', wordBreak: 'break-word' }}>{texto}</Typography>;
 }
 
 function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {

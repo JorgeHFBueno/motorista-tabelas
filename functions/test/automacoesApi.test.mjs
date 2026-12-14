@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, avisoDoProblema, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirDiagnostico, conferirVolta, destinatariosDoAviso,
-  estadoDosRobos, expiraEm, formatoChaveAutomacoes, hashChaveAutomacoes, idAvisoDoProblema, marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar,
+  EntradaInvalida, avisoDoProblema, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirDiagnostico, conferirRodadaAvulsa,
+  conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm, formatoChaveAutomacoes, hashChaveAutomacoes, idAvisoDoProblema,
+  marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar,
 } from '../lib/automacoesApiDominio.js';
 
 // Central dos robôs (2026-12-11): a API pela qual o vigia do Samuel envia cadastro, voltas, caderno e diagnósticos.
@@ -97,6 +98,90 @@ test('robot state: the round data when it came; while running, the color of befo
   const sensivel = estadoDosRobos(comSaidas, {}, new Set(['conciliacao'])).conciliacao;
   assert.deepEqual([sensivel.resumo, sensivel.saidas], [null, []], 'robô sensível: só estado e horário');
   assert.equal(expiraEm(new Date('2026-12-10T10:20:00Z')).toISOString(), '2027-03-10T10:20:00.000Z');
+});
+
+// Fluxo novo (2026-12-14): o robô registra a própria execução (PUT /rodadas/{id}).
+const R = 'conciliacao_20261215T072003';
+const avulsa = (extra = {}) => ({ formato: 1, robo: 'conciliacao', prevista: 'conciliacao_20261215T0720', inicio: '2026-12-15T07:20:03-03:00', estado: 'rodando', origem: 'registro', maquina: 'PC', ...extra });
+const FIM = { fim: '2026-12-15T07:22:41-03:00', estado: 'falha', codigo: 1, erro: 'TimeoutError:\n  a tela não abriu', resumo: 'Parou na baixa' };
+const rodadaDe = (extra) => conferirRodadaAvulsa(R, avulsa(extra)).rodada;
+const voltaDe = (voltaEm, robos, rodadas = []) => conferirVolta({ formato: 1, voltaEm, robos, rodadas });
+
+test('single round: new fields, id from the address, one-line error, unknown fields reported', () => {
+  const { rodada, camposIgnorados } = conferirRodadaAvulsa(R, avulsa({ ...FIM, duracaoS: 158 }));
+  assert.deepEqual([rodada.id, rodada.origem, rodada.prevista, rodada.codigo, rodada.erro, rodada.maquina],
+    [R, 'registro', 'conciliacao_20261215T0720', 1, 'TimeoutError: a tela não abriu', 'PC']);
+  assert.deepEqual(camposIgnorados, ['rodada.duracaoS']);
+  assert.equal(conferirRodadaAvulsa(R, avulsa({ id: R })).rodada.id, R);
+  assert.throws(() => conferirRodadaAvulsa(R, avulsa({ id: 'outra' })), /diferente/);
+  assert.throws(() => conferirRodadaAvulsa(R, avulsa({ formato: undefined })), /formato/);
+  assert.throws(() => conferirRodadaAvulsa(R, avulsa({ origem: 'chat' })), /origem/);
+  assert.throws(() => conferirRodadaAvulsa(R, avulsa({ codigo: '1' })), /número inteiro/);
+  assert.throws(() => conferirRodadaAvulsa(R, []), EntradaInvalida);
+  assert.equal(conferirVolta(volta()).rodadas[0].origem, 'vigia', 'a volta de hoje continua valendo');
+});
+
+test('did not run: the reason; an unknown type becomes "desconhecido" instead of refusing the whole volta', () => {
+  const naoRodou = (motivo, estado = 'nao_rodou') => voltaDe('2026-12-15T07:45:00-03:00', [], [{ id: 'x', robo: 'x', inicio: '2026-12-15T07:20:00-03:00', estado, motivo }]);
+  assert.deepEqual(naoRodou({ tipo: 'sem_logon', texto: 'Ninguém logado.' }).rodadas[0].motivo, { tipo: 'sem_logon', texto: 'Ninguém logado.' });
+  const novo = naoRodou({ tipo: 'sem_rede', texto: 'Sem rede.' });
+  assert.deepEqual([novo.rodadas[0].motivo, novo.camposIgnorados], [{ tipo: 'desconhecido', texto: 'Sem rede.' }, ['rodadas[0].motivo.tipo']]);
+  const ok = naoRodou({ tipo: 'sem_logon' }, 'ok');
+  assert.deepEqual([ok.rodadas[0].motivo, ok.camposIgnorados], [null, ['rodadas[0].motivo']]);
+});
+
+test('running color: the robot waiting for its time keeps the color of its last round, not yellow', () => {
+  const passos = [
+    ['2026-12-11T08:00:00-03:00', 'ok', 'c_11'], ['2026-12-12T12:30:00-03:00', 'fora_do_dia', null], ['2026-12-14T06:00:00-03:00', 'aguardando', null],
+  ];
+  let e = {};
+  for (const [em, estado, rodada] of passos) e = estadoDosRobos(voltaDe(em, [{ id: 'conciliacao', estado, rodada }]), e);
+  assert.equal(estadoComAvulsa(rodadaDe({}), e.conciliacao).anterior, 'ok');
+  assert.equal(estadoDosRobos(voltaDe('2026-12-14T07:21:00-03:00', [{ id: 'conciliacao', estado: 'rodando', rodada: 'c_14' }]), e).conciliacao.anterior, 'ok');
+  const parcial = estadoDosRobos(voltaDe('2026-12-11T08:00:00-03:00', [{ id: 'conciliacao', estado: 'aguardando', rodada: 'c_11' }]), {});
+  assert.equal(estadoComAvulsa(rodadaDe({}), parcial.conciliacao).anterior, 'aguardando', 'rodou em partes: o amarelo é de verdade');
+});
+
+test('single round and volta do not run over each other', () => {
+  const rodando = { conciliacao: estadoComAvulsa(rodadaDe({}), { estado: 'aguardando', rodada: null, anterior: 'ok' }, new Date('2026-12-15T10:15:00Z')) };
+  assert.deepEqual([rodando.conciliacao.estado, rodando.conciliacao.rodada], ['rodando', R]);
+  const semRodada = [{ id: 'conciliacao', estado: 'aguardando' }];
+  assert.equal(estadoDosRobos(voltaDe('2026-12-15T07:20:00-03:00', semRodada), rodando).conciliacao.estado, 'rodando', 'a volta leu antes de a rodada começar');
+  assert.equal(estadoDosRobos(voltaDe('2026-12-15T07:20:00-03:00', []), rodando).conciliacao.estado, 'rodando', 'nem quando o robô não veio na volta');
+  assert.equal(estadoDosRobos(voltaDe('2026-12-15T07:25:00-03:00', semRodada), rodando).conciliacao.estado, 'aguardando', 'a volta mais nova vale');
+  assert.equal(estadoDosRobos(voltaDe('2026-12-15T07:25:00-03:00', []), rodando).conciliacao, undefined);
+
+  const fim = { conciliacao: estadoComAvulsa(rodadaDe({ ...FIM, estado: 'sem_dados', codigo: 0, erro: undefined }), rodando.conciliacao) };
+  assert.equal(estadoDosRobos(voltaDe('2026-12-15T07:22:30-03:00', [{ id: 'conciliacao', estado: 'rodando', rodada: R }]), fim).conciliacao.estado, 'sem_dados', 'terminada não volta a rodar');
+  const { id, ...corpo } = { id: R, ...avulsa({ ...FIM, estado: 'ok', resumo: '22 de 22' }) };
+  delete corpo.formato;
+  const conferida = estadoDosRobos(voltaDe('2026-12-15T07:22:30-03:00', [{ id: 'conciliacao', estado: 'ok', rodada: R }], [{ id, ...corpo }]), fim).conciliacao;
+  assert.deepEqual([conferida.estado, conferida.resumo], ['ok', '22 de 22'], 'a mesma rodada, conferida pelo vigia, vale');
+  assert.equal(estadoDosRobos(voltaDe('2026-12-15T07:30:00-03:00', [{ id: 'conciliacao', estado: 'ok', rodada: R }]), { conciliacao: conferida }).conciliacao.resumo, '22 de 22');
+});
+
+test('late messages: an older round only goes to the history; a late "rodando" or a round already checked by the vigia is kept', () => {
+  const dez = { estado: 'ok', rodada: 'conciliacao_20261215T101200', inicio: new Date('2026-12-15T13:12:00Z'), fim: new Date('2026-12-15T13:15:00Z') };
+  assert.equal(estadoComAvulsa(rodadaDe(FIM), dez), null);
+  assert.equal(estadoComAvulsa(rodadaDe(FIM), { estado: 'aguardando', rodada: null }, new Date('2026-12-16T10:00:00Z')), null, 'a de ontem, depois da volta de hoje');
+  const terminada = { origem: 'registro', via: 'avulsa', estado: 'falha', fim: new Date() };
+  assert.equal(avulsaPodeGravar(undefined, rodadaDe({})), true);
+  assert.equal(avulsaPodeGravar(terminada, rodadaDe({})), false);
+  assert.equal(avulsaPodeGravar(terminada, rodadaDe(FIM)), true, 'repetir o fim só atualiza');
+  assert.equal(avulsaPodeGravar({ ...terminada, via: 'volta' }, rodadaDe(FIM)), false);
+  assert.equal(avulsaPodeGravar({ origem: 'registro', via: 'volta', estado: 'rodando', fim: null }, rodadaDe(FIM)), true);
+  assert.equal(voltaPodeGravar(terminada, rodadaDe({})), false);
+  assert.equal(voltaPodeGravar({ ...terminada, origem: 'vigia' }, { ...rodadaDe({}), origem: 'vigia' }), true, 'sem registro, a refeita usa o id do horário e volta a rodar');
+});
+
+test('sensitive robot: no text anywhere, not even in the steps, the error or the reason', () => {
+  const r = semTextos(rodadaDe({ ...FIM, log: 'NOME', saidas: [{ rotulo: 'a', valor: 'NOME' }], etapas: [{ id: 'e', estado: 'ok', resumo: 'NOME' }] }));
+  assert.doesNotMatch(JSON.stringify([r, estadoComAvulsa(r)]), /NOME|Timeout|Parou/);
+  const v = voltaDe('2026-12-15T12:05:00-03:00', [{ id: 'ponto', estado: 'nao_rodou', rodada: 'p' }],
+    [{ id: 'p', robo: 'ponto', inicio: '2026-12-15T12:00:00-03:00', estado: 'nao_rodou', motivo: { tipo: 'sem_logon', texto: 'NOME' }, etapas: [{ id: 'e', estado: 'ok', resumo: 'NOME' }] }]);
+  const e = estadoDosRobos(v, {}, new Set(['ponto'])).ponto;
+  assert.doesNotMatch(JSON.stringify(e), /NOME/);
+  assert.equal(e.motivo.tipo, 'sem_logon');
 });
 
 test('casos: autonomy sugerir/sozinho/nunca, content mark changes with the content', () => {

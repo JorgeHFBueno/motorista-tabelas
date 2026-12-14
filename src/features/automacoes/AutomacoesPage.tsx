@@ -4,8 +4,8 @@ import { Alert, Box, Card, CardActionArea, Chip, CircularProgress, Container, Li
 import { alpha } from '@mui/material/styles';
 import PanToolRounded from '@mui/icons-material/PanToolRounded';
 import {
-  RESULTADOS, agendaTexto, contarPorResultado, corEtapa, dataHoraBr, duracaoTexto, ordenarAutomacoes,
-  proximaExecucao, resultadoDe, rodadasDe, rotuloDe, type Automacao, type Rodada,
+  RESULTADOS, agendaTexto, contarPorResultado, corEtapa, dataHoraBr, duracaoTexto, falhouAntes, ordenarAutomacoes,
+  porHorario, proximaExecucao, resultadoDe, rodadasDe, rotuloDe, type Automacao, type Rodada,
 } from './automacoes';
 import { ACERVO } from './acervo';
 import { vigiaSemSinal } from './adaptar';
@@ -97,6 +97,7 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
             <Typography variant="body2" fontWeight={600} sx={{ mt: 0.5, color: res.escura }}>
               {a.atual?.resumo ?? a.descricao}
             </Typography>
+            {a.atual?.erro && a.atual.erro !== a.atual.resumo && <Typography variant="caption" noWrap title={a.atual.erro} sx={{ display: 'block', fontFamily: 'monospace', color: 'error.dark' }}>{a.atual.erro}</Typography>}
           </Box>
           <RoboLed modelo="painel" rosto={rostoDe(a)} resultado={r} largura={96} />
         </Stack>
@@ -158,21 +159,29 @@ function Etapas({ a }: { a: Automacao }) {
   );
 }
 
-/** As rodadas conhecidas, da mais antiga (esquerda) à mais recente (direita). */
+/**
+ * As rodadas conhecidas, da mais antiga (esquerda) à mais recente (direita). As tentativas do mesmo horário são um quadrado
+ * só, na cor da última; a borda vermelha diz que uma anterior falhou.
+ */
 export function FaixaHistorico({ rodadas }: { rodadas: Rodada[] }) {
   if (rodadas.length < 2) return null;
-  const certas = rodadas.filter((r) => r.resultado === 'ok').length;
+  const horarios = porHorario(rodadas);
+  const certas = horarios.filter((h) => h.ultima.resultado === 'ok' && !h.ultima.rodando).length;
   return (
     <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
       <Stack direction="row" spacing={0.4}>
-        {[...rodadas].reverse().map((r) => (
-          <Tooltip key={r.inicio} title={`${dataHoraBr(r.inicio)} · ${r.resumo}`}>
-            <Box sx={{ width: 10, height: 10, borderRadius: 0.5, bgcolor: RESULTADOS[r.resultado].cor }} />
+        {[...horarios].reverse().map((h) => (
+          <Tooltip key={h.ultima.id ?? h.ultima.inicio}
+            title={`${dataHoraBr(h.ultima.inicio)} · ${h.ultima.resumo}${h.anteriores.length ? ` · ${h.anteriores.length + 1} tentativas${falhouAntes(h) ? ', com falha antes' : ''}` : ''}`}>
+            <Box sx={{
+              width: 10, height: 10, borderRadius: 0.5, bgcolor: h.ultima.rodando ? 'info.main' : RESULTADOS[h.ultima.resultado].cor,
+              ...(falhouAntes(h) && h.ultima.resultado !== 'erro' && { boxShadow: (t) => `inset 0 0 0 2px ${t.palette.error.main}` }),
+            }} />
           </Tooltip>
         ))}
       </Stack>
       <Typography variant="caption" color="text.secondary">
-        {rodadas.length === 1 ? '1 rodada conhecida' : `${rodadas.length} rodadas conhecidas`}, {certas} {certas === 1 ? 'certa' : 'certas'}
+        {horarios.length === 1 ? '1 rodada conhecida' : `${horarios.length} rodadas conhecidas`}, {certas} {certas === 1 ? 'certa' : 'certas'}
       </Typography>
     </Stack>
   );

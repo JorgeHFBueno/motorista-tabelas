@@ -1,12 +1,13 @@
 // Central dos robôs: leitura do Firestore (o que o vigia gravou pela automacoesApi) e a única escrita da tela, "Marcar como
 // resolvido". Leituras: o painel escuta 3 coisas (cadastro, estado e os problemas abertos): 3 leituras ao abrir e 1 a cada
-// volta do vigia (~130 por dia útil com a tela aberta o dia todo), mais a última rodada dos robôs sem rodada na volta (até 1
-// por robô ao abrir, e de novo só quando essa lista muda); o detalhe lê até 30 rodadas do robô e as fichas dele.
+// volta do vigia (~130 por dia útil com a tela aberta o dia todo), e 1 a cada aviso de início ou fim de um robô, mais a última rodada dos robôs sem rodada na volta (até
+// 3 por robô ao abrir, e de novo só quando essa lista muda); o detalhe lê até 30 rodadas do robô e as fichas dele, ao abrir e
+// quando a rodada atual muda.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
 import { useEffect, useState } from 'react';
 import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore';
 import { db } from '../../firebase';
-import { agoraBrasilia } from './automacoes';
+import { agoraBrasilia, ordenarRodadas } from './automacoes';
 import { montarCentral, rodadaDoDoc, semRodada, type Central, type RodadaDoc } from './adaptar';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
@@ -42,8 +43,9 @@ export function useCentral(comUltimas = true): EstadoCentral {
     if (!faltam) return undefined;
     let vivo = true;
     Promise.all(faltam.split(',').map((id) =>
-      getDocs(query(collection(db, 'automacoes-rodadas'), where('robo', '==', id), orderBy('inicio', 'desc'), limit(1)))
-        .then((s) => s.docs.map((d) => [id, rodadaDoDoc(d.id, d.data())] as const))))
+      getDocs(query(collection(db, 'automacoes-rodadas'), where('robo', '==', id), orderBy('inicio', 'desc'), limit(3)))
+        // 3, e não 1: a rodada refeita à mão pode ter o início do horário, antes do da que falhou.
+        .then((s) => ordenarRodadas(s.docs.map((d) => rodadaDoDoc(d.id, d.data()))).slice(0, 1).map((r) => [id, r] as const))))
       .then((r) => { if (vivo) setUltimas(Object.fromEntries(r.flat())); })
       .catch((e: Error) => { if (vivo) { setUltimas({}); setErro(e.message); } });
     return () => { vivo = false; };
@@ -53,17 +55,21 @@ export function useCentral(comUltimas = true): EstadoCentral {
   return { ...montarCentral(cadastro, estado, abertos, ultimas ?? {}), cadastro, carregando, erro };
 }
 
-/** As últimas 30 rodadas do robô e as fichas do caderno ligadas a ele. */
-export function useDetalhe(roboId: string | undefined) {
+/**
+ * As últimas 30 rodadas do robô e as fichas do caderno ligadas a ele. `marca` identifica a rodada atual: quando ela muda (o
+ * robô começou ou terminou), lê de novo, para o log e o histórico acompanharem o estado ao vivo; null espera o painel.
+ */
+export function useDetalhe(roboId: string | undefined, marca: string | null) {
   const [rodadas, setRodadas] = useState<RodadaDoc[]>([]);
   const [casos, setCasos] = useState<AnyRecord[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
+  useEffect(() => { setRodadas([]); setCasos([]); setCarregando(true); }, [roboId]);
+
   useEffect(() => {
-    if (!roboId) return undefined;
+    if (!roboId || marca === null) return undefined;
     let vivo = true;
-    setCarregando(true);
     Promise.all([
       getDocs(query(collection(db, 'automacoes-rodadas'), where('robo', '==', roboId), orderBy('inicio', 'desc'), limit(30))),
       getDocs(query(collection(db, 'automacoes-casos'), where('robos', 'array-contains', roboId))),
@@ -73,7 +79,7 @@ export function useDetalhe(roboId: string | undefined) {
       setCasos(c.docs.map((d) => ({ id: d.id, ...d.data() })));
     }).catch((e: Error) => { if (vivo) setErro(e.message); }).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [roboId]);
+  }, [roboId, marca]);
 
   return { rodadas, casos, carregando, erro };
 }

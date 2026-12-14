@@ -1,5 +1,5 @@
 // Regras da API da Central dos robôs (automacoesApi.ts), sem Firestore, para serem testadas: a chave, a conferência de
-// cada envio do vigia (cadastro, volta, caderno de casos, diagnóstico) e o aviso no sino do problema que fica aberto.
+// cada envio do vigia (cadastro, volta, rodada avulsa, caderno de casos, diagnóstico) e o aviso no sino do problema que fica aberto.
 // O vigia do Samuel lê os robôs na máquina do robô e, no fim de cada volta, manda o que viu; a WEB guarda e mostra.
 // Campo desconhecido não derruba o envio (pedido do Samuel, 2026-12-11): é ignorado e volta em `camposIgnorados`.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
@@ -28,6 +28,9 @@ export const FORMATO = 1;
 export const ESTADOS = ['ok', 'falha', 'nao_rodou', 'rodando', 'aguardando', 'fora_do_dia', 'sem_dados', 'desligado'] as const;
 export type Estado = typeof ESTADOS[number];
 export const ESTADOS_ETAPA = [...ESTADOS, 'pulada'] as const;
+/** Quem contou a rodada: o próprio robô (o invólucro registrar.py) ou o vigia, pelo log e pelo Agendador. */
+export const ORIGENS = ['registro', 'vigia'] as const;
+export const MOTIVOS = ['tarefa_desligada', 'maquina_desligada', 'sem_logon', 'nao_iniciou', 'desconhecido'] as const;
 export const AUTONOMIAS = ['sugerir', 'sozinho', 'nunca'] as const;
 
 export const LIMITES = {
@@ -195,11 +198,14 @@ export function cadastroComOsQueSairam(novos: RoboCadastro[], anteriores: unknow
 
 // ---------------------------------------------------------------- POST /voltas
 
+export type Motivo = { tipo: typeof MOTIVOS[number]; texto: string | null };
 export type Rodada = {
   id: string; robo: string; inicio: Date; fim: Date | null; estado: Estado; resumo: string | null;
   etapas: { id: string; estado: string; resumo: string | null }[]; saidas: { rotulo: string; valor: string }[];
   log: string | null; relatorio: string | null;
   agendador: { ultimaExecucao: Date | null; resultado: number | null; estadoTarefa: string | null } | null;
+  /** `prevista`: o id do horário (as tentativas do mesmo horário ficam juntas na tela). `codigo`: o de saída do comando. */
+  origem: typeof ORIGENS[number]; prevista: string | null; codigo: number | null; erro: string | null; maquina: string | null; motivo: Motivo | null;
 };
 export type Problema = {
   id: string; robo: string; rodada: string | null; titulo: string; causa: string | null; oQueFazer: string[]; comoConferir: string | null;
@@ -216,6 +222,75 @@ const estado = (v: unknown, onde: string, permitidos: readonly string[] = ESTADO
   return v;
 };
 
+const CAMPOS_RODADA = ['id', 'robo', 'inicio', 'fim', 'estado', 'resumo', 'etapas', 'saidas', 'log', 'relatorio', 'agendador',
+  'origem', 'prevista', 'codigo', 'erro', 'maquina', 'motivo'] as const;
+
+const inteiro = (v: unknown, onde: string): number | null => {
+  if (v === undefined || v === null) return null;
+  if (!Number.isInteger(v)) throw new EntradaInvalida(`${onde}: número inteiro.`);
+  return v as number;
+};
+
+/** Por que o robô não rodou. Tipo fora da lista vira "desconhecido" (e é avisado), para um tipo novo não derrubar a volta. */
+function conferirMotivo(v: unknown, estadoDaRodada: Estado, onde: string, l: Leitor): Motivo | null {
+  if (v === undefined || v === null) return null;
+  const x = l.objeto(v, onde, ['tipo', 'texto']);
+  const motivo: Motivo = { tipo: MOTIVOS.includes(x.tipo) ? x.tipo : 'desconhecido', texto: texto(x.texto, `${onde}.texto`, LIMITES.resumo) };
+  if (estadoDaRodada !== 'nao_rodou') { l.ignorados.push(onde); return null; }
+  if (motivo.tipo !== x.tipo) l.ignorados.push(`${onde}.tipo`);
+  return motivo;
+}
+
+/** Uma rodada, da volta ou da rota avulsa (PUT /rodadas/{id}). */
+function conferirRodada(r: unknown, o: string, l: Leitor, extras: readonly string[] = []): Rodada {
+  const x = l.objeto(r, o, [...CAMPOS_RODADA, ...extras]);
+  const ag = x.agendador === undefined || x.agendador === null ? null : l.objeto(x.agendador, `${o}.agendador`, ['ultimaExecucao', 'resultado', 'estadoTarefa']);
+  const estadoDaRodada: Estado = estado(x.estado, `${o}.estado`);
+  if (x.origem !== undefined && x.origem !== null && !ORIGENS.includes(x.origem)) throw new EntradaInvalida(`${o}.origem: um de ${ORIGENS.join(', ')}.`);
+  return {
+    id: id(x.id, `${o}.id`, LIMITES.ids),
+    robo: id(x.robo, `${o}.robo`),
+    inicio: horario(x.inicio, `${o}.inicio`)!,
+    fim: horario(x.fim, `${o}.fim`, false),
+    estado: estadoDaRodada,
+    resumo: texto(x.resumo, `${o}.resumo`, LIMITES.resumo),
+    etapas: lista(x.etapas, `${o}.etapas`, LIMITES.etapas).map((e, k) => {
+      const oe = `${o}.etapas[${k}]`;
+      const et = l.objeto(e, oe, ['id', 'estado', 'resumo']);
+      return { id: id(et.id, `${oe}.id`), estado: estado(et.estado, `${oe}.estado`, ESTADOS_ETAPA), resumo: texto(et.resumo, `${oe}.resumo`, LIMITES.resumo) };
+    }),
+    saidas: lista(x.saidas, `${o}.saidas`, LIMITES.saidas).map((s, k) => {
+      const os = `${o}.saidas[${k}]`;
+      const sa = l.objeto(s, os, ['rotulo', 'valor']);
+      return { rotulo: texto(sa.rotulo, `${os}.rotulo`, LIMITES.rotulo, true)!, valor: texto(sa.valor, `${os}.valor`, LIMITES.valor, true)! };
+    }),
+    log: texto(x.log, `${o}.log`, LIMITES.log),
+    relatorio: texto(x.relatorio, `${o}.relatorio`, LIMITES.caminho),
+    agendador: ag ? {
+      ultimaExecucao: horario(ag.ultimaExecucao, `${o}.agendador.ultimaExecucao`, false),
+      resultado: inteiro(ag.resultado, `${o}.agendador.resultado`),
+      estadoTarefa: texto(ag.estadoTarefa, `${o}.agendador.estadoTarefa`, LIMITES.rotulo),
+    } : null,
+    origem: x.origem ?? 'vigia',
+    prevista: x.prevista === undefined || x.prevista === null ? null : id(x.prevista, `${o}.prevista`, LIMITES.ids),
+    codigo: inteiro(x.codigo, `${o}.codigo`),
+    erro: texto(x.erro, `${o}.erro`, LIMITES.resumo)?.replace(/\s+/g, ' ') ?? null,
+    maquina: texto(x.maquina, `${o}.maquina`, LIMITES.rotulo),
+    motivo: conferirMotivo(x.motivo, estadoDaRodada, `${o}.motivo`, l),
+  };
+}
+
+/** PUT /rodadas/{id}: uma rodada só, com o id no endereço (no corpo é opcional e tem de ser o mesmo). */
+export function conferirRodadaAvulsa(idRodada: string, corpo: unknown): { rodada: Rodada; camposIgnorados: string[] } {
+  if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) throw new EntradaInvalida('rodada: esperado um objeto.');
+  const x = corpo as AnyRecord;
+  formato(x);
+  if (x.id !== undefined && x.id !== null && x.id !== idRodada) throw new EntradaInvalida('rodada.id: diferente do id do endereço.');
+  const l = new Leitor();
+  const rodada = conferirRodada({ ...x, id: idRodada }, 'rodada', l, ['formato']);
+  return { rodada, camposIgnorados: l.ignorados };
+}
+
 /** Uma volta do vigia: o estado de todos os robôs, as rodadas novas ou mudadas e os problemas novos. */
 export function conferirVolta(corpo: unknown): Volta {
   const l = new Leitor();
@@ -228,37 +303,7 @@ export function conferirVolta(corpo: unknown): Volta {
     return { id: id(x.id, `${o}.id`), estado: estado(x.estado, `${o}.estado`), rodada: x.rodada === undefined || x.rodada === null ? null : id(x.rodada, `${o}.rodada`, LIMITES.ids) };
   });
   if (new Set(robos.map((r) => r.id)).size !== robos.length) throw new EntradaInvalida('robos: id repetido.');
-  const rodadas = lista(v.rodadas, 'rodadas', LIMITES.rodadas).map((r, i): Rodada => {
-    const o = `rodadas[${i}]`;
-    const x = l.objeto(r, o, ['id', 'robo', 'inicio', 'fim', 'estado', 'resumo', 'etapas', 'saidas', 'log', 'relatorio', 'agendador']);
-    const ag = x.agendador === undefined || x.agendador === null ? null : l.objeto(x.agendador, `${o}.agendador`, ['ultimaExecucao', 'resultado', 'estadoTarefa']);
-    if (ag && ag.resultado !== undefined && ag.resultado !== null && !Number.isInteger(ag.resultado)) throw new EntradaInvalida(`${o}.agendador.resultado: número inteiro.`);
-    return {
-      id: id(x.id, `${o}.id`, LIMITES.ids),
-      robo: id(x.robo, `${o}.robo`),
-      inicio: horario(x.inicio, `${o}.inicio`)!,
-      fim: horario(x.fim, `${o}.fim`, false),
-      estado: estado(x.estado, `${o}.estado`),
-      resumo: texto(x.resumo, `${o}.resumo`, LIMITES.resumo),
-      etapas: lista(x.etapas, `${o}.etapas`, LIMITES.etapas).map((e, k) => {
-        const oe = `${o}.etapas[${k}]`;
-        const et = l.objeto(e, oe, ['id', 'estado', 'resumo']);
-        return { id: id(et.id, `${oe}.id`), estado: estado(et.estado, `${oe}.estado`, ESTADOS_ETAPA), resumo: texto(et.resumo, `${oe}.resumo`, LIMITES.resumo) };
-      }),
-      saidas: lista(x.saidas, `${o}.saidas`, LIMITES.saidas).map((s, k) => {
-        const os = `${o}.saidas[${k}]`;
-        const sa = l.objeto(s, os, ['rotulo', 'valor']);
-        return { rotulo: texto(sa.rotulo, `${os}.rotulo`, LIMITES.rotulo, true)!, valor: texto(sa.valor, `${os}.valor`, LIMITES.valor, true)! };
-      }),
-      log: texto(x.log, `${o}.log`, LIMITES.log),
-      relatorio: texto(x.relatorio, `${o}.relatorio`, LIMITES.caminho),
-      agendador: ag ? {
-        ultimaExecucao: horario(ag.ultimaExecucao, `${o}.agendador.ultimaExecucao`, false),
-        resultado: ag.resultado ?? null,
-        estadoTarefa: texto(ag.estadoTarefa, `${o}.agendador.estadoTarefa`, LIMITES.rotulo),
-      } : null,
-    };
-  });
+  const rodadas = lista(v.rodadas, 'rodadas', LIMITES.rodadas).map((r, i) => conferirRodada(r, `rodadas[${i}]`, l));
   if (new Set(rodadas.map((r) => r.id)).size !== rodadas.length) throw new EntradaInvalida('rodadas: id repetido.');
   const problemas = lista(v.problemas, 'problemas', LIMITES.problemas).map((p, i): Problema => {
     const o = `problemas[${i}]`;
@@ -298,31 +343,88 @@ function conferirExplicacao(x: AnyRecord, o: string) {
   };
 }
 
+/** Robô sensível (hoje, o do ponto): só o estado e os horários; os textos, que podem trazer nome de gente, não ficam. */
+export const semTextos = (r: Rodada): Rodada => ({
+  ...r, resumo: null, saidas: [], log: null, erro: null, etapas: r.etapas.map((e) => ({ ...e, resumo: null })),
+  motivo: r.motivo && { ...r.motivo, texto: null },
+});
+
+/** Timestamp do Firestore ou Date. */
+const data = (v: unknown): Date | null => (v instanceof Date ? v : v && typeof (v as AnyRecord).toDate === 'function' ? (v as AnyRecord).toDate() : null);
+/** O último momento conhecido de uma rodada: o fim ou, se ainda roda, o início. */
+const momento = (r: AnyRecord): Date | null => data(r.fim) ?? data(r.inicio);
+
+/**
+ * A cor que a tela mostra enquanto o robô roda: o último estado de verdade. Quem está sem rodada (o horário de hoje não
+ * chegou, não roda hoje, sem leitura) passa adiante a que já trazia; senão, todo robô ficaria amarelo ao começar.
+ */
+const SEM_COR = ['aguardando', 'fora_do_dia', 'sem_dados', 'desligado'];
+const corDeAntes = (velho: AnyRecord): string | null =>
+  (velho.estado === 'rodando' || (!velho.rodada && SEM_COR.includes(velho.estado)) ? velho.anterior : velho.estado) ?? null;
+
+/** Estado de um robô: o da rodada, com as etapas e as saídas, para o painel não ler as rodadas. */
+const estadoDaRodada = (r: Rodada, estadoDoRobo: Estado, velho: AnyRecord): AnyRecord => ({
+  estado: estadoDoRobo, anterior: estadoDoRobo === 'rodando' ? corDeAntes(velho) : null, rodada: r.id,
+  inicio: r.inicio, fim: r.fim, resumo: r.resumo, erro: r.erro, motivo: r.motivo, origem: r.origem, etapas: r.etapas, saidas: r.saidas,
+});
+
+/** A rodada registrada pelo robô que já terminou não volta a "rodando" (o id dela é só dela; o do vigia é o do horário). */
+const jaTerminou = (guardada: AnyRecord | undefined, estadoNovo: string) =>
+  estadoNovo === 'rodando' && guardada?.origem === 'registro' && !!guardada.fim;
+
 /**
  * Estado gravado por robô na volta: o da volta, com os dados da rodada quando ela veio junto; senão, os de antes (da mesma
- * rodada). Leva também as etapas e as saídas, para o painel não ler as rodadas; robô sensível, sem resumo nem saídas.
+ * rodada). A rodada avulsa que chegou depois que a volta começou a ler (voltaEm) fica: a volta leu antes dela. Se a volta
+ * já fala da mesma rodada, vale a volta (é o vigia que confere o log). Robô sensível, sem textos.
  */
 export function estadoDosRobos(volta: Volta, anterior: unknown, sensiveis: ReadonlySet<string> = new Set()): Record<string, AnyRecord> {
   const antes = anterior && typeof anterior === 'object' ? (anterior as Record<string, AnyRecord>) : {};
-  const rodadas = new Map(volta.rodadas.map((r) => [r.id, r]));
+  const rodadas = new Map(volta.rodadas.map((r) => [r.id, sensiveis.has(r.robo) ? semTextos(r) : r]));
   const novo: Record<string, AnyRecord> = {};
   for (const r of volta.robos) {
     const velho = antes[r.id] ?? {};
     const rodada = r.rodada ? rodadas.get(r.rodada) : undefined;
     const mesma = r.rodada !== null && r.rodada === velho.rodada;
-    novo[r.id] = {
-      estado: r.estado,
-      // Enquanto roda, a tela mostra a cor de antes.
-      anterior: r.estado === 'rodando' ? (velho.estado === 'rodando' ? velho.anterior ?? null : velho.estado ?? null) : null,
-      rodada: r.rodada,
-      inicio: rodada ? rodada.inicio : mesma ? velho.inicio ?? null : null,
-      fim: rodada ? rodada.fim : mesma ? velho.fim ?? null : null,
-      resumo: sensiveis.has(r.id) ? null : rodada ? rodada.resumo : mesma ? velho.resumo ?? null : null,
-      etapas: rodada ? rodada.etapas : mesma ? velho.etapas ?? [] : [],
-      saidas: sensiveis.has(r.id) ? [] : rodada ? rodada.saidas : mesma ? velho.saidas ?? [] : [],
-    };
+    const avulsaEm = data(velho.avulsaEm);
+    if (mesma ? jaTerminou(velho, r.estado) : avulsaEm && avulsaEm.getTime() >= volta.voltaEm.getTime()) {
+      novo[r.id] = velho;
+    } else if (rodada) {
+      novo[r.id] = estadoDaRodada(rodada, r.estado, velho);
+    } else {
+      const { inicio = null, fim = null, resumo = null, erro = null, motivo = null, origem = null, etapas = [], saidas = [] } = mesma ? velho : {};
+      novo[r.id] = {
+        estado: r.estado, anterior: r.estado === 'rodando' || (!r.rodada && SEM_COR.includes(r.estado)) ? corDeAntes(velho) : null,
+        rodada: r.rodada, inicio, fim, resumo, erro, motivo, origem, etapas, saidas,
+      };
+    }
+  }
+  // Robô que a volta não trouxe sai do mapa, menos o que a rodada avulsa acabou de trazer.
+  for (const [roboId, velho] of Object.entries(antes)) {
+    const avulsaEm = data(velho?.avulsaEm);
+    if (!novo[roboId] && avulsaEm && avulsaEm.getTime() >= volta.voltaEm.getTime()) novo[roboId] = velho;
   }
   return novo;
+}
+
+/**
+ * A rodada avulsa pode gravar por cima da guardada? Não, se o robô já tinha registrado o fim e chega um "rodando"
+ * atrasado, nem se o vigia já conferiu o log dela (veio na volta, terminada): o aviso do robô chegou depois.
+ */
+export const avulsaPodeGravar = (guardada: AnyRecord | undefined, nova: Rodada): boolean =>
+  !jaTerminou(guardada, nova.estado) && !(guardada?.via === 'volta' && guardada.estado !== 'rodando');
+
+/** A rodada da volta pode gravar por cima da guardada? Só não quando traria de volta um "rodando" já terminado. */
+export const voltaPodeGravar = (guardada: AnyRecord | undefined, nova: Rodada): boolean => !jaTerminou(guardada, nova.estado);
+
+/**
+ * Estado do robô com a rodada avulsa; null quando ela é mais antiga que a que está lá (ou que a última volta, quando o robô
+ * está sem rodada): aí ela só entra no histórico. `avulsaEm` diz à volta que esta leitura é mais nova que a dela.
+ */
+export function estadoComAvulsa(r: Rodada, velho: AnyRecord = {}, ultimaVolta: Date | null = null): AnyRecord | null {
+  const quando = momento(r)!;
+  const limite = velho.rodada ? momento(velho) : ultimaVolta;
+  if (velho.rodada !== r.id && limite && quando.getTime() < limite.getTime()) return null;
+  return { ...estadoDaRodada(r, r.estado, velho), avulsaEm: quando };
 }
 
 /** Data de expiração da rodada (TTL): 90 dias depois do início. */

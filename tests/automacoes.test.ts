@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, ordenarAutomacoes, proximaExecucao, resultadoDe, rodadasDe, rotuloDe,
+  DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, falhouAntes, horaPrevista, ordenarAutomacoes, porHorario, proximaExecucao, resultadoDe, rodadasDe,
+  rotuloDaRodada, rotuloDe,
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
 import { linkDaFicha, notasDoRobo, semLinksDoObsidian } from '../src/features/automacoes/acervo';
@@ -195,6 +196,50 @@ test('central: before today\'s time the robot keeps the color and the data of it
   const semUltimas = montarCentral(cad, volta, []).automacoes.find((a) => a.id === 'subcentro')!;
   const d = comDetalhe(semUltimas, [ultimas.subcentro], [], undefined);
   assert.deepEqual([resultadoDe(d), d.atual?.resumo, rodadasDe(d).length], ['ok', 'Tudo certo', 1]);
+});
+
+// Fluxo novo (2026-12-14): o robô registra a própria execução, na hora.
+test('attempts: the ones of the same time stay together, in the color of the last one; the earlier failure is not lost', () => {
+  const doc = (id: string, estado_: string, inicio: string, fim: string | null, extra = {}) =>
+    rodadaDoDoc(id, { estado: estado_, inicio: ts(inicio), fim: fim ? ts(fim) : null, ...extra });
+  const prevista = 'c_20261215T0720';
+  const rodadas = [
+    doc('c_20261215T101200', 'ok', '2026-12-15T13:12:00Z', '2026-12-15T13:15:00Z', { prevista, origem: 'registro' }),
+    doc('c_20261215T072003', 'falha', '2026-12-15T10:20:03Z', '2026-12-15T10:22:00Z', { prevista, origem: 'registro', codigo: 1, maquina: 'PC', resumo: 'Parou na baixa', erro: 'TimeoutError' }),
+    doc('c_20261214T0720', 'ok', '2026-12-14T10:20:00Z', '2026-12-14T10:22:00Z'),
+  ];
+  const [hoje, ontem] = porHorario(rodadas);
+  assert.deepEqual([hoje.ultima.id, hoje.anteriores.map((r) => r.id), falhouAntes(hoje)], ['c_20261215T101200', ['c_20261215T072003'], true]);
+  assert.deepEqual([horaPrevista(hoje.ultima), horaPrevista(hoje.anteriores[0]), horaPrevista(ontem.ultima)], ['07:20', null, null]);
+  assert.deepEqual([ontem.anteriores.length, falhouAntes(ontem)], [0, false]);
+  assert.deepEqual([rodadas[1].resumo, rodadas[1].erro, rodadas[1].registro], ['Parou na baixa', 'TimeoutError', 'Pelo próprio robô · código de saída 1 · PC']);
+  // Refeita à mão, sem o registro: o vigia a manda com o id e o início do horário; vale a que terminou por último.
+  const aMao = porHorario([rodadas[1], doc(prevista, 'ok', '2026-12-15T10:20:00Z', '2026-12-15T13:04:00Z')]);
+  assert.deepEqual([aMao.length, aMao[0].ultima.id], [1, prevista]);
+  // "Não rodou" do horário e a rodada atrasada ficam no mesmo horário.
+  assert.equal(porHorario([doc(prevista, 'nao_rodou', '2026-12-15T10:20:00Z', null), rodadas[0]]).length, 1);
+});
+
+test('round texts: the reason instead of a bare "não rodou", the error when there is no summary, and "Rodando"', () => {
+  const r = (dados: object) => rodadaDoDoc('x', { inicio: ts('2026-12-15T10:20:00Z'), ...dados });
+  assert.equal(r({ estado: 'nao_rodou', resumo: 'nenhum registro', motivo: { tipo: 'sem_logon', texto: 'Ninguém logado desde as 22:10.' } }).resumo, 'Ninguém logado desde as 22:10.');
+  assert.match(r({ estado: 'nao_rodou', motivo: { tipo: 'maquina_desligada', texto: null } }).resumo, /máquina estava desligada/);
+  assert.equal(r({ estado: 'nao_rodou', motivo: { tipo: 'desconhecido', texto: null } }).resumo, 'Não rodou');
+  assert.equal(r({ estado: 'falha', erro: 'TimeoutError' }).resumo, 'TimeoutError');
+  assert.equal(r({ estado: 'ok', erro: 'aviso' }).erro, undefined, 'o erro só aparece na falha');
+  assert.deepEqual([r({ estado: 'rodando' }), r({ estado: 'nao_rodou' }), r({ estado: 'falha' })].map(rotuloDaRodada), ['Rodando', 'Não rodou', 'Erro']);
+});
+
+test('central detail: a running robot shows the live round and keeps the earlier attempts in the history', () => {
+  const aoVivo = { ...estado, robos: { conciliacao: { estado: 'rodando', anterior: 'falha', rodada: 'c_2', inicio: ts('2026-12-10T13:12:00Z'), fim: null } } };
+  const base = montarCentral(cadastro, aoVivo, []).automacoes.find((a) => a.id === 'conciliacao')!;
+  const d = comDetalhe(base, [
+    rodadaDoDoc('c_1', { estado: 'falha', prevista: 'p', inicio: ts('2026-12-10T10:20:00Z'), fim: ts('2026-12-10T10:22:00Z') }),
+    rodadaDoDoc('c_2', { estado: 'rodando', prevista: 'p', inicio: ts('2026-12-10T13:12:00Z') }),
+  ], [], cadastro.robos[0]);
+  assert.deepEqual([rotuloDe(d), resultadoDe(d), d.atual?.resumo, d.atual?.rodando], ['Rodando', 'erro', 'Rodando', true]);
+  const [h] = porHorario(rodadasDe(d));
+  assert.deepEqual([h.ultima.id, h.anteriores.map((r) => r.id)], ['c_2', ['c_1']]);
 });
 
 test('central: vigia without signal only in its hours (weekdays 07:30–18:00), after 15 minutes', () => {
