@@ -39,6 +39,9 @@ const codigo = (v: unknown): string | null | undefined => {
   return typeof v === 'string' && /^\d{1,20}$/.test(v.trim()) ? v.trim() : undefined;
 };
 
+/** As queries 3, 29 e 32 recebem as datas em AAAAMMDD: com AAAA-MM-DD, o ERP360 passou a ler ano-dia-mês (2026-12-15). */
+const dataErp = (iso: string) => iso.replace(/-/g, '');
+
 /** `{ dataInicio, dataFim, codEmpresa, codObra }` (empresa e obra: código numérico ou null), até 1 ano; null quando inválido. */
 export function lerPedido(corpo: unknown) {
   if (!ehObjeto(corpo) || Object.keys(corpo).some((k) => !['dataInicio', 'dataFim', 'codEmpresa', 'codObra'].includes(k))) return null;
@@ -50,7 +53,7 @@ export function lerPedido(corpo: unknown) {
   if (codEmpresa === undefined || codObra === undefined) return null;
   const dataInicio = corpo.dataInicio as string;
   const dataFim = corpo.dataFim as string;
-  return { dataInicio, dataFim, codEmpresa, codObra, parametros: { DataInicio: dataInicio, DataFim: dataFim } };
+  return { dataInicio, dataFim, codEmpresa, codObra, parametros: { DataInicio: dataErp(dataInicio), DataFim: dataErp(dataFim) } };
 }
 
 /** `{ codObra, conta, dataInicio, dataFim }`: obra numérica, conta de receita 3.1.1.x, até 31 dias; null quando inválido. */
@@ -64,7 +67,7 @@ export function lerPedidoNotas(corpo: unknown) {
   const inicio = dataIso(dataInicio);
   const fim = dataIso(dataFim);
   if (!inicio || !fim || inicio > fim || (fim.getTime() - inicio.getTime()) / 86_400_000 > NOTAS_MAX_DIAS) return null;
-  return { codObra, conta, dataInicio: dataInicio as string, dataFim: dataFim as string, parametros: { CodObra: codObra, Conta: conta, DataInicio: dataInicio as string, DataFim: dataFim as string } };
+  return { codObra, conta, dataInicio: dataInicio as string, dataFim: dataFim as string, parametros: { CodObra: codObra, Conta: conta, DataInicio: dataErp(dataInicio as string), DataFim: dataErp(dataFim as string) } };
 }
 
 function numero(v: unknown) {

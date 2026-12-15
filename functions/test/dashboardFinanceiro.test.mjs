@@ -34,6 +34,7 @@ const dados = () => ({
 
 test('pedido e filtros: período de até 1 ano; empresa, obra e regime por código; classificação por texto', () => {
   assert.deepEqual(lerPedido({ ...PER }).filtros, SEM);
+  assert.deepEqual(lerPedido({ dataInicio: '2026-07-01', dataFim: '2026-12-31' }).parametros, { DataInicio: '20260701', DataFim: '20261231' }, '3, 29, 30 e 31 recebem AAAAMMDD');
   assert.equal(lerPedido({ ...PER, filtros: { codObra: '10', classificacao: 'CUSTO_OBRA', crt: 3 } }).filtros.crt, '3');
   assert.equal(lerPedido({ dataInicio: '2025-01-01', dataFim: '2026-01-02' }), null);
   assert.equal(lerFiltros({ codObra: '1 OR 1=1' }), null);

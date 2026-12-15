@@ -28,7 +28,9 @@ const competencia = [
 const caixa = [cx(), cx({ classificacao: 'RECEITA_SERVICO', valor_dre: 800, ano_mes: '2026-02' })];
 
 test('pedido: período de até 1 ano e recorte de empresa e obra por código', () => {
-  assert.deepEqual(lerPedido({ ...PER, codEmpresa: '2', codObra: null }).parametros, { DataInicio: '2026-01-01', DataFim: '2026-03-31' });
+  assert.deepEqual(lerPedido({ ...PER, codEmpresa: '2', codObra: null }).parametros, { DataInicio: '20260101', DataFim: '20260331' }, 'o ERP recebe AAAAMMDD');
+  assert.deepEqual(lerPedidoNotas({ codObra: '10', conta: '3.1.1.01.01', dataInicio: '2026-01-01', dataFim: '2026-01-31' }).parametros,
+    { CodObra: '10', Conta: '3.1.1.01.01', DataInicio: '20260101', DataFim: '20260131' });
   assert.equal(lerPedido({ ...PER, codEmpresa: '2' }).codObra, null);
   assert.equal(lerPedido({ dataInicio: '2025-01-01', dataFim: '2026-01-02' }), null);
   assert.equal(lerPedido({ ...PER, codObra: '1 OR 1=1' }), null);

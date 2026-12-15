@@ -78,6 +78,9 @@ export function lerFiltros(entrada: unknown): Filtros | null {
   return Object.values(f).some((v) => v === undefined) ? null : (f as Filtros);
 }
 
+/** Datas como o ERP360 espera nas queries 3, 29, 30, 31 e 74 (AAAAMMDD): com AAAA-MM-DD, ele passou a ler ano-dia-mês (2026-12-15). */
+const dataErp = (iso: string) => iso.replace(/-/g, '');
+
 /** `{ dataInicio, dataFim, filtros? }`, até 1 ano; null quando inválido. */
 export function lerPedido(corpo: unknown) {
   if (!ehObjeto(corpo) || Object.keys(corpo).some((k) => !['dataInicio', 'dataFim', 'filtros'].includes(k))) return null;
@@ -86,7 +89,7 @@ export function lerPedido(corpo: unknown) {
   if (!filtros) return null;
   const dataInicio = corpo.dataInicio as string;
   const dataFim = corpo.dataFim as string;
-  return { dataInicio, dataFim, filtros, parametros: { DataInicio: dataInicio, DataFim: dataFim } };
+  return { dataInicio, dataFim, filtros, parametros: { DataInicio: dataErp(dataInicio), DataFim: dataErp(dataFim) } };
 }
 
 /** `{ codObra, dataInicio, dataFim }`, até 1830 dias (cerca de 5 anos); null quando inválido. A query 74 recebe as datas em
@@ -97,7 +100,7 @@ export function lerPedidoHistorico(corpo: unknown) {
   if (!periodo(corpo.dataInicio, corpo.dataFim, HISTORICO_MAX_DIAS)) return null;
   const dataInicio = corpo.dataInicio as string;
   const dataFim = corpo.dataFim as string;
-  return { codObra: corpo.codObra, dataInicio, dataFim, parametros: { CodObra: corpo.codObra, DataInicio: dataInicio.replace(/-/g, ''), DataFim: dataFim.replace(/-/g, '') } };
+  return { codObra: corpo.codObra, dataInicio, dataFim, parametros: { CodObra: corpo.codObra, DataInicio: dataErp(dataInicio), DataFim: dataErp(dataFim) } };
 }
 
 function numero(v: unknown) {
