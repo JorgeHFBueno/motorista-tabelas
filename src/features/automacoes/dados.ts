@@ -2,13 +2,14 @@
 // resolvido". Leituras: o painel escuta 3 coisas (cadastro, estado e os problemas abertos): 3 leituras ao abrir e 1 a cada
 // volta do vigia (~130 por dia útil com a tela aberta o dia todo), e 1 a cada aviso de início ou fim de um robô, mais a última rodada dos robôs sem rodada na volta (até
 // 3 por robô ao abrir, e de novo só quando essa lista muda); o detalhe lê até 30 rodadas do robô, as fichas e até 20 correções dele, ao abrir e
-// quando a rodada atual muda.
+// quando a rodada atual muda. O robô que acompanha processos (as licitações do portal_compras) escuta os dele (poucos: 5 hoje),
+// e o documento de quem recebe os avisos (1 leitura); quem edita a área lê, ao abrir a escolha, quem vê a Central.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
 import { useEffect, useState } from 'react';
-import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData } from 'firebase/firestore';
 import { db } from '../../firebase';
-import { agoraBrasilia, ordenarRodadas, type AvisoDoRobo, type Correcao } from './automacoes';
-import { avisoDoDoc, correcaoDoDoc, montarCentral, rodadaDoDoc, semRodada, type Central, type RodadaDoc } from './adaptar';
+import { agoraBrasilia, ordenarProcessos, ordenarRodadas, type AvisoDoRobo, type Correcao, type ProcessoAcompanhado } from './automacoes';
+import { avisoDoDoc, correcaoDoDoc, montarCentral, processoDoDoc, rodadaDoDoc, semRodada, type Central, type RodadaDoc } from './adaptar';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -106,4 +107,47 @@ export function useAgora() {
     return () => window.clearInterval(id);
   }, []);
   return agora;
+}
+
+/** Os processos que o robô acompanha (automacoes-processos), ao vivo, na ordem da tela, vistos por `uid`. */
+export function useProcessos(roboId: string | undefined, uid: string | null | undefined) {
+  const [processos, setProcessos] = useState<ProcessoAcompanhado[]>([]);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    setProcessos([]);
+    if (!roboId) return undefined;
+    return onSnapshot(query(collection(db, 'automacoes-processos'), where('robo', '==', roboId), where('ativo', '==', true)),
+      (s) => { setProcessos(ordenarProcessos(s.docs.map((d) => processoDoDoc(d.id, d.data(), uid)))); setErro(null); },
+      (e) => setErro(e.message));
+  }, [roboId, uid]);
+  return { processos, erro };
+}
+
+/** "Visto": o aviso do processo deixa de estar em destaque para esta pessoa (as Rules só deixam gravar o próprio, com a hora do servidor). */
+export const marcarVisto = (processoId: string, uid: string) =>
+  updateDoc(doc(db, 'automacoes-processos', processoId), { [`vistoPor.${uid}`]: serverTimestamp() });
+
+/** Quem recebe o aviso de cada robô (automacoes/destinos), ao vivo. */
+export function useDestinos() {
+  const [destinos, setDestinos] = useState<Record<string, string[]>>({});
+  useEffect(() => onSnapshot(doc(db, 'automacoes', 'destinos'), (s) => {
+    const robos = s.get('robos');
+    setDestinos(robos && typeof robos === 'object' ? Object.fromEntries(Object.entries(robos).map(([k, v]) => [k, Array.isArray(v) ? v.filter((u): u is string => typeof u === 'string') : []])) : {});
+  }, () => setDestinos({})), []);
+  return destinos;
+}
+
+/** Troca quem recebe o aviso do robô; lista vazia volta a avisar todos que veem a Central. Assinado (as Rules conferem). */
+export const salvarDestinos = (robo: string, uids: string[], por: { uid: string; nome: string }) =>
+  setDoc(doc(db, 'automacoes', 'destinos'), { robos: { [robo]: uids }, por, em: serverTimestamp() }, { merge: true });
+
+/** Quem vê a Central (adm2 e a área): as pessoas que podem receber os avisos dos robôs. Só quem edita a área chama. */
+export async function pessoasDaCentral(): Promise<{ uid: string; nome: string }[]> {
+  const [adm2, area] = await Promise.all([
+    getDocs(query(collection(db, 'funcionarios'), where('perfis.adm2', '==', true))),
+    getDocs(query(collection(db, 'funcionarios'), where('areas.automacoes', 'in', ['ver', 'editar']))),
+  ]);
+  const porUid = new Map<string, string>();
+  for (const d of [...adm2.docs, ...area.docs]) if (d.get('ativo') !== false) porUid.set(d.id, String(d.get('nome') ?? d.id));
+  return [...porUid.entries()].map(([uid, nome]) => ({ uid, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }

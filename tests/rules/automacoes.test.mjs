@@ -29,6 +29,7 @@ before(async () => {
     await setDoc(doc(db, 'automacoes-rodadas', 'conciliacao_20261210T0720'), { robo: 'conciliacao', estado: 'falha' });
     await setDoc(doc(db, 'automacoes-correcoes', 'central-robos_bee6a58'), { robos: ['conciliacao'], descricao: 'x' });
     await setDoc(doc(db, 'automacoes-avisos', 'portal_compras_525794_37355'), { robo: 'portal_compras', titulo: 'Chat novo' });
+    await setDoc(doc(db, 'automacoes-processos', 'portal_compras_528056'), { robo: 'portal_compras', chave: '528056', ativo: true, vistoPor: { 'uid-au-outra-pessoa': new Date('2026-12-15T17:00:00Z') } });
     await setDoc(doc(db, 'automacoes-casos', 'pix'), { nome: 'Pix sem Aceitar' });
     for (const id of ['p1', 'p2', 'p3']) await setDoc(doc(db, 'automacoes-problemas', id), { robo: 'conciliacao', titulo: 'Pix', status: 'aberto', vigiaRecebeuEm: null });
     await setDoc(doc(db, 'automacoes-problemas', 'fechado'), { robo: 'conciliacao', titulo: 'Pix', status: 'fechado', vigiaRecebeuEm: null });
@@ -94,4 +95,33 @@ test('[firestore] automacoes-chaves-api: listed, created and revoked only by adm
   await assertFails(updateDoc(doc(adm, 'automacoes-chaves-api', hash), { uid: identities.editar }), 'trocar a pessoa');
   await assertSucceeds(updateDoc(doc(adm, 'automacoes-chaves-api', hash), { revogada_em: '2026-12-11 11:00:00', revogada_por: identities.adm2 }));
   await assertFails(deleteDoc(doc(adm, 'automacoes-chaves-api', hash)));
+});
+
+test('[firestore] automacoes processes: who sees the area reads and marks as seen only for themselves, with the server time', async () => {
+  const ref = (name) => doc(dbAs(name), 'automacoes-processos', 'portal_compras_528056');
+  await assertSucceeds(getDoc(ref('ver')));
+  await assertFails(getDoc(ref('outra')));
+  await assertSucceeds(updateDoc(ref('ver'), { [`vistoPor.${identities.ver}`]: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref('adm2'), { [`vistoPor.${identities.adm2}`]: serverTimestamp() }));
+  await assertFails(updateDoc(ref('ver'), { [`vistoPor.${identities.adm2}`]: serverTimestamp() }), 'o visto de outra pessoa');
+  await assertFails(updateDoc(ref('ver'), { 'vistoPor.uid-au-outra-pessoa': serverTimestamp() }));
+  await assertFails(updateDoc(ref('ver'), { [`vistoPor.${identities.ver}`]: new Date('2026-12-15T12:00:00Z') }), 'hora inventada');
+  await assertFails(updateDoc(ref('ver'), { [`vistoPor.${identities.ver}`]: serverTimestamp(), ativo: false }));
+  await assertFails(updateDoc(ref('outra'), { [`vistoPor.${identities.outra}`]: serverTimestamp() }));
+  await assertFails(setDoc(doc(dbAs('adm2'), 'automacoes-processos', 'novo'), { robo: 'x' }));
+  await assertFails(deleteDoc(ref('adm2')));
+});
+
+test('[firestore] automacoes destinos: who edits the area chooses who receives each robot notice, signed', async () => {
+  const destinos = (name) => doc(dbAs(name), 'automacoes', 'destinos');
+  const dados = (name, extra = {}) => ({ robos: { portal_compras: ['uid-diego'] }, por: { uid: identities[name], nome: name }, em: serverTimestamp(), ...extra });
+  await assertSucceeds(setDoc(destinos('editar'), dados('editar')));
+  await assertSucceeds(setDoc(destinos('adm2'), dados('adm2', { robos: { portal_compras: [] } }), { merge: true }));
+  await assertFails(setDoc(destinos('ver'), dados('ver')), 'só vê');
+  await assertFails(setDoc(destinos('adm2'), dados('editar')), 'assinado por outro');
+  await assertFails(setDoc(destinos('adm2'), dados('adm2', { em: new Date('2026-12-15T12:00:00Z') })));
+  await assertFails(setDoc(destinos('adm2'), dados('adm2', { extra: 1 })));
+  await assertFails(setDoc(doc(dbAs('adm2'), 'automacoes', 'estado'), dados('adm2')), 'só o documento destinos');
+  await assertFails(deleteDoc(destinos('adm2')));
+  await assertSucceeds(getDoc(destinos('ver')));
 });

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoDoVigia, avisoSemTextos, conferirAviso, idAvisoDoRobo, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
+  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoDoVigia, avisoSemTextos, conferirAviso, conferirProcessos, destinatariosDoRobo, idAvisoDoRobo,
+  idDoProcesso, marcaDoProcesso, mesclarMensagens, processoDoAviso, processoSemTextos, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
   conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
   formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema,
   marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, vigiaParaAvisar, voltaPodeGravar,
@@ -340,4 +341,50 @@ test('trecho (2026-12-15): robots without a fixed time send one round per run of
   assert.throws(ruim({ ...T, execucoes: 2.5 }), /execucoes/);
   assert.throws(ruim({ ...T, desde: '2026-12-15T08:10:00' }), /fuso/);
   assert.throws(ruim(T, { rodada: null }), /precisa da rodada/);
+});
+
+test('followed processes (PUT /processos/{robo}, 2026-12-15): whole list, situations, kept messages, mark without the read time', () => {
+  const proc = (extra = {}) => ({
+    chave: '528056', numero: '006/2026', municipio: 'Boqueirão do Leão', uf: 'RS', abertura: '2026-12-16',
+    link: 'https://operacao.portaldecompraspublicas.com.br/4/SessaoPublica/?ttCD_CHAVE=528056', situacao: 'lido', lidoEm: '2026-12-15T14:30:02-03:00',
+    mensagens: [{ id: 3797635, em: '2026-12-15T13:56:56-03:00', autor: 'Sistema', texto: 'Errata' }], ...extra,
+  });
+  const ler = (processos, extra = {}) => conferirProcessos({ formato: 1, em: '2026-12-15T14:30:05-03:00', processos, ...extra });
+  const { processos, camposIgnorados } = ler([proc({ x: 1 }), proc({ chave: 525794, situacao: 'vazio', mensagens: [{ id: 1 }] }), proc({ chave: 'braga', situacao: 'erro', mensagens: undefined })]);
+  assert.deepEqual(processos.map((p) => [p.chave, p.situacao, p.mensagens?.length ?? null]), [['528056', 'lido', 1], ['525794', 'vazio', 0], ['braga', 'erro', null]]);
+  assert.equal(processos[0].mensagens[0].id, '3797635');
+  assert.deepEqual(camposIgnorados, ['processos.processos[0].x']);
+  assert.equal(idDoProcesso('portal_compras', '528056'), 'portal_compras_528056');
+  assert.throws(() => ler([proc(), proc()]), /repetida/);
+  assert.throws(() => ler([proc({ situacao: 'novo' })]), /situacao/);
+  assert.throws(() => ler([proc({ abertura: '16/12/2026' })]), /AAAA-MM-DD/);
+  assert.throws(() => ler([proc({ link: 'http://x.com' })]), /https/);
+  assert.throws(() => ler(Array.from({ length: 31 }, (_, i) => proc({ chave: `p${i}` }))), /30/);
+  assert.throws(() => ler([proc()], { em: undefined }), /em/);
+  const [a] = ler([proc()]).processos;
+  const [b] = ler([proc({ lidoEm: '2026-12-15T14:40:02-03:00' })]).processos;
+  const [c] = ler([proc({ mensagens: [{ id: 3797640, em: '2026-12-15T14:35:00-03:00', texto: 'nova' }] })]).processos;
+  assert.equal(marcaDoProcesso(a), marcaDoProcesso(b), 'só a hora da leitura mudou: não regrava');
+  assert.notEqual(marcaDoProcesso(a), marcaDoProcesso(c));
+  assert.ok(processoSemTextos(a).mensagens.every((m) => m.texto === null && m.autor === null));
+});
+
+test('robot notice also updates its process card; recipients chosen per robot, among who sees the Central', () => {
+  const { aviso } = conferirAviso('portal_compras_528056_3797640', {
+    formato: 1, robo: 'portal_compras', tipo: 'licitacao_chat', em: '2026-12-15T14:40:00-03:00', titulo: 'Chat novo',
+    link: 'https://operacao.portaldecompraspublicas.com.br/4/SessaoPublica/?ttCD_CHAVE=528056', processo: { numero: '006/2026', chavePortal: 528056 },
+    mensagens: [{ id: 3797640, em: '2026-12-15T14:35:00-03:00', autor: 'Agente', texto: 'nova' }],
+  });
+  assert.deepEqual(processoDoAviso(aviso), { chave: '528056', numero: '006/2026', municipio: null, uf: null, link: aviso.link });
+  assert.equal(processoDoAviso({ ...aviso, processo: null }), null);
+  const guardadas = [{ id: '3797635', em: new Date('2026-12-15T16:56:56Z'), autor: 'Sistema', texto: 'Errata' }, { id: '3797640', em: null, texto: 'velha' }];
+  const m = mesclarMensagens(guardadas, aviso.mensagens);
+  assert.deepEqual(m.map((x) => [x.id, x.texto]), [['3797640', 'nova'], ['3797635', 'Errata']], 'a do aviso vale; mais nova primeiro');
+  assert.equal(mesclarMensagens(undefined, Array.from({ length: 25 }, (_, i) => ({ id: String(i), em: null, autor: null, texto: null }))).length, 20);
+  assert.equal(mesclarMensagens(undefined, [{ id: '9', em: null }, { id: '10', em: null }])[0].id, '10', 'sem hora, pelo id');
+
+  assert.deepEqual(destinatariosDoRobo(['diego'], ['adm', 'diego', 'samuel']), ['diego']);
+  assert.deepEqual(destinatariosDoRobo(['saiu'], ['adm', 'samuel']), ['adm', 'samuel'], 'escolhido que não vê mais: vai para todos');
+  assert.deepEqual(destinatariosDoRobo(undefined, ['adm']), ['adm']);
+  assert.deepEqual(destinatariosDoRobo(['diego', 'diego', 3], ['diego']), ['diego']);
 });

@@ -51,6 +51,24 @@ export type Trecho = { desde: string; ultima: string; execucoes: number };
 export type Correcao = { id: string; descricao: string; em: string | null; repositorio: string; commit: string; link: string | null; problema: string | null };
 /** Um aviso que o robô mandou para pessoas (PUT /avisos/{id}), como o chat novo de uma licitação; `link` abre fora da WEB. */
 export type AvisoDoRobo = { id: string; titulo: string; texto: string | null; em: string | null; link: string | null; avisados: number };
+/** Uma mensagem do chat de um processo acompanhado; `em` em Brasília (AAAA-MM-DDTHH:MM). */
+export type MensagemDoChat = { id: string; em: string | null; autor: string | null; texto: string | null };
+/**
+ * Um processo que o robô acompanha (PUT /processos/{robo} e os avisos), como uma licitação do portal_compras, com o último
+ * registro do chat. `naoVisto`: um aviso chegou depois do último "visto" desta pessoa.
+ */
+export type ProcessoAcompanhado = {
+  id: string; chave: string; numero: string | null; municipio: string | null; uf: string | null; abertura: string | null; link: string | null;
+  situacao: 'lido' | 'vazio' | 'erro'; mensagens: MensagemDoChat[]; avisadoEm: string | null; naoVisto: boolean;
+};
+
+/** "006/2026 · Boqueirão do Leão-RS"; sem número, a chave do portal. */
+export const nomeDoProcesso = (p: Pick<ProcessoAcompanhado, 'numero' | 'municipio' | 'uf' | 'chave'>) =>
+  [p.numero ?? p.chave, p.municipio && `${p.municipio}${p.uf ? `-${p.uf}` : ''}`].filter(Boolean).join(' · ');
+
+/** O que mudou e não foi visto primeiro; depois pela mensagem mais nova; chat vazio por último. */
+export const ordenarProcessos = (lista: ProcessoAcompanhado[]) => [...lista].sort((a, b) =>
+  Number(b.naoVisto) - Number(a.naoVisto) || (b.mensagens[0]?.em ?? '').localeCompare(a.mensagens[0]?.em ?? '') || nomeDoProcesso(a).localeCompare(nomeDoProcesso(b)));
 
 export type Automacao = {
   id: string;

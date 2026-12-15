@@ -5,7 +5,8 @@
 // APIs; o banco guarda só o hash. Cabeçalho: `X-Automacoes-Chave: auto_...`. Consultar pede ver a área; gravar, editá-la
 // (o adm2 sempre). O Admin SDK não passa pelas Rules: a permissão é conferida aqui.
 // Rotas: GET /eu; PUT /cadastro; POST /voltas; PUT /rodadas/{id} (a rodada avulsa: o robô avisa na hora em que começa e
-// termina, sem esperar a volta); PUT /avisos/{id} (o robô avisa pessoas, no sino, na hora); PUT /casos; e as do chat do Samuel:
+// termina, sem esperar a volta); PUT /avisos/{id} (o robô avisa pessoas, no sino, na hora); PUT /processos/{robo} (o que o robô
+// acompanha, como as licitações do portal_compras, com o último registro de cada); PUT /casos; e as do chat do Samuel:
 // PUT /problemas/{id}/diagnostico, PUT /rodadas/{id}/revisao e PUT /correcoes/{id}.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md. Regras puras: automacoesApiDominio.ts.
 import { onRequest } from 'firebase-functions/v2/https';
@@ -16,7 +17,7 @@ import { editaArea } from './credenciais.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import { comGrupo } from './avisosGrupo.js';
 import {
-  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoSemTextos, avulsaPodeGravar, conferirAviso, idAvisoDoRobo, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
+  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoSemTextos, avulsaPodeGravar, conferirAviso, conferirProcessos, destinatariosDoRobo, idAvisoDoRobo, idDoProcesso, marcaDoProcesso, mesclarMensagens, processoDoAviso, processoSemTextos, type MensagemDoAviso, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
   conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
   formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema, idValido, LIMITES, marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar, type Rodada,
 } from './automacoesApiDominio.js';
@@ -31,6 +32,9 @@ const PROBLEMAS = db.collection('automacoes-problemas');
 const CASOS = db.collection('automacoes-casos');
 const CORRECOES = db.collection('automacoes-correcoes');
 const AVISOS = db.collection('automacoes-avisos');
+const PROCESSOS = db.collection('automacoes-processos');
+/** Quem recebe o aviso de cada robô, escolhido na tela: `{ robos: { <robo>: [uid] } }`. */
+const DESTINOS = db.collection('automacoes').doc('destinos');
 
 class Recusa extends Error {
   constructor(readonly status: number, mensagem: string) { super(mensagem); }
@@ -218,30 +222,78 @@ export async function quemVeACentral(): Promise<string[]> {
 }
 
 /**
- * PUT /avisos/{id}: o robô avisa pessoas (o primeiro: chat novo numa licitação do portal_compras). Vai para o sino de quem vê a
- * Central na hora, sem os 30 minutos do problema, e fica na página do robô. O mesmo id avisa uma vez só: o reenvio (o robô
- * manda de novo quando não recebe a resposta) responde `gravado: false`.
+ * PUT /avisos/{id}: o robô avisa pessoas (o primeiro: chat novo numa licitação do portal_compras). Vai para o sino na hora, sem
+ * os 30 minutos do problema, de quem foi escolhido para o robô na tela (sem escolha, de quem vê a Central), e fica na página do
+ * robô; o aviso que traz o processo também atualiza o cartão dele. O mesmo id avisa uma vez só: o reenvio (o robô manda de novo
+ * quando não recebe a resposta) responde `gravado: false`.
  */
 async function receberAviso(idAviso: string, corpo: unknown, pessoa: Pessoa) {
   if (!idValido(idAviso, LIMITES.ids)) throw new EntradaInvalida(`id do aviso inválido (letras, números, "-", "_" e "." até ${LIMITES.ids}).`);
   const { aviso: enviado, camposIgnorados } = conferirAviso(idAviso, corpo);
-  const uids = await quemVeACentral();
+  const quemVe = await quemVeACentral();
   const ref = AVISOS.doc(idAviso);
+  const processo = processoDoAviso(enviado);
+  const refProcesso = processo && PROCESSOS.doc(idDoProcesso(enviado.robo, processo.chave));
   const r = await db.runTransaction(async (tx) => {
-    const [docEstado, docCadastro, docAviso] = await tx.getAll(ESTADO, CADASTRO, ref);
+    const [docEstado, docCadastro, docDestinos, docAviso, docProcesso] = await tx.getAll(ESTADO, CADASTRO, DESTINOS, ref, ...(refProcesso ? [refProcesso] : []));
     if (docAviso.exists) return { gravado: false, avisados: 0 };
     if (!((docCadastro.get('robos') ?? []) as AnyRecord[]).some((c) => c.id === enviado.robo)) throw new EntradaInvalida(`aviso.robo: "${enviado.robo}" não está no cadastro.`);
     const aviso = sensiveisDe(docEstado.data() ?? {}).has(enviado.robo) ? avisoSemTextos(enviado) : enviado;
+    const uids = destinatariosDoRobo(docDestinos.get('robos')?.[enviado.robo], quemVe);
     tx.create(ref, {
-      ...aviso, em: ts(aviso.em), mensagens: aviso.mensagens.map((m) => ({ ...m, em: ts(m.em) })),
+      ...aviso, em: ts(aviso.em), mensagens: mensagensParaGravar(aviso.mensagens),
       avisados: uids.length, enviadoPor: quem(pessoa), recebidoEm: FieldValue.serverTimestamp(),
     });
+    if (refProcesso && processo) {
+      const { chave, ...dados } = processo;
+      tx.set(refProcesso, {
+        robo: enviado.robo, chave, ...Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== null)),
+        situacao: 'lido', mensagens: mensagensParaGravar(mesclarMensagens(docProcesso?.get('mensagens'), aviso.mensagens)),
+        ativo: true, avisadoEm: FieldValue.serverTimestamp(), ultimoAviso: idAviso,
+      }, { merge: true });
+    }
     const noSino = comGrupo(avisoDoRobo(aviso), `automacoes:aviso:${idAviso}`, uids);
     for (const uid of uids) tx.set(db.collection('avisos').doc(uid).collection('itens').doc(idAvisoDoRobo(idAviso, uid)), { ...noSino, criadoEm: FieldValue.serverTimestamp() });
     return { gravado: true, avisados: uids.length };
   });
   if (r.gravado) logger.info('automacoes-api: aviso', { aviso: idAviso, robo: enviado.robo, destinatarios: r.avisados });
   return { ok: true, aviso: idAviso, ...r, camposIgnorados };
+}
+
+const mensagensParaGravar = (ms: MensagemDoAviso[]) => ms.map((m) => ({ ...m, em: ts(m.em) }));
+
+/**
+ * PUT /processos/{robo}: a lista inteira do que o robô acompanha, com o último registro de cada (pedido do Jorge, 2026-12-15).
+ * Grava só o processo que mudou (pela marca, sem a hora da leitura) e esconde (`ativo: false`) o que saiu da lista; mantém o
+ * "visto" de cada pessoa e, quando o robô não manda as mensagens (leitura com erro), as que já estavam.
+ */
+async function trocarProcessos(robo: string, corpo: unknown, pessoa: Pessoa) {
+  if (!idValido(robo)) throw new EntradaInvalida('id do robô inválido (letras, números, "-", "_" e "." até 40).');
+  const { processos: enviados, camposIgnorados } = conferirProcessos(corpo);
+  const [cadastro, estado, atuais] = await Promise.all([CADASTRO.get(), ESTADO.get(), PROCESSOS.where('robo', '==', robo).get()]);
+  if (!((cadastro.get('robos') ?? []) as AnyRecord[]).some((c) => c.id === robo)) throw new EntradaInvalida(`"${robo}" não está no cadastro.`);
+  const sensivel = sensiveisDe(estado.data() ?? {}).has(robo);
+  const porId = new Map(atuais.docs.map((d) => [d.id, d.data()]));
+  const lote = db.batch();
+  let gravados = 0;
+  for (const enviado of enviados) {
+    const p = sensivel ? processoSemTextos(enviado) : enviado;
+    const marca = marcaDoProcesso(p);
+    const idp = idDoProcesso(robo, p.chave);
+    const atual = porId.get(idp);
+    if (atual?.marca === marca && atual.ativo === true) continue;
+    gravados++;
+    lote.set(PROCESSOS.doc(idp), {
+      robo, chave: p.chave, numero: p.numero, municipio: p.municipio, uf: p.uf, abertura: p.abertura, link: p.link, situacao: p.situacao, lidoEm: ts(p.lidoEm),
+      ...(p.mensagens && { mensagens: mensagensParaGravar(p.mensagens) }),
+      marca, ativo: true, enviadoPor: quem(pessoa), recebidoEm: FieldValue.serverTimestamp(),
+    }, { merge: true });
+  }
+  const ids = new Set(enviados.map((p) => idDoProcesso(robo, p.chave)));
+  const sairam = [...porId.entries()].filter(([idp, d]) => !ids.has(idp) && d.ativo !== false).map(([idp]) => idp);
+  sairam.forEach((idp) => lote.update(PROCESSOS.doc(idp), { ativo: false }));
+  if (gravados || sairam.length) await lote.commit();
+  return { ok: true, processos: enviados.length, gravados, removidos: sairam.length, camposIgnorados };
 }
 
 /** O problema aberto há 30 minutos vai para o sino de quem vê a área; `avisadoEm` evita repetir. */
@@ -295,7 +347,7 @@ async function gravarDiagnostico(idProblema: string, corpo: unknown, pessoa: Pes
 }
 
 const CONHECIDAS = [
-  'GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /rodadas/{id}', 'PUT /rodadas/{id}/revisao', 'PUT /correcoes/{id}', 'PUT /avisos/{id}', 'PUT /casos',
+  'GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /rodadas/{id}', 'PUT /rodadas/{id}/revisao', 'PUT /correcoes/{id}', 'PUT /avisos/{id}', 'PUT /processos/{id}', 'PUT /casos',
   'PUT /problemas/{id}/diagnostico',
 ];
 /** O caminho do pedido como está em CONHECIDAS, com `{id}` no lugar do id. */
@@ -323,6 +375,7 @@ export const automacoesApi = onRequest({ region: 'southamerica-east1', timeoutSe
     else if (rota === 'PUT /rodadas/{id}/revisao') resposta = await gravarRevisao(partes[1], req.body, pessoa);
     else if (rota === 'PUT /correcoes/{id}') resposta = await gravarCorrecao(partes[1], req.body, pessoa);
     else if (rota === 'PUT /avisos/{id}') resposta = await receberAviso(partes[1], req.body, pessoa);
+    else if (rota === 'PUT /processos/{id}') resposta = await trocarProcessos(partes[1], req.body, pessoa);
     else if (rota === 'PUT /casos') resposta = await trocarCasos(req.body, pessoa);
     else resposta = await gravarDiagnostico(partes[1], req.body, pessoa);
     if (resposta.camposIgnorados?.length) logger.warn('automacoes-api: campos ignorados', { rota, campos: resposta.camposIgnorados.slice(0, 50) });

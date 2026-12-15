@@ -1,7 +1,7 @@
 // Central dos robôs: o que o vigia gravou pela automacoesApi (automacoes/cadastro, automacoes/estado, automacoes-problemas,
 // automacoes-rodadas e automacoes-casos) no modelo das telas (automacoes.ts). Sem Firebase, para ser testado.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
-import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type AvisoDoRobo, type Caso, type Correcao, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida, type Trecho } from './automacoes';
+import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type AvisoDoRobo, type Caso, type MensagemDoChat, type ProcessoAcompanhado, type Correcao, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida, type Trecho } from './automacoes';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -147,6 +147,24 @@ export const correcaoDoDoc = (id: string, c: AnyRecord): Correcao => ({
   id, descricao: texto(c.descricao) ?? '', em: emBrasilia(c.em), repositorio: texto(c.repositorio) ?? '', commit: (texto(c.commit) ?? '').slice(0, 7),
   link: texto(c.link) ?? null, problema: texto(c.problema) ?? null,
 });
+
+const millis = (v: unknown) => (v && typeof (v as AnyRecord).toMillis === 'function' ? (v as AnyRecord).toMillis() as number : v instanceof Date ? v.getTime() : null);
+const SITUACOES = new Set(['lido', 'vazio', 'erro']);
+
+/** Um processo de automacoes-processos, visto por `uid`; só link https abre. */
+export function processoDoDoc(id: string, p: AnyRecord, uid: string | null | undefined): ProcessoAcompanhado {
+  const link = texto(p.link);
+  const avisado = millis(p.avisadoEm);
+  const visto = uid ? millis(p.vistoPor?.[uid]) : null;
+  const mensagens: MensagemDoChat[] = (Array.isArray(p.mensagens) ? p.mensagens : []).filter((m: unknown) => m && typeof m === 'object')
+    .map((m: AnyRecord) => ({ id: String(m.id ?? ''), em: emBrasilia(m.em), autor: texto(m.autor) ?? null, texto: texto(m.texto) ?? null }));
+  return {
+    id, chave: texto(p.chave) ?? id, numero: texto(p.numero) ?? null, municipio: texto(p.municipio) ?? null, uf: texto(p.uf) ?? null,
+    abertura: texto(p.abertura) ?? null, link: link && /^https:\/\//i.test(link) ? link : null,
+    situacao: SITUACOES.has(p.situacao) ? p.situacao : 'lido', mensagens, avisadoEm: emBrasilia(p.avisadoEm),
+    naoVisto: avisado !== null && (visto === null || visto < avisado),
+  };
+}
 
 /** Um aviso de automacoes-avisos; só link https abre. */
 export const avisoDoDoc = (id: string, a: AnyRecord): AvisoDoRobo => {

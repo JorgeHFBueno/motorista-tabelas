@@ -575,6 +575,16 @@ function link(v: unknown, onde: string): string | null {
   return t;
 }
 
+/** As mensagens de um chat (do aviso ou do processo): até 20, cada uma com id (número ou id), hora, autor e texto. */
+function mensagensDoChat(v: unknown, onde: string, l: Leitor): MensagemDoAviso[] {
+  return lista(v, onde, MENSAGENS_POR_AVISO).map((m, i) => {
+    const o = `${onde}[${i}]`;
+    const y = l.objeto(m, o, ['id', 'em', 'autor', 'texto']);
+    if (!(typeof y.id === 'number' && Number.isFinite(y.id)) && !idValido(y.id, LIMITES.ids)) throw new EntradaInvalida(`${o}.id: número ou id.`);
+    return { id: String(y.id), em: horario(y.em, `${o}.em`, false), autor: texto(y.autor, `${o}.autor`, LIMITES.nome), texto: texto(y.texto, `${o}.texto`, LIMITES.descricao) };
+  });
+}
+
 /**
  * Um aviso que o robô manda para pessoas (o primeiro: chat novo numa licitação do portal_compras). O `id` do endereço vale; o do
  * corpo, se vier, precisa ser igual (o robô reenvia o mesmo aviso quando não recebe resposta).
@@ -592,12 +602,7 @@ export function conferirAviso(idAviso: string, corpo: unknown): { aviso: AvisoDo
       uf: texto(p.uf, 'aviso.processo.uf', 2), chavePortal: texto(p.chavePortal === undefined || p.chavePortal === null ? p.chavePortal : String(p.chavePortal), 'aviso.processo.chavePortal', LIMITES.rotulo),
     };
   }
-  const mensagens = lista(x.mensagens, 'aviso.mensagens', MENSAGENS_POR_AVISO).map((m, i) => {
-    const o = `aviso.mensagens[${i}]`;
-    const y = l.objeto(m, o, ['id', 'em', 'autor', 'texto']);
-    if (!(typeof y.id === 'number' && Number.isFinite(y.id)) && !idValido(y.id, LIMITES.ids)) throw new EntradaInvalida(`${o}.id: número ou id.`);
-    return { id: String(y.id), em: horario(y.em, `${o}.em`, false), autor: texto(y.autor, `${o}.autor`, LIMITES.nome), texto: texto(y.texto, `${o}.texto`, LIMITES.descricao) };
-  });
+  const mensagens = mensagensDoChat(x.mensagens, 'aviso.mensagens', l);
   return {
     aviso: {
       id: idAviso, robo: id(x.robo, 'aviso.robo'), tipo: id(x.tipo, 'aviso.tipo'), em: horario(x.em, 'aviso.em')!,
@@ -610,6 +615,86 @@ export function conferirAviso(idAviso: string, corpo: unknown): { aviso: AvisoDo
 
 /** O aviso de robô sensível fica sem os textos: só o título, a hora e o processo. */
 export const avisoSemTextos = (a: AvisoDoRobo): AvisoDoRobo => ({ ...a, texto: null, mensagens: a.mensagens.map((m) => ({ ...m, autor: null, texto: null })) });
+
+/**
+ * Quem recebe o aviso do robô: as pessoas escolhidas na tela para ele (automacoes/destinos), entre as que veem a Central. Sem
+ * escolha, ou se nenhuma das escolhidas vê mais a Central, vai para todas que veem, para o aviso nunca se perder.
+ */
+export function destinatariosDoRobo(escolhidos: unknown, quemVe: string[]): string[] {
+  const ve = new Set(quemVe);
+  const validos = [...new Set(Array.isArray(escolhidos) ? escolhidos.filter((u): u is string => typeof u === 'string' && ve.has(u)) : [])];
+  return validos.length ? validos : quemVe;
+}
+
+// ---------------------------------------------------------------- PUT /processos/{robo}
+
+export const SITUACOES_DO_PROCESSO = ['lido', 'vazio', 'erro'] as const;
+export type Processo = {
+  chave: string; numero: string | null; municipio: string | null; uf: string | null; abertura: string | null; link: string | null;
+  situacao: typeof SITUACOES_DO_PROCESSO[number]; lidoEm: Date | null;
+  /** null: o robô não mandou (leitura com erro); a WEB mantém as que tinha. */
+  mensagens: MensagemDoAviso[] | null;
+};
+/** Até 30 processos por envio (pedido do Jorge, 2026-12-15; hoje são 5). */
+export const PROCESSOS_POR_ENVIO = 30;
+
+/** O processo acompanhado por um robô: `{robo}_{chave}`. */
+export const idDoProcesso = (robo: string, chave: string) => `${robo}_${chave}`;
+
+/**
+ * A lista inteira de processos que o robô acompanha (o primeiro: as licitações do portal_compras), cada um com o último
+ * registro do chat. Processo que sai da lista deixa de aparecer.
+ */
+export function conferirProcessos(corpo: unknown): { em: Date; processos: Processo[]; camposIgnorados: string[] } {
+  const l = new Leitor();
+  const x = l.objeto(corpo, 'processos', ['formato', 'em', 'processos']);
+  formato(x);
+  const chaves = new Set<string>();
+  const processos = lista(x.processos, 'processos.processos', PROCESSOS_POR_ENVIO).map((p, i): Processo => {
+    const o = `processos.processos[${i}]`;
+    const y = l.objeto(p, o, ['chave', 'numero', 'municipio', 'uf', 'abertura', 'link', 'situacao', 'lidoEm', 'mensagens']);
+    const chave = id(typeof y.chave === 'number' && Number.isInteger(y.chave) ? String(y.chave) : y.chave, `${o}.chave`);
+    if (chaves.has(chave)) throw new EntradaInvalida(`${o}.chave: repetida.`);
+    chaves.add(chave);
+    if (!SITUACOES_DO_PROCESSO.includes(y.situacao)) throw new EntradaInvalida(`${o}.situacao: ${SITUACOES_DO_PROCESSO.join(', ')}.`);
+    const abertura = texto(y.abertura, `${o}.abertura`, 10);
+    if (abertura && (!/^\d{4}-\d{2}-\d{2}$/.test(abertura) || Number.isNaN(Date.parse(abertura)))) throw new EntradaInvalida(`${o}.abertura: data AAAA-MM-DD.`);
+    return {
+      chave, numero: texto(y.numero, `${o}.numero`, LIMITES.rotulo), municipio: texto(y.municipio, `${o}.municipio`, LIMITES.nome), uf: texto(y.uf, `${o}.uf`, 2),
+      abertura, link: link(y.link, `${o}.link`), situacao: y.situacao, lidoEm: horario(y.lidoEm, `${o}.lidoEm`, false),
+      mensagens: y.situacao === 'vazio' ? [] : y.mensagens === undefined || y.mensagens === null ? null : mensagensDoChat(y.mensagens, `${o}.mensagens`, l),
+    };
+  });
+  return { em: horario(x.em, 'processos.em')!, processos, camposIgnorados: l.ignorados };
+}
+
+/** O processo de robô sensível fica sem o autor e o texto das mensagens. */
+export const processoSemTextos = (p: Processo): Processo => ({ ...p, mensagens: p.mensagens && p.mensagens.map((m) => ({ ...m, autor: null, texto: null })) });
+
+/** Marca do conteúdo do processo, sem a hora da leitura: a WEB só grava quando ela muda. */
+export const marcaDoProcesso = (p: Processo) =>
+  createHash('sha256').update(JSON.stringify({ ...p, lidoEm: null, mensagens: p.mensagens?.map((m) => ({ ...m, em: m.em?.toISOString() ?? null })) ?? null })).digest('hex').slice(0, 32);
+
+/** O processo do aviso: só quando ele traz a chave do portal. */
+export function processoDoAviso(a: AvisoDoRobo): { chave: string; numero: string | null; municipio: string | null; uf: string | null; link: string | null } | null {
+  const chave = a.processo?.chavePortal;
+  if (!chave || !idValido(chave)) return null;
+  return { chave, numero: a.processo!.numero, municipio: a.processo!.municipio, uf: a.processo!.uf, link: a.link };
+}
+
+/**
+ * As mensagens guardadas do processo mais as do aviso: sem repetir o id (a do aviso vale), da mais nova para a mais velha
+ * (pela hora, e pelo id quando falta a hora), até 20.
+ */
+export function mesclarMensagens(guardadas: unknown, novas: MensagemDoAviso[]): MensagemDoAviso[] {
+  const porId = new Map<string, MensagemDoAviso>();
+  for (const m of Array.isArray(guardadas) ? guardadas : []) {
+    if (m && typeof m === 'object' && m.id !== undefined) porId.set(String(m.id), { id: String(m.id), em: data(m.em), autor: m.autor ?? null, texto: m.texto ?? null });
+  }
+  for (const m of novas) porId.set(m.id, m);
+  const num = (id: string) => (/^\d+$/.test(id) ? Number(id) : -1);
+  return [...porId.values()].sort((a, b) => (b.em?.getTime() ?? 0) - (a.em?.getTime() ?? 0) || num(b.id) - num(a.id)).slice(0, MENSAGENS_POR_AVISO);
+}
 
 // ---------------------------------------------------------------- sino
 

@@ -3,11 +3,12 @@ import Markdown from 'react-markdown';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
 import {
-  Alert, Box, Button, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent, DialogTitle, Link, Paper, Snackbar, Stack, Table, TableBody,
+  Alert, Box, Button, Chip, CircularProgress, Collapse, Container, Dialog, DialogActions, DialogContent, DialogTitle, Link, Paper, Snackbar, Stack, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
@@ -17,7 +18,8 @@ import {
 } from './automacoes';
 import { NOTA_DA_MAQUINA, linkDaFicha, notasDoRobo, semLinksDoObsidian } from './acervo';
 import { comDetalhe } from './adaptar';
-import { fecharProblema, useAgora, useCentral, useDetalhe } from './dados';
+import { fecharProblema, useAgora, useCentral, useDestinos, useDetalhe, useProcessos } from './dados';
+import ProcessosAcompanhados from './ProcessosAcompanhados';
 import RoboLed from './RoboLed';
 import { rostoDe } from './rostosLed';
 import { FaixaHistorico } from './AutomacoesPage';
@@ -35,6 +37,8 @@ export default function AutomacaoDetalhePage() {
   const central = useCentral(false); // o detalhe já lê as rodadas do robô
   const base = automacaoPorId(central.automacoes, id);
   const detalhe = useDetalhe(id, central.carregando ? null : `${base?.atual?.id ?? ''}|${base?.atual?.fim ?? ''}`);
+  const { currentUser } = useAuth();
+  const acompanhados = useProcessos(id, currentUser?.uid);
   // A cor do robô que aguarda o horário vem da última rodada: espera as rodadas para não piscar em cinza.
   if (central.carregando || (base && !base.atual && detalhe.carregando)) return <Stack alignItems="center" sx={{ py: 6 }}><CircularProgress /></Stack>;
   if (!base) {
@@ -46,15 +50,22 @@ export default function AutomacaoDetalhePage() {
   }
   const doCadastro = (Array.isArray(central.cadastro?.robos) ? central.cadastro!.robos : []).find((r: { id: string }) => r.id === id);
   const a = { ...comDetalhe(base, detalhe.rodadas, detalhe.casos, doCadastro), correcoes: detalhe.correcoes, avisos: detalhe.avisos };
-  return <Detalhe a={a} lista={central.automacoes} carregando={detalhe.carregando} erro={detalhe.erro} />;
+  return <Detalhe a={a} lista={central.automacoes} carregando={detalhe.carregando} erro={detalhe.erro} acompanhados={acompanhados} />;
 }
 
 const A_CONFIRMAR = 'a confirmar';
 
-function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automacao[]; carregando: boolean; erro: string | null }) {
+function Detalhe({ a, lista, carregando, erro, acompanhados }: {
+  a: Automacao; lista: Automacao[]; carregando: boolean; erro: string | null; acompanhados: ReturnType<typeof useProcessos>;
+}) {
   const agora = useAgora();
   const { authorizationProfile, currentUser } = useAuth();
   const podeFechar = editaArea(authorizationProfile, 'automacoes');
+  const destinos = useDestinos();
+  // O robô que acompanha processos (as licitações do portal_compras) mostra-os primeiro; a situação dele fica recolhida.
+  const comProcessos = acompanhados.processos.length > 0;
+  const [verRobo, setVerRobo] = useState(false);
+  const eu = currentUser?.uid ? { uid: currentUser.uid, nome: authorizationProfile?.nome?.trim() || 'Sem nome' } : null;
   const [aviso, setAviso] = useState('');
   const [fechando, setFechando] = useState(false);
   const rodadas = rodadasDe(a);
@@ -96,6 +107,11 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
           </Stack>
         </Paper>
 
+        {comProcessos && (
+          <ProcessosAcompanhados robo={a.id} processos={acompanhados.processos} erro={acompanhados.erro} uid={currentUser?.uid ?? null} eu={eu}
+            destinos={destinos[a.id] ?? []} podeEscolher={podeFechar} />
+        )}
+
         {a.pendencia && (
           <Paper variant="outlined" sx={(t) => ({ borderRadius: 3, p: { xs: 2, md: 3 }, mb: 2.5, borderColor: res.paleta ? res.cor : 'warning.main', bgcolor: alpha(t.palette[res.paleta ?? 'warning'].main, 0.06) })}>
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} justifyContent="space-between" alignItems={{ md: 'center' }} sx={{ mb: 1.5 }}>
@@ -133,6 +149,13 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
           </Paper>
         )}
 
+        {comProcessos && (
+          <Button color="inherit" onClick={() => setVerRobo((v) => !v)} sx={{ mb: 1.5 }}
+            endIcon={<ExpandMoreRounded sx={{ transform: verRobo ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />}>
+            Situação do robô (rodadas, log, ficha técnica)
+          </Button>
+        )}
+        <Collapse in={!comProcessos || verRobo} unmountOnExit>
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '3fr 2fr' }, gap: 2.5, alignItems: 'start' }}>
           <Stack spacing={2.5} sx={{ minWidth: 0 }}>
             <Bloco titulo="Etapas da última rodada">
@@ -238,7 +261,7 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
               </Stack>
             </Bloco>
 
-            {a.avisos?.length ? <Bloco titulo="Avisos enviados"><Avisos lista={a.avisos} /></Bloco> : null}
+            {!comProcessos && a.avisos?.length ? <Bloco titulo="Avisos enviados"><Avisos lista={a.avisos} /></Bloco> : null}
 
             {correcoes.length > 0 && <Bloco titulo="Correções"><Correcoes lista={correcoes} /></Bloco>}
 
@@ -270,6 +293,7 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
             </Bloco>
           </Stack>
         </Box>
+        </Collapse>
       </Container>
 
       {fechando && a.pendencia?.id && (

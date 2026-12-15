@@ -1756,7 +1756,17 @@ service cloud.firestore {
 
     match /automacoes/{documento} {
       allow read: if veArea('automacoes');
-      allow write: if false;
+      // Quem recebe o aviso de cada robô (2026-12-15): quem edita a área escolhe, assinado, com a hora do servidor.
+      allow create, update: if documento == 'destinos' && editaArea('automacoes')
+        && request.resource.data.keys().hasOnly(['robos', 'por', 'em'])
+        && request.resource.data.robos is map
+        && request.resource.data.robos.size() <= 60
+        && request.resource.data.por.keys().hasOnly(['uid', 'nome'])
+        && request.resource.data.por.uid == request.auth.uid
+        && request.resource.data.por.nome is string
+        && request.resource.data.por.nome.size() <= 200
+        && request.resource.data.em == request.time;
+      allow delete: if false;
     }
 
     match /automacoes-rodadas/{rodadaId} {
@@ -1774,6 +1784,17 @@ service cloud.firestore {
     match /automacoes-avisos/{avisoId} {
       allow read: if veArea('automacoes');
       allow write: if false;
+    }
+
+    // O que o robô acompanha, com o último registro (PUT /processos/{robo}, 2026-12-15): a Function grava; quem vê a área só
+    // marca como visto, para si, com a hora do servidor.
+    match /automacoes-processos/{processoId} {
+      allow read: if veArea('automacoes');
+      allow update: if veArea('automacoes')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vistoPor'])
+        && request.resource.data.vistoPor.diff(resource.data.get('vistoPor', {})).affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.vistoPor[request.auth.uid] == request.time;
+      allow create, delete: if false;
     }
 
     match /automacoes-casos/{casoId} {

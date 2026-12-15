@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, erroAlemDoResumo, falhouAntes, horaPrevista, ordenarAutomacoes, porHorario, proximaExecucao, resultadoDe, rodadasDe,
-  rotuloDaRodada, rotuloDe, execucoesTexto, trechoTexto,
+  nomeDoProcesso, ordenarProcessos, rotuloDaRodada, rotuloDe, execucoesTexto, trechoTexto,
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
 import { linkDaFicha, notasDoRobo, semLinksDoObsidian } from '../src/features/automacoes/acervo';
-import { avisoDoDoc, comDetalhe, correcaoDoDoc, montarCentral, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
+import { avisoDoDoc, comDetalhe, correcaoDoDoc, montarCentral, processoDoDoc, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
 import { conversaDoDiretor, conversaDoPreso, dormindo } from '../src/features/dev-toys/hub/prisao/falas';
 import { alvoNaFrente, livre, montarMapa } from '../src/features/dev-toys/hub/prisao/mapa';
 import { COLUNAS, LINHAS, ROSTOS, corDoRosto, rostoDe, rostoNoInstante } from '../src/features/automacoes/rostosLed';
@@ -323,4 +323,32 @@ test('rostosLed: the running robot is blue and the one that did not run sleeps, 
 test('rostosLed: without a reading, the dots go 1, 2, 3 and then blink "..." twice more', () => {
   const pontos = Array.from({ length: 9 }, (_, i) => (rostoNoInstante('sem_dados', i * 500 + 1)[3].match(/##/g) ?? []).length);
   assert.deepEqual(pontos, [1, 2, 3, 0, 3, 0, 3, 0, 1]);
+});
+
+test('followed processes (automacoes-processos, 2026-12-15): always the last chat record, highlighted until this person sees it', () => {
+  const ts = (iso: string) => ({ toDate: () => new Date(iso), toMillis: () => Date.parse(iso) });
+  const doc = (extra: object = {}) => ({
+    robo: 'portal_compras', chave: '528056', numero: '006/2026', municipio: 'Boqueirão do Leão', uf: 'RS', abertura: '2026-12-16', situacao: 'lido',
+    link: 'https://operacao.portaldecompraspublicas.com.br/4/SessaoPublica/?ttCD_CHAVE=528056',
+    mensagens: [{ id: '3797635', em: ts('2026-12-15T16:56:56Z'), autor: 'Sistema', texto: 'Errata' }, { id: '3797600', em: ts('2026-12-14T12:00:00Z'), texto: 'Antiga' }],
+    ...extra,
+  });
+  const p = processoDoDoc('portal_compras_528056', doc({ avisadoEm: ts('2026-12-15T17:25:32Z') }), 'diego');
+  assert.equal(nomeDoProcesso(p), '006/2026 · Boqueirão do Leão-RS');
+  assert.deepEqual([p.mensagens[0].em, p.mensagens[0].autor, p.mensagens.length, p.avisadoEm, p.naoVisto], ['2026-12-15T13:56', 'Sistema', 2, '2026-12-15T14:25', true]);
+  assert.equal(processoDoDoc('x', doc({ avisadoEm: ts('2026-12-15T17:25:32Z'), vistoPor: { diego: ts('2026-12-15T17:30:00Z') } }), 'diego').naoVisto, false);
+  assert.equal(processoDoDoc('x', doc({ avisadoEm: ts('2026-12-15T17:25:32Z'), vistoPor: { outro: ts('2026-12-15T17:30:00Z') } }), 'diego').naoVisto, true, 'o visto é de cada pessoa');
+  assert.equal(processoDoDoc('x', doc({ avisadoEm: ts('2026-12-15T18:00:00Z'), vistoPor: { diego: ts('2026-12-15T17:30:00Z') } }), 'diego').naoVisto, true, 'mudou de novo');
+  assert.equal(processoDoDoc('x', doc(), 'diego').naoVisto, false, 'sem aviso, nada em destaque');
+  assert.equal(processoDoDoc('x', doc({ link: 'javascript:alert(1)', situacao: 'estranho' }), null).link, null);
+  assert.equal(processoDoDoc('x', doc({ situacao: 'estranho' }), null).situacao, 'lido');
+  assert.equal(nomeDoProcesso(processoDoDoc('x', { chave: '525794' }, null)), '525794');
+
+  const lista = [
+    processoDoDoc('vazio', doc({ chave: 'v', numero: 'CE3/2026', mensagens: [], situacao: 'vazio' }), 'diego'),
+    processoDoDoc('velho', doc({ chave: 'b', numero: '12/2026', mensagens: [{ id: '1', em: ts('2026-12-10T12:00:00Z') }] }), 'diego'),
+    processoDoDoc('novo', doc({ avisadoEm: ts('2026-12-15T17:25:32Z') }), 'diego'),
+    processoDoDoc('recente', doc({ chave: 'h', numero: '118/2026', mensagens: [{ id: '2', em: ts('2026-12-15T13:13:17Z') }] }), 'diego'),
+  ];
+  assert.deepEqual(ordenarProcessos(lista).map((x) => x.id), ['novo', 'recente', 'velho', 'vazio']);
 });
