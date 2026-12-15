@@ -33,6 +33,9 @@ export type FiltroRel = {
   ajuda?: string;
   /** Título da linha quando ela junta vários filtros (as caixas de Tipo Despesa/Receita): o rótulo do filtro vai antes do controle. */
   rotuloLinha?: string;
+  /** Opções "código - descrição" de um catálogo real (erp-catalogos/<catalogo>; o valor é o código), nos relatórios com dados reais. */
+  catalogo?: string;
+  filtroCatalogo?: (item: Record<string, string>) => boolean;
 };
 export type ColunaRel = {
   nome: string;
@@ -56,7 +59,10 @@ export type RelatorioDef = {
   quebra?: string | ((f: Valores) => string | undefined);
   /** Nomes de coluna que dependem dos filtros (os meses e anos da DRE: jan/26, 2026...), pelo nome da coluna. */
   rotulos?: (f: Valores) => Record<string, string>;
-  gerar: (f: Valores) => LinhaRel[];
+  /** As linhas a partir dos dados de exemplo (relatórios em demonstração). */
+  gerar?: (f: Valores) => LinhaRel[];
+  /** As linhas lidas do banco (relatórios com dados reais, 2026-12-15); `aviso` explica um limite (ex.: a leitura parou em N). */
+  carregar?: (f: Valores) => Promise<{ linhas: LinhaRel[]; aviso?: string }>;
 };
 
 const SEM_DADO = 'Na demonstração não há esse dado; o filtro não é usado.';

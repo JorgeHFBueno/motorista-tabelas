@@ -1,5 +1,5 @@
 // Títulos do ERP com dados reais (Módulo 2 — Financeiro, 2026-12-10): as regras puras da consulta e da ficha de /erp/titulos (parte 1)
-// da baixa, da exclusão de baixa (parte 2), da Consulta de Recibos, do Orçamento e das Projeções (2026-12-15) e dos cheques e adiantamentos (parte 5) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
+// da baixa, da exclusão de baixa (parte 2), da Consulta de Recibos, do Orçamento, das Projeções e dos relatórios (2026-12-15) e dos cheques e adiantamentos (parte 5) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
 // (functions/test/erpTitulos.test.mjs e erpBaixas.test.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -255,4 +255,95 @@ test('Projeções: pending/effective, filters, título and bank entry built from
   assert.deepEqual([mv.tipo, mv.conta, mv.data, mv.natureza, mv.valor, mv.plano], ['lancamento', '5', '2026-12-10', 'E', 90, '116']);
   assert.match(String(movimentoDaProjecao(itens[0], '5', '2026-12-15')), /data futura/);
   assert.equal(movimentoDaProjecao(itens[1], '', '2026-12-15'), 'Escolha a conta (banco ou caixa).');
+});
+
+// ---------------- Relatórios do Financeiro com dados reais (2026-12-15) ----------------
+import type { MovimentoErp } from '../src/features/erp/financeiro/bancosRegras';
+import {
+  adiantamentosRelatorio, contasPagarReceber, fluxoDeCaixa as fluxoReal, orcadoRealizado as orcadoReal, pagamentosRecebimentos, pendenciasConciliacao as pendenciasReal,
+  saldosBancarios as saldosReal, saldosNoDia, tituloRel, type Contexto,
+} from '../src/features/erp/financeiro/relatoriosFinanceiroRegras';
+
+const CTX: Contexto = {
+  empresas: new Map([['1', { codigo: '1', descricao: 'LEDUR' }], ['2', { codigo: '2', descricao: 'ARTEBASE' }]]),
+  contas: new Map([['3', { codigo: '3', descricao: 'BANRISUL', tipo: 'B', empresa: '1', ativo: '1' }], ['1', { codigo: '1', descricao: 'CAIXA', tipo: 'C', empresa: '1', ativo: '1' }],
+    ['9', { codigo: '9', descricao: 'VELHA', tipo: 'B', empresa: '2', ativo: '' }]]),
+  tiposDoc: new Map([['20', { codigo: '20', abreviatura: 'COM' }]]),
+  pessoas: new Map([['508', { nome: 'AÇOS', uf: 'RS', cidade: 'ESTRELA' }], ['7', { nome: 'CLIENTE', uf: 'SC', cidade: 'JOINVILLE' }]]),
+};
+const tit = (x: Partial<TituloErp>): TituloErp => ({
+  codigo: '1', tipo: 'P', empresa: '1', pessoa: '508', nomePessoa: 'AÇOS', numero: 'NF 1', sequencia: 1, parcelas: 1, grupo: '1', tipoDocumento: '20', situacao: '1',
+  emissao: '2026-03-01', vencimento: '2026-03-10', programacao: '', valor: 1000, historico: '', linhaDigitavel: '', banco: '3', meio: '', condicao: '', descontoPontualidade: 0,
+  multa: 0, juros: 0, competencia: '', referencia: { tipo: '', numero: '' }, rateio: [{ plano: '116', centro: '4', subcentro: '', valor: 1000 }], baixas: [], saldo: 1000,
+  situacaoFinanceira: 'aberto', cancelamento: null, ...x,
+});
+
+test('Relatório Contas a Pagar/Receber (real): period, position balance, correction, analyses and the filters on plan, centre, UF and city', () => {
+  const ts = [
+    tit({}), tit({ codigo: '2', numero: 'NF 2', vencimento: '2026-03-20', baixas: [{ recibo: '9', data: '2026-03-15', conta: '3', valor: 400, juros: 0, multa: 0, desconto: 0 }], saldo: 600 }),
+    tit({ codigo: '3', pessoa: '7', nomePessoa: 'CLIENTE', tipo: 'R', vencimento: '2026-03-12' }), tit({ codigo: '4', cancelamento: { motivo: 'x', quando: '', uid: '' } }),
+    tit({ codigo: '5', vencimento: '2026-04-05', rateio: [{ plano: '117', centro: '5', subcentro: '', valor: 1000 }] }),
+  ].map(tituloRel);
+  const f = { empresa: '', tipo: 'P', periodo: 'vencimento', de: '2026-03-01', ate: '2026-03-31', analise: 'cliente', titulos: 'geral', pessoa: '', uf: '', cidade: '', situacao: '', banco: '',
+    taxa: '', multa: '', descAntec: '', descPont: '', baseJuros: '2026-03-31', basePosicao: '', plano: '', centro: '', numero: '' };
+  const l = contasPagarReceber(f, ts, CTX, '2026-03-31');
+  assert.deepEqual(l.map((x) => [x.id, x.saldo, x.dias, x.empresa, x.tipoDoc]), [['1', 1000, 21, 'LEDUR', 'COM'], ['2', 600, 11, 'LEDUR', 'COM']], 'cancelled and other months out');
+  assert.equal(contasPagarReceber({ ...f, basePosicao: '2026-03-14' }, ts, CTX, '2026-03-31')[1].saldo, 1000, 'before the payment');
+  const corr = contasPagarReceber({ ...f, taxa: '3', multa: '2' }, ts, CTX, '2026-03-31')[0];
+  assert.deepEqual([corr.juros, corr.multa, corr.corrigido], [21, 20, 1041]);
+  assert.deepEqual(contasPagarReceber({ ...f, periodo: 'baixa' }, ts, CTX, '2026-03-31').map((x) => x.id), ['2']);
+  assert.deepEqual(contasPagarReceber({ ...f, tipo: 'A', uf: 'SC' }, ts, CTX, '2026-03-31').map((x) => x.id), ['3']);
+  assert.deepEqual(contasPagarReceber({ ...f, tipo: 'A', cidade: 'joinv' }, ts, CTX, '2026-03-31').map((x) => x.id), ['3']);
+  assert.deepEqual(contasPagarReceber({ ...f, ate: '2026-04-30', plano: '117' }, ts, CTX, '2026-03-31').map((x) => x.id), ['5']);
+  assert.deepEqual(contasPagarReceber({ ...f, analise: 'sintetica' }, ts, CTX, '2026-03-31'), [{ pessoa: 'AÇOS', qtde: 2, valor: 2000, saldo: 1600, juros: 0, multa: 0, descontos: 0, corrigido: 1600 }]);
+  assert.deepEqual(contasPagarReceber({ ...f, tipo: 'A', analise: 'totais' }, ts, CTX, '2026-03-31').map((x) => `${x.tipoTitulo}|${x.resumo}|${x.qtde}`), ['Pagar|Vencidos|2', 'Receber|Vencidos|1']);
+});
+
+test('Relatório Pagamentos e Recebimentos (real): one line per título of the receipts in the period; cancelled out; grouped by account name', () => {
+  const b = (titulo: string, pessoa: string, liquido: number) => ({ titulo, numero: `NF ${titulo}`, sequencia: 1, parcelas: 1, pessoa, nomePessoa: pessoa === '508' ? 'AÇOS' : 'CLIENTE',
+    vencimento: '2026-03-01', valor: liquido, juros: 0, multa: 0, desconto: 0, liquido });
+  const r = (codigo: string, x: Partial<ReciboConsulta>): ReciboConsulta => ({ codigo, tipo: 'P', empresa: '1', conta: '3', data: '2026-03-10', meio: '', historico: '', pessoas: [],
+    titulos: [], baixas: [], valor: 0, juros: 0, multa: 0, desconto: 0, total: 0, movimento: '', situacao: 'N', ...x });
+  const rs = [r('10', { baixas: [b('1', '508', 100), b('2', '7', 50)] }), r('11', { conta: '1', data: '2026-03-05', baixas: [b('3', '508', 30)] }), r('12', { situacao: 'C' }), r('13', { tipo: 'R', baixas: [b('4', '7', 9)] })];
+  const f = { empresa: '', tipo: 'P', de: '2026-03-01', ate: '2026-03-31', conta: '', pessoa: '', quebra: 'conta' };
+  const l = pagamentosRecebimentos(f, rs, CTX);
+  assert.deepEqual(l.map((x) => `${x.grupo}|${x.recibo}|${x.titulo}|${x.pago}`), ['1 - CAIXA|11|NF 3/1|30', '3 - BANRISUL|10|NF 1/1|100', '3 - BANRISUL|10|NF 2/1|50']);
+  assert.deepEqual(pagamentosRecebimentos({ ...f, pessoa: '7' }, rs, CTX).map((x) => x.titulo), ['NF 2/1']);
+  assert.deepEqual(pagamentosRecebimentos({ ...f, quebra: 'dia' }, rs, CTX).map((x) => x.grupo), ['05/03/2026', '10/03/2026', '10/03/2026']);
+});
+
+test('Saldo no dia, Fluxo de Caixa, Saldos e Pendências (real)', () => {
+  const saldos = { '3': { '2026-02': { entradas: 0, saidas: 0, saldo: 5000 } }, '1': { '2026-01': { entradas: 0, saidas: 0, saldo: 100 } } };
+  const movs = [{ conta: '3', data: '2026-03-02', natureza: 'S' as const, valor: 200 }, { conta: '3', data: '2026-03-09', natureza: 'E' as const, valor: 50 }, { conta: '1', data: '2026-03-01', natureza: 'E' as const, valor: 10 }];
+  assert.deepEqual(saldosNoDia(saldos, movs, '2026-03-05'), { '3': 4800, '1': 110 });
+  const abertos = [tituloRel(tit({ vencimento: '2026-03-01', saldo: 300 })), tituloRel(tit({ codigo: '2', tipo: 'R', vencimento: '2026-03-07', saldo: 1000 })),
+    tituloRel(tit({ codigo: '3', vencimento: '2026-04-30', saldo: 999 }))];
+  const prj = [{ codigo: '1', tipo: 'P' as const, empresa: '1', pessoa: '', numero: '', sequencia: '', vencimento: '2026-03-08', valor: '50', plano: '1', centro: '', historico: '', titulo: '', movimento: '' }];
+  const contas = [...CTX.contas.values()];
+  const fl = fluxoReal({ empresa: '1', de: '2026-03-06', ate: '2026-03-10', agrupar: 'dia', resumoBancos: '', projPag: '', projRec: '', projecoes: 'true' },
+    { abertos, contas, saldoVespera: { '3': 4800, '1': 110, '9': 0 }, projecoes: prj }, '2026-03-06');
+  assert.deepEqual(fl.map((l) => `${l.periodo}|${l.saldoAcumulado}`), ['Saldo nos bancos até 05/03/2026|4910', 'Atrasados (antes de 06/03)|4610', '07/03/2026|5610', '08/03/2026|5560'],
+    'only company 1 active accounts; overdue first; projection on its day; April out');
+  const sb = saldosReal({ empresa: '', data: '2026-03-05' }, contas, { '3': 4800, '1': 110 }, { '3': { lancamentos: 2, extrato: 1 } }, CTX);
+  assert.deepEqual(sb.map((l) => `${l.conta}|${l.tipo}|${l.saldo}|${l.a_conciliar}|${l.extrato_pendente}`), ['1 - CAIXA|Caixa|110|null|null', '3 - BANRISUL|Corrente|4800|2|1'], 'inactive with no balance out');
+  const ex = [{ codigo: '3_a', conta: '3', data: '2026-03-02', valor: -200, historico: 'TARIFA', documento: '', fitid: 'a', conciliacao: null, ignorado: false },
+    { codigo: '3_b', conta: '3', data: '2026-03-03', valor: -5, historico: 'IOF', documento: '', fitid: 'b', conciliacao: null, ignorado: true },
+    { codigo: '3_c', conta: '3', data: '2026-03-04', valor: 9, historico: 'X', documento: '', fitid: 'c', conciliacao: '1000000', ignorado: false }];
+  const mv = (x: Partial<MovimentoErp>): MovimentoErp => ({ codigo: '1', conta: '3', empresa: '1', data: '2026-03-02', natureza: 'S', valor: 10, historico: 'PG', documento: '', pessoa: '', nomePessoa: '',
+    origem: { tipo: 'lancamento', codigo: '1' }, rateio: [], conciliacao: null, ...x });
+  const pe = pendenciasReal({ conta: '', de: '2026-03-01', ate: '2026-03-31' }, ex, [mv({}), mv({ codigo: '2', saldoInicial: true }), mv({ codigo: '3', conta: '1' }), mv({ codigo: '4', conciliacao: '9' })], CTX);
+  assert.deepEqual(pe.map((l) => `${l.lado}|${l.historico}|${l.valor}`), ['Só no ERP|PG|-10', 'Só no extrato|TARIFA|-200'], 'ignored, conciliated, opening balance and the cash account out');
+});
+
+test('Orçado × Realizado e Adiantamentos (real)', () => {
+  const planos = [{ codigo: '116', conta: '4.1', descricao: 'MATERIAL', analitica: '1' }, { codigo: '5', conta: '4', descricao: 'DESPESAS', analitica: '' }];
+  assert.deepEqual(orcadoReal({ empresa: '', ano: '2026', mes: '' }, planos, [{ mes: 1, empresa: '', plano: '116', centro: '', valor: 1000 }], { '01|1|116|': -800 }),
+    [{ conta: '4.1 - MATERIAL', orcado: 1000, realizado: 800, diferenca: 200, percentual: 80 }]);
+  assert.deepEqual(orcadoReal({ empresa: '', ano: '2026', mes: '2' }, planos, [{ mes: 1, empresa: '', plano: '116', centro: '', valor: 1000 }], {}), []);
+  const ad = [tit({ codigo: '1', emissao: '2026-02-01', saldo: 100 }), tit({ codigo: '2', tipo: 'R', emissao: '2026-02-02', saldo: 0 }),
+    tit({ codigo: '3', emissao: '2026-02-03', cancelamento: { motivo: 'x', quando: '', uid: '' } })];
+  const f = { empresa: '', de: '2026-01-01', ate: '2026-12-31', tipo: 'A', situacao: 'abertos' };
+  assert.deepEqual(adiantamentosRelatorio(f, ad).map((l) => l.id), ['1']);
+  assert.deepEqual(adiantamentosRelatorio({ ...f, situacao: 'cancelados' }, ad).map((l) => l.id), ['3']);
+  assert.deepEqual(adiantamentosRelatorio({ ...f, situacao: 'ambos', tipo: 'R' }, ad).map((l) => l.id), ['2']);
 });

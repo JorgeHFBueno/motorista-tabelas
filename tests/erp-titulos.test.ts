@@ -7,13 +7,8 @@ import {
 import {
   CONTAS_BANCO, extrato, filtrarProjecoes, FILTRO_PROJECOES, MOVIMENTOS_BANCO, PROJECOES_EXEMPLO, saldoDaConta, saldosEm,
 } from '../src/features/erp/financeiro/fluxoExemplo';
-import {
-  adiantamentosRelatorio, fluxoDeCaixa, orcadoRealizado, pendenciasConciliacao, relatorioFinanceiro, saldosBancarios,
-} from '../src/features/erp/financeiro/relatoriosFinanceiro';
 import { relatorioEstoque } from '../src/features/erp/estoques/relatoriosEstoque';
 import { SALDOS as SALDOS_ESTOQUE } from '../src/features/erp/estoques/estoquesExemplo';
-import { CONTAS_BANCO as CONTAS_SALDO, saldoDaConta as saldoContaBanco } from '../src/features/erp/financeiro/fluxoExemplo';
-import { EXTRATO_BANCO as EXTRATO_PEND } from '../src/features/erp/financeiro/conciliacaoExemplo';
 import {
   CONCILIACOES_INICIAIS, CONTAS_CONCILIACAO, EXTRATO_BANCO, lerOfx, montarGrade, situacaoDoDia,
 } from '../src/features/erp/financeiro/conciliacaoExemplo';
@@ -116,72 +111,10 @@ test('parcelas by payment condition; the last one takes the cents', () => {
   assert.deepEqual(parcelasDaCondicao(3, 0, '2026-11-26'), []);
 });
 
-const BASE = { empresa: '', tipo: 'P', periodo: 'vencimento', de: '2026-01-01', ate: '2026-12-31', titulos: 'abertos', pessoa: '', uf: '', cidade: '',
-  situacao: '', banco: '', taxa: '', multa: '', descAntec: '', descPont: '', baseJuros: '2026-11-27', basePosicao: '', plano: '', centro: '', numero: '' };
-
-test('Relatórios de Contas a Pagar/Receber: by client, summary, monthly and totals add up', () => {
-  const def = relatorioFinanceiro('contas-pagar-receber')!;
-  const abertos = TITULOS_EXEMPLO.filter((t) => t.tipo === 'P' && !t.cancelado && t.saldo > 0);
-  const soma = (l: Array<Record<string, unknown>>, k: string) => Math.round(l.reduce((s, x) => s + Number(x[k]), 0) * 100) / 100;
-  const cliente = def.gerar({ ...BASE, analise: 'cliente' });
-  assert.equal(cliente.length, abertos.length);
-  assert.equal(soma(cliente, 'saldo'), Math.round(abertos.reduce((s, t) => s + t.saldo, 0) * 100) / 100);
-  for (const analise of ['sintetica', 'mensal', 'totais']) {
-    const l = def.gerar({ ...BASE, analise });
-    assert.equal(soma(l, 'qtde'), abertos.length, analise);
-    assert.equal(soma(l, 'saldo'), soma(cliente, 'saldo'), analise);
-  }
-  assert.deepEqual(def.gerar({ ...BASE, analise: 'totais' }).map((l) => l.resumo), ['A vencer', 'Vencidos']);
-  assert.equal(typeof def.quebra === 'function' && def.quebra({ ...BASE, analise: 'cliente' }), 'grupo');
-  // Correção: 2% ao mês de juros e 2% de multa sobre o vencido; nada no que vence depois da data base.
-  const corrigido = def.gerar({ ...BASE, analise: 'cliente', taxa: '2', multa: '2' });
-  for (const l of corrigido) {
-    if (String(l.vencimento) < '2026-11-27') assert.ok(Number(l.juros) > 0 && Number(l.multa) > 0);
-    else assert.equal(Number(l.juros) + Number(l.multa), 0);
-  }
-  // Posição em 20/11: o título pago em parte em 24/11 ainda estava inteiro.
-  const parcial = TITULOS_EXEMPLO.find((t) => !ehAdiantamento(t) && t.saldo > 0 && t.baixas.length)!;
-  const naPosicao = def.gerar({ ...BASE, analise: 'cliente', basePosicao: '2026-11-20' }).find((l) => l.id === parcial.id)!;
-  assert.equal(naPosicao.saldo, parcial.valor);
-});
-
-test('Pagamentos e Recebimentos do Período: one line per payment, grouped by account', () => {
-  const def = relatorioFinanceiro('pagamentos-recebimentos')!;
-  const baixas = TITULOS_EXEMPLO.filter((t) => t.tipo === 'P').flatMap((t) => t.baixas);
-  const l = def.gerar({ empresa: '', tipo: 'P', de: '2026-01-01', ate: '2026-12-31', conta: '', pessoa: '', quebra: 'conta' });
-  assert.equal(l.length, baixas.length);
-  assert.ok(l.every((x) => typeof x.grupo === 'string' && String(x.grupo).startsWith('CONTA MOVIMENTO') && typeof x.recibo === 'number'));
-  assert.equal(Math.round(l.reduce((s, x) => s + Number(x.pago), 0) * 100) / 100, Math.round(baixas.reduce((s, b) => s + b.valor, 0) * 100) / 100);
-  assert.ok(def.gerar({ empresa: '', tipo: 'R', de: '', ate: '', conta: '', pessoa: '', quebra: 'dia' }).length > 0);
-});
-
-test('Fluxo de Caixa: bank balance, overdue first, running balance and projections', () => {
-  const f = { empresa: '', de: '2026-11-27', ate: '2026-12-31', agrupar: 'mes', resumoBancos: '', projPag: '', projRec: '', projecoes: 'true' };
-  const linhas = fluxoDeCaixa(f);
-  const inicial = CONTAS_BANCO.reduce((s, c) => s + saldoDaConta(c.conta, '2026-11-27'), 0);
-  assert.equal(linhas[0].periodo, 'Saldo nos bancos até 26/11/2026');
-  assert.ok(Math.abs(Number(linhas[0].saldoAcumulado) - inicial) < 0.01);
-  assert.match(String(linhas[1].periodo), /^Atrasados/);
-  // O saldo acumulado da última linha = saldo inicial + tudo o que entra − tudo o que sai.
-  const resto = linhas.slice(1);
-  const liquido = resto.reduce((s, l) => s + Number(l.saldoPeriodo), 0);
-  assert.ok(Math.abs(Number(linhas[linhas.length - 1].saldoAcumulado) - (inicial + liquido)) < 0.01);
-  const abertos = TITULOS_EXEMPLO.filter((t) => !t.cancelado && t.saldo > 0 && (t.programacao || t.vencimento) <= '2026-12-31');
-  const soma = (k: string) => Math.round(resto.reduce((s, l) => s + Number(l[k]), 0) * 100) / 100;
-  assert.equal(soma('pagamentos'), Math.round(abertos.filter((t) => t.tipo === 'P').reduce((s, t) => s + t.saldo, 0) * 100) / 100);
-  const pendentes = PROJECOES_EXEMPLO.filter((p) => !p.efetivada && p.vencimento <= '2026-12-31');
-  assert.equal(soma('projPagar'), pendentes.filter((p) => p.tipo === 'P').reduce((s, p) => s + p.valor, 0));
-  assert.equal(fluxoDeCaixa({ ...f, projecoes: '' }).slice(1).reduce((s, l) => s + Number(l.projPagar), 0), 0);
-  // Projeção fixa: entra em cada mês do intervalo (novembro e dezembro).
-  assert.equal(fluxoDeCaixa({ ...f, projecoes: '', projPag: '1.000' }).slice(1).reduce((s, l) => s + Number(l.projPagar), 0), 2000);
-  assert.equal(fluxoDeCaixa({ ...f, resumoBancos: 'true' }).length, linhas.length + CONTAS_BANCO.length);
-  assert.ok(fluxoDeCaixa({ ...f, agrupar: 'semana' }).some((l) => String(l.periodo).startsWith('Semana de ')));
-});
 
 test('Projeções: pending by default; efetivadas apart', () => {
   assert.ok(filtrarProjecoes(FILTRO_PROJECOES).every((p) => !p.efetivada));
   assert.ok(filtrarProjecoes({ ...FILTRO_PROJECOES, efetivada: 'sim' }).every((p) => p.efetivada));
-  assert.ok(relatorioFinanceiro('fluxo-caixa'));
 });
 
 test('Bancos/Caixa: every payment is a bank movement; statement with running balance; transfers net zero', () => {
@@ -270,21 +203,6 @@ test('Orçamento filters: company (group-wide budget counts for every company), 
   assert.deepEqual(dezembro.meses, [12]);
   assert.equal(linha(dezembro, '4.1.01').totalOrcado, 270000);
   assert.equal(matrizOrcamento({ ...base, ano: '2025' }).linhas.every((l) => !l.totalOrcado && !l.totalRealizado), true);
-});
-
-test('Orçado × Realizado: analytic accounts with budget or actual, difference and % realized; month and company filters', () => {
-  assert.ok(relatorioFinanceiro('orcado-realizado'));
-  const ano = orcadoRealizado({ empresa: '', ano: '2026', mes: '' });
-  const linha = (ls: typeof ano, conta: string) => ls.find((l) => String(l.conta).startsWith(conta))!;
-  assert.ok(ano.every((l) => !/^1\.3|^2\.2/.test(String(l.conta))), 'advances stay out');
-  assert.ok(ano.every((l) => String(l.conta).split(' - ')[0].split('.').length === 3), 'only analytic accounts');
-  assert.deepEqual(linha(ano, '2.1.02'), { conta: '2.1.02 - AÇO PARA ARMAÇÃO', orcado: 936000, realizado: 132839.41, diferenca: 803160.59, percentual: 14.2 });
-  const outubro = orcadoRealizado({ empresa: '', ano: '2026', mes: '10' });
-  assert.deepEqual(linha(outubro, '4.4.01'), { conta: '4.4.01 - TARIFAS BANCÁRIAS', orcado: 150, realizado: 144.8, diferenca: 5.2, percentual: 96.5 });
-  const artebase = orcadoRealizado({ empresa: '2', ano: '2026', mes: '10' });
-  assert.equal(linha(artebase, '2.1.02').realizado, 19381.81);
-  assert.equal(linha(artebase, '4.4.02').orcado, 20, 'group-wide budget counts for any company');
-  assert.deepEqual(orcadoRealizado({ empresa: '', ano: '2025', mes: '' }), []);
 });
 
 test('Plano de Contas: every account used by títulos, bank and projections is registered; search and Gravar check like the ERP', () => {
@@ -878,24 +796,6 @@ test('Relatório de Kardex: o saldo depois do último movimento de cada produto 
   }
   const acertos = def.gerar({ empresa: '', tipoEstoque: '1', tipo: 'acerto', de: '', ate: '' });
   assert.ok(acertos.length > 0 && acertos.every((l) => l.origem === 'Acerto' || String(l.origem).startsWith('Contagem')));
-});
-
-test('Saldos de Bancos/Caixa e Pendências de Conciliação batem com o banco e o extrato de exemplo', () => {
-  const dia = '2026-12-31';
-  const saldos = saldosBancarios({ data: dia, empresa: '' });
-  assert.equal(saldos.length, CONTAS_SALDO.length);
-  for (const s of saldos) assert.equal(s.saldo, saldoContaBanco(String(s.conta), '2027-01-01'));
-  const pend = pendenciasConciliacao({ conta: '', de: '2000-01-01', ate: dia });
-  assert.equal(pend.filter((l) => l.lado === 'Só no extrato').length, saldos.reduce((n, s) => n + Number(s.extrato_pendente), 0));
-  assert.ok(pend.some((l) => l.historico === 'TAR PIX ENVIADO' && l.lado === 'Só no extrato'));
-  assert.ok(pend.every((l) => EXTRATO_PEND.some((x) => x.conta === l.conta) || l.lado === 'Só no ERP'));
-});
-
-test('Adiantamentos em relatório: Abertos = com saldo e não cancelados, por cliente/fornecedor; Cancelados à parte', () => {
-  const f = { empresa: '', de: '', ate: '', tipo: 'A', situacao: 'abertos' };
-  assert.deepEqual(adiantamentosRelatorio(f).map((l) => l.id), [18, 31, 1]);
-  assert.deepEqual(adiantamentosRelatorio({ ...f, situacao: 'cancelados' }).map((l) => l.id), [34]);
-  assert.deepEqual(adiantamentosRelatorio({ ...f, tipo: 'P' }).map((l) => l.id), [18]);
 });
 
 test('Catálogo real de Grupos: the tree path, parent and family options from the codes; Gravar sends only the codes', () => {

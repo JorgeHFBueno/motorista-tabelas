@@ -51,6 +51,21 @@ export function useItensCatalogo(catalogo: string): { itens: Array<Record<string
   return { itens: atual?.itens ?? [], carregando: !atual, erro: atual?.erro ?? '' };
 }
 
+/** Os itens de vários catálogos (texto), pelo nome, acompanhados: os filtros dos relatórios com dados reais. */
+export function useCatalogos(nomes: string[]): Record<string, Array<Record<string, string>>> {
+  const chave = nomes.join('|');
+  const [lidos, setLidos] = useState<Record<string, Array<Record<string, string>>>>({});
+  useEffect(() => {
+    const paradas = (chave ? chave.split('|') : []).map((nome) => onSnapshot(doc(db, 'erp-catalogos', nome), (snap) => {
+      const itens = snap.get('itens');
+      setLidos((x) => ({ ...x, [nome]: (Array.isArray(itens) ? itens : []).filter((i) => i && typeof i === 'object')
+        .map((i: Record<string, unknown>) => Object.fromEntries(Object.entries(i).map(([k, v]) => [k, String(v ?? '')]))) }));
+    }, () => setLidos((x) => ({ ...x, [nome]: [] }))));
+    return () => paradas.forEach((p) => p());
+  }, [chave]);
+  return lidos;
+}
+
 export async function gravarItemCatalogo(catalogo: string, novo: boolean, item: Record<string, string>) {
   const r = await httpsCallable<{ catalogo: string; novo: boolean; item: Record<string, string> }, { item: Record<string, string> }>(
     functions, 'erpCatalogoGravar')({ catalogo, novo, item });

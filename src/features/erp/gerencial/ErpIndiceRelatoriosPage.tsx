@@ -3,7 +3,7 @@ import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { RELATORIOS_ESTOQUE } from '../estoques/relatoriosEstoque';
-import { RELATORIOS_FINANCEIRO } from '../financeiro/relatoriosFinanceiro';
+import { RELATORIOS_FINANCEIRO } from '../financeiro/relatoriosFinanceiroErp';
 import { RELATORIOS_COMERCIAL } from '../pedidos/relatoriosComercial';
 import { RELATORIOS_PRODUCAO } from '../producao/relatoriosProducao';
 

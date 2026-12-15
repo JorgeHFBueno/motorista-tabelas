@@ -10,16 +10,18 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { Linha } from './campos';
 import { AVISO_ESTOQUES, data, largura, moeda, num } from './estoquesExemplo';
-import { relatorioFinanceiro } from '../financeiro/relatoriosFinanceiro';
+import { relatorioFinanceiro } from '../financeiro/relatoriosFinanceiroErp';
 import { relatorioComercial } from '../pedidos/relatoriosComercial';
 import { relatorioProducao } from '../producao/relatoriosProducao';
+import { mensagemDoErro, useCatalogos } from '../cadastros/catalogosErp';
 import { opcoesDoFiltro, padraoDoFiltro, relatorioEstoque, type ColunaRel, type FiltroRel, type LinhaRel, type RelatorioDef, type Valores } from './relatoriosEstoque';
 
 // /erp/estoques/relatorios/:relatorio: os relatórios de Estoques (Relação de Acertos, Posição de Estoque, Giro, Produtos sem
 // Giro, Curva ABC e Relação de Notas) e, em /erp/financeiro/relatorios/:relatorio (2026-11-27), os de Contas a Pagar/Receber
 // (relatoriosFinanceiro.ts) e, em /erp/comercial/relatorios/:relatorio (2026-12-02), os de Pedidos, o de Expedições e a Relação de Canhotos (relatoriosComercial.ts) e, em /erp/producao/relatorios/:relatorio, os da Produção (relatoriosProducao.ts) na tela de relatório do ERP do Samuel (web/src/erp/relatorios/Relatorio.tsx): filtros na disposição do
 // Elevor, "Mais Opções" com os escondidos, "Gerar" com a setinha para Exportar CSV e Imprimir, e a grade com subtotal por
-// quebra e o total. Demonstração: a conta roda sobre os dados de exemplo (relatoriosEstoque.ts).
+// quebra e o total. Demonstração: a conta roda sobre os dados de exemplo (relatoriosEstoque.ts). Desde 2026-12-15, o relatório com `carregar`
+// lê os dados reais ao Gerar, e o filtro com `catalogo` tira as opções do catálogo real (os do Financeiro, relatoriosFinanceiroErp.ts).
 
 const formatar = (c: ColunaRel, v: string | number | null | undefined) => {
   if (v === null || v === undefined || v === '') return '';
@@ -56,7 +58,16 @@ function Relatorio({ def }: { def: RelatorioDef }) {
   const [menuGerar, setMenuGerar] = useState(false);
   const mudar = (nome: string, v: string) => setValores((x) => ({ ...x, [nome]: v }));
 
-  const linhas = useMemo(() => (aplicado ? def.gerar(aplicado) : null), [aplicado, def]);
+  const [carga, setCarga] = useState<{ para: Valores; linhas: LinhaRel[] | null; aviso: string; erro: string } | null>(null);
+  const catalogos = useCatalogos(useMemo(() => [...new Set(def.filtros.map((f) => f.catalogo).filter((c): c is string => Boolean(c)))], [def]));
+  const linhas = useMemo(() => (!aplicado ? null : def.carregar ? (carga?.para === aplicado ? carga.linhas : null) : def.gerar?.(aplicado) ?? []), [aplicado, def, carga]);
+  const gerar = (f: Valores) => {
+    setAplicado(f);
+    if (!def.carregar) return;
+    setCarga({ para: f, linhas: null, aviso: '', erro: '' });
+    def.carregar(f).then((r) => setCarga((c) => (c?.para === f ? { para: f, linhas: r.linhas, aviso: r.aviso ?? '', erro: '' } : c)),
+      (e) => setCarga((c) => (c?.para === f ? { para: f, linhas: null, aviso: '', erro: `Não foi possível gerar o relatório: ${mensagemDoErro(e)}` } : c)));
+  };
   const quebra = typeof def.quebra === 'function' ? (aplicado ? def.quebra(aplicado) : undefined) : def.quebra;
   const nomes = aplicado && def.rotulos ? def.rotulos(aplicado) : {};
   const colunas = def.colunas.filter((c) => (!c.soSe || (aplicado && c.soSe(aplicado))) && c.nome !== quebra).map((c) => (nomes[c.nome] ? { ...c, rotulo: nomes[c.nome] } : c));
@@ -79,7 +90,7 @@ function Relatorio({ def }: { def: RelatorioDef }) {
       case 'texto': case 'inteiro':
         return <input className="campo" style={estilo} aria-label={rotulo} inputMode={f.tipo === 'inteiro' ? 'numeric' : undefined} value={v} disabled={f.desabilitado} onChange={(e) => mudar(f.nome, e.target.value)} />;
       case 'opcoes':
-        if (f.radio || ((f.opcoes?.length ?? 0) <= 5 && !f.largura)) {
+        if (!f.catalogo && (f.radio || ((f.opcoes?.length ?? 0) <= 5 && !f.largura))) {
           return (
             <div className="opcoes" role="radiogroup" aria-label={rotulo}>
               {(f.obrigatorio ? f.opcoes! : [{ valor: '', rotulo: 'Todos' }, ...f.opcoes!]).map((o) => (
@@ -94,7 +105,9 @@ function Relatorio({ def }: { def: RelatorioDef }) {
       default:
         break;
     }
-    const opcoes = opcoesDoFiltro(f);
+    const opcoes = f.catalogo
+      ? (catalogos[f.catalogo] ?? []).filter((i) => !f.filtroCatalogo || f.filtroCatalogo(i)).map((i) => ({ valor: i.codigo, rotulo: `${i.codigo} - ${i.descricao ?? i.nome ?? ''}` }))
+      : opcoesDoFiltro(f);
     return (
       <select className="campo" style={estilo ?? largura(448)} aria-label={rotulo} value={v} disabled={f.desabilitado} onChange={(e) => mudar(f.nome, e.target.value)}>
         {!f.obrigatorio && <option value="">{f.tipo === 'empresa' ? 'Todas' : ''}</option>}
@@ -141,7 +154,7 @@ function Relatorio({ def }: { def: RelatorioDef }) {
   return (
     <div className="erp-elevor">
       <div className="erp-aviso">{def.aviso ?? AVISO_ESTOQUES}</div>
-      <form className="relatorio-elevor" onSubmit={(e) => { e.preventDefault(); setAplicado(valores); setMenuGerar(false); }}>
+      <form className="relatorio-elevor" onSubmit={(e) => { e.preventDefault(); gerar(valores); setMenuGerar(false); }}>
         {visiveis.map(linhaDoFiltro)}
         {escondidos.length > 0 && (
           <>
@@ -167,6 +180,9 @@ function Relatorio({ def }: { def: RelatorioDef }) {
         </div>
       </form>
 
+      {aplicado && def.carregar && !carga?.erro && !linhas && <div className="mensagem">Gerando o relatório…</div>}
+      {carga?.erro && <div className="mensagem erro">{carga.erro}</div>}
+      {carga?.aviso && linhas && <div className="mensagem">{carga.aviso}</div>}
       {linhas && (
         <table className="grade compacta relatorio">
           <thead><tr>{colunas.map((c) => <th key={c.nome} className={numerica(c) ? 'num' : undefined}>{c.rotulo}</th>)}</tr></thead>
