@@ -64,6 +64,25 @@ export function lerAviso(id: string, d: Record<string, unknown>): Aviso {
   };
 }
 
+/**
+ * Página do aviso, para silenciar: o Friday inteiro é uma página ("/friday"); nas outras áreas, a tela da rota (os dois
+ * primeiros trechos, "/logistica/cronograma"); sem rota, a área ("area:<area>"). A mesma regra da Function avisosPush
+ * (functions/avisosPushDominio.ts), que não manda notificação do sistema de página silenciada.
+ */
+export function paginaDoAviso(aviso: Pick<Aviso, 'rota' | 'area'>): string {
+  const trechos = (aviso.rota ?? '').split(/[?#]/)[0].split('/').filter(Boolean);
+  if (!trechos.length) return `area:${aviso.area || 'sistema'}`;
+  if (trechos[0] === 'friday') return '/friday';
+  return `/${trechos.slice(0, 2).join('/')}`;
+}
+
+/** Nome da página no menu ("Silenciar Friday", "Silenciar Cronograma Logístico"): o local do aviso ou o caminho. */
+export function nomeDaPagina(pagina: string, aviso: Pick<Aviso, 'local' | 'area'>): string {
+  if (pagina === '/friday') return 'Friday';
+  if (pagina.startsWith('area:')) return aviso.area ? aviso.area[0].toUpperCase() + aviso.area.slice(1) : 'Sistema';
+  return aviso.local || pagina;
+}
+
 /** Só caminhos do próprio sistema ("/friday/..."); endereço externo ou "//host" não abre. */
 export function rotaSegura(rota: unknown): string | null {
   const r = texto(rota);

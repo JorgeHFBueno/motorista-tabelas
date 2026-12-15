@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agruparAvisos, filtrarAvisos, lerAviso, lerReacoes, periodoDoAviso, resumoReacoes, rotaSegura, tempoRelativo } from '../src/services/avisosCore.ts';
+import { agruparAvisos, filtrarAvisos, lerAviso, lerReacoes, nomeDaPagina, paginaDoAviso, periodoDoAviso, resumoReacoes, rotaSegura, tempoRelativo } from '../src/services/avisosCore.ts';
 
 test('documento vira aviso: textos aparados, lida só com true, data do Timestamp; título padrão', () => {
   const quando = new Date(2026, 10, 13, 9, 0, 0);
@@ -69,4 +69,16 @@ test('reações: uma por pessoa, da mais antiga para a mais nova; sem horário (
   assert.deepEqual(resumoReacoes(lista), [{ emoji: '❤️', nomes: ['Samuel'] }, { emoji: '👍', nomes: ['Jorge B', 'Ana'] }]);
   assert.deepEqual(lerReacoes(null), []);
   assert.equal(lerAviso('a', { grupo: ' g1 ', reacoes: { ana: { emoji: '🫡', nome: 'Ana', em: em(1) } } }).grupo, 'g1');
+});
+
+test('página para silenciar: o Friday inteiro, a tela nas outras áreas, a área sem rota; e o nome no menu', () => {
+  const a = (rota: string | null, area = 'logistica', local: string | null = null) => ({ rota, area, local });
+  assert.equal(paginaDoAviso(a('/friday/quadros/12?item=3&aba=atualizacoes', 'friday')), '/friday');
+  assert.equal(paginaDoAviso(a('/logistica/cronograma?aviso=1')), '/logistica/cronograma');
+  assert.equal(paginaDoAviso(a('/automacoes/portal_compras/123', 'automacoes')), '/automacoes/portal_compras');
+  assert.equal(paginaDoAviso(a(null, 'combustivel')), 'area:combustivel');
+  assert.equal(nomeDaPagina('/friday', a('/friday/quadros/1', 'friday', 'TAREFAS')), 'Friday');
+  assert.equal(nomeDaPagina('/logistica/cronograma', a('/logistica/cronograma', 'logistica', 'Cronograma Logístico')), 'Cronograma Logístico');
+  assert.equal(nomeDaPagina('/automacoes/portal_compras', a('/automacoes/portal_compras', 'automacoes')), '/automacoes/portal_compras');
+  assert.equal(nomeDaPagina('area:combustivel', a(null, 'combustivel')), 'Combustivel');
 });

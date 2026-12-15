@@ -1434,6 +1434,20 @@ test('[firestore] deleted friday-notificacoes is closed to everyone', async () =
   await assertFails(getDocs(collection(dbAs('escritorio'), 'friday-notificacoes')));
   await assertFails(setDoc(doc(dbAs('escritorio'), 'friday-notificacoes', '900'), { usuario_uid: 'uid-escritorio-fora', de_usuario_id: 'uid-escritorio', tipo: 'mencao', lida: 0, texto: 'x' }));
 });
+test('[firestore] avisos/{uid}: only the owner reads and writes the muted pages (up to 50)', async () => {
+  const dono = dbAs('escritorio'), outro = dbAs('escritorioFora');
+  const pref = (silenciadas, extra = {}) => ({ silenciadas, atualizadoEm: serverTimestamp(), ...extra });
+  const ref_ = (db, uid = 'uid-escritorio') => doc(db, 'avisos', uid);
+  await assertSucceeds(setDoc(ref_(dono), pref({ '/friday': 'Friday' })));
+  await assertSucceeds(getDoc(ref_(dono)));
+  await assertSucceeds(setDoc(ref_(dono), pref({})));
+  await assertFails(getDoc(ref_(outro)));
+  await assertFails(setDoc(ref_(outro), pref({ '/friday': 'Friday' })));
+  await assertFails(setDoc(ref_(dono), pref(Object.fromEntries(Array.from({ length: 51 }, (_, i) => [`/p${i}`, 'x'])))));
+  await assertFails(setDoc(ref_(dono), pref(['/friday'])));
+  await assertFails(setDoc(ref_(dono), pref({}, { extra: true })));
+  await assertFails(deleteDoc(ref_(dono)));
+});
 test('[firestore] avisos/dispositivos: only the owner registers, reads and removes its devices', async () => {
   const dono = dbAs('escritorio'), outro = dbAs('escritorioFora');
   const aparelho = (extra = {}) => ({ token: 'tok-1', app: 'interno', navegador: 'Chrome no Windows', atualizadoEm: serverTimestamp(), ...extra });

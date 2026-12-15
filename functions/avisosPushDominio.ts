@@ -34,6 +34,23 @@ export function aparelhosDoAviso(aviso: AnyRecord, dispositivos: { id: string; d
     .map(d => ({ id: d.id, token: d.data.token as string }));
 }
 
+/**
+ * Página do aviso, para silenciar (avisos/{uid}.silenciadas): o Friday inteiro é uma página ("/friday"); nas outras
+ * áreas, a tela da rota (os dois primeiros trechos, "/logistica/cronograma"); sem rota, a área ("area:<area>").
+ * A WEB usa a mesma regra (src/services/avisosCore.ts).
+ */
+export function paginaDoAviso(aviso: AnyRecord): string {
+  const rota = typeof aviso.rota === 'string' && aviso.rota.startsWith('/') && !aviso.rota.startsWith('//') ? aviso.rota : '';
+  const trechos = rota.split(/[?#]/)[0].split('/').filter(Boolean);
+  if (!trechos.length) return `area:${typeof aviso.area === 'string' && aviso.area ? aviso.area : 'sistema'}`;
+  if (trechos[0] === 'friday') return '/friday';
+  return `/${trechos.slice(0, 2).join('/')}`;
+}
+
+/** A pessoa silenciou a página do aviso: ele fica no sino, mas não vira notificação do sistema. */
+export const silenciado = (aviso: AnyRecord, silenciadas: unknown) =>
+  !!silenciadas && typeof silenciadas === 'object' && paginaDoAviso(aviso) in (silenciadas as AnyRecord);
+
 /** Erros do FCM que dizem que o aparelho não existe mais (o registro é apagado). */
 const MORTOS = new Set(['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument']);
 export const aparelhoMorto = (codigo: unknown) => typeof codigo === 'string' && MORTOS.has(codigo);

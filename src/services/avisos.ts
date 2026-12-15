@@ -1,7 +1,7 @@
 // Avisos do sistema: avisos/{uid}/itens/{id}, um documento por aviso de cada pessoa. Quem grava é cada área
 // (Friday, portal, ...), com a rota da tela que o aviso abre; aqui só se lê e marca como lido.
 // As Rules deixam cada pessoa ler e marcar como lidos só os próprios avisos.
-import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase';
 import { lerAviso, type Aviso } from './avisosCore';
@@ -23,6 +23,18 @@ export const marcarAvisoComoNaoLido = (uid: string, id: string) => updateDoc(doc
 const chamarReagir = httpsCallable<{ avisoId: string; emoji: string | null }, { ok: boolean }>(functions, 'avisosReagir');
 /** Reage ao aviso (emoji null tira a reação). A Function grava em todas as cópias e, na primeira vez, avisa os envolvidos. */
 export const reagirAoAviso = (avisoId: string, emoji: string | null) => chamarReagir({ avisoId, emoji });
+
+// Páginas silenciadas da pessoa (avisos/{uid}.silenciadas = {página: nome}): continuam no sino, sem contar no número e
+// sem notificação do sistema (a Function avisosPush confere). Só a própria pessoa lê e grava.
+export function observarSilenciadas(uid: string, aoMudar: (silenciadas: Record<string, string>) => void): () => void {
+  return onSnapshot(doc(db, 'avisos', uid), snap => {
+    const v = snap.data()?.silenciadas;
+    aoMudar(v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, n]) => typeof n === 'string')) as Record<string, string> : {});
+  }, e => console.warn('[avisos] páginas silenciadas indisponíveis', e));
+}
+
+export const gravarSilenciadas = (uid: string, silenciadas: Record<string, string>) =>
+  setDoc(doc(db, 'avisos', uid), { silenciadas, atualizadoEm: serverTimestamp() });
 
 export async function marcarTodosComoLidos(uid: string) {
   const snap = await getDocs(query(meus(uid), where('lida', '==', false)));

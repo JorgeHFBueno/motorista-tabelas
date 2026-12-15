@@ -438,6 +438,19 @@ service cloud.firestore {
         && d.criadoEm == request.time;
     }
 
+    // The person's notice preferences: pages muted for push ({page: label}, up to 50; the Function avisosPush skips
+    // them, the bell still shows them). Only the owner reads and writes; nobody deletes.
+    match /avisos/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['silenciadas', 'atualizadoEm'])
+        && request.resource.data.silenciadas is map
+        && request.resource.data.silenciadas.size() <= 50
+        && request.resource.data.atualizadoEm == request.time;
+      allow delete: if false;
+    }
+
     match /avisos/{uid}/itens/{avisoId} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow update: if signedIn()

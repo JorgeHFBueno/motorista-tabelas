@@ -48,3 +48,21 @@ test('aparelho morto: token não registrado ou inválido; outros erros não apag
   assert.equal(d.aparelhoMorto('messaging/internal-error'), false);
   assert.equal(d.aparelhoMorto(undefined), false);
 });
+
+test('página do aviso: o Friday inteiro, a tela nas outras áreas, a área sem rota', () => {
+  assert.equal(d.paginaDoAviso({ rota: '/friday/quadros/12?item=3&aba=atualizacoes' }), '/friday');
+  assert.equal(d.paginaDoAviso({ rota: '/friday/' }), '/friday');
+  assert.equal(d.paginaDoAviso({ rota: '/logistica/cronograma?aviso=1' }), '/logistica/cronograma');
+  assert.equal(d.paginaDoAviso({ rota: '/automacoes/portal_compras/123' }), '/automacoes/portal_compras');
+  assert.equal(d.paginaDoAviso({ rota: '/dev?jogo=xadrez' }), '/dev');
+  assert.equal(d.paginaDoAviso({ area: 'combustivel' }), 'area:combustivel');
+  assert.equal(d.paginaDoAviso({ rota: 'https://x.com/a', area: 'friday' }), 'area:friday');
+});
+
+test('silenciado: pela página do aviso, no mapa da pessoa; sem mapa, nada silenciado', () => {
+  const mapa = { '/friday': 'Friday', '/logistica/cronograma': 'Cronograma Logístico' };
+  assert.equal(d.silenciado({ rota: '/friday/quadros/1' }, mapa), true);
+  assert.equal(d.silenciado({ rota: '/logistica/cronograma' }, mapa), true);
+  assert.equal(d.silenciado({ rota: '/automacoes/portal_compras' }, mapa), false);
+  assert.equal(d.silenciado({ rota: '/friday/quadros/1' }, undefined), false);
+});

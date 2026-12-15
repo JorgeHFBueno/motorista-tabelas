@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent, type TouchEvent } from 'react';
 import { Avatar, Box, Button, ButtonBase, FormControlLabel, IconButton, InputAdornment, Menu, MenuItem, Popover, Snackbar, Switch, TextField, Tooltip, Typography } from '@mui/material';
-import { AtSign, Bell, Building2, CheckCheck, ExternalLink, LayoutGrid, ListTodo, Mail, MailOpen, MapPin, MoreHorizontal, Search, X } from 'lucide-react';
+import { AtSign, Bell, BellOff, Building2, CheckCheck, ExternalLink, LayoutGrid, ListTodo, Mail, MailOpen, MapPin, MoreHorizontal, Search, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { marcarAvisoComoLido, marcarAvisoComoNaoLido, marcarTodosComoLidos, observarAvisos, reagirAoAviso } from '../services/avisos';
-import { agruparAvisos, EMOJIS_REACAO, filtrarAvisos, resumoReacoes, tempoRelativo, type Aviso } from '../services/avisosCore';
+import { gravarSilenciadas, marcarAvisoComoLido, marcarAvisoComoNaoLido, marcarTodosComoLidos, observarAvisos, observarSilenciadas, reagirAoAviso } from '../services/avisos';
+import { agruparAvisos, EMOJIS_REACAO, filtrarAvisos, nomeDaPagina, paginaDoAviso, resumoReacoes, tempoRelativo, type Aviso } from '../services/avisosCore';
 import { registrarAberturaDaMarcacao } from '../services/marcacoes';
 import { rotaDaPagina, usaWeb } from '../services/marcacoesCore';
 import { estadoPush, ligarPush, registrarAparelho, type EstadoPush } from '../services/push';
@@ -49,6 +49,8 @@ export default function BotaoAvisos({ botaoSx }: Props) {
   const [tarefasDaPagina, setTarefasDaPagina] = useState<{ caminho: string; titulo: string } | null>(null);
   const [push, setPush] = useState<EstadoPush | null>(null);
   const [lista, setLista] = useState<Aviso[]>([]);
+  // Páginas silenciadas (avisos/{uid}.silenciadas): no sino, apagadas e fora do número; sem notificação do sistema.
+  const [silenciadas, setSilenciadas] = useState<Record<string, string>>({});
   const [ancora, setAncora] = useState<HTMLElement | null>(null);
   const [ancoraMais, setAncoraMais] = useState<HTMLElement | null>(null);
   const [soNaoLidas, setSoNaoLidas] = useState(false);
@@ -59,6 +61,10 @@ export default function BotaoAvisos({ botaoSx }: Props) {
   useEffect(() => {
     if (!uid) { setLista([]); return undefined; }
     return observarAvisos(uid, setLista);
+  }, [uid]);
+  useEffect(() => {
+    if (!uid) { setSilenciadas({}); return undefined; }
+    return observarSilenciadas(uid, setSilenciadas);
   }, [uid]);
 
   // Push: o estado deste navegador; ligado, renova o aparelho (o token do navegador pode mudar).
@@ -97,7 +103,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
     if (uid) ligarPush(uid).then(setPush, e => { console.warn('[avisos] push não ligado', e); setPush('desligado'); });
   };
 
-  const naoLidas = lista.filter(n => !n.lida).length;
+  const naoLidas = lista.filter(n => !n.lida && !(paginaDoAviso(n) in silenciadas)).length;
   const fechar = () => { setAncoraMais(null); setAncora(null); };
   const abrir = (n: Aviso) => {
     fechar();
@@ -135,6 +141,22 @@ export default function BotaoAvisos({ botaoSx }: Props) {
     fechar();
     const titulo = pagina?.titulo?.trim() || (local.pathname === '/' ? 'Início' : local.pathname);
     setTarefasDaPagina({ caminho: local.pathname, titulo });
+  };
+  const silenciar = (n: Aviso) => {
+    fecharMenuAviso();
+    if (!uid) return;
+    const pagina = paginaDoAviso(n);
+    const novas = { ...silenciadas };
+    if (pagina in novas) delete novas[pagina];
+    else novas[pagina] = nomeDaPagina(pagina, n);
+    gravarSilenciadas(uid, novas).catch(e => console.warn('[avisos] página não silenciada', e));
+  };
+  const reativar = (pagina: string) => {
+    setAncoraMais(null);
+    if (!uid) return;
+    const novas = { ...silenciadas };
+    delete novas[pagina];
+    gravarSilenciadas(uid, novas).catch(e => console.warn('[avisos] página não reativada', e));
   };
   const marcarTodos = () => {
     setAncoraMais(null);
@@ -177,6 +199,16 @@ export default function BotaoAvisos({ botaoSx }: Props) {
           </Tooltip>
           <Menu anchorEl={ancoraMais} open={Boolean(ancoraMais)} onClose={() => setAncoraMais(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
             <MenuItem onClick={marcarTodos} sx={{ gap: 1, fontSize: 14 }}><CheckCheck size={15} />Marcar todos como lidos</MenuItem>
+            {Object.keys(silenciadas).length > 0 && [
+              <Typography key="titulo" sx={{ px: 2, pt: 1, pb: 0.5, fontSize: 12, color: 'text.secondary', borderTop: 1, borderColor: 'divider', mt: 0.5 }}>
+                Páginas silenciadas
+              </Typography>,
+              ...Object.entries(silenciadas).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([pagina, nome]) => (
+                <MenuItem key={pagina} onClick={() => reativar(pagina)} sx={{ gap: 1, fontSize: 14 }} title={pagina}>
+                  <Bell size={15} />Reativar {nome}
+                </MenuItem>
+              )),
+            ]}
           </Menu>
         </Box>
         {podeMarcar && (
@@ -220,7 +252,9 @@ export default function BotaoAvisos({ botaoSx }: Props) {
           {grupos.map(g => (
             <Box component="section" key={g.periodo}>
               <Typography component="h4" sx={{ m: '12px 6px 8px', fontSize: 14, fontWeight: 700 }}>{g.periodo}</Typography>
-              {g.avisos.map(n => <Cartao key={n.id} aviso={n} onAbrir={() => abrir(n)} onMenu={(x, y) => setMenuAviso({ aviso: n, x, y })} />)}
+              {g.avisos.map(n => (
+                <Cartao key={n.id} aviso={n} silenciado={paginaDoAviso(n) in silenciadas} onAbrir={() => abrir(n)} onMenu={(x, y) => setMenuAviso({ aviso: n, x, y })} />
+              ))}
             </Box>
           ))}
         </Box>
@@ -236,6 +270,11 @@ export default function BotaoAvisos({ botaoSx }: Props) {
           </MenuItem>,
           <MenuItem key="guia" disabled={!menuAviso.aviso.rota} onClick={() => abrirEmNovaGuia(menuAviso.aviso)} sx={{ gap: 1, fontSize: 14 }}>
             <ExternalLink size={15} />Abrir em nova guia
+          </MenuItem>,
+          <MenuItem key="silenciar" onClick={() => silenciar(menuAviso.aviso)} sx={{ gap: 1, fontSize: 14 }}>
+            {paginaDoAviso(menuAviso.aviso) in silenciadas
+              ? <><Bell size={15} />Reativar {silenciadas[paginaDoAviso(menuAviso.aviso)]}</>
+              : <><BellOff size={15} />Silenciar {nomeDaPagina(paginaDoAviso(menuAviso.aviso), menuAviso.aviso)}</>}
           </MenuItem>,
           <Box key="reagir" sx={{ px: 1.5, pt: 1, pb: 0.5, borderTop: 1, borderColor: 'divider', mt: 0.5 }}>
             <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 0.5 }}>
@@ -284,7 +323,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
 // Toque longo (celular) abre o mesmo menu do botão direito.
 const TOQUE_LONGO_MS = 550;
 
-function Cartao({ aviso: n, onAbrir, onMenu }: { aviso: Aviso; onAbrir: () => void; onMenu: (x: number, y: number) => void }) {
+function Cartao({ aviso: n, silenciado, onAbrir, onMenu }: { aviso: Aviso; silenciado: boolean; onAbrir: () => void; onMenu: (x: number, y: number) => void }) {
   const nome = n.deNome ?? '';
   const toque = useRef<{ timer: number; abriuMenu: boolean } | null>(null);
   const menuPeloMouse = (e: MouseEvent) => { e.preventDefault(); onMenu(e.clientX, e.clientY); };
@@ -310,6 +349,7 @@ function Cartao({ aviso: n, onAbrir, onMenu }: { aviso: Aviso; onAbrir: () => vo
         display: 'flex', alignItems: 'flex-start', gap: 1.25, width: '100%', textAlign: 'left', p: 1.5, mb: 1, borderRadius: 2,
         border: 1, borderColor: n.lida ? 'divider' : 'transparent', bgcolor: n.lida ? 'background.paper' : FUNDO_NAO_LIDO,
         '&:hover': { bgcolor: n.lida ? 'action.hover' : FUNDO_NAO_LIDO_HOVER },
+        opacity: silenciado ? 0.55 : 1,
       }}
     >
       <Box sx={{ position: 'relative', flex: 'none', display: 'inline-flex' }}>
@@ -339,6 +379,7 @@ function Cartao({ aviso: n, onAbrir, onMenu }: { aviso: Aviso; onAbrir: () => vo
         )}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 'none', color: 'text.secondary', fontSize: 12 }}>
+        {silenciado && <Box component="span" title="Página silenciada" sx={{ display: 'inline-flex' }}><BellOff size={13} /></Box>}
         <small>{tempoRelativo(n.criadoEm)}</small>
         {!n.lida && <Box component="span" aria-label="Não lido" sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: AZUL }} />}
       </Box>
