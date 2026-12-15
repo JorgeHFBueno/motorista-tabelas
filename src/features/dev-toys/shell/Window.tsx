@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ESCALA } from '../escala';
 
 type Props = {
@@ -20,6 +20,30 @@ type Props = {
 
 const ALTURA_MENU = 26 * ESCALA;
 const SOBRA = 48 * ESCALA; // pedaço da janela que sempre fica na tela para poder puxá-la de volta
+// Janelas com tema (as do HUB): o conteúdo é desenhado na largura dela e encolhe inteiro (zoom) até caber na tela,
+// na largura e na altura, em vez de rolar. Abaixo de ZOOM_MINIMO para de encolher e rola por dentro.
+const ZOOM_MINIMO = 0.5;
+const PADDING_V = 2 * 10 * ESCALA; // .dt-conteudo: 10 em cima e 10 embaixo
+const ROUPA = 19 * ESCALA + 2 + 6 + 8; // barra de título, a borda dela, as bordas da janela e uma folga embaixo
+
+/** Altura natural do conteúdo (a 100%), medida e atualizada quando ele muda; 0 sem tema. */
+function useAlturaNatural(ativo: boolean) {
+  const miolo = useRef<HTMLDivElement>(null);
+  const zoom = useRef(1);
+  const [altura, setAltura] = useState(0);
+  const [, setTela] = useState(0);
+  useEffect(() => {
+    const el = miolo.current;
+    if (!ativo || !el) return;
+    const medir = () => setAltura(el.getBoundingClientRect().height / zoom.current + PADDING_V);
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    const redimensionar = () => setTela((n) => n + 1);
+    window.addEventListener('resize', redimensionar);
+    return () => { ro.disconnect(); window.removeEventListener('resize', redimensionar); };
+  }, [ativo]);
+  return { miolo, zoom, altura };
+}
 
 // Desenhos 7×7 das caixinhas da barra de título.
 const X = 'M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM6 0h1v1H6zM5 1h1v1H5zM4 2h1v1H4zM2 4h1v1H2zM1 5h1v1H1zM0 6h1v1H0z';
@@ -35,8 +59,16 @@ function Caixinha({ classe, rotulo, desenho, onClick }: { classe: string; rotulo
 
 // Janela no estilo System 6: arrasta pela barra de título listrada e fecha pela caixinha da esquerda (com o X); nos
 // jogos, a caixinha do lado (?) abre as regras.
-export default function Window({ titulo, x, y, largura, ativa, z, onMover, onFechar, onFocar, onRegras, tema, children }: Props) {
+export default function Window({ titulo, x, y, largura, ativa, z: camada, onMover, onFechar, onFocar, onRegras, tema, children }: Props) {
   const arrasto = useRef<{ dx: number; dy: number } | null>(null);
+  const encaixa = Boolean(tema);
+  const { miolo, zoom, altura } = useAlturaNatural(encaixa);
+  const larguraTela = largura * ESCALA;
+  const alturaLivre = Math.max(window.innerHeight - y - ROUPA, 120);
+  const z = encaixa
+    ? Math.max(ZOOM_MINIMO, Math.min(1, (window.innerWidth - 16) / larguraTela, altura ? (alturaLivre - 6) / altura : 1))
+    : 1;
+  zoom.current = z;
 
   const iniciar = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as Element).closest('.dt-caixinha')) return;
@@ -55,7 +87,8 @@ export default function Window({ titulo, x, y, largura, ativa, z, onMover, onFec
     <section
       className={`dt-janela${ativa ? ' dt-ativa' : ''}${tema ? ` dt-tema-rpg dt-tema-${tema}` : ''}`}
       // nunca mais larga que a tela; --dt-topo: o conteúdo vai só até o pé da tela e rola por dentro
-      style={{ left: x, top: y, width: `min(${largura * ESCALA}px, calc(100vw - 16px))`, zIndex: z, '--dt-topo': `${y}px` } as CSSProperties}
+      // nas com tema a janela acompanha o conteúdo encolhido (largura automática)
+      style={{ left: x, top: y, width: encaixa ? undefined : `min(${larguraTela}px, calc(100vw - 16px))`, zIndex: camada, '--dt-topo': `${y}px` } as CSSProperties}
       role="dialog"
       aria-label={titulo}
       onPointerDownCapture={onFocar}
@@ -65,7 +98,14 @@ export default function Window({ titulo, x, y, largura, ativa, z, onMover, onFec
         {onRegras && <Caixinha classe="dt-regras-botao" rotulo={`Regras de ${titulo}`} desenho={INTERROGACAO} onClick={onRegras} />}
         <span className="dt-titulo-texto">{titulo}</span>
       </div>
-      <div className="dt-conteudo">{children}</div>
+      {encaixa ? (
+        // maxHeight em px do conteúdo: o zoom multiplica, e na tela fica alturaLivre
+        <div className="dt-conteudo" style={{ width: larguraTela, zoom: z, maxHeight: alturaLivre / z }}>
+          <div ref={miolo}>{children}</div>
+        </div>
+      ) : (
+        <div className="dt-conteudo">{children}</div>
+      )}
     </section>
   );
 }
