@@ -25,6 +25,19 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'avisos-silenciar-pagina',
+    data: '2026-12-15',
+    titulo: 'Silenciar uma página nos Avisos',
+    resumo: 'Pare de ser interrompido pelos avisos de uma página (o Friday inteiro ou uma tela) sem perder os outros.',
+    areas: [],
+    commit: 'Silenciar página',
+    passos: [
+      { titulo: 'Silenciar', texto: 'No sino, clique com o botão direito num aviso (no celular, toque e segure) e escolha Silenciar. Um aviso do Friday silencia o Friday inteiro; nas outras áreas, só a tela de onde ele veio, como o Cronograma Logístico.' },
+      { titulo: 'O que muda', texto: 'Os avisos dessa página continuam no sino, mais apagados e com o sino riscado, mas não contam no número vermelho e não aparecem como notificação no computador ou no celular. Os das outras páginas seguem normais.' },
+      { titulo: 'Reativar', texto: 'Clique com o botão direito num aviso silenciado e escolha Reativar, ou abra o ⋯ do painel de Avisos: em Páginas silenciadas estão todas, cada uma com Reativar.' },
+    ],
+  },
+  {
     id: 'escritorio-controle',
     data: '2026-12-14',
     titulo: 'Controle do escritório',
