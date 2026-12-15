@@ -28,7 +28,7 @@ import './pedidos-compra.css';
 /**
  * /testes/pedidos-compra (2026-12-10, protótipo): a evolução do quadro de Compras do Friday. Duas partes: "Meus pedidos", de
  * todo mundo (pede o item, sugere a prioridade e diz até quando precisa; no máximo 3 em andamento), e "Compras", de quem vê a
- * área Compras (vê todos, define prioridade e prazo, aprova, nega e muda o status). As duas abas mexem nos mesmos pedidos, em
+ * área Almoxarifado (vê todos, define prioridade e prazo, aprova, nega e muda o status). As duas abas mexem nos mesmos pedidos, em
  * memória (pedidosCompra.ts): nada lê nem grava no Firestore, e recarregar volta ao início.
  */
 const QUADRO_COMPRAS_FRIDAY = '/friday/quadros/1793804120703975';
@@ -42,7 +42,7 @@ const cotacaoDe = (p: Pedido) => (p.cotacao && mostraCotacao(p) ? COTACOES.find(
 
 export default function TestePedidosCompraPage() {
   const { authorizationProfile } = useAuth();
-  const veCompras = veArea(authorizationProfile, 'compras');
+  const veCompras = veArea(authorizationProfile, 'almoxarifado');
   const veFriday = veArea(authorizationProfile, 'friday');
   const hoje = hojeBrasilia();
   const eu = useMemo<Pessoa>(() => ({ id: EU_ID, nome: authorizationProfile?.nome?.trim() || 'Você', setor: 'Você' }), [authorizationProfile?.nome]);
@@ -96,7 +96,7 @@ export default function TestePedidosCompraPage() {
           </Tabs>
         ) : (
           <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
-            A parte do Compras (todos os pedidos, prioridade, prazo, aprovar e negar) aparece para quem vê a área Compras.
+            A parte do Compras (todos os pedidos, prioridade, prazo, aprovar e negar) aparece para quem vê a área Almoxarifado.
           </Alert>
         )}
 

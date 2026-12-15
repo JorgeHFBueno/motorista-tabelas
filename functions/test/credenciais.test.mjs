@@ -148,9 +148,11 @@ test('Faturamento area (2026-12-03): ver and editar are kept', () => {
   assert.deepEqual(lerAreas({ faturamento: 'editar' }), { faturamento: 'editar' });
 });
 
-test('Compras area (2026-12-03): ver and editar are kept', () => {
-  assert.deepEqual(areasValidas({ compras: 'ver' }), { compras: 'ver' });
-  assert.deepEqual(lerAreas({ compras: 'editar' }), { compras: 'editar' });
+test('Compras area merged into almoxarifado (2026-12-15): compras is no longer an area', () => {
+  assert.deepEqual(areasValidas({ compras: 'ver' }), {});
+  // What the Cadastros screen sends is checked strictly: an unknown area refuses the whole map.
+  assert.equal(lerAreas({ compras: 'editar', almoxarifado: 'ver' }), null);
+  assert.deepEqual(lerAreas({ almoxarifado: 'ver' }), { almoxarifado: 'ver' });
 });
 
 test('Resultado area (2026-12-03): ver and editar are kept', () => {

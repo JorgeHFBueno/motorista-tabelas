@@ -140,7 +140,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
   },
   {
     // Almoxarifado (2026-12-02; The Manuscript, 19_ALMOXARIFADO.md): as Manutenções dos itens, a Movimentação (2026-12-11) e as Máquinas (2026-12-11, esqueleto).
-    // Compras (21_COMPRAS.md) veio da Gestão em 2026-12-15 e continua com a área própria (compras): aparece a quem a vê, com ou sem almoxarifado.
+    // Compras (21_COMPRAS.md) veio da Gestão em 2026-12-15; no mesmo dia a área compras foi fundida na almoxarifado.
     label: 'Almoxarifado',
     icon: <Inventory2OutlinedIcon fontSize="large" />,
     color: '#F4F1EA',
@@ -150,7 +150,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
       { label: 'Manutenções', to: '/almoxarifado/manutencoes', icon: <HandymanOutlinedIcon />, descricao: 'O que foi feito em cada item do almoxarifado, e quando' },
       { label: 'Movimentação', to: '/almoxarifado/movimentacao', icon: <TransferWithinAStationOutlinedIcon />, descricao: 'Quem entrou no almoxarifado, quando saiu e por quê' },
       { label: 'Máquinas', to: '/almoxarifado/maquinas', icon: <PrecisionManufacturingOutlinedIcon />, descricao: 'Retiradas, devoluções e manutenções de cada máquina (em demonstração)' },
-      { label: 'Compras', to: '/almoxarifado/compras', icon: <ShoppingCartOutlinedIcon />, descricao: 'Gasto com material por empresa, categoria, produto e fornecedor, e o aumento de preços', acesso: ['compras'] },
+      { label: 'Compras', to: '/almoxarifado/compras', icon: <ShoppingCartOutlinedIcon />, descricao: 'Gasto com material por empresa, categoria, produto e fornecedor, e o aumento de preços' },
     ],
   },
   {

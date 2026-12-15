@@ -207,14 +207,12 @@ test('Nova entrada de diesel fica no card da bomba, abaixo do seletor', () => {
   assert.ok(seletor > 0 && seletor < botao && botao < fimDoCard);
 });
 
-test('Compras foi da Gestão para o Almoxarifado (2026-12-15): /almoxarifado/compras, área própria compras', () => {
+test('Compras foi da Gestão para o Almoxarifado e a área compras foi fundida na almoxarifado (2026-12-15)', () => {
   const app = readFileSync('src/App.tsx', 'utf8');
-  assert.match(app, /permite=\{\(p\) => veArea\(p, 'compras'\)\} \/>\}>\s*<Route path="almoxarifado\/compras" element=\{<ComprasPage \/>\} \/>/);
-  assert.doesNotMatch(app, /gestao\/compras/);
-  // Só a área compras: o grupo Almoxarifado aparece só com Compras, e a Gestão some.
-  assert.deepEqual(grupo(perfil({ areas: { compras: 'ver' } }), 'Almoxarifado'), ['Compras']);
-  assert.equal(grupo(perfil({ areas: { compras: 'ver' } }), 'Gestão'), undefined);
-  // Só almoxarifado não vê Compras.
-  assert.equal(grupo(perfil({ areas: { almoxarifado: 'editar' } }), 'Almoxarifado')?.includes('Compras'), false);
+  assert.match(app, /permite=\{\(p\) => veArea\(p, 'almoxarifado'\)\} \/>\}>\s*<Route path="almoxarifado\/compras" element=\{<ComprasPage \/>\} \/>/);
+  assert.doesNotMatch(app, /gestao\/compras|veArea\(p, 'compras'\)/);
+  // Quem vê o Almoxarifado vê Compras; a antiga área compras sozinha não abre mais nada.
+  assert.ok(grupo(perfil({ areas: { almoxarifado: 'ver' } }), 'Almoxarifado')?.includes('Compras'));
+  assert.equal(grupo(perfil({ areas: { compras: 'ver' } as never }), 'Almoxarifado'), undefined);
   assert.equal(rotaAnterior('/almoxarifado/compras'), '/');
 });

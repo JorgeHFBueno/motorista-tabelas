@@ -32,9 +32,9 @@ test('chave de Compras: cmpr_ + 40 letras e números; o banco guarda o SHA-256',
 
 test('a chave vale pela pessoa ativa que vê a área Compras (ou adm2), enquanto não é revogada', () => {
   const registro = { uid: 'u1', nome: 'Robô', revogada_em: null };
-  assert.deepEqual(pessoaDaChaveCompras(registro, { ativo: true, nome: 'Samuel', perfis: {}, areas: { compras: 'editar' } }), { uid: 'u1', nome: 'Samuel', adm2: false });
+  assert.deepEqual(pessoaDaChaveCompras(registro, { ativo: true, nome: 'Samuel', perfis: {}, areas: { almoxarifado: 'editar' } }), { uid: 'u1', nome: 'Samuel', adm2: false });
   assert.equal(pessoaDaChaveCompras(registro, { ativo: true, perfis: {}, areas: { faturamento: 'editar' } }), null);
-  assert.equal(pessoaDaChaveCompras(registro, { ativo: false, perfis: {}, areas: { compras: 'editar' } }), null);
+  assert.equal(pessoaDaChaveCompras(registro, { ativo: false, perfis: {}, areas: { almoxarifado: 'editar' } }), null);
   assert.equal(pessoaDaChaveCompras({ ...registro, revogada_em: '2026-12-03 10:00:00' }, { ativo: true, perfis: { adm2: true } }), null);
   assert.equal(pessoaDaChaveCompras(registro, { ativo: true, perfis: { adm2: true } }).adm2, true);
 });
@@ -80,7 +80,7 @@ test('retrato fora do contrato é recusado com o motivo, e nada é gravado', () 
 
 test('a tela: só quem vê a área Compras recebe o retrato; sem retrato, not-found', async () => {
   const pessoas = {
-    ver: { ativo: true, perfis: {}, areas: { compras: 'ver' } },
+    ver: { ativo: true, perfis: {}, areas: { almoxarifado: 'ver' } },
     adm2: { ativo: true, perfis: { adm2: true } },
     faturamento: { ativo: true, perfis: {}, areas: { faturamento: 'editar' } },
   };

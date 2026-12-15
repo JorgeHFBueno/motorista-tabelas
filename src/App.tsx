@@ -228,7 +228,7 @@ export default function App() {
             </Route>
             {/* Gestão › Compras (2026-12-03): o retrato das compras de material que o robô do Financeiro envia (comprasApi), lido pela
                 Function comprasRetrato, com área própria; veio do /MKI do ledur-dashboard-financeiro. The Manuscript, 21_COMPRAS.md. */}
-            <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>
               <Route path="almoxarifado/compras" element={<ComprasPage />} />
             </Route>
             {/* Gestão › Resultado por obra (2026-12-03): receita, custo e margem de cada obra lidos do ERP360 (Functions resultadoObras e
@@ -267,11 +267,11 @@ export default function App() {
               <Route path="testes/mki" element={<TesteMkiPage />} />
             </Route>
             {/* Cotações (2026-12-09): protótipo para a diretoria, entre o quadro de Compras do Friday e /almoxarifado/compras; quem vê Compras. */}
-            <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>
               <Route path="testes/cotacoes" element={<TesteCotacoesPage />} />
             </Route>
             {/* Pedidos de compra (2026-12-10): protótipo da evolução do quadro de Compras do Friday. Todo login entra (Meus pedidos é
-                de todos); a parte do Compras aparece só para quem vê a área Compras. */}
+                de todos); a parte do Compras aparece só para quem vê a área Almoxarifado. */}
             <Route element={<PrivateRoute permite={() => true} />}>
               <Route path="testes/pedidos-compra" element={<TestePedidosCompraPage />} />
             </Route>

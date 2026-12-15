@@ -297,7 +297,7 @@ service firebase.storage {
 
     // WhatsApp das Cotações (Manuscript whatsapp-conversas.md, 2026-12-09): fotos, PDFs e áudios que vêm nas conversas,
     // gravados pela ponte do PC de automações (token da comprasApi com a marca whatsappPonte e o hash de uma chave cmpr_ não
-    // revogada); a área Compras lê. A ponte regrava o mesmo arquivo quando o WAHA reenvia o evento.
+    // revogada); a área Almoxarifado lê. A ponte regrava o mesmo arquivo quando o WAHA reenvia o evento.
     function ponteWhatsapp() {
       return signedIn()
         && request.auth.token.get('whatsappPonte', false) == true
@@ -306,7 +306,7 @@ service firebase.storage {
     }
 
     match /whatsapp/{conversaId}/{arquivo} {
-      allow read: if veArea('compras');
+      allow read: if veArea('almoxarifado');
       allow create, update: if ponteWhatsapp()
         && conversaId.matches('^[0-9]{5,20}@(c[.]us|lid)$')
         && arquivo.matches('^[A-Za-z0-9_@.-]{1,170}$')

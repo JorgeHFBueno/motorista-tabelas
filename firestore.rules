@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     // WEB areas (Manuscript funcionarios.md, 2026-11-16): funcionarios/{uid}.areas = { area: 'ver' | 'editar' }.
-    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, compras, resultado, dashboard, almoxarifado, escritorio, automacoes, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
+    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, resultado, dashboard, almoxarifado, escritorio, automacoes, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
     // A missing area (or a document without `areas`) = no access; adm2 edits every area. One read of the profile;
     // '' = no access.
     function nivelArea(a) {
@@ -1607,7 +1607,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Chaves da API de Compras (Function comprasApi, área Compras; Manuscript compras-chaves-api.md, 2026-12-03): o mesmo modelo
+    // Chaves da API de Compras (Function comprasApi, área Almoxarifado; Manuscript compras-chaves-api.md, 2026-12-03): o mesmo modelo
     // das chaves do CronoLog. O retrato fica no Storage (compras/), só das Functions.
     match /compras-chaves-api/{hash} {
       allow read: if isAdm2();
@@ -1627,8 +1627,8 @@ service cloud.firestore {
 
     // WhatsApp das Cotações (Manuscript whatsapp-conversas.md, 2026-12-09): a ponte do PC de automações (tools/waha/ponte)
     // grava o que entra e sai pelo WAHA e entrega a fila de saída. Ela entra com o token da comprasApi (POST /whatsapp/entrar,
-    // chave cmpr_ de quem edita Compras), que traz a marca whatsappPonte e o hash da chave; a chave é conferida a cada pedido
-    // (revogada = ponte parada). A área Compras lê; quem edita Compras põe mensagens na fila.
+    // chave cmpr_ de quem edita o Almoxarifado), que traz a marca whatsappPonte e o hash da chave; a chave é conferida a cada pedido
+    // (revogada = ponte parada). A área Almoxarifado lê; quem edita o Almoxarifado põe mensagens na fila.
     function ponteWhatsapp() {
       return request.auth != null
         && request.auth.token.get('whatsappPonte', false) == true
@@ -1662,7 +1662,7 @@ service cloud.firestore {
     // Estado do número no WAHA (STOPPED, SCAN_QR_CODE, WORKING, FAILED…; SEM_WAHA quando a ponte não alcança o WAHA) e o
     // pulso da ponte, gravado a cada 5 minutos.
     match /whatsapp-sessao/{sessao} {
-      allow read: if veArea('compras');
+      allow read: if veArea('almoxarifado');
       allow create, update: if ponteWhatsapp()
         && sessao.matches('^[a-z0-9_-]{1,40}$')
         && request.resource.data.keys().hasOnly(['estado', 'estadoEm', 'numero', 'nome', 'motor', 'pulso', 'versaoPonte'])
@@ -1678,7 +1678,7 @@ service cloud.firestore {
 
     // Uma conversa por contato (id = chatId do WhatsApp), com a última mensagem e a cotação citada (COT-0000).
     match /whatsapp-conversas/{conversaId} {
-      allow read: if veArea('compras');
+      allow read: if veArea('almoxarifado');
       allow create, update: if ponteWhatsapp()
         && whatsappChat(conversaId)
         && request.resource.data.keys().hasOnly(['chatId', 'numero', 'nome', 'cotacao', 'ultimaTexto', 'ultimaDe', 'ultimaEm', 'atualizadaEm'])
@@ -1694,7 +1694,7 @@ service cloud.firestore {
 
       // id = id da mensagem no WhatsApp (o WAHA reenvia o mesmo evento quando a ponte falha: regrava a mesma mensagem).
       match /mensagens/{mensagemId} {
-        allow read: if veArea('compras');
+        allow read: if veArea('almoxarifado');
         allow create, update: if ponteWhatsapp()
           && whatsappChat(conversaId)
           && mensagemId.matches('^[A-Za-z0-9_@.-]{1,150}$')
@@ -1713,11 +1713,11 @@ service cloud.firestore {
       }
     }
 
-    // Fila de saída: quem edita Compras põe a mensagem (pendente, assinada, na hora do servidor); a ponte a pega (enviando)
+    // Fila de saída: quem edita o Almoxarifado põe a mensagem (pendente, assinada, na hora do servidor); a ponte a pega (enviando)
     // e fecha (enviada ou erro). Não volta e não se apaga: o histórico fica.
     match /whatsapp-saida/{saidaId} {
-      allow read: if ponteWhatsapp() || veArea('compras');
-      allow create: if editaArea('compras')
+      allow read: if ponteWhatsapp() || veArea('almoxarifado');
+      allow create: if editaArea('almoxarifado')
         && request.resource.data.keys().hasOnly(['chatId', 'texto', 'estado', 'criadaEm', 'criadaPor'])
         && whatsappChat(request.resource.data.chatId)
         && request.resource.data.texto is string

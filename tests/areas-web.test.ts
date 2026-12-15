@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { authorizationProfileFromData } from '../src/services/authorizationProfileCore';
-import { areasDoFuncionario, areasValidas } from '../src/services/areasWeb';
+import { AREAS, areasDoFuncionario, areasValidas } from '../src/services/areasWeb';
 import { editaArea, temAlgumaCredencial, temCredencial, veArea } from '../src/services/credenciais';
 
 // Áreas da WEB (decisão de 2026-11-16; The Manuscript, funcionarios.md).
@@ -93,20 +93,18 @@ test('areas: Faturamento (/gestao/faturamento) has ver and editar, apart from Ge
   assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'faturamento'), true);
 });
 
-test('areas: Compras (/almoxarifado/compras since 2026-12-15) has ver and editar, apart from Almoxarifado, Gestão and Faturamento; adm2 always has it (2026-12-03)', () => {
-  assert.equal(veArea(perfil({ perfis: {}, areas: { almoxarifado: 'editar' } }), 'compras'), false);
-  assert.deepEqual(areasValidas({ compras: 'ver' }), { compras: 'ver' });
-  assert.equal(veArea(perfil({ perfis: {}, areas: { compras: 'ver' } }), 'compras'), true);
-  assert.equal(editaArea(perfil({ perfis: {}, areas: { compras: 'ver' } }), 'compras'), false);
-  assert.equal(veArea(perfil({ perfis: {}, areas: { faturamento: 'editar', gestao: 'editar' } }), 'compras'), false);
-  assert.equal(veArea(perfil({ perfis: { adm2: true }, areas: {} }), 'compras'), true);
+test('areas: Compras merged into Almoxarifado (2026-12-15): compras is no longer an area; almoxarifado opens /almoxarifado/compras', () => {
+  assert.deepEqual(areasValidas({ compras: 'ver' }), {});
+  assert.deepEqual(areasValidas({ compras: 'editar', almoxarifado: 'ver' }), { almoxarifado: 'ver' });
+  assert.equal(AREAS.some((a) => (a.chave as string) === 'compras'), false);
+  assert.match(AREAS.find((a) => a.chave === 'almoxarifado')!.ver, /Compras/);
 });
 
 test('areas: Resultado por obra (/gestao/resultado-obras) has ver and editar, apart from the other Gestão areas; adm2 always has it (2026-12-03)', () => {
   assert.deepEqual(areasValidas({ resultado: 'ver' }), { resultado: 'ver' });
   assert.equal(veArea(perfil({ perfis: {}, areas: { resultado: 'ver' } }), 'resultado'), true);
   assert.equal(editaArea(perfil({ perfis: {}, areas: { resultado: 'ver' } }), 'resultado'), false);
-  assert.equal(veArea(perfil({ perfis: {}, areas: { faturamento: 'editar', compras: 'editar', gestao: 'editar' } }), 'resultado'), false);
+  assert.equal(veArea(perfil({ perfis: {}, areas: { faturamento: 'editar', almoxarifado: 'editar', gestao: 'editar' } }), 'resultado'), false);
   assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'resultado'), true);
 });
 

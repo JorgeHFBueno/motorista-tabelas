@@ -11,7 +11,7 @@ const perfil = (p: Partial<AuthorizationProfile>): AuthorizationProfile => ({
 
 test('usa a WEB: ativo com adm2 ou alguma área', () => {
   assert.equal(usaWeb(perfil({ adm2: true })), true);
-  assert.equal(usaWeb(perfil({ areas: { compras: 'ver' } })), true);
+  assert.equal(usaWeb(perfil({ areas: { almoxarifado: 'ver' } })), true);
   assert.equal(usaWeb(perfil({ motorista: true })), false);
   assert.equal(usaWeb(perfil({ adm2: true, ativo: false })), false);
   assert.equal(usaWeb(null), false);
@@ -125,8 +125,8 @@ test('números por canal: criadas, aberturas, mensagens e pessoas de cada um; co
 test('área da página: o prefixo da rota; páginas sem área (Início, Projetos, só adm2) ficam sem', () => {
   assert.equal(areaDaPagina('/logistica/cronograma'), 'logistica');
   assert.equal(areaDaPagina('/erp/produtos/70068'), 'erp');
-  assert.equal(areaDaPagina('/almoxarifado/compras'), 'compras');
-  assert.equal(areaDaPagina('/testes/cotacoes'), 'compras');
+  assert.equal(areaDaPagina('/almoxarifado/compras'), 'almoxarifado');
+  assert.equal(areaDaPagina('/testes/cotacoes'), 'almoxarifado');
   assert.equal(areaDaPagina('/friday/quadros/12'), 'friday');
   assert.equal(areaDaPagina('/cadastros/editar/usuarios'), 'cadastros');
   assert.equal(areaDaPagina('/cadastros/uso'), null);

@@ -37,10 +37,10 @@ before(async () => {
     await funcionario(ids.adm2, { adm2: true });
     await funcionario(ids.autor, {}, { erp: 'editar' });
     await funcionario(ids.marcado, {}, { engenharia: 'ver' });
-    await funcionario(ids.outro, {}, { compras: 'ver' });
-    await funcionario(ids.entrou, {}, { compras: 'ver' });
-    await funcionario(ids.estranho, {}, { compras: 'ver' });
-    await funcionario(ids.comprasEng, {}, { compras: 'ver', engenharia: 'editar' });
+    await funcionario(ids.outro, {}, { almoxarifado: 'ver' });
+    await funcionario(ids.entrou, {}, { almoxarifado: 'ver' });
+    await funcionario(ids.estranho, {}, { almoxarifado: 'ver' });
+    await funcionario(ids.comprasEng, {}, { almoxarifado: 'ver', engenharia: 'editar' });
     await funcionario(ids.entrouEng, {}, { engenharia: 'editar' });
     await setDoc(marcacao(db), dados());
     await setDoc(marcacao(db, 'm2'), dados());
@@ -48,10 +48,10 @@ before(async () => {
     await setDoc(marcacao(db, 'v2'), {
       ...dados(), schemaVersion: 2, participantes: [ids.autor, ids.marcado, ids.outro, ids.entrou], situacao: 'aberta', abertoVia: {},
     });
-    // Quem vê (2026-12-09): todos com acesso à página (área compras) e só quem tem compras e engenharia.
+    // Quem vê (2026-12-09): todos com acesso à página (área almoxarifado, que absorveu a compras em 2026-12-15) e só quem tem compras e engenharia.
     const v2 = { ...dados(), schemaVersion: 2, participantes: [ids.autor, ids.marcado, ids.outro], situacao: 'aberta', abertoVia: {} };
-    await setDoc(marcacao(db, 'vt'), { ...v2, visibilidade: 'todos', areasPagina: ['compras'], areas: [] });
-    await setDoc(marcacao(db, 'va'), { ...v2, visibilidade: 'areas', areasPagina: ['compras'], areas: ['engenharia'] });
+    await setDoc(marcacao(db, 'vt'), { ...v2, visibilidade: 'todos', areasPagina: ['almoxarifado'], areas: [] });
+    await setDoc(marcacao(db, 'va'), { ...v2, visibilidade: 'areas', areasPagina: ['almoxarifado'], areas: ['engenharia'] });
     await setDoc(doc(db, 'marcacoes', 'va', 'mensagens', 'x1'), { deUid: ids.autor, deNome: 'Autor', texto: 'Oi', criadoEm: new Date() });
     await setDoc(doc(db, 'marcacoes', 'v2', 'mensagens', 'x1'), { deUid: ids.marcado, deNome: 'Marcado', texto: 'Vi', criadoEm: new Date() });
     await setDoc(doc(db, 'marcacoes', 'm1', 'mensagens', 'x1'), { deUid: ids.marcado, deNome: 'Marcado', texto: 'Vi', criadoEm: new Date() });
