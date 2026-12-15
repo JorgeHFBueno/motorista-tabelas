@@ -75,3 +75,57 @@ export function linhasDaExclusao(recibos: ReciboErp[], f: FiltroExclusao): Linha
     .filter((b) => (!f.pessoa || b.pessoa === f.pessoa) && (!numero || b.numero.includes(numero)) && (!f.sequencia || String(b.sequencia) === f.sequencia.trim()))
     .sort((a, b) => b.data.localeCompare(a.data) || Number(b.recibo) - Number(a.recibo) || a.numero.localeCompare(b.numero) || a.sequencia - b.sequencia);
 }
+
+// ---------------- Consulta de Recibos (/erp/recibos) com dados reais (2026-12-15) ----------------
+// O recibo de erp-recibos como a consulta e a impressão o leem: os que vieram do Elevor têm também o número dele, o motivo do
+// cancelamento e o adiantamento (o recibo do adiantamento não tem baixa: o dinheiro entrou ou saiu na criação dele).
+
+export type ReciboConsulta = ReciboErp & { numero?: string; motivoCancelamento?: string; adiantamento?: string };
+export type FiltroRecibos = { empresa: string; pessoa: string; de: string; ate: string; numero: string; titulo: string; tipo: '' | 'P' | 'R' | 'A'; situacao: '' | 'N' | 'C' };
+export const TIPOS_RECIBO = [{ valor: '' as const, rotulo: 'Todos' }, { valor: 'P' as const, rotulo: 'Pagar' }, { valor: 'R' as const, rotulo: 'Receber' },
+  { valor: 'A' as const, rotulo: 'Adiantamento' }];
+export const SITUACOES_RECIBO = [{ valor: 'N' as const, rotulo: 'Normal' }, { valor: 'C' as const, rotulo: 'Cancelados' }, { valor: '' as const, rotulo: 'Todos' }];
+
+const somarDias = (dia: string, n: number) => {
+  const d = new Date(`${dia}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+/** Abre nos últimos 30 dias, como o ERP do Samuel; só os normais. */
+export const filtroRecibos = (hoje: string): FiltroRecibos => ({ empresa: '', pessoa: '', de: somarDias(hoje, -30), ate: hoje, numero: '', titulo: '', tipo: '', situacao: 'N' });
+
+export type BuscaRecibos = { por: 'numero'; valor: string } | { por: 'pessoa'; valor: string } | { por: 'periodo'; de: string; ate: string };
+/** A busca no banco: pelo número do recibo, senão pela pessoa, senão pelo período (sem fim = daí em diante; a leitura para nos 1.000
+ * mais novos); os outros campos filtram o resultado. */
+export function buscaDosRecibos(f: FiltroRecibos): BuscaRecibos | string {
+  const numero = f.numero.trim();
+  if (numero) return /^\d+$/.test(numero) ? { por: 'numero', valor: numero } : 'Número Recibo: só números.';
+  if (f.pessoa) return { por: 'pessoa', valor: f.pessoa };
+  if (!f.de) return 'Informe o período, o cliente ou o número do recibo.';
+  const ate = f.ate || '9999-12-31';
+  if (ate < f.de) return 'Período: o fim vem antes do começo.';
+  return { por: 'periodo', de: f.de, ate };
+}
+
+/** Os recibos achados que passam nos filtros, o mais novo primeiro. Pelo número, só o número vale (o período não esconde o recibo). */
+export function filtrarRecibosErp(recibos: ReciboConsulta[], f: FiltroRecibos): ReciboConsulta[] {
+  const titulo = f.titulo.trim().toUpperCase();
+  const numero = f.numero.trim();
+  return recibos
+    .filter((r) => (numero ? r.codigo === numero || r.numero === numero : (!f.empresa || r.empresa === f.empresa) && (!f.situacao || r.situacao === f.situacao)
+      && (!f.tipo || (f.tipo === 'A' ? Boolean(r.adiantamento) : r.tipo === f.tipo && !r.adiantamento))
+      && (!f.de || r.data >= f.de) && (!f.ate || r.data <= f.ate) && (!f.pessoa || r.pessoas.includes(f.pessoa))
+      && (!titulo || r.baixas.some((b) => b.numero.toUpperCase().includes(titulo)))))
+    .sort((a, b) => b.data.localeCompare(a.data) || Number(b.codigo) - Number(a.codigo));
+}
+
+/** O número que se mostra: o do Elevor nos que vieram de lá; o código nos novos. */
+export const numeroDoRecibo = (r: Pick<ReciboConsulta, 'codigo' | 'numero'>) => r.numero || r.codigo;
+
+/** Quem recebeu ou pagou: das baixas (com o nome gravado nelas), ou da lista de pessoas do recibo, com o nome pelo cadastro. */
+export function pessoasDoRecibo(r: Pick<ReciboErp, 'baixas' | 'pessoas'>, nomeDe: (codigo: string) => string): Array<{ codigo: string; nome: string }> {
+  const vistas = new Map<string, string>();
+  for (const b of r.baixas) if (!vistas.has(b.pessoa)) vistas.set(b.pessoa, b.nomePessoa);
+  for (const p of r.pessoas) if (!vistas.has(p)) vistas.set(p, nomeDe(p));
+  return [...vistas].map(([codigo, nome]) => ({ codigo, nome: nome || nomeDe(codigo) }));
+}

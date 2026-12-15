@@ -3,7 +3,7 @@ import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, wh
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../../../firebase';
 import '../cadastros/catalogosErp';
-import type { ReciboErp } from './baixasRegras';
+import type { BuscaRecibos, ReciboConsulta, ReciboErp } from './baixasRegras';
 import { linhaDoTitulo, type LinhaTitulo, type TituloErp } from './titulosRegras';
 
 // Títulos do ERP com dados reais (Módulo 2 — Financeiro, parte 1, 2026-12-10): a leitura de erp-titulos e a gravação pelas Functions
@@ -114,4 +114,34 @@ export async function buscarRecibos(busca: { por: 'recibo' | 'data' | 'pessoa'; 
   }
   const filtro = busca.por === 'data' ? where('data', '==', busca.valor) : where('pessoas', 'array-contains', busca.valor);
   return (await getDocs(query(collection(db, 'erp-recibos'), filtro, limit(500)))).docs.map((d) => d.data() as ReciboErp);
+}
+
+// Consulta de Recibos (2026-12-15): os recibos pelo número (o código e o número do Elevor), pela pessoa ou pelo período.
+/** Os recibos da Consulta de Recibos: pelo número (o código e o número do Elevor, que podem ser de recibos diferentes), pela pessoa
+ * (no máximo 500) ou pelo período (no máximo 1.000, os mais novos). */
+export async function consultarRecibos(busca: BuscaRecibos): Promise<ReciboConsulta[]> {
+  const recibos = collection(db, 'erp-recibos');
+  if (busca.por === 'numero') {
+    const [porCodigo, porNumero] = await Promise.all([getDoc(doc(recibos, busca.valor)), getDocs(query(recibos, where('numero', '==', busca.valor), limit(50)))]);
+    const achados = new Map(porNumero.docs.map((d) => [d.id, d.data() as ReciboConsulta]));
+    if (porCodigo.exists()) achados.set(porCodigo.id, porCodigo.data() as ReciboConsulta);
+    return [...achados.values()];
+  }
+  const filtros = busca.por === 'pessoa'
+    ? [where('pessoas', 'array-contains', busca.valor), limit(500)]
+    : [where('data', '>=', busca.de), where('data', '<=', busca.ate), orderBy('data', 'desc'), limit(1000)];
+  return (await getDocs(query(recibos, ...filtros))).docs.map((d) => d.data() as ReciboConsulta);
+}
+
+/** Um recibo pelo código (null quando não existe), acompanhado. */
+export function useRecibo(codigo: string | null): { recibo: ReciboConsulta | null; carregando: boolean; erro: string } {
+  const [estado, setEstado] = useState<Estado<ReciboConsulta | null> | null>(null);
+  useEffect(() => {
+    if (!codigo) return undefined;
+    return onSnapshot(doc(db, 'erp-recibos', codigo), (s) => setEstado({ chave: codigo, dados: s.exists() ? (s.data() as ReciboConsulta) : null, erro: '' }),
+      (e) => setEstado({ chave: codigo, dados: null, erro: e.code === 'permission-denied' ? 'Sem acesso aos recibos.' : 'Não foi possível ler o recibo.' }));
+  }, [codigo]);
+  if (!codigo) return { recibo: null, carregando: false, erro: '' };
+  const atual = estado?.chave === codigo ? estado : null;
+  return { recibo: atual?.dados ?? null, carregando: !atual, erro: atual?.erro ?? '' };
 }

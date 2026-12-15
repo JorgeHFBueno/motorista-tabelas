@@ -1,5 +1,5 @@
 // Títulos do ERP com dados reais (Módulo 2 — Financeiro, 2026-12-10): as regras puras da consulta e da ficha de /erp/titulos (parte 1)
-// da baixa e da exclusão de baixa (parte 2) e dos cheques e adiantamentos (parte 5) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
+// da baixa, da exclusão de baixa (parte 2) e da Consulta de Recibos (2026-12-15) e dos cheques e adiantamentos (parte 5) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
 // (functions/test/erpTitulos.test.mjs e erpBaixas.test.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -7,7 +7,8 @@ import {
   buscaGeral, FILTRO_TITULOS, filtrarTitulos, FORM_VAZIO, formDoTitulo, lerValor, parcelasPrevistas, tituloDaFicha, valorCampo, vencido, type LinhaTitulo, type TituloErp,
 } from '../src/features/erp/financeiro/titulosRegras';
 import {
-  buscaDaExclusao, FILTRO_EXCLUSAO, linhaDaBaixa, linhasDaExclusao, liquidoDaLinha, pedidoDaBaixa, problemaDosTitulos, type ReciboErp,
+  buscaDaExclusao, buscaDosRecibos, FILTRO_EXCLUSAO, filtrarRecibosErp, filtroRecibos, linhaDaBaixa, linhasDaExclusao, liquidoDaLinha, numeroDoRecibo, pedidoDaBaixa,
+  pessoasDoRecibo, problemaDosTitulos, type ReciboConsulta, type ReciboErp,
 } from '../src/features/erp/financeiro/baixasRegras';
 import {
   chequeDaFicha, FILTRO_ADIANTAMENTOS, FILTRO_CHEQUES, filtrarAdiantamentos, filtrarCheques, formDoCheque, formVazio, movimentou, STATUS_CHEQUES, TROCAS, type ChequeErp,
@@ -142,4 +143,46 @@ test('Adiantamentos: advance titles by type, situation (open/cancelled), person 
   assert.deepEqual(filtrarAdiantamentos(lista, { ...FILTRO_ADIANTAMENTOS, tipo: 'P', situacao: 'ambos' }).map((x) => x.codigo), ['1', '3'].sort().reverse());
   assert.deepEqual(filtrarAdiantamentos(lista, { ...FILTRO_ADIANTAMENTOS, de: '2026-12-02' }).map((x) => x.codigo), ['2']);
   assert.deepEqual(filtrarAdiantamentos(lista, { ...FILTRO_ADIANTAMENTOS, numero: 'adt-1' }).map((x) => x.codigo), ['1']);
+});
+
+test('Consulta de Recibos: searches by number, then person, then period (open end allowed); the other fields filter', () => {
+  const f = filtroRecibos('2026-12-15');
+  assert.deepEqual([f.de, f.ate, f.situacao], ['2026-11-15', '2026-12-15', 'N']);
+  assert.deepEqual(buscaDosRecibos(f), { por: 'periodo', de: '2026-11-15', ate: '2026-12-15' });
+  assert.deepEqual(buscaDosRecibos({ ...f, numero: ' 692 ', pessoa: '7' }), { por: 'numero', valor: '692' });
+  assert.equal(buscaDosRecibos({ ...f, numero: '69a' }), 'Número Recibo: só números.');
+  assert.deepEqual(buscaDosRecibos({ ...f, pessoa: '7' }), { por: 'pessoa', valor: '7' });
+  assert.deepEqual(buscaDosRecibos({ ...f, ate: '' }), { por: 'periodo', de: '2026-11-15', ate: '9999-12-31' }, 'open end');
+  assert.match(String(buscaDosRecibos({ ...f, de: '' })), /Informe/);
+  assert.match(String(buscaDosRecibos({ ...f, de: '2026-12-16' })), /fim vem antes/);
+});
+
+test('Consulta de Recibos: filters type (adiantamento apart), situation, company, period, person and título; newest first; number ignores the rest', () => {
+  const item = (titulo: string, numero: string, pessoa: string) => ({ titulo, numero, sequencia: 1, parcelas: 1, pessoa, nomePessoa: `P${pessoa}`, vencimento: '2026-01-10',
+    valor: 10, juros: 0, multa: 0, desconto: 0, liquido: 10 });
+  const r = (codigo: string, x: Partial<ReciboConsulta>): ReciboConsulta => ({ codigo, tipo: 'P', empresa: '1', conta: '3', data: '2026-03-01', meio: '', historico: '',
+    pessoas: ['7'], titulos: [], baixas: [], valor: 10, juros: 0, multa: 0, desconto: 0, total: 10, movimento: '', situacao: 'N', ...x });
+  const rs = [
+    r('10', { baixas: [item('1', 'NF 4525', '7')], data: '2026-03-02' }),
+    r('11', { tipo: 'R', data: '2026-03-03', empresa: '2' }),
+    r('12', { adiantamento: '55', data: '2026-03-01' }),
+    r('13', { situacao: 'C', numero: '692', motivoCancelamento: 'data errada', data: '2028-07-22' }),
+    r('14', { pessoas: ['8', '7'], baixas: [item('2', '128689', '8'), item('3', '1077', '7')], data: '2026-03-02' }),
+  ];
+  const base = { ...filtroRecibos('2026-03-15'), de: '2026-01-01', ate: '2026-12-31' };
+  const codigos = (x: Partial<typeof base>) => filtrarRecibosErp(rs, { ...base, ...x }).map((y) => y.codigo);
+  assert.deepEqual(codigos({}), ['11', '14', '10', '12'], 'normal ones, newest first, then the higher code');
+  assert.deepEqual(codigos({ tipo: 'P' }), ['14', '10'], 'Pagar leaves the adiantamento out');
+  assert.deepEqual(codigos({ tipo: 'A' }), ['12']);
+  assert.deepEqual(codigos({ situacao: 'C', ate: '' }), ['13']);
+  assert.deepEqual(codigos({ situacao: 'C' }), [], 'the period still filters');
+  assert.deepEqual(codigos({ empresa: '2' }), ['11']);
+  assert.deepEqual(codigos({ pessoa: '8' }), ['14']);
+  assert.deepEqual(codigos({ titulo: 'nf 45' }), ['10']);
+  assert.deepEqual(codigos({ numero: '692' }), ['13'], 'by number nothing else hides it');
+  assert.equal(numeroDoRecibo(rs[3]), '692');
+  assert.equal(numeroDoRecibo(rs[0]), '10');
+  const nomes = (c: string) => ({ 7: 'SETE', 8: 'OITO', 9: 'NOVE' } as Record<string, string>)[c] ?? '';
+  assert.deepEqual(pessoasDoRecibo(rs[4], nomes), [{ codigo: '8', nome: 'P8' }, { codigo: '7', nome: 'P7' }], 'names kept in the baixas');
+  assert.deepEqual(pessoasDoRecibo({ ...rs[3], pessoas: ['9'] }, nomes), [{ codigo: '9', nome: 'NOVE' }], 'no baixas: name from the cadastro');
 });

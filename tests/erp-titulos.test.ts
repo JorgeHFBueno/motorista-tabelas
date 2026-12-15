@@ -19,9 +19,6 @@ import {
 } from '../src/features/erp/financeiro/conciliacaoExemplo';
 import { NOTAS_EXEMPLO } from '../src/features/erp/notas/notasExemplo';
 import {
-  BAIXAS_EXCLUSAO, FILTRO_BAIXAS, filtrarBaixas, filtrarRecibos, filtroRecibosPadrao, RECIBOS_EXEMPLO,
-} from '../src/features/erp/financeiro/recibosExemplo';
-import {
   filtroOrcamentoPadrao, gravarOrcamento, matrizOrcamento, ORCAMENTO_EXEMPLO, valorOrcado, variacaoOrcamento,
 } from '../src/features/erp/financeiro/orcamentoExemplo';
 import { conferirConta, filtrarPlano, PLANO_CONTAS_EXEMPLO } from '../src/features/erp/financeiro/planoContasExemplo';
@@ -241,39 +238,6 @@ CHARSET:1252
   assert.throws(() => lerOfx('qualquer coisa'), /OFX/);
 });
 
-test('every baixa has its recibo with the same value, and the recibo is reconciled when its bank entry is', () => {
-  const baixas = TITULOS_EXEMPLO.flatMap((t) => t.baixas.map((b) => ({ t, b })));
-  assert.ok(baixas.length > 0);
-  for (const { t, b } of baixas) {
-    const r = RECIBOS_EXEMPLO.find((x) => x.numero === b.recibo);
-    assert.ok(r && !r.avulso, `recibo ${b.recibo}`);
-    assert.equal(r.tipo, t.tipo);
-    assert.equal(r.valor, Math.round((b.valor + b.juros + b.multa - b.desconto) * 100) / 100);
-    assert.ok(r.titulos.some((x) => x.id === t.id));
-    assert.equal(r.conciliado, MOVIMENTOS_BANCO.some((m) => m.recibo === b.recibo && m.conciliado));
-  }
-  assert.equal(new Set(RECIBOS_EXEMPLO.map((r) => r.numero)).size, RECIBOS_EXEMPLO.length, 'recibo numbers are unique');
-  const avulsos = RECIBOS_EXEMPLO.filter((r) => r.avulso);
-  assert.equal(avulsos.length, 2);
-  assert.ok(avulsos.every((r) => r.titulos.length === 0 && !r.conta && r.referente));
-});
-
-test('recibo filters follow FN_Recibos: type, Crédito/Adto, no cancelled, period and título number', () => {
-  const todos = { ...filtroRecibosPadrao('2026-11-27'), de: '' };
-  assert.equal(filtrarRecibos(todos).length, RECIBOS_EXEMPLO.length);
-  assert.equal(filtrarRecibos({ ...todos, situacao: 'cancelado' }).length, 0);
-  assert.equal(filtrarRecibos({ ...todos, tipo: 'A' }).length, 0);
-  const adto = filtrarRecibos({ ...todos, tipo: 'C' });
-  assert.ok(adto.length >= 2 && adto.every((r) => r.adiantamento));
-  assert.ok(filtrarRecibos({ ...todos, tipo: 'P' }).every((r) => r.tipo === 'P' && !r.adiantamento));
-  const padrao = filtrarRecibos(filtroRecibosPadrao('2026-11-27'));
-  assert.ok(padrao.length > 0 && padrao.every((r) => r.data >= '2026-10-28'));
-  assert.ok(padrao.every((r, i) => i === 0 || padrao[i - 1].data >= r.data), 'newest first');
-  const porTitulo = filtrarRecibos({ ...todos, titulo: 'EMP-0002' });
-  assert.equal(porTitulo.length, 1);
-  assert.equal(porTitulo[0].pessoa, 'João Modelo de Souza');
-});
-
 test('Orçamento: realizado comes from título baixas and bank entries (cash, absolute), synthetic accounts sum their children', () => {
   const m = matrizOrcamento(filtroOrcamentoPadrao('2026-11-30'));
   assert.deepEqual(m.meses, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
@@ -345,30 +309,6 @@ test('Orçado × Realizado: analytic accounts with budget or actual, difference 
   assert.equal(linha(artebase, '2.1.02').realizado, 19381.81);
   assert.equal(linha(artebase, '4.4.02').orcado, 20, 'group-wide budget counts for any company');
   assert.deepEqual(orcadoRealizado({ empresa: '', ano: '2025', mes: '' }), []);
-});
-
-test('Exclusão de Baixas: one line per título baixa, with its recibo; FN_LancamentosBaixas filters; Total/Parcial form', () => {
-  const todas = TITULOS_EXEMPLO.reduce((n, t) => n + t.baixas.length, 0);
-  assert.equal(BAIXAS_EXCLUSAO.length, todas);
-  for (const b of BAIXAS_EXCLUSAO) {
-    const r = RECIBOS_EXEMPLO.find((x) => x.numero === b.recibo)!;
-    assert.ok(r.titulos.some((t) => t.id === b.tituloId), `recibo ${b.recibo}`);
-    assert.equal(b.conciliado, r.conciliado);
-    assert.equal(b.outras, r.titulos.length - 1);
-    const t = TITULOS_EXEMPLO.find((x) => x.id === b.tituloId)!;
-    assert.equal(b.forma, t.saldo === 0 && !t.cancelado ? 'T' : 'P', `${b.numero}/${b.sequencia}`);
-  }
-  const pagar = filtrarBaixas(FILTRO_BAIXAS);
-  const receber = filtrarBaixas({ ...FILTRO_BAIXAS, tipo: 'R' });
-  assert.equal(pagar.length + receber.length, todas);
-  assert.ok(pagar.every((b) => b.tipo === 'P') && receber.every((b) => b.tipo === 'R'));
-  assert.ok(pagar.every((b, i) => i === 0 || pagar[i - 1].data >= b.data), 'newest first');
-  const um = pagar[0];
-  assert.deepEqual(filtrarBaixas({ ...FILTRO_BAIXAS, pagamento: String(um.recibo), numero: um.numero.slice(0, 3).toLowerCase(), sequencia: String(um.sequencia) })
-    .map((b) => b.id), [um.id]);
-  assert.ok(filtrarBaixas({ ...FILTRO_BAIXAS, data: um.data, conta: um.conta }).every((b) => b.data === um.data && b.conta === um.conta));
-  assert.equal(filtrarBaixas({ ...FILTRO_BAIXAS, empresa: '2' }).every((b) => b.empresa === 2), true);
-  assert.equal(filtrarBaixas({ ...FILTRO_BAIXAS, pessoa: 'Ninguém' }).length, 0);
 });
 
 test('Plano de Contas: every account used by títulos, bank and projections is registered; search and Gravar check like the ERP', () => {
