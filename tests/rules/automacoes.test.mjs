@@ -28,6 +28,7 @@ before(async () => {
     await setDoc(doc(db, 'automacoes', 'cadastro'), { robos: [] });
     await setDoc(doc(db, 'automacoes-rodadas', 'conciliacao_20261210T0720'), { robo: 'conciliacao', estado: 'falha' });
     await setDoc(doc(db, 'automacoes-correcoes', 'central-robos_bee6a58'), { robos: ['conciliacao'], descricao: 'x' });
+    await setDoc(doc(db, 'automacoes-avisos', 'portal_compras_525794_37355'), { robo: 'portal_compras', titulo: 'Chat novo' });
     await setDoc(doc(db, 'automacoes-casos', 'pix'), { nome: 'Pix sem Aceitar' });
     for (const id of ['p1', 'p2', 'p3']) await setDoc(doc(db, 'automacoes-problemas', id), { robo: 'conciliacao', titulo: 'Pix', status: 'aberto', vigiaRecebeuEm: null });
     await setDoc(doc(db, 'automacoes-problemas', 'fechado'), { robo: 'conciliacao', titulo: 'Pix', status: 'fechado', vigiaRecebeuEm: null });
@@ -43,20 +44,24 @@ test('[firestore] automacoes: the area reads everything; other areas and inactiv
     await assertSucceeds(getDocs(collection(dbAs(name), 'automacoes-problemas')));
     await assertSucceeds(getDocs(collection(dbAs(name), 'automacoes-casos')));
     await assertSucceeds(getDocs(collection(dbAs(name), 'automacoes-correcoes')));
+    await assertSucceeds(getDocs(collection(dbAs(name), 'automacoes-avisos')));
   }
   for (const name of ['outra', 'inativo']) {
     await assertFails(getDoc(doc(dbAs(name), 'automacoes', 'estado')));
     await assertFails(getDocs(collection(dbAs(name), 'automacoes-problemas')));
     await assertFails(getDocs(collection(dbAs(name), 'automacoes-correcoes')));
+    await assertFails(getDocs(collection(dbAs(name), 'automacoes-avisos')));
   }
 });
 
-test('[firestore] automacoes: only the Function writes state, rounds, reviews, fixes, cases and new problems', async () => {
+test('[firestore] automacoes: only the Function writes state, rounds, reviews, fixes, notices, cases and new problems', async () => {
   const adm = dbAs('adm2');
   await assertFails(setDoc(doc(adm, 'automacoes', 'estado'), { robos: { x: 1 } }));
   await assertFails(setDoc(doc(adm, 'automacoes-rodadas', 'r1'), { robo: 'x' }));
   await assertFails(setDoc(doc(adm, 'automacoes-casos', 'c1'), { nome: 'x' }));
   await assertFails(setDoc(doc(adm, 'automacoes-correcoes', 'c1'), { robos: ['x'] }));
+  await assertFails(setDoc(doc(adm, 'automacoes-avisos', 'a1'), { robo: 'x' }));
+  await assertFails(deleteDoc(doc(adm, 'automacoes-avisos', 'portal_compras_525794_37355')));
   await assertFails(updateDoc(doc(adm, 'automacoes-rodadas', 'conciliacao_20261210T0720'), { revisao: { confere: true } }));
   await assertFails(setDoc(doc(adm, 'automacoes-problemas', 'novo'), { status: 'aberto' }));
   await assertFails(deleteDoc(doc(adm, 'automacoes-problemas', 'p1')));

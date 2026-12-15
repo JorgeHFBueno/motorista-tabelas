@@ -5,8 +5,8 @@
 // APIs; o banco guarda só o hash. Cabeçalho: `X-Automacoes-Chave: auto_...`. Consultar pede ver a área; gravar, editá-la
 // (o adm2 sempre). O Admin SDK não passa pelas Rules: a permissão é conferida aqui.
 // Rotas: GET /eu; PUT /cadastro; POST /voltas; PUT /rodadas/{id} (a rodada avulsa: o robô avisa na hora em que começa e
-// termina, sem esperar a volta); PUT /casos; e as do chat do Samuel: PUT /problemas/{id}/diagnostico, PUT /rodadas/{id}/revisao
-// e PUT /correcoes/{id}.
+// termina, sem esperar a volta); PUT /avisos/{id} (o robô avisa pessoas, no sino, na hora); PUT /casos; e as do chat do Samuel:
+// PUT /problemas/{id}/diagnostico, PUT /rodadas/{id}/revisao e PUT /correcoes/{id}.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md. Regras puras: automacoesApiDominio.ts.
 import { onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -16,7 +16,7 @@ import { editaArea } from './credenciais.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import { comGrupo } from './avisosGrupo.js';
 import {
-  EntradaInvalida, avisoDoGerente, avisoDoProblema, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
+  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoSemTextos, avulsaPodeGravar, conferirAviso, idAvisoDoRobo, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
   conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
   formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema, idValido, LIMITES, marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar, type Rodada,
 } from './automacoesApiDominio.js';
@@ -30,6 +30,7 @@ const RODADAS = db.collection('automacoes-rodadas');
 const PROBLEMAS = db.collection('automacoes-problemas');
 const CASOS = db.collection('automacoes-casos');
 const CORRECOES = db.collection('automacoes-correcoes');
+const AVISOS = db.collection('automacoes-avisos');
 
 class Recusa extends Error {
   constructor(readonly status: number, mensagem: string) { super(mensagem); }
@@ -214,6 +215,33 @@ export async function quemVeACentral(): Promise<string[]> {
   return destinatariosDoAviso([...adm2.docs, ...comArea.docs].map((d) => ({ id: d.id, data: d.data() })));
 }
 
+/**
+ * PUT /avisos/{id}: o robô avisa pessoas (o primeiro: chat novo numa licitação do portal_compras). Vai para o sino de quem vê a
+ * Central na hora, sem os 30 minutos do problema, e fica na página do robô. O mesmo id avisa uma vez só: o reenvio (o robô
+ * manda de novo quando não recebe a resposta) responde `gravado: false`.
+ */
+async function receberAviso(idAviso: string, corpo: unknown, pessoa: Pessoa) {
+  if (!idValido(idAviso, LIMITES.ids)) throw new EntradaInvalida(`id do aviso inválido (letras, números, "-", "_" e "." até ${LIMITES.ids}).`);
+  const { aviso: enviado, camposIgnorados } = conferirAviso(idAviso, corpo);
+  const uids = await quemVeACentral();
+  const ref = AVISOS.doc(idAviso);
+  const r = await db.runTransaction(async (tx) => {
+    const [docEstado, docCadastro, docAviso] = await tx.getAll(ESTADO, CADASTRO, ref);
+    if (docAviso.exists) return { gravado: false, avisados: 0 };
+    if (!((docCadastro.get('robos') ?? []) as AnyRecord[]).some((c) => c.id === enviado.robo)) throw new EntradaInvalida(`aviso.robo: "${enviado.robo}" não está no cadastro.`);
+    const aviso = sensiveisDe(docEstado.data() ?? {}).has(enviado.robo) ? avisoSemTextos(enviado) : enviado;
+    tx.create(ref, {
+      ...aviso, em: ts(aviso.em), mensagens: aviso.mensagens.map((m) => ({ ...m, em: ts(m.em) })),
+      avisados: uids.length, enviadoPor: quem(pessoa), recebidoEm: FieldValue.serverTimestamp(),
+    });
+    const noSino = comGrupo(avisoDoRobo(aviso), `automacoes:aviso:${idAviso}`, uids);
+    for (const uid of uids) tx.set(db.collection('avisos').doc(uid).collection('itens').doc(idAvisoDoRobo(idAviso, uid)), { ...noSino, criadoEm: FieldValue.serverTimestamp() });
+    return { gravado: true, avisados: uids.length };
+  });
+  if (r.gravado) logger.info('automacoes-api: aviso', { aviso: idAviso, robo: enviado.robo, destinatarios: r.avisados });
+  return { ok: true, aviso: idAviso, ...r, camposIgnorados };
+}
+
 /** O problema aberto há 30 minutos vai para o sino de quem vê a área; `avisadoEm` evita repetir. */
 async function avisarNoSino(problemas: { id: string; data: AnyRecord }[]) {
   if (!problemas.length) return;
@@ -265,7 +293,8 @@ async function gravarDiagnostico(idProblema: string, corpo: unknown, pessoa: Pes
 }
 
 const CONHECIDAS = [
-  'GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /rodadas/{id}', 'PUT /rodadas/{id}/revisao', 'PUT /correcoes/{id}', 'PUT /casos', 'PUT /problemas/{id}/diagnostico',
+  'GET /eu', 'PUT /cadastro', 'POST /voltas', 'PUT /rodadas/{id}', 'PUT /rodadas/{id}/revisao', 'PUT /correcoes/{id}', 'PUT /avisos/{id}', 'PUT /casos',
+  'PUT /problemas/{id}/diagnostico',
 ];
 /** O caminho do pedido como está em CONHECIDAS, com `{id}` no lugar do id. */
 const caminhoDaRota = (partes: string[]) => {
@@ -291,6 +320,7 @@ export const automacoesApi = onRequest({ region: 'southamerica-east1', timeoutSe
     else if (rota === 'PUT /rodadas/{id}') resposta = await receberRodada(partes[1], req.body);
     else if (rota === 'PUT /rodadas/{id}/revisao') resposta = await gravarRevisao(partes[1], req.body, pessoa);
     else if (rota === 'PUT /correcoes/{id}') resposta = await gravarCorrecao(partes[1], req.body, pessoa);
+    else if (rota === 'PUT /avisos/{id}') resposta = await receberAviso(partes[1], req.body, pessoa);
     else if (rota === 'PUT /casos') resposta = await trocarCasos(req.body, pessoa);
     else resposta = await gravarDiagnostico(partes[1], req.body, pessoa);
     if (resposta.camposIgnorados?.length) logger.warn('automacoes-api: campos ignorados', { rota, campos: resposta.camposIgnorados.slice(0, 50) });

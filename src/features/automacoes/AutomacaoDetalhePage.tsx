@@ -13,7 +13,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import {
   RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, erroAlemDoResumo, horaPrevista, porHorario, proximaExecucao, resultadoDe, rodadasDe,
-  rotuloDaRodada, rotuloDe, type Automacao, type Correcao, type Rodada,
+  rotuloDaRodada, rotuloDe, type Automacao, type AvisoDoRobo, type Correcao, type Rodada,
 } from './automacoes';
 import { NOTA_DA_MAQUINA, linkDaFicha, notasDoRobo, semLinksDoObsidian } from './acervo';
 import { comDetalhe } from './adaptar';
@@ -45,7 +45,7 @@ export default function AutomacaoDetalhePage() {
     );
   }
   const doCadastro = (Array.isArray(central.cadastro?.robos) ? central.cadastro!.robos : []).find((r: { id: string }) => r.id === id);
-  const a = { ...comDetalhe(base, detalhe.rodadas, detalhe.casos, doCadastro), correcoes: detalhe.correcoes };
+  const a = { ...comDetalhe(base, detalhe.rodadas, detalhe.casos, doCadastro), correcoes: detalhe.correcoes, avisos: detalhe.avisos };
   return <Detalhe a={a} lista={central.automacoes} carregando={detalhe.carregando} erro={detalhe.erro} />;
 }
 
@@ -236,6 +236,8 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
               </Stack>
             </Bloco>
 
+            {a.avisos?.length ? <Bloco titulo="Avisos enviados"><Avisos lista={a.avisos} /></Bloco> : null}
+
             {correcoes.length > 0 && <Bloco titulo="Correções"><Correcoes lista={correcoes} /></Bloco>}
 
             <Bloco titulo="Caderno de casos">
@@ -321,6 +323,23 @@ function Correcoes({ lista }: { lista: Correcao[] }) {
           <Typography variant="body2">{c.descricao}</Typography>
           <Typography variant="caption" color="text.secondary">
             {c.em ? `${dataHoraBr(c.em)} · ` : ''}{c.repositorio} {c.link ? <Link href={c.link} target="_blank" rel="noreferrer">{c.commit}</Link> : c.commit}
+          </Typography>
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+
+/** Os últimos avisos que o robô mandou ao sino, do mais novo para o mais antigo; o link abre fora da WEB (no portal). */
+function Avisos({ lista }: { lista: AvisoDoRobo[] }) {
+  return (
+    <Stack spacing={1.25}>
+      {lista.map((v) => (
+        <Box key={v.id}>
+          <Typography variant="body2" fontWeight={700}>{v.link ? <Link href={v.link} target="_blank" rel="noreferrer">{v.titulo}</Link> : v.titulo}</Typography>
+          {v.texto && <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-word' }}>{v.texto}</Typography>}
+          <Typography variant="caption" color="text.secondary">
+            {v.em ? dataHoraBr(v.em) : ''}{v.em ? ' · ' : ''}{v.avisados === 1 ? '1 pessoa avisada' : `${v.avisados} pessoas avisadas`}
           </Typography>
         </Box>
       ))}

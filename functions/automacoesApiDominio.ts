@@ -538,6 +538,59 @@ export function conferirCorrecao(corpo: unknown): { correcao: Correcao; camposIg
   };
 }
 
+// ---------------------------------------------------------------- PUT /avisos/{id}
+
+export type MensagemDoAviso = { id: string; em: Date | null; autor: string | null; texto: string | null };
+export type AvisoDoRobo = {
+  id: string; robo: string; tipo: string; em: Date; titulo: string; texto: string | null; link: string | null;
+  processo: { numero: string | null; municipio: string | null; uf: string | null; chavePortal: string | null } | null; mensagens: MensagemDoAviso[];
+};
+/** Até 20 mensagens por aviso, as novas desde o último (pedido do Samuel, 2026-12-15). */
+export const MENSAGENS_POR_AVISO = 20;
+
+/** Endereço que a tela abre: só https. */
+function link(v: unknown, onde: string): string | null {
+  const t = texto(v, onde, LIMITES.caminho);
+  if (t && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(t)) throw new EntradaInvalida(`${onde}: endereço https://.`);
+  return t;
+}
+
+/**
+ * Um aviso que o robô manda para pessoas (o primeiro: chat novo numa licitação do portal_compras). O `id` do endereço vale; o do
+ * corpo, se vier, precisa ser igual (o robô reenvia o mesmo aviso quando não recebe resposta).
+ */
+export function conferirAviso(idAviso: string, corpo: unknown): { aviso: AvisoDoRobo; camposIgnorados: string[] } {
+  const l = new Leitor();
+  const x = l.objeto(corpo, 'aviso', ['formato', 'id', 'robo', 'tipo', 'em', 'titulo', 'texto', 'link', 'processo', 'mensagens']);
+  formato(x);
+  if (x.id !== undefined && x.id !== idAviso) throw new EntradaInvalida('aviso.id: diferente do id do endereço.');
+  let processo: AvisoDoRobo['processo'] = null;
+  if (x.processo !== undefined && x.processo !== null) {
+    const p = l.objeto(x.processo, 'aviso.processo', ['numero', 'municipio', 'uf', 'chavePortal']);
+    processo = {
+      numero: texto(p.numero, 'aviso.processo.numero', LIMITES.rotulo), municipio: texto(p.municipio, 'aviso.processo.municipio', LIMITES.nome),
+      uf: texto(p.uf, 'aviso.processo.uf', 2), chavePortal: texto(p.chavePortal === undefined || p.chavePortal === null ? p.chavePortal : String(p.chavePortal), 'aviso.processo.chavePortal', LIMITES.rotulo),
+    };
+  }
+  const mensagens = lista(x.mensagens, 'aviso.mensagens', MENSAGENS_POR_AVISO).map((m, i) => {
+    const o = `aviso.mensagens[${i}]`;
+    const y = l.objeto(m, o, ['id', 'em', 'autor', 'texto']);
+    if (!(typeof y.id === 'number' && Number.isFinite(y.id)) && !idValido(y.id, LIMITES.ids)) throw new EntradaInvalida(`${o}.id: número ou id.`);
+    return { id: String(y.id), em: horario(y.em, `${o}.em`, false), autor: texto(y.autor, `${o}.autor`, LIMITES.nome), texto: texto(y.texto, `${o}.texto`, LIMITES.descricao) };
+  });
+  return {
+    aviso: {
+      id: idAviso, robo: id(x.robo, 'aviso.robo'), tipo: id(x.tipo, 'aviso.tipo'), em: horario(x.em, 'aviso.em')!,
+      titulo: texto(x.titulo, 'aviso.titulo', LIMITES.titulo, true)!, texto: texto(x.texto, 'aviso.texto', LIMITES.descricao),
+      link: link(x.link, 'aviso.link'), processo, mensagens,
+    },
+    camposIgnorados: l.ignorados,
+  };
+}
+
+/** O aviso de robô sensível fica sem os textos: só o título, a hora e o processo. */
+export const avisoSemTextos = (a: AvisoDoRobo): AvisoDoRobo => ({ ...a, texto: null, mensagens: a.mensagens.map((m) => ({ ...m, autor: null, texto: null })) });
+
 // ---------------------------------------------------------------- sino
 
 const emBrasilia = (d: Date) => new Date(d.getTime() - 3 * 3_600_000);
@@ -621,6 +674,21 @@ export function avisoDoProblema(problemaId: string, problema: AnyRecord, nomeDoR
     lida: false,
   };
 }
+
+/**
+ * O aviso do robô no sino, sem o criadoEm. Abre a página do robô na Central, onde fica o link externo: o sino só abre
+ * caminhos da WEB (avisos.md).
+ */
+export function avisoDoRobo(a: AvisoDoRobo) {
+  return {
+    area: 'automacoes', tipo: 'automacoes_aviso', titulo: a.titulo.slice(0, 120), mensagem: (a.texto ?? '').slice(0, 300),
+    rota: `/automacoes/${a.robo}`, local: 'Central dos robôs', origem: { colecao: 'automacoes-avisos', id: a.id }, lida: false,
+  };
+}
+
+/** Id estável por aviso do robô e pessoa. */
+export const idAvisoDoRobo = (avisoId: string, uid: string) =>
+  `ava_${createHash('sha256').update(`${avisoId}|${uid}`).digest('hex').slice(0, 28)}`;
 
 /** Id estável por problema e pessoa: a nova tentativa não repete o aviso. */
 export const idAvisoDoProblema = (problemaId: string, uid: string) =>

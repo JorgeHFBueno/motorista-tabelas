@@ -1770,6 +1770,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Os avisos que os robôs mandam para pessoas (PUT /avisos/{id}, 2026-12-15): só a automacoesApi grava.
+    match /automacoes-avisos/{avisoId} {
+      allow read: if veArea('automacoes');
+      allow write: if false;
+    }
+
     match /automacoes-casos/{casoId} {
       allow read: if veArea('automacoes');
       allow write: if false;

@@ -1,7 +1,7 @@
 // Central dos robôs: o que o vigia gravou pela automacoesApi (automacoes/cadastro, automacoes/estado, automacoes-problemas,
 // automacoes-rodadas e automacoes-casos) no modelo das telas (automacoes.ts). Sem Firebase, para ser testado.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
-import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type Caso, type Correcao, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida } from './automacoes';
+import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type AvisoDoRobo, type Caso, type Correcao, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida } from './automacoes';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -140,6 +140,15 @@ export const correcaoDoDoc = (id: string, c: AnyRecord): Correcao => ({
   id, descricao: texto(c.descricao) ?? '', em: emBrasilia(c.em), repositorio: texto(c.repositorio) ?? '', commit: (texto(c.commit) ?? '').slice(0, 7),
   link: texto(c.link) ?? null, problema: texto(c.problema) ?? null,
 });
+
+/** Um aviso de automacoes-avisos; só link https abre. */
+export const avisoDoDoc = (id: string, a: AnyRecord): AvisoDoRobo => {
+  const link = texto(a.link);
+  return {
+    id, titulo: texto(a.titulo) ?? id, texto: texto(a.texto) ?? null, em: emBrasilia(a.em), link: link && /^https:\/\//i.test(link) ? link : null,
+    avisados: typeof a.avisados === 'number' ? a.avisados : 0,
+  };
+};
 
 /** O robô do painel com as rodadas e as fichas do detalhe: a atual leva saídas, log e etapas da rodada guardada. */
 export function comDetalhe(base: Automacao, lidas: RodadaDoc[], casos: AnyRecord[], cadastroRobo: AnyRecord | undefined): Automacao {

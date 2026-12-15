@@ -7,8 +7,8 @@
 import { useEffect, useState } from 'react';
 import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where, type DocumentData } from 'firebase/firestore';
 import { db } from '../../firebase';
-import { agoraBrasilia, ordenarRodadas, type Correcao } from './automacoes';
-import { correcaoDoDoc, montarCentral, rodadaDoDoc, semRodada, type Central, type RodadaDoc } from './adaptar';
+import { agoraBrasilia, ordenarRodadas, type AvisoDoRobo, type Correcao } from './automacoes';
+import { avisoDoDoc, correcaoDoDoc, montarCentral, rodadaDoDoc, semRodada, type Central, type RodadaDoc } from './adaptar';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -56,17 +56,18 @@ export function useCentral(comUltimas = true): EstadoCentral {
 }
 
 /**
- * As últimas 30 rodadas do robô, as fichas do caderno e as últimas 20 correções ligadas a ele. `marca` identifica a rodada atual: quando ela muda (o
+ * As últimas 30 rodadas do robô, as fichas do caderno, as últimas 20 correções ligadas a ele e os últimos 10 avisos que ele mandou. `marca` identifica a rodada atual: quando ela muda (o
  * robô começou ou terminou), lê de novo, para o log e o histórico acompanharem o estado ao vivo; null espera o painel.
  */
 export function useDetalhe(roboId: string | undefined, marca: string | null) {
   const [rodadas, setRodadas] = useState<RodadaDoc[]>([]);
   const [casos, setCasos] = useState<AnyRecord[]>([]);
   const [correcoes, setCorrecoes] = useState<Correcao[]>([]);
+  const [avisos, setAvisos] = useState<AvisoDoRobo[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
-  useEffect(() => { setRodadas([]); setCasos([]); setCorrecoes([]); setCarregando(true); }, [roboId]);
+  useEffect(() => { setRodadas([]); setCasos([]); setCorrecoes([]); setAvisos([]); setCarregando(true); }, [roboId]);
 
   useEffect(() => {
     if (!roboId || marca === null) return undefined;
@@ -75,16 +76,18 @@ export function useDetalhe(roboId: string | undefined, marca: string | null) {
       getDocs(query(collection(db, 'automacoes-rodadas'), where('robo', '==', roboId), orderBy('inicio', 'desc'), limit(30))),
       getDocs(query(collection(db, 'automacoes-casos'), where('robos', 'array-contains', roboId))),
       getDocs(query(collection(db, 'automacoes-correcoes'), where('robos', 'array-contains', roboId), orderBy('em', 'desc'), limit(20))),
-    ]).then(([r, c, k]) => {
+      getDocs(query(collection(db, 'automacoes-avisos'), where('robo', '==', roboId), orderBy('em', 'desc'), limit(10))),
+    ]).then(([r, c, k, v]) => {
       if (!vivo) return;
       setRodadas(r.docs.map((d) => rodadaDoDoc(d.id, d.data())));
       setCasos(c.docs.map((d) => ({ id: d.id, ...d.data() })));
       setCorrecoes(k.docs.map((d) => correcaoDoDoc(d.id, d.data())));
+      setAvisos(v.docs.map((d) => avisoDoDoc(d.id, d.data())));
     }).catch((e: Error) => { if (vivo) setErro(e.message); }).finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
   }, [roboId, marca]);
 
-  return { rodadas, casos, correcoes, carregando, erro };
+  return { rodadas, casos, correcoes, avisos, carregando, erro };
 }
 
 /** "Marcar como resolvido": fecha o problema aberto, assinado (as Rules conferem); a volta seguinte avisa o vigia. */

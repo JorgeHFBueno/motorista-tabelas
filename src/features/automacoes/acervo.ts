@@ -31,6 +31,7 @@ const NOTAS: Record<string, NotaDoAcervo[]> = {
   plannix_fila: PLANNIX,
   plannix_varredura: PLANNIX,
   ponto: [projeto('Arquivos de ponto para a folha')],
+  portal_compras: [projeto('Portal de Compras Públicas')],
   producao_diaria: PLANNIX,
   sieg: [sistema('SIEG'), projeto('XML fiscal')],
   sieg_sessao: [sistema('SIEG')],

@@ -46,6 +46,8 @@ export type Rodada = {
 };
 /** Um conserto de código que o chat do Samuel registrou (PUT /correcoes/{id}). */
 export type Correcao = { id: string; descricao: string; em: string | null; repositorio: string; commit: string; link: string | null; problema: string | null };
+/** Um aviso que o robô mandou para pessoas (PUT /avisos/{id}), como o chat novo de uma licitação; `link` abre fora da WEB. */
+export type AvisoDoRobo = { id: string; titulo: string; texto: string | null; em: string | null; link: string | null; avisados: number };
 
 export type Automacao = {
   id: string;
@@ -80,6 +82,7 @@ export type Automacao = {
   historico: Rodada[];
   casos: Caso[];
   correcoes?: Correcao[];
+  avisos?: AvisoDoRobo[];
 };
 
 // ---------------------------------------------------------------- datas

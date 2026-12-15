@@ -6,7 +6,7 @@ import {
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
 import { linkDaFicha, notasDoRobo, semLinksDoObsidian } from '../src/features/automacoes/acervo';
-import { comDetalhe, correcaoDoDoc, montarCentral, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
+import { avisoDoDoc, comDetalhe, correcaoDoDoc, montarCentral, resultadoDoEstado, rodadaDoDoc, semRodada, vigiaSemSinal } from '../src/features/automacoes/adaptar';
 import { conversaDoDiretor, conversaDoPreso, dormindo } from '../src/features/dev-toys/hub/prisao/falas';
 import { alvoNaFrente, livre, montarMapa } from '../src/features/dev-toys/hub/prisao/mapa';
 import { COLUNAS, LINHAS, ROSTOS, corDoRosto, rostoDe, rostoNoInstante } from '../src/features/automacoes/rostosLed';
@@ -259,6 +259,17 @@ test('review, fixes and manager: the review counts only for the state it saw; sh
   assert.deepEqual([fora(), fora({ vivo: true, desde: null }), fora({ vivo: false, desde: ts('2026-12-15T12:40:00Z') })], [null, null, '2026-12-15T09:40']);
 });
 
+test('robot notices (automacoes-avisos, 2026-12-15): Brasília time, only https links open', () => {
+  const v = avisoDoDoc('portal_compras_525794_37355', {
+    titulo: 'Chat novo na licitação 118/2026 Humaitá-RS', texto: 'Segue a conferência', em: ts('2026-12-15T14:50:04Z'),
+    link: 'https://operacao.portaldecompraspublicas.com.br/4/SessaoPublica/?ttCD_CHAVE=525794', avisados: 1,
+  });
+  assert.deepEqual([v.titulo, v.em, v.avisados], ['Chat novo na licitação 118/2026 Humaitá-RS', '2026-12-15T11:50', 1]);
+  assert.match(v.link ?? '', /^https:\/\/operacao\.portaldecompraspublicas/);
+  assert.equal(avisoDoDoc('a', { link: 'javascript:alert(1)' }).link, null);
+  assert.deepEqual([avisoDoDoc('a', {}).titulo, avisoDoDoc('a', {}).texto, avisoDoDoc('a', {}).avisados], ['a', null, 0]);
+});
+
 test('central: vigia without signal only in its hours (weekdays 07:30–18:00), after 15 minutes', () => {
   assert.equal(vigiaSemSinal('2026-12-10T10:00', '2026-12-10T10:14'), false);
   assert.equal(vigiaSemSinal('2026-12-10T10:00', '2026-12-10T10:16'), true);
@@ -271,6 +282,7 @@ test('acervo: links to the note of each robot and to the case file; Obsidian lin
   const base = 'https://github.com/samuelnogueiraledur-ctrl/acervo-ledur/blob/main/';
   const caminhos = (id: string) => notasDoRobo(id).map((n) => decodeURIComponent(n.link.slice(base.length)));
   assert.deepEqual(caminhos('cno'), ['01 Projetos/Solicitação de CNO das obras.md', '01 Projetos/Solicitação de CND das obras.md']);
+  assert.deepEqual(caminhos('portal_compras'), ['01 Projetos/Portal de Compras Públicas.md']);
   assert.deepEqual(notasDoRobo('robo_novo'), []);
   assert.equal(linkDaFicha('ERP não abriu a tempo'), `${base}03%20Recursos/Casos%20dos%20rob%C3%B4s/ERP%20n%C3%A3o%20abriu%20a%20tempo.md`);
   assert.equal(semLinksDoObsidian('ver [[SIEG]] e [[Robô de OFX|o robô]]'), 'ver SIEG e o robô');

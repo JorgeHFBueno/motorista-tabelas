@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoVigia, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
+  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoDoVigia, avisoSemTextos, conferirAviso, idAvisoDoRobo, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
   conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
   formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema,
   marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, vigiaParaAvisar, voltaPodeGravar,
@@ -271,4 +271,46 @@ test('bell: open problems 30 minutes old not yet notified, to everyone who sees 
   assert.equal(aviso.rota, '/automacoes/ponto');
   assert.equal(aviso.area, 'automacoes');
   assert.match(idAvisoDoProblema('p31', 'a'), /^aut_[0-9a-f]{28}$/);
+});
+
+test('robot notice (PUT /avisos/{id}, 2026-12-15): Samuel\'s body, id from the path, https link, up to 20 messages', () => {
+  const id = 'portal_compras_525794_37355';
+  const corpo = (extra = {}) => ({
+    formato: 1, id, robo: 'portal_compras', tipo: 'licitacao_chat', em: '2026-12-15T11:50:04-03:00',
+    titulo: 'Chat novo na licitação 118/2026 Humaitá-RS', texto: '15/12/2026 10:13:17 - Agente de Contratação - Segue a conferência',
+    link: 'https://operacao.portaldecompraspublicas.com.br/4/SessaoPublica/?ttCD_CHAVE=525794',
+    processo: { numero: '118/2026', municipio: 'Humaitá', uf: 'RS', chavePortal: '525794' },
+    mensagens: [
+      { id: 37355, em: '2026-12-15T10:13:17-03:00', autor: 'Agente de Contratação', texto: 'Segue a conferência…' },
+      { id: 37345, em: '2026-12-14T12:20:06-03:00', autor: 'Agente de Contratação', texto: 'Bom dia!' },
+    ],
+    ...extra,
+  });
+  const { aviso, camposIgnorados } = conferirAviso(id, corpo({ extra: 1 }));
+  assert.equal(aviso.robo, 'portal_compras');
+  assert.equal(aviso.em.toISOString(), '2026-12-15T14:50:04.000Z');
+  assert.deepEqual(aviso.processo, { numero: '118/2026', municipio: 'Humaitá', uf: 'RS', chavePortal: '525794' });
+  assert.deepEqual(aviso.mensagens.map((m) => m.id), ['37355', '37345']);
+  assert.deepEqual(camposIgnorados, ['aviso.extra']);
+  assert.equal(conferirAviso(id, corpo({ id: undefined, processo: { chavePortal: 525794 } })).aviso.processo.chavePortal, '525794');
+  assert.throws(() => conferirAviso(id, corpo({ id: 'outro' })), /diferente/);
+  assert.throws(() => conferirAviso(id, corpo({ link: 'http://exemplo.com' })), /https/);
+  assert.throws(() => conferirAviso(id, corpo({ link: 'javascript:alert(1)' })), /https/);
+  assert.throws(() => conferirAviso(id, corpo({ titulo: '' })), /titulo/);
+  assert.throws(() => conferirAviso(id, corpo({ texto: 'x'.repeat(1001) })), /1000/);
+  assert.throws(() => conferirAviso(id, corpo({ mensagens: Array.from({ length: 21 }, (_, i) => ({ id: i })) })), /20/);
+  assert.throws(() => conferirAviso(id, corpo({ formato: 2 })), /formato/);
+
+  const sino = avisoDoRobo(aviso);
+  assert.equal(sino.rota, '/automacoes/portal_compras', 'o sino só abre caminhos da WEB; o link do portal fica na página do robô');
+  assert.equal(sino.tipo, 'automacoes_aviso');
+  assert.equal(sino.mensagem, aviso.texto);
+  assert.match(idAvisoDoRobo(id, 'u1'), /^ava_[0-9a-f]{28}$/);
+  assert.equal(idAvisoDoRobo(id, 'u1'), idAvisoDoRobo(id, 'u1'));
+  assert.notEqual(idAvisoDoRobo(id, 'u1'), idAvisoDoRobo(id, 'u2'));
+
+  const sensivel = avisoSemTextos(aviso);
+  assert.equal(sensivel.texto, null);
+  assert.equal(sensivel.titulo, aviso.titulo);
+  assert.ok(sensivel.mensagens.every((m) => m.texto === null && m.autor === null));
 });

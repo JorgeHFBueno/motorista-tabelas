@@ -15,6 +15,20 @@
       ]
     },
     {
+      "collectionGroup": "automacoes-avisos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "robo",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "em",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "automacoes-rodadas",
       "queryScope": "COLLECTION",
       "fields": [
