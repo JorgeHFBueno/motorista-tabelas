@@ -137,7 +137,7 @@ export function useDestinos() {
   return destinos;
 }
 
-/** Troca quem recebe o aviso do robô; lista vazia volta a avisar todos que veem a Central. Assinado (as Rules conferem). */
+/** Troca quem recebe o aviso do robô; lista vazia volta a avisar quem edita a Central. Assinado (as Rules conferem). */
 export const salvarDestinos = (robo: string, uids: string[], por: { uid: string; nome: string }) =>
   setDoc(doc(db, 'automacoes', 'destinos'), { robos: { [robo]: uids }, por, em: serverTimestamp() }, { merge: true });
 

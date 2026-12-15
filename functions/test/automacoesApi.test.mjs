@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import {
   EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoDoVigia, avisoSemTextos, conferirAviso, conferirProcessos, destinatariosDoRobo, idAvisoDoRobo,
   idDoProcesso, marcaDoProcesso, mesclarMensagens, processoDoAviso, processoSemTextos, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
-  conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
+  conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, quemEditaDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
   formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema,
   marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, vigiaParaAvisar, voltaPodeGravar,
 } from '../lib/automacoesApiDominio.js';
@@ -260,7 +260,7 @@ test('diagnosis (phase 1.5): text or explanation, nothing empty', () => {
   assert.throws(() => conferirDiagnostico({ formato: 1 }), /ao menos/);
 });
 
-test('bell: open problems 30 minutes old not yet notified, to everyone who sees the area', () => {
+test('bell: open problems 30 minutes old not yet notified, to who edits the area (who only sees gets none, 2026-12-15)', () => {
   const agora = new Date('2026-12-10T21:00:00Z');
   const p = (min, extra = {}) => ({ id: `p${min}`, data: { status: 'aberto', avisadoEm: null, abertoEm: new Date(agora.getTime() - min * 60000), robo: 'ponto', titulo: 'Não rodou', ...extra } });
   assert.deepEqual(problemasParaAvisar([p(31), p(10), p(45, { avisadoEm: new Date() }), p(60, { status: 'fechado' })], agora).map((x) => x.id), ['p31']);
@@ -268,6 +268,10 @@ test('bell: open problems 30 minutes old not yet notified, to everyone who sees 
     { id: 'a', data: { ativo: true, perfis: { adm2: true } } }, { id: 'b', data: { ativo: true, areas: { automacoes: 'ver' } } },
     { id: 'c', data: { ativo: false, perfis: { adm2: true } } }, { id: 'a', data: { ativo: true, perfis: { adm2: true } } },
   ]), ['a', 'b']);
+  assert.deepEqual(quemEditaDoAviso([
+    { id: 'a', data: { ativo: true, perfis: { adm2: true } } }, { id: 'b', data: { ativo: true, areas: { automacoes: 'ver' } } },
+    { id: 'e', data: { ativo: true, areas: { automacoes: 'editar' } } }, { id: 'c', data: { ativo: false, areas: { automacoes: 'editar' } } },
+  ]), ['a', 'e'], 'quem só vê (b) não recebe problemas nem o "sem sinal"');
   const aviso = avisoDoProblema('p31', p(31).data, 'Ponto');
   assert.equal(aviso.rota, '/automacoes/ponto');
   assert.equal(aviso.area, 'automacoes');
@@ -383,8 +387,8 @@ test('robot notice also updates its process card; recipients chosen per robot, a
   assert.equal(mesclarMensagens(undefined, Array.from({ length: 25 }, (_, i) => ({ id: String(i), em: null, autor: null, texto: null }))).length, 20);
   assert.equal(mesclarMensagens(undefined, [{ id: '9', em: null }, { id: '10', em: null }])[0].id, '10', 'sem hora, pelo id');
 
-  assert.deepEqual(destinatariosDoRobo(['diego'], ['adm', 'diego', 'samuel']), ['diego']);
-  assert.deepEqual(destinatariosDoRobo(['saiu'], ['adm', 'samuel']), ['adm', 'samuel'], 'escolhido que não vê mais: vai para todos');
-  assert.deepEqual(destinatariosDoRobo(undefined, ['adm']), ['adm']);
-  assert.deepEqual(destinatariosDoRobo(['diego', 'diego', 3], ['diego']), ['diego']);
+  assert.deepEqual(destinatariosDoRobo(['diego'], ['adm', 'diego', 'samuel'], ['adm', 'samuel']), ['diego']);
+  assert.deepEqual(destinatariosDoRobo(['saiu'], ['adm', 'samuel'], ['adm', 'samuel']), ['adm', 'samuel'], 'escolhido que não vê mais: vai para quem edita');
+  assert.deepEqual(destinatariosDoRobo(undefined, ['adm', 'diego'], ['adm']), ['adm'], 'sem escolha: quem edita, não quem só vê');
+  assert.deepEqual(destinatariosDoRobo(['diego', 'diego', 3], ['diego'], []), ['diego']);
 });

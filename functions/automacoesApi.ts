@@ -18,7 +18,7 @@ import { dataLocal } from './fridayMondayConverter.js';
 import { comGrupo } from './avisosGrupo.js';
 import {
   EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoSemTextos, avulsaPodeGravar, conferirAviso, conferirProcessos, destinatariosDoRobo, idAvisoDoRobo, idDoProcesso, marcaDoProcesso, mesclarMensagens, processoDoAviso, processoSemTextos, type MensagemDoAviso, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
-  conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
+  conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, quemEditaDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
   formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema, idValido, LIMITES, marcaDoCaso, pessoaDaChaveAutomacoes, problemasParaAvisar, semTextos, voltaPodeGravar, type Rodada,
 } from './automacoesApiDominio.js';
 
@@ -212,14 +212,17 @@ async function gravarCorrecao(idCorrecao: string, corpo: unknown, pessoa: Pessoa
   return { ok: true, link: correcao.link, camposIgnorados };
 }
 
-/** Quem vê a Central: o adm2 e quem tem a área. */
-export async function quemVeACentral(): Promise<string[]> {
+/** Quem vê a Central (o adm2 e quem tem a área) e, entre eles, quem a edita. */
+async function pessoasDaCentral(): Promise<{ veem: string[]; editam: string[] }> {
   const [adm2, comArea] = await Promise.all([
     db.collection('funcionarios').where('perfis.adm2', '==', true).get(),
     db.collection('funcionarios').where('areas.automacoes', 'in', ['ver', 'editar']).get(),
   ]);
-  return destinatariosDoAviso([...adm2.docs, ...comArea.docs].map((d) => ({ id: d.id, data: d.data() })));
+  const todos = [...adm2.docs, ...comArea.docs].map((d) => ({ id: d.id, data: d.data() }));
+  return { veem: destinatariosDoAviso(todos), editam: quemEditaDoAviso(todos) };
 }
+/** Quem recebe os problemas e o "máquina sem sinal": quem edita a Central; quem só vê, não (2026-12-15). */
+export const quemEditaACentral = async () => (await pessoasDaCentral()).editam;
 
 /**
  * PUT /avisos/{id}: o robô avisa pessoas (o primeiro: chat novo numa licitação do portal_compras). Vai para o sino na hora, sem
@@ -230,7 +233,7 @@ export async function quemVeACentral(): Promise<string[]> {
 async function receberAviso(idAviso: string, corpo: unknown, pessoa: Pessoa) {
   if (!idValido(idAviso, LIMITES.ids)) throw new EntradaInvalida(`id do aviso inválido (letras, números, "-", "_" e "." até ${LIMITES.ids}).`);
   const { aviso: enviado, camposIgnorados } = conferirAviso(idAviso, corpo);
-  const quemVe = await quemVeACentral();
+  const { veem, editam } = await pessoasDaCentral();
   const ref = AVISOS.doc(idAviso);
   const processo = processoDoAviso(enviado);
   const refProcesso = processo && PROCESSOS.doc(idDoProcesso(enviado.robo, processo.chave));
@@ -239,7 +242,7 @@ async function receberAviso(idAviso: string, corpo: unknown, pessoa: Pessoa) {
     if (docAviso.exists) return { gravado: false, avisados: 0 };
     if (!((docCadastro.get('robos') ?? []) as AnyRecord[]).some((c) => c.id === enviado.robo)) throw new EntradaInvalida(`aviso.robo: "${enviado.robo}" não está no cadastro.`);
     const aviso = sensiveisDe(docEstado.data() ?? {}).has(enviado.robo) ? avisoSemTextos(enviado) : enviado;
-    const uids = destinatariosDoRobo(docDestinos.get('robos')?.[enviado.robo], quemVe);
+    const uids = destinatariosDoRobo(docDestinos.get('robos')?.[enviado.robo], veem, editam);
     tx.create(ref, {
       ...aviso, em: ts(aviso.em), mensagens: mensagensParaGravar(aviso.mensagens),
       avisados: uids.length, enviadoPor: quem(pessoa), recebidoEm: FieldValue.serverTimestamp(),
@@ -299,7 +302,7 @@ async function trocarProcessos(robo: string, corpo: unknown, pessoa: Pessoa) {
 /** O problema aberto há 30 minutos vai para o sino de quem vê a área; `avisadoEm` evita repetir. */
 async function avisarNoSino(problemas: { id: string; data: AnyRecord }[]) {
   if (!problemas.length) return;
-  const [uids, cadastro] = await Promise.all([quemVeACentral(), CADASTRO.get()]);
+  const [uids, cadastro] = await Promise.all([quemEditaACentral(), CADASTRO.get()]);
   const nomes = new Map<string, string>((cadastro.get('robos') ?? []).map((r: AnyRecord) => [r.id, r.nome]));
   for (const p of problemas) {
     const aviso = comGrupo(avisoDoProblema(p.id, p.data, nomes.get(p.data.robo) ?? null), `automacoes:${p.id}`, uids);

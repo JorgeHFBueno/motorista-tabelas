@@ -5,7 +5,7 @@
 // Campo desconhecido não derruba o envio (pedido do Samuel, 2026-12-11): é ignorado e volta em `camposIgnorados`.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
 import { createHash } from 'node:crypto';
-import { veArea } from './credenciais.js';
+import { editaArea, veArea } from './credenciais.js';
 
 type AnyRecord = Record<string, any>;
 
@@ -620,10 +620,14 @@ export const avisoSemTextos = (a: AvisoDoRobo): AvisoDoRobo => ({ ...a, texto: n
  * Quem recebe o aviso do robô: as pessoas escolhidas na tela para ele (automacoes/destinos), entre as que veem a Central. Sem
  * escolha, ou se nenhuma das escolhidas vê mais a Central, vai para todas que veem, para o aviso nunca se perder.
  */
-export function destinatariosDoRobo(escolhidos: unknown, quemVe: string[]): string[] {
+/**
+ * Quem recebe o aviso do robô: os escolhidos na tela que ainda veem a Central; sem escolha válida, quem edita a Central (decisão
+ * do responsável, 2026-12-15: quem só vê recebe apenas os avisos dos robôs para os quais foi escolhido).
+ */
+export function destinatariosDoRobo(escolhidos: unknown, quemVe: string[], quemEdita: string[]): string[] {
   const ve = new Set(quemVe);
   const validos = [...new Set(Array.isArray(escolhidos) ? escolhidos.filter((u): u is string => typeof u === 'string' && ve.has(u)) : [])];
-  return validos.length ? validos : quemVe;
+  return validos.length ? validos : quemEdita;
 }
 
 // ---------------------------------------------------------------- PUT /processos/{robo}
@@ -767,6 +771,12 @@ export function problemasParaAvisar(problemas: { id: string; data: AnyRecord }[]
 /** Quem recebe: funcionários ativos que veem a área (o adm2 vê todas). */
 export const destinatariosDoAviso = (funcionarios: { id: string; data: AnyRecord | undefined }[]) =>
   [...new Set(funcionarios.filter((f) => veArea(f.data, 'automacoes')).map((f) => f.id))];
+/**
+ * Quem recebe os problemas, o "máquina sem sinal" e o aviso de robô sem escolha: quem edita a Central (o adm2 edita todas).
+ * Quem só vê não recebe (decisão do responsável, 2026-12-15).
+ */
+export const quemEditaDoAviso = (funcionarios: { id: string; data: AnyRecord | undefined }[]) =>
+  [...new Set(funcionarios.filter((f) => editaArea(f.data, 'automacoes')).map((f) => f.id))];
 
 /** O aviso no sino (avisos/{uid}/itens), sem o criadoEm (hora do servidor, posta na gravação). */
 export function avisoDoProblema(problemaId: string, problema: AnyRecord, nomeDoRobo: string | null) {

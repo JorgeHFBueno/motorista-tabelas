@@ -8,7 +8,7 @@ import * as logger from 'firebase-functions/logger';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db } from './firebaseAdmin.js';
 import { comGrupo } from './avisosGrupo.js';
-import { quemVeACentral } from './automacoesApi.js';
+import { quemEditaACentral } from './automacoesApi.js';
 import { avisoDoVigia, vigiaParaAvisar } from './automacoesApiDominio.js';
 
 /** Confere e, se for o caso, avisa. Devolve a última volta avisada, ou null. */
@@ -16,7 +16,7 @@ export async function conferirVigia(agora = new Date()): Promise<Date | null> {
   const estado = db.collection('automacoes').doc('estado');
   const ultimaVolta = vigiaParaAvisar((await estado.get()).data(), agora);
   if (!ultimaVolta) return null;
-  const uids = await quemVeACentral();
+  const uids = await quemEditaACentral();
   const { id, aviso } = avisoDoVigia(ultimaVolta);
   // Num lote só: ou todos recebem e a queda fica marcada, ou a próxima conferência tenta de novo.
   const lote = db.batch();

@@ -79,7 +79,7 @@ function Mensagem({ m, anterior = false }: { m: MensagemDoChat; anterior?: boole
   );
 }
 
-/** Quem recebe o aviso do robô no sino: escolhido por quem edita a área; sem escolha, todos que veem a Central. */
+/** Quem recebe o aviso do robô no sino: escolhido por quem edita a área; sem escolha, quem edita a Central. */
 function QuemRecebe({ robo, uid, eu, destinos, podeEscolher }: { robo: string; uid: string | null; eu: Pessoa | null; destinos: string[]; podeEscolher: boolean }) {
   const [pessoas, setPessoas] = useState<Pessoa[] | null>(null);
   const [aberto, setAberto] = useState(false);
@@ -94,7 +94,7 @@ function QuemRecebe({ robo, uid, eu, destinos, podeEscolher }: { robo: string; u
   }, [podeEscolher]);
 
   const nomes = destinos.map((u) => pessoas?.find((p) => p.uid === u)?.nome ?? (u === uid ? 'você' : null)).filter(Boolean);
-  const texto = !destinos.length ? 'Avisos no sino: todos que veem a Central'
+  const texto = !destinos.length ? 'Avisos no sino: quem edita a Central'
     : podeEscolher ? `Avisos no sino: ${nomes.join(', ') || `${destinos.length} pessoa(s)`}`
       : uid && destinos.includes(uid) ? 'Você recebe os avisos deste robô no sino' : null;
   const salvar = async () => {
@@ -112,7 +112,7 @@ function QuemRecebe({ robo, uid, eu, destinos, podeEscolher }: { robo: string; u
         <DialogTitle>Quem recebe os avisos</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Só quem vê a Central aparece aqui. Sem ninguém escolhido, o aviso vai para todos que veem a Central.
+            Só quem vê a Central aparece aqui. Sem ninguém escolhido, o aviso vai para quem edita a Central. Quem só vê recebe apenas os avisos dos robôs para os quais foi escolhido.
           </Typography>
           <Autocomplete multiple options={pessoas ?? []} value={escolha} onChange={(_, v) => setEscolha(v)} getOptionLabel={(p) => p.nome}
             isOptionEqualToValue={(a, b) => a.uid === b.uid} renderInput={(params) => <TextField {...params} label="Pessoas" />} />
