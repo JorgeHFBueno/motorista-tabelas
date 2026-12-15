@@ -491,6 +491,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "erp-contabilidade",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "contas",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "data",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -538,6 +552,31 @@
       "collectionGroup": "automacoes-rodadas",
       "fieldPath": "expiraEm",
       "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-contabilidade",
+      "fieldPath": "linhas",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-contabilidade",
+      "fieldPath": "origem",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-contabilidade",
+      "fieldPath": "complemento",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-indices",
+      "fieldPath": "valores",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-indices",
+      "fieldPath": "iniciais",
       "indexes": []
     }
   ]

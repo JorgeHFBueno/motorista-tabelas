@@ -2669,6 +2669,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ERP, contabilidade (2026-12-15; Manuscript 01_FIRESTORE/COLECOES/erp-contabilidade.md): os lançamentos contábeis do Elevor, um
+    // documento por lançamento. Só adm2 lê; ninguém grava pelo cliente (a importação usa a conta do responsável; o ERP ainda não gera).
+    match /erp-contabilidade/{numero} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;

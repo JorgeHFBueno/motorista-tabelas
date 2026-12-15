@@ -347,3 +347,122 @@ test('Orçado × Realizado e Adiantamentos (real)', () => {
   assert.deepEqual(adiantamentosRelatorio({ ...f, situacao: 'cancelados' }, ad).map((l) => l.id), ['3']);
   assert.deepEqual(adiantamentosRelatorio({ ...f, situacao: 'ambos', tipo: 'R' }, ad).map((l) => l.id), ['2']);
 });
+
+// ---------------- DRE Financeiro e Análise de Despesas e Receitas reais (2026-12-15) ----------------
+import {
+  analiseDespesasReceitas, anosDaDre, calcularDre, colunasDre, itemDeSaida, ratear, rotulosDaDre, valoresDoRealizado, type ItemDre,
+} from '../src/features/erp/financeiro/dreRegras';
+
+const PLANO_DRE = [
+  { codigo: '89', conta: '3.1.1', descricao: 'RECEITA BRUTA', analitica: '' },
+  { codigo: '90', conta: '3.1.1.01.01', descricao: 'VENDAS', analitica: '1' },
+  { codigo: '91', conta: '3.1.1.01.02', descricao: 'SERVIÇOS', analitica: '1' },
+  { codigo: '100', conta: '3.1.2', descricao: 'IMPOSTOS', analitica: '' },
+  { codigo: '101', conta: '3.1.2.01.01', descricao: 'ICMS', analitica: '1' },
+  { codigo: '102', conta: '3.1.2.01.02', descricao: 'PIS', analitica: '1', foraAnaliseDespesas: '1' },
+];
+const ESTRUTURA: ItemDre[] = [
+  { codigo: '111', sequencia: 1, descricao: '(=) RECEITA BRUTA', linhas: [{ operador: '+', tipo: 'conta', codigo: '89' }] },
+  { codigo: '112', sequencia: 2, descricao: '(-) DEDUÇÕES', linhas: [{ operador: '+', tipo: 'conta', codigo: '100' }] },
+  { codigo: '113', sequencia: 3, descricao: '(=) RECEITA LÍQUIDA', linhas: [{ operador: '+', tipo: 'item', codigo: '111' }, { operador: '-', tipo: 'item', codigo: '112' }] },
+  { codigo: '160', sequencia: 4, descricao: 'CMV - COMPOSIÇÃO', custo: true, linhas: [] },
+  { codigo: '170', sequencia: 5, descricao: '(=) CICLO', linhas: [{ operador: '+', tipo: 'item', codigo: '170' }, { operador: '+', tipo: 'item', codigo: '113' }] },
+];
+
+test('DRE: items follow the Elevor structure, "(-)" items show outflows as positive and totals subtract them; months, years and the previous year', () => {
+  const porAno = {
+    2025: { '02|1|90|5': 300, '02|1|101|5': -30 },
+    2026: { '01|1|90|5': 1000, '01|1|91|7': 200, '01|2|90|5': 999, '02|1|101|5': -120, '02|1|102|5': -10, '04|1|90|5': 50 },
+  };
+  const f = { de: '2026-01-01', ate: '2026-03-31', agrupamento: 'comparativo', sem_lancamento: '' };
+  assert.deepEqual(anosDaDre(f), [2025, 2026]);
+  const linhas = calcularDre(ESTRUTURA, PLANO_DRE, valoresDoRealizado(porAno, '1', ''), colunasDre(f), false);
+  const item = (d: string) => linhas.find((l) => l.linha === d)!;
+  assert.equal(itemDeSaida(ESTRUTURA[1]), true);
+  assert.equal(item('(=) RECEITA BRUTA').total, 1200, 'empresa 2 and April stay out');
+  assert.equal(item('(-) DEDUÇÕES').total, 130, 'outflows positive; PIS counts in the DRE (the mark is only for the Análise)');
+  assert.equal(item('(=) RECEITA LÍQUIDA').total, 1070);
+  assert.equal(item('(=) RECEITA LÍQUIDA').anterior, 270);
+  assert.equal(item('(=) RECEITA LÍQUIDA').variacao, 296.3);
+  assert.equal(item('CMV - COMPOSIÇÃO').total, 0);
+  assert.equal(item('(=) CICLO').total, 1070, 'a reference to itself counts zero');
+  assert.equal(item('(=) RECEITA BRUTA')._destaque, 1);
+  const contas = linhas.filter((l) => l._nivel);
+  assert.deepEqual(contas.map((l) => [l.linha, l.total]), [['3.1.1.01.01 - VENDAS', 1000], ['3.1.1.01.02 - SERVIÇOS', 200], ['3.1.2.01.01 - ICMS', 120], ['3.1.2.01.02 - PIS', 10]]);
+  const mes = calcularDre(ESTRUTURA, PLANO_DRE, valoresDoRealizado(porAno, '', '5'), colunasDre({ ...f, agrupamento: 'mes' }), true);
+  const bruta = mes.find((l) => l.linha === '(=) RECEITA BRUTA')!;
+  assert.deepEqual([bruta.m1, bruta.m2, bruta.m3, bruta.m4], [1999, 0, 0, null], 'centre 5, both companies; months after the period are empty');
+  assert.ok(mes.some((l) => l.linha === '3.1.1.01.02 - SERVIÇOS' && l.total === 0), 'Mostrar Contas sem Lançamento');
+  assert.deepEqual([rotulosDaDre(f).m1, rotulosDaDre({ de: '2026-11-01' }).m3, rotulosDaDre(f).a2, rotulosDaDre(f).total], ['Jan/26', 'Jan/27', '2027', 'Período']);
+});
+
+test('Análise de Despesas e Receitas: groups by account, 3rd-degree account, centre, subcentre or person; marked accounts and other plans stay out', () => {
+  const lancs = [
+    { plano: '90', centro: '5', subcentro: '51', pessoa: 'CLIENTE A', valor: 1000 },
+    { plano: '101', centro: '5', subcentro: '', pessoa: 'RECEITA', valor: -300 },
+    { plano: '101', centro: '7', subcentro: '', pessoa: 'RECEITA', valor: -100 },
+    { plano: '102', centro: '7', subcentro: '', pessoa: 'RECEITA', valor: -999 },
+  ];
+  const centros = new Map([['5', { codigo: '5', descricao: 'FÁBRICA' }]]);
+  const an = analiseDespesasReceitas({ tipo_conta: 'ambas' }, lancs, PLANO_DRE, centros, new Map());
+  assert.deepEqual(an.map((l) => [l.item, l.receitas, l.despesas, l.participacao]), [['3.1.2.01.01 - ICMS', null, 400, 100], ['3.1.1.01.01 - VENDAS', 1000, null, null]]);
+  assert.deepEqual(analiseDespesasReceitas({ tipo_conta: 'ambas', tipo_analise: 'sintetica' }, lancs, PLANO_DRE, centros, new Map()).map((l) => l.item), ['3.1.2 - IMPOSTOS', '3.1.1 - RECEITA BRUTA']);
+  assert.deepEqual(analiseDespesasReceitas({ tipo_conta: 'despesas', por: 'centro' }, lancs, PLANO_DRE, centros, new Map()).map((l) => [l.item, l.despesas]), [['5 - FÁBRICA', 300], ['7', 100]]);
+  assert.deepEqual(analiseDespesasReceitas({ por: 'pessoa', plano: '89' }, lancs, PLANO_DRE, centros, new Map()).map((l) => l.item), ['CLIENTE A']);
+  assert.deepEqual(analiseDespesasReceitas({ agrupar_subcentros: 'true', centro: '5' }, lancs, PLANO_DRE, centros, new Map()).map((l) => l.item), ['(sem subcentro)', '51']);
+  assert.deepEqual(ratear(100, [{ plano: '1', centro: '', valor: 1 }, { plano: '2', centro: '', valor: 2 }]).map((l) => l.valor), [33.33, 66.67]);
+});
+
+// ---------------- Contabilidade (2026-12-15) ----------------
+import {
+  balancete, buscaDosLancamentos, filtrarLancamentos, filtroLancamentos, razao, saldosAntes, valoresContabeis, type IndiceContabil, type LancamentoContabil,
+} from '../src/features/erp/contabilidade/contabilidadeRegras';
+
+const PLANO_CONT = [
+  { codigo: '1', conta: '1', descricao: 'ATIVO', analitica: '', tipoConta: '01' },
+  { codigo: '252', conta: '1.1', descricao: 'BANCOS', analitica: '1', tipoConta: '01' },
+  { codigo: '250', conta: '1.2', descricao: 'CLIENTES', analitica: '1', tipoConta: '01' },
+  { codigo: '3', conta: '3', descricao: 'RESULTADO', analitica: '', tipoConta: '04' },
+  { codigo: '269', conta: '3.1', descricao: 'VENDAS', analitica: '1', tipoConta: '04' },
+  { codigo: '222', conta: '3.2', descricao: 'JUROS PAGOS', analitica: '1', tipoConta: '04' },
+];
+const INDICES: IndiceContabil[] = [
+  { ano: 2024, valores: { '11|1|250': [1000, 0], '11|1|269': [0, 1000] } },
+  { ano: 2025, valores: { '01|1|252': [600, 0], '01|1|250': [0, 600], '02|1|250': [500, 0], '02|1|269': [0, 500], '02|2|252': [77, 0], '02|2|269': [0, 77] }, iniciais: { '1|252': 5000 } },
+];
+
+test('Balancete: previous balance since the start (result accounts restart in January, opening balance of the year), debits, credits, synthetic sums', () => {
+  const antes = saldosAntes(INDICES, PLANO_CONT, '1', '2025-02');
+  assert.deepEqual(Object.fromEntries(antes), { '250': 400, '252': 5600 }, 'sales of 2024 do not carry into 2025');
+  const b = balancete({ empresa: '1', de: '2025-02-10', ate: '2025-02-20', grau: '5' }, INDICES, PLANO_CONT);
+  const por = Object.fromEntries(b.map((l) => [l.conta || 'total', [l.anterior, l.debito, l.credito, l.atual]]));
+  assert.deepEqual(por['1'], [6000, 500, 0, 6500]);
+  assert.deepEqual(por['1.2'], [400, 500, 0, 900]);
+  assert.deepEqual(por['3.1'], [0, 0, 500, -500]);
+  assert.equal(por['3.2'], undefined, 'zeroed accounts are hidden');
+  assert.deepEqual(por.total, [6000, 500, 500, 6000]);
+  assert.equal(b.find((l) => l.conta === '1')?._destaque, 1);
+  assert.deepEqual(balancete({ empresa: '1', de: '2025-02-01', ate: '2025-02-28', grau: '1', zeradas: 'true' }, INDICES, PLANO_CONT).map((l) => l.conta), ['1', '3', '']);
+  assert.deepEqual([...valoresContabeis(INDICES, '2').get('269')!], [['2025-02', 77]], 'DRE Contábil: credit − debit');
+});
+
+test('Razão: previous balance, days of the first month before the date, contra account, running balance; search and filters of the consultation', () => {
+  const l = (numero: string, dia: string, linhas: LancamentoContabil['linhas'], extra: Partial<LancamentoContabil> = {}): LancamentoContabil => ({
+    codigo: numero, numero, empresa: '1', data: dia, historico: '', complemento: `L${numero}`, pessoa: '9', origem: { tipo: 'receber' }, linhas, contas: linhas.map((x) => x.conta), valor: 0, ...extra,
+  });
+  const lancs = [
+    l('3', '2025-02-15', [{ conta: '252', natureza: 'D', valor: 241.66, centro: '' }, { conta: '222', natureza: 'D', valor: 4.49, centro: '' }, { conta: '250', natureza: 'C', valor: 246.15, centro: '' }]),
+    l('1', '2025-02-02', [{ conta: '252', natureza: 'D', valor: 100, centro: '' }, { conta: '250', natureza: 'C', valor: 100, centro: '' }]),
+    l('2', '2025-02-10', [{ conta: '250', natureza: 'D', valor: 50, centro: '' }, { conta: '269', natureza: 'C', valor: 50, centro: '' }], { origem: { tipo: 'nota', nota: '22' } }),
+  ];
+  const conta = PLANO_CONT[2];
+  const r = razao({ empresa: '1', de: '2025-02-05', ate: '2025-02-28' }, conta, lancs, 400, PLANO_CONT);
+  assert.deepEqual(r.map((x) => [x.numero, x.contrapartida, x.debito, x.credito, x.saldo]), [
+    ['', '', null, null, 300], ['2', '3.1 - VENDAS', 50, null, 350], ['3', 'Diversas', null, 246.15, 103.85], ['', '', 50, 246.15, 103.85],
+  ]);
+  assert.deepEqual(buscaDosLancamentos({ ...filtroLancamentos('2025-02-20'), numero: '4627' }), { por: 'numero', numero: '4627' });
+  assert.equal(typeof buscaDosLancamentos({ ...filtroLancamentos('2025-02-20'), numero: '46x' }), 'string');
+  assert.deepEqual(buscaDosLancamentos({ ...filtroLancamentos('2025-02-20'), conta: '252' }), { por: 'periodo', de: '2025-02-01', ate: '2025-02-20', conta: '252' });
+  assert.deepEqual(filtrarLancamentos(lancs, { ...filtroLancamentos('2025-02-20'), origem: 'receber' }).map((x) => x.numero), ['3', '1']);
+  assert.deepEqual(filtrarLancamentos(lancs, { ...filtroLancamentos('2025-02-20'), texto: 'l2' }).map((x) => x.numero), ['2']);
+});

@@ -3,6 +3,7 @@ import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { RELATORIOS_ESTOQUE } from '../estoques/relatoriosEstoque';
+import { RELATORIOS_CONTABILIDADE } from '../contabilidade/contabilidadeErp';
 import { RELATORIOS_FINANCEIRO } from '../financeiro/relatoriosFinanceiroErp';
 import { RELATORIOS_COMERCIAL } from '../pedidos/relatoriosComercial';
 import { RELATORIOS_PRODUCAO } from '../producao/relatoriosProducao';
@@ -17,6 +18,7 @@ const INDICE_RELATORIOS: Array<[string, ItemIndice[]]> = [
   ['Comercial', [...RELATORIOS_COMERCIAL.map(item('/erp/comercial/relatorios')), ...RELATORIOS_ESTOQUE.filter((r) => r.id === 'notas').map(item('/erp/estoques/relatorios'))]],
   ['Estoque', RELATORIOS_ESTOQUE.filter((r) => r.id !== 'notas').map(item('/erp/estoques/relatorios'))],
   ['Financeiro', RELATORIOS_FINANCEIRO.map(item('/erp/financeiro/relatorios'))],
+  ['Contabilidade', RELATORIOS_CONTABILIDADE.map(item('/erp/contabilidade/relatorios'))],
   ['Produção', RELATORIOS_PRODUCAO.map(item('/erp/producao/relatorios'))],
 ];
 

@@ -9,6 +9,8 @@ import { centrosCustoDoElevor, situacoesTituloDoElevor, subcentrosDoElevor, tipo
 import { bandeirasCartaoDoElevor, condicoesDoElevor, meiosPagamentoDoElevor } from './limpezaFinanceiroPagamentos';
 import { empresasDoElevor } from './limpezaEmpresas';
 import { contasBancariasDoElevor } from './limpezaContasBancarias';
+import { dreDoElevor } from './limpezaDre';
+import { conferirContabilidade, contabilidadeDoElevor } from './limpezaContabilidade';
 import { conferirFinanceiro, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from './limpezaFinanceiro';
 import {
   aliquotasDoElevor, fasesObraDoElevor, mensagensDoElevor, motivosDoElevor, naturezasDoElevor, tabelasPrecoDoElevor, vendedoresDoElevor,
@@ -228,6 +230,28 @@ export const LIMPEZAS = {
   // Regras de lançamento automático da Conciliação (2026-12-14; limpezaFinanceiro.ts). A lista das que se ignoram está vazia no Elevor.
   'regras-conciliacao': limpeza({
     origens: { linhas: '360-financeiro-bancos-caixa-extratos-config' }, converter: (f) => ({ 'erp-catalogos/regras-conciliacao': { itens: regrasConciliacaoDoElevor(f.linhas) } }),
+  }),
+  // A estrutura das DREs do Elevor (2026-12-15; limpezaDre.ts): a do DRE Financeiro e a da DRE Contábil, conferidas com o plano de contas.
+  dre: limpeza({
+    origens: {
+      itensFin: '360-financeiro-dre-itens', contasFin: '360-financeiro-dre-contas', itensCont: '360-contabilidade-dre-itens', contasCont: '360-contabilidade-dre-contas',
+    },
+    documentos: ['erp-catalogos/plano-contas'],
+    converter: (f, ctx) => {
+      const planos = new Set(((ctx.lidos['erp-catalogos/plano-contas'].itens ?? []) as Array<{ codigo: string }>).map((c) => String(c.codigo)));
+      return {
+        'erp-catalogos/dre-financeiro': { itens: dreDoElevor(f.itensFin, f.contasFin, 'CodFinanceiroDreItens', planos, ctx.avisar) },
+        'erp-catalogos/dre-contabil': { itens: dreDoElevor(f.itensCont, f.contasCont, 'CodContabilidadeDreItens', planos, ctx.avisar) },
+      };
+    },
+  }),
+  // Contabilidade (2026-12-15; limpezaContabilidade.ts): os lançamentos do Elevor, com as linhas, e o índice de cada ano. O complemento
+  // do histórico tem nome de cliente e fornecedor: sem amostra no terminal.
+  contabilidade: limpeza({
+    origens: { linhas: '360-contabilidade', iniciais: '360-contabilidade-saldo-inicial' },
+    pessoal: true,
+    converter: (f, ctx) => contabilidadeDoElevor(f.linhas, f.iniciais, ctx.avisar),
+    conferir: (f, documentos) => conferirContabilidade(f.linhas, documentos),
   }),
   // Financeiro (2026-12-14; limpezaFinanceiro.ts): títulos, recibos, movimentos, saldos, extratos, conciliações, cheques e a lista dos
   // abertos, tudo junto, porque um aponta para o outro. Decifra só o CPF/CNPJ do titular do cheque.
