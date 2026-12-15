@@ -12,7 +12,7 @@ export type DevToy = {
   /** A aba das Regras deste jogo: a janela ganha o botão de regras na barra de título. */
   regras?: string;
   /** Visual da janela: o do prédio do HUB (hub/temas.css); sem tema, o Mac âmbar do DEV. */
-  tema?: 'cassino' | 'mindset';
+  tema?: 'cassino' | 'mindset' | 'zoo';
 };
 
 export const DEV_TOYS: DevToy[] = [
@@ -26,13 +26,15 @@ export const DEV_TOYS: DevToy[] = [
     id: 'crawler',
     nome: 'Anomalias',
     componente: lazy(() => import('./toys/crawler/CrawlerToy')),
-    largura: 506, // área 480 + margens
+    largura: 526, // área 480 + a moldura do monitor + margens
+    tema: 'zoo',
   },
   {
     id: 'viveiro',
     nome: 'Setor de Contencao',
     componente: lazy(() => import('./toys/viveiro/ViveiroToy')),
     largura: 430, // duas fichas por linha
+    tema: 'zoo',
   },
   {
     id: 'vinteum',

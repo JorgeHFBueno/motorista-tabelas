@@ -24,6 +24,9 @@ const FONTE = 14; // px a 100%; diminui só quando o texto não cabe na janela
 const FONTE_MIN = 7;
 const AVISO_MS = 6000;
 
+// px da tela por unidade lógica da área: ESCALA vezes o zoom da janela (a do HUB encolhe para caber na tela).
+const escalaNaTela = (r: DOMRect) => r.width / L || ESCALA;
+
 // "Xerox de um Xerox": textos escolhidos pelo responsável (copiados com autorização dele), sem acento nem aspas curvas.
 const TEXTOS = separarTextos(bruto);
 
@@ -149,16 +152,17 @@ export default function CrawlerToy() {
   }, [guardar]);
 
   // Retângulos das palavras ainda não lidas, relativos à caixa (arrastar a janela não muda nada), em medidas lógicas
-  // do canvas (px da tela ÷ ESCALA).
+  // do canvas (px da tela ÷ ESCALA ÷ o zoom da janela do HUB, que encolhe o conteúdo para caber na tela).
   const medir = useCallback(() => {
     const el = caixa.current;
     if (!el) return;
     const base = el.getBoundingClientRect();
+    const k = escalaNaTela(base);
     for (const s of escaneando.current) s.p.el.classList.remove('dt-escaneando');
     escaneando.current = [];
     alvos.current = [...el.querySelectorAll<HTMLElement>('[data-w]:not(.dt-lida)')].map((s) => {
       const r = s.getBoundingClientRect();
-      return { el: s, i: Number(s.dataset.i), x: (r.left - base.left) / ESCALA, y: (r.top - base.top) / ESCALA, w: r.width / ESCALA, h: r.height / ESCALA };
+      return { el: s, i: Number(s.dataset.i), x: (r.left - base.left) / k, y: (r.top - base.top) / k, w: r.width / k, h: r.height / k };
     });
   }, []);
 
@@ -287,7 +291,8 @@ export default function CrawlerToy() {
 
   const mover = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    cursor.current = { x: (e.clientX - r.left) / ESCALA, y: (e.clientY - r.top) / ESCALA };
+    const k = escalaNaTela(r);
+    cursor.current = { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
   };
 
   const mudarOpcoes = (novas: OpcoesCrawler) => { setOpcoes(novas); gravarOpcoes(novas); };
@@ -302,7 +307,7 @@ export default function CrawlerToy() {
   const fome = Math.max(0, Math.round(fomeAgora(criatura, agora) - efeitos(criatura.skills).fomePorPalavra * lidasNaPagina));
   const proximo = proximoEstagio(criatura.xp);
   const pontos = pontosLivres(criatura.xp, criatura.skills);
-  const marca = (ligado: boolean) => `[${ligado ? 'x' : ' '}]`;
+  const marca = (ligado: boolean) => (ligado ? '☑' : '☐');
 
   return (
     <div className="dt-crawler">
@@ -313,23 +318,27 @@ export default function CrawlerToy() {
         <CrtView largura={L} altura={A} desenhar={desenhar} transparente />
       </div>
       <div className="dt-crawler-rodape">
-        <p>
-          {nomeDe(criatura)} . {NOME_PLANO[criatura.genoma.plano]} {NOME_ESTAGIO[est === 'ovo' ? 'larva' : est]} . NV {nivelDe(criatura.xp)}{pontos ? ` (+${pontos} SKILL)` : ''} . XP {Math.round(criatura.xp)}{proximo ? `/${proximo.xp}` : ''}
-          {' '}. FOME {fome}{fome >= FAMINTO ? ' (FAMINTO)' : ''}
-        </p>
-        <p>
-          {fase.tipo === 'texto' ? `TEXTO ${fase.n}/${TEXTOS_POR_XEROX}` : `XEROX ${criatura.xeroxes} . NOTA ${fase.nota}`}
-          {aviso ? ` . ${aviso}` : ''}
-        </p>
-        {fase.tipo === 'xerox' && (
-          <button type="button" onClick={darGostei} disabled={criatura.ultimo?.gostei}>
-            {marca(criatura.ultimo?.gostei === true)} Gostei deste xerox
+        <div className="dt-jogo-aviso">
+          <p>
+            <span className="dt-crawler-nome">{nomeDe(criatura)}</span> . {NOME_PLANO[criatura.genoma.plano]} {NOME_ESTAGIO[est === 'ovo' ? 'larva' : est]} . NV {nivelDe(criatura.xp)}{pontos ? ` (+${pontos} SKILL)` : ''} . XP {Math.round(criatura.xp)}{proximo ? `/${proximo.xp}` : ''}
+            {' '}. FOME {fome}{fome >= FAMINTO ? ' (FAMINTO)' : ''}
+          </p>
+          <p>
+            {fase.tipo === 'texto' ? `TEXTO ${fase.n}/${TEXTOS_POR_XEROX}` : `XEROX ${criatura.xeroxes} . NOTA ${fase.nota}`}
+            {aviso ? ` . ${aviso}` : ''}
+          </p>
+        </div>
+        <div className="dt-jogo-botoes">
+          {fase.tipo === 'xerox' && (
+            <button type="button" onClick={darGostei} disabled={criatura.ultimo?.gostei}>
+              <span className="dt-rotulo">{marca(criatura.ultimo?.gostei === true)} Gostei deste xerox</span>
+            </button>
+          )}
+          <button type="button" onClick={() => mudarOpcoes({ ...opcoes, aprendeDeSi: !opcoes.aprendeDeSi })}>
+            <span className="dt-rotulo">{marca(opcoes.aprendeDeSi)} LLM aprende o proprio texto</span>
           </button>
-        )}
-        <button type="button" onClick={() => mudarOpcoes({ ...opcoes, aprendeDeSi: !opcoes.aprendeDeSi })}>
-          {marca(opcoes.aprendeDeSi)} LLM aprende o proprio texto
-        </button>
-        <button type="button" onClick={abrirViveiro}>Setor de Contencao</button>
+          <button type="button" onClick={abrirViveiro} data-principal><span className="dt-rotulo">Setor de Contencao</span></button>
+        </div>
       </div>
     </div>
   );

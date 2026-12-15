@@ -13,7 +13,7 @@ type Props = {
   onFocar: () => void;
   /** Só nos jogos com regras: o botão ao lado do de fechar abre as Regras na aba deles. */
   onRegras?: () => void;
-  /** Visual do prédio do HUB (o Cassino, o MindSet); sem tema, o Mac âmbar. */
+  /** Visual do prédio do HUB (o Cassino, o MindSet, o Zoo); sem tema, o Mac âmbar. */
   tema?: string;
   children: ReactNode;
 };

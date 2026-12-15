@@ -1,9 +1,10 @@
 /* Temas do HUB do DEV (2026-12-11, rascunhos aprovados pelo responsável): as janelas dos jogos de cada prédio no estilo
    RPG da praça, em vez do Mac âmbar. A janela ganha .dt-tema-rpg (o comum: moldura azul-marinho com borda clara, o nome
    numa plaquinha, cartas brancas, fichas coloridas e a fala com as ações como opções de menu ▶) e a do prédio
-   (.dt-tema-cassino, .dt-tema-mindset). Dentro dela, as cores do DEV são redefinidas (o "papel" vira o azul-marinho e a
+   (.dt-tema-cassino, .dt-tema-mindset, .dt-tema-zoo). Dentro dela, as cores do DEV são redefinidas (o "papel" vira o azul-marinho e a
    "tinta", o branco). Cassino: 21, Poker, Slot Machine, NEO, Carteira e Placar, com mesas de feltro. MindSet: o
-   Xadrez, com o tabuleiro de mármore do salão (o PROTOCOLO fica para depois). Sem roxo. */
+   Xadrez, com o tabuleiro de mármore do salão (o PROTOCOLO fica para depois). Zoo: as Anomalias num monitor de
+   concreto (a tela continua no âmbar do CRT) e o Setor de Contenção em fichas de cela. Sem roxo. */
 
 .devtoys .dt-janela.dt-tema-rpg {
   --dt-papel: #12293b;
@@ -274,3 +275,185 @@
 
 /* o aviso e as opções do lado formam a caixa de diálogo */
 .devtoys .dt-tema-mindset .dt-xz-aviso { min-height: 0; }
+
+/* ---- Zoo: Anomalias. A área de leitura é o monitor do salão: moldura de concreto, tela escura e o âmbar do CRT
+   (as cores do DEV voltam lá dentro); embaixo, a caixa de diálogo com o status e as opções ---- */
+.devtoys .dt-tema-zoo .dt-crawler { position: relative; }
+
+.devtoys .dt-tema-zoo .dt-crawler-area {
+  --dt-papel: #080603;
+  --dt-tinta: #ffb000;
+  --dt-apagado: #7a5400;
+  margin: calc(var(--dt-e) * 10px) auto calc(var(--dt-e) * 20px);
+  color: var(--dt-tinta);
+  background: #080603;
+  border-radius: calc(var(--dt-e) * 4px);
+  box-shadow:
+    0 0 0 calc(var(--dt-e) * 8px) #3a4654,
+    0 0 0 calc(var(--dt-e) * 8px + 2px) #0b0f14,
+    0 calc(var(--dt-e) * 5px) 0 calc(var(--dt-e) * 8px + 2px) rgba(0, 0, 0, 0.35);
+}
+
+.devtoys.dt-crt-on .dt-tema-zoo .dt-crawler-area {
+  text-shadow:
+    0 0 calc(var(--crt-forca) * 2px) var(--dt-tinta),
+    0 0 calc(var(--crt-forca) * 7px) #ffb00055;
+}
+
+/* o LED verde na moldura, embaixo à direita (a área tem 300 de altura e 10 de margem em cima) */
+.devtoys .dt-tema-zoo .dt-crawler::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--dt-e) * 313px);
+  right: calc(var(--dt-e) * 24px);
+  width: calc(var(--dt-e) * 5px);
+  height: calc(var(--dt-e) * 5px);
+  border-radius: 50%;
+  background: #5fd36a;
+  box-shadow: 0 0 calc(var(--dt-e) * 4px) #5fd36a;
+}
+
+.devtoys .dt-tema-zoo .dt-crawler-rodape {
+  display: block;
+  margin: 0;
+  color: #f3f5f7;
+}
+
+.devtoys .dt-tema-zoo .dt-crawler-rodape p { margin: 0 0 calc(var(--dt-e) * 3px); font-weight: 400; }
+.devtoys .dt-tema-zoo .dt-crawler-nome { color: #f0ae45; font-weight: 800; }
+
+/* ---- Zoo: Setor de Contenção. Cada Anomalia numa ficha de cela: concreto com a faixa de alerta, o nome numa
+   plaquinha, a etiqueta (ALIMENTANDO em verde, FAMINTA em vermelho), o retrato atrás do vidro escuro, medidores
+   coloridos e as ações como menu ▶ numa faixa azul-marinho ---- */
+.devtoys .dt-tema-zoo .dt-ficha {
+  padding: calc(var(--dt-e) * 14px) calc(var(--dt-e) * 8px) calc(var(--dt-e) * 8px);
+  border: 2px solid #0b0f14;
+  border-radius: calc(var(--dt-e) * 4px);
+  background:
+    repeating-linear-gradient(-45deg, #e0b020 0 calc(var(--dt-e) * 5px), #1c2026 calc(var(--dt-e) * 5px) calc(var(--dt-e) * 10px))
+      top / 100% calc(var(--dt-e) * 7px) no-repeat,
+    #6b7480;
+  box-shadow: inset 0 0 0 2px #8a939e, 0 4px 0 rgba(0, 0, 0, 0.35);
+  color: #f3f5f7;
+  text-shadow: 1px 1px 0 #0b0f14;
+}
+
+.devtoys .dt-tema-zoo .dt-ficha-ativa { box-shadow: inset 0 0 0 2px #5fd36a, 0 0 0 2px #5fd36a, 0 4px 0 rgba(0, 0, 0, 0.35); }
+
+.devtoys .dt-tema-zoo .dt-ficha-nome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--dt-e) * 4px);
+  font-weight: 400;
+}
+
+.devtoys .dt-tema-zoo .dt-ficha-nome > span:first-child {
+  padding: 0 calc(var(--dt-e) * 6px);
+  background: #12293b;
+  border: 2px solid #dde3e8;
+  border-radius: calc(var(--dt-e) * 4px);
+  color: #f0ae45;
+  font-weight: 800;
+  text-shadow: none;
+}
+
+.devtoys .dt-tema-zoo .dt-ficha-etiqueta {
+  padding: 0 calc(var(--dt-e) * 4px);
+  border-radius: calc(var(--dt-e) * 3px);
+  background: #2f8a45;
+  color: #f3f5f7;
+  font-size: calc(var(--dt-e) * 8px);
+  font-weight: 800;
+  text-shadow: none;
+}
+
+.devtoys .dt-tema-zoo .dt-ficha-etiqueta-faminta { background: #c13b3b; }
+
+/* o retrato atrás do vidro: âmbar sobre o escuro, apagado quando ela está faminta */
+.devtoys .dt-tema-zoo .dt-ficha canvas {
+  margin: calc(var(--dt-e) * 4px) auto;
+  background: #080603;
+  border: 2px solid #9cc7e8;
+  border-radius: calc(var(--dt-e) * 4px);
+  box-shadow: inset 0 0 calc(var(--dt-e) * 8px) rgba(156, 199, 232, 0.25), 0 0 0 2px #0b0f14;
+}
+
+.devtoys .dt-tema-zoo .dt-ficha-faminta canvas { filter: brightness(0.55); }
+
+.devtoys .dt-tema-zoo .dt-ficha-medida {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--dt-e) * 5px);
+}
+
+.devtoys .dt-tema-zoo .dt-medidor {
+  flex: 1;
+  height: calc(var(--dt-e) * 7px);
+  background: #0b0f14;
+  border: 1px solid #dde3e8;
+  border-radius: calc(var(--dt-e) * 2px);
+  overflow: hidden;
+}
+
+.devtoys .dt-tema-zoo .dt-medidor > span { display: block; height: 100%; }
+
+.devtoys .dt-tema-zoo .dt-ficha-xerox { color: #e3e8ec; font-style: italic; }
+
+.devtoys .dt-tema-zoo .dt-ficha-botoes {
+  margin-top: calc(var(--dt-e) * 6px);
+  padding: calc(var(--dt-e) * 3px) calc(var(--dt-e) * 6px);
+  gap: calc(var(--dt-e) * 2px) calc(var(--dt-e) * 10px);
+  background: #12293b;
+  border: 2px solid #dde3e8;
+  border-radius: calc(var(--dt-e) * 5px);
+  color: #9cc7e8;
+  text-shadow: none;
+}
+
+.devtoys .dt-tema-zoo .dt-ficha button {
+  color: #c9d3dc;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.devtoys .dt-tema-zoo .dt-ficha button:hover:not(:disabled),
+.devtoys .dt-tema-zoo .dt-ficha button:focus-visible {
+  color: #f0ae45;
+  background: none;
+  outline: none;
+}
+
+/* a árvore de skills dentro da ficha: o [+] vira um botãozinho azul-marinho */
+.devtoys .dt-tema-zoo .dt-skills { border-top: 2px dashed #4f5864; }
+.devtoys .dt-tema-zoo .dt-skill-efeito { color: #d3d9df; }
+
+.devtoys .dt-tema-zoo .dt-skill button {
+  padding: 0 calc(var(--dt-e) * 4px);
+  background: #12293b;
+  border: 2px solid #dde3e8;
+  border-radius: calc(var(--dt-e) * 4px);
+  color: #f0ae45;
+  text-shadow: none;
+}
+
+.devtoys .dt-tema-zoo .dt-skill button:disabled { color: #5b6472; cursor: default; }
+.devtoys .dt-tema-zoo .dt-skill .dt-rotulo::before { content: none; }
+
+/* a vaga livre: uma cela vazia, com a opção de chocar um ovo */
+.devtoys .dt-tema-zoo .dt-ficha-vazia {
+  min-height: calc(var(--dt-e) * 120px);
+  background:
+    repeating-linear-gradient(-45deg, #e0b020 0 calc(var(--dt-e) * 5px), #1c2026 calc(var(--dt-e) * 5px) calc(var(--dt-e) * 10px))
+      top / 100% calc(var(--dt-e) * 7px) no-repeat,
+    #4f5864;
+  color: #c9d3dc;
+}
+
+.devtoys .dt-tema-zoo .dt-ficha-vazia button {
+  padding: calc(var(--dt-e) * 3px) calc(var(--dt-e) * 8px);
+  background: #12293b;
+  border: 2px solid #dde3e8;
+  border-radius: calc(var(--dt-e) * 5px);
+  text-shadow: none;
+}

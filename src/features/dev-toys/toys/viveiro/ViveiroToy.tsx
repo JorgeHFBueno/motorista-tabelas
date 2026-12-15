@@ -78,7 +78,9 @@ function Skills({ c }: { c: Criatura }) {
             <span>{barra(n / max, max)} {n}/{max}</span>
             <span className="dt-skill-efeito">{n ? efeito(n) : '-'}</span>
             {pontos > 0 && n < max && (
-              <button type="button" onClick={() => gastar(k)} disabled={semDinheiro} aria-label={`Aprender ${nome} por ${CUSTO_SKILL} fichas`}>[+]</button>
+              <button type="button" onClick={() => gastar(k)} disabled={semDinheiro} aria-label={`Aprender ${nome} por ${CUSTO_SKILL} fichas`}>
+                <span className="dt-rotulo">+</span>
+              </button>
             )}
           </div>
         );
@@ -91,6 +93,13 @@ const barra = (valor: number, total = 10) => {
   const cheio = Math.round(Math.min(1, Math.max(0, valor)) * total);
   return `[${'#'.repeat(cheio)}${'.'.repeat(total - cheio)}]`;
 };
+
+// Medidor colorido da ficha (0 a 1); a cor vem de quem chama (a fome vai do verde ao vermelho).
+const Medidor = ({ valor, cor }: { valor: number; cor: string }) => (
+  <span className="dt-medidor" aria-hidden="true">
+    <span style={{ width: `${Math.round(Math.min(1, Math.max(0, valor)) * 100)}%`, background: cor }} />
+  </span>
+);
 
 // Viveiro: os Crawlers deste navegador (até 6). Mostra estágio, experiência, fome e o último xerox; escolhe quem
 // alimenta no Crawler, choca ovos e solta.
@@ -122,12 +131,22 @@ export default function ViveiroToy() {
         const prox = proximoEstagio(c.xp);
         const ativa = c.id === viveiro.ativa;
         const pontos = pontosLivres(c.xp, c.skills);
+        const faminta = fome >= FAMINTO;
         return (
-          <section key={c.id} className={`dt-ficha${ativa ? ' dt-ficha-ativa' : ''}`}>
-            <p className="dt-ficha-nome">{nomeDe(c)}{ativa ? ' . ALIMENTANDO' : ''}</p>
+          <section key={c.id} className={`dt-ficha${ativa ? ' dt-ficha-ativa' : ''}${faminta ? ' dt-ficha-faminta' : ''}`}>
+            <p className="dt-ficha-nome">
+              <span>{nomeDe(c)}</span>
+              {ativa && <span className="dt-ficha-etiqueta">ALIMENTANDO</span>}
+              {faminta && <span className="dt-ficha-etiqueta dt-ficha-etiqueta-faminta">FAMINTA</span>}
+            </p>
             <Retrato c={c} />
-            <p>{est === 'ovo' ? 'OVO' : `${NOME_PLANO[c.genoma.plano]} ${NOME_ESTAGIO[est]}`} . NV {nivelDe(c.xp)} . XP {Math.round(c.xp)}{prox ? `/${prox.xp}` : ' (MAX)'}</p>
-            <p>FOME {barra(fome / 100)}{fome >= FAMINTO ? ' FAMINTO' : ''}</p>
+            <p>{est === 'ovo' ? 'OVO' : `${NOME_PLANO[c.genoma.plano]} ${NOME_ESTAGIO[est]}`} . NV {nivelDe(c.xp)}</p>
+            <p className="dt-ficha-medida">
+              XP <Medidor valor={prox ? c.xp / prox.xp : 1} cor="#5a9ad0" /> {Math.round(c.xp)}{prox ? `/${prox.xp}` : ' MAX'}
+            </p>
+            <p className="dt-ficha-medida">
+              FOME <Medidor valor={fome / 100} cor={`hsl(${Math.round(120 - 1.2 * Math.min(100, fome))} 62% 46%)`} /> {Math.round(fome)}
+            </p>
             <p>XEROX {c.xeroxes} . MELHOR NOTA {c.melhorNota} . LEU {c.corpus.length} PALAVRAS</p>
             {c.ultimo && (
               <p className="dt-ficha-xerox">
@@ -136,18 +155,20 @@ export default function ViveiroToy() {
             )}
             {vendoSkills === c.id && <Skills c={c} />}
             <div className="dt-ficha-botoes">
-              {!ativa && <button type="button" onClick={() => alimentar(c.id)}>[Alimentar]</button>}
+              {!ativa && <button type="button" onClick={() => alimentar(c.id)}><span className="dt-rotulo">Alimentar</span></button>}
               <button type="button" onClick={() => setVendoSkills(vendoSkills === c.id ? null : c.id)} aria-expanded={vendoSkills === c.id}>
-                [Skills{pontos ? ` +${pontos}` : ''}]
+                <span className="dt-rotulo">Skills{pontos ? ` +${pontos}` : ''}</span>
               </button>
               {soltando === c.id ? (
                 <>
                   <span>Soltar?</span>
-                  <button type="button" onClick={() => { setSoltando(null); mudar(soltar(lerViveiro(), c.id)); }}>[Sim]</button>
-                  <button type="button" onClick={() => setSoltando(null)}>[Nao]</button>
+                  <button type="button" onClick={() => { setSoltando(null); mudar(soltar(lerViveiro(), c.id)); }}>
+                    <span className="dt-rotulo">Sim</span>
+                  </button>
+                  <button type="button" onClick={() => setSoltando(null)}><span className="dt-rotulo">Nao</span></button>
                 </>
               ) : (
-                <button type="button" onClick={() => setSoltando(c.id)}>[Soltar]</button>
+                <button type="button" onClick={() => setSoltando(c.id)}><span className="dt-rotulo">Soltar</span></button>
               )}
             </div>
           </section>
@@ -156,7 +177,7 @@ export default function ViveiroToy() {
       {vagas > 0 && (
         <section className="dt-ficha dt-ficha-vazia">
           <p>{vagas} {vagas === 1 ? 'VAGA' : 'VAGAS'}</p>
-          <button type="button" onClick={() => mudar(chocar(lerViveiro(), novaSemente(), Date.now()))}>[Chocar ovo]</button>
+          <button type="button" onClick={() => mudar(chocar(lerViveiro(), novaSemente(), Date.now()))}><span className="dt-rotulo">Chocar ovo</span></button>
         </section>
       )}
     </div>
