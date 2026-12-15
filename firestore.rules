@@ -2442,13 +2442,32 @@ service cloud.firestore {
     // Manutenções dos itens (Manuscript 01_FIRESTORE/COLECOES/almoxarifado-manutencoes.md): um documento por manutenção,
     // digitado à mão. Área almoxarifado: 'ver' lê, 'editar' cria, corrige e apaga. Quem grava assina com o próprio uid
     // (comercialPessoa); quem criou e quando não mudam. emUsoPor (2026-12-03): quem usava o item, opcional (pode ser '').
+    // externa (2026-12-14): só na manutenção em oficina, com a etapa, o problema, as datas ('' = ainda não) e os valores
+    // (null = não informado); nela a descricao fica '' até a devolução ou o descarte. A ordem das etapas é da tela.
+    function almoxDataOuVazio(t) {
+      return t is string && t.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$');
+    }
+    function almoxValorOuNull(v) {
+      return v == null || (v is number && v >= 0);
+    }
+    function almoxExterna(e) {
+      return e is map
+        && e.keys().hasOnly(['status', 'problema', 'oficina', 'enviadoEm', 'orcamento', 'concluidoEm', 'compradoEm', 'precoNovo'])
+        && e.keys().hasAll(['status', 'problema', 'oficina', 'enviadoEm', 'orcamento', 'concluidoEm', 'compradoEm', 'precoNovo'])
+        && e.status in ['aguardando', 'enviado', 'reparado', 'lixo']
+        && e.problema is string && e.problema.size() > 0 && e.problema.size() <= 1000
+        && e.oficina is string && e.oficina.size() <= 100
+        && almoxDataOuVazio(e.enviadoEm) && almoxDataOuVazio(e.concluidoEm) && almoxDataOuVazio(e.compradoEm)
+        && almoxValorOuNull(e.orcamento) && almoxValorOuNull(e.precoNovo);
+    }
     function almoxManutencao(d) {
-      return d.keys().hasOnly(['schemaVersion', 'numeroItem', 'nomeItem', 'descricao', 'data', 'emUsoPor',
+      return d.keys().hasOnly(['schemaVersion', 'numeroItem', 'nomeItem', 'descricao', 'data', 'emUsoPor', 'externa',
           'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
         && d.schemaVersion == 1
         && d.numeroItem is string && d.numeroItem.size() > 0 && d.numeroItem.size() <= 40
         && d.nomeItem is string && d.nomeItem.size() > 0 && d.nomeItem.size() <= 200
-        && d.descricao is string && d.descricao.size() > 0 && d.descricao.size() <= 2000
+        && d.descricao is string && d.descricao.size() <= 2000
+        && ('externa' in d ? almoxExterna(d.externa) : d.descricao.size() > 0)
         && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && (!('emUsoPor' in d) || (d.emUsoPor is string && d.emUsoPor.size() <= 200))
         && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;

@@ -90,6 +90,27 @@ test('[firestore] almoxarifado-manutencoes: editar corrects signed by itself; wh
   await assertFails(updateDoc(doc(dbAs('ver'), 'almoxarifado-manutencoes', 'm-1'), { descricao: 'x', ...assina('ver') }));
 });
 
+test('[firestore] almoxarifado-manutencoes: externa goes through its stages, with every field valid', async () => {
+  const col = collection(dbAs('editar'), 'almoxarifado-manutencoes');
+  const externa = (extra = {}) => ({
+    status: 'aguardando', problema: 'Parou de funcionar', oficina: '', enviadoEm: '', orcamento: null, concluidoEm: '', compradoEm: '', precoNovo: null, ...extra,
+  });
+  const nova = (extra, campos = {}) => manutencao('editar', { descricao: '', externa: externa(extra), ...campos });
+  const ref = await assertSucceeds(addDoc(col, nova()));
+  const enviado = externa({ status: 'enviado', oficina: 'COPARE', enviadoEm: '2026-12-02', orcamento: 111.72, precoNovo: 880 });
+  await assertSucceeds(updateDoc(ref, { externa: enviado, ...assina('editar') }));
+  await assertSucceeds(updateDoc(ref, { externa: { ...enviado, status: 'reparado', concluidoEm: '2026-12-05' }, descricao: 'Troca do cabo', ...assina('editar') }));
+  await assertFails(updateDoc(ref, { externa: externa(), ...assina('adm2') }));
+  await assertFails(updateDoc(doc(dbAs('ver'), 'almoxarifado-manutencoes', ref.id), { externa: externa(), ...assina('ver') }));
+  for (const ruim of [{ status: 'perdido' }, { problema: '' }, { problema: 'x'.repeat(1001) }, { oficina: 'x'.repeat(101) }, { enviadoEm: '02/12/2026' },
+    { concluidoEm: null }, { orcamento: -1 }, { precoNovo: '880' }, { extra: 1 }]) await assertFails(addDoc(col, nova(ruim)));
+  const semStatus = externa();
+  delete semStatus.status;
+  await assertFails(addDoc(col, nova({}, { externa: semStatus })));
+  await assertFails(addDoc(col, nova({}, { externa: null })));
+  await assertFails(addDoc(col, nova({}, { descricao: 'x'.repeat(2001) })));
+});
+
 test('[firestore] almoxarifado-manutencoes: editar deletes; ver and other areas do not', async () => {
   await assertFails(deleteDoc(doc(dbAs('ver'), 'almoxarifado-manutencoes', 'm-2')));
   await assertFails(deleteDoc(doc(dbAs('mecanica'), 'almoxarifado-manutencoes', 'm-2')));

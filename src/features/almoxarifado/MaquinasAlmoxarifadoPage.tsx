@@ -39,7 +39,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import { ouvirManutencoes } from './manutencoesDados';
-import { hojeIso, type ManutencaoAlmoxarifado } from './manutencoesDominio';
+import { STATUS_EXTERNA, hojeIso, quando, textoManutencao, type ManutencaoAlmoxarifado } from './manutencoesDominio';
 import { gastosDaMaquina, maquinasDoErp } from './maquinasDados';
 import {
   DESTINOS, LIMITES_MAQUINA, abertasPorMaquina, camposDoErp, dataBr, dataErpBr, devolver, filtrarMaquinas, fraseRetirada, horaDia,
@@ -232,8 +232,8 @@ function FichaMaquina({ maquina, retirada, retiradas, manutencoes, podeEditar, o
         <List dense>
           {manutencoes.map((m) => (
             <ListItem key={m.id} divider alignItems="flex-start">
-              <ListItemText primary={`${dataBr(m.data)} · ${m.descricao}`}
-                secondary={[m.emUsoPor ? `em uso por ${m.emUsoPor}` : '', m.criadoPor ? `registrado por ${m.criadoPor.nome}` : ''].filter(Boolean).join(' · ') || undefined}
+              <ListItemText primary={`${dataBr(quando(m))} · ${textoManutencao(m)}`}
+                secondary={[m.externa ? `${m.externa.oficina || 'externa'}: ${STATUS_EXTERNA[m.externa.status].toLowerCase()}` : '', m.emUsoPor ? `em uso por ${m.emUsoPor}` : '', m.criadoPor ? `registrado por ${m.criadoPor.nome}` : ''].filter(Boolean).join(' · ') || undefined}
                 slotProps={{ primary: { sx: { whiteSpace: 'pre-line', overflowWrap: 'anywhere' } } }} />
             </ListItem>
           ))}

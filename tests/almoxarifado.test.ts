@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  camposDoForm, dataBr, filtrarManutencoes, formVazio, hojeIso, manutencaoDoDocumento, ordenarManutencoes, validarManutencao,
-  type ManutencaoAlmoxarifado,
+  SEM_FILTROS, avancarEtapa, camposDoForm, dataBr, externaVazia, filtrarManutencoes, formVazio, hojeIso, manutencaoDoDocumento, manutencaoParaForm,
+  oficinasUsadas, ordenarManutencoes, percentualDoNovo, quando, textoManutencao, validarManutencao, valorDoCampo, voltarEtapa,
+  type Externa, type ExternaForm, type ManutencaoAlmoxarifado,
 } from '../src/features/almoxarifado/manutencoesDominio';
 import {
   aberta, abertasPorPessoa, fraseMovimentacao, hojeIso as hojeMov, limitesDoDia, motivoLimpo, movimentacaoDoDocumento, pessoasDaTela, tempoDentro,
@@ -17,15 +18,15 @@ import {
 // Almoxarifado › Manutenções (2026-12-02; The Manuscript, almoxarifado-manutencoes.md).
 const agora = new Date(2026, 11, 2, 10, 0);
 const m = (id: string, numeroItem: string, data: string, extra: Partial<ManutencaoAlmoxarifado> = {}): ManutencaoAlmoxarifado =>
-  ({ id, numeroItem, nomeItem: 'Furadeira', descricao: 'Troca da escova', data, emUsoPor: '', criadoPor: null, atualizadoPor: null, ...extra });
+  ({ id, numeroItem, nomeItem: 'Furadeira', descricao: 'Troca da escova', data, emUsoPor: '', externa: null, criadoPor: null, atualizadoPor: null, ...extra });
 
 test('almoxarifado: a new form starts today and empty', () => {
-  assert.deepEqual(formVazio(agora), { numeroItem: '', nomeItem: '', descricao: '', data: '2026-12-02', emUsoPor: '' });
+  assert.deepEqual(formVazio(agora), { numeroItem: '', nomeItem: '', descricao: '', data: '2026-12-02', emUsoPor: '', externa: null });
   assert.equal(hojeIso(agora), '2026-12-02');
 });
 
 test('almoxarifado: validation asks for every field but "Em uso por", within limits, and no future date', () => {
-  const ok = { numeroItem: ' 012 ', nomeItem: 'Furadeira', descricao: 'Troca da escova', data: '2026-12-01', emUsoPor: '' };
+  const ok = { numeroItem: ' 012 ', nomeItem: 'Furadeira', descricao: 'Troca da escova', data: '2026-12-01', emUsoPor: '', externa: null };
   assert.equal(validarManutencao(ok, agora), null);
   assert.equal(validarManutencao({ ...ok, data: '2026-12-02' }, agora), null);
   assert.match(validarManutencao({ ...ok, numeroItem: '  ' }, agora) ?? '', /número/);
@@ -35,9 +36,90 @@ test('almoxarifado: validation asks for every field but "Em uso por", within lim
   assert.match(validarManutencao({ ...ok, descricao: 'x'.repeat(2001) }, agora) ?? '', /o que foi feito/i);
   assert.match(validarManutencao({ ...ok, data: '' }, agora) ?? '', /quando/);
   assert.match(validarManutencao({ ...ok, data: '2026-12-03' }, agora) ?? '', /futuro/);
-  assert.deepEqual(camposDoForm(ok), { ...ok, numeroItem: '012' });
+  // A interna não leva a chave `externa` para o documento.
+  assert.deepEqual(camposDoForm(ok), { numeroItem: '012', nomeItem: 'Furadeira', descricao: 'Troca da escova', data: '2026-12-01', emUsoPor: '' });
   assert.equal(validarManutencao({ ...ok, emUsoPor: 'x'.repeat(201) }, agora)?.includes('Em uso por'), true);
   assert.equal(camposDoForm({ ...ok, emUsoPor: '  Ana   Lima ' }).emUsoPor, 'Ana Lima');
+});
+
+const ext = (extra: Partial<Externa> = {}): Externa => ({
+  status: 'aguardando', problema: 'Parou', oficina: '', enviadoEm: '', orcamento: null, concluidoEm: '', compradoEm: '', precoNovo: null, ...extra,
+});
+
+test('almoxarifado externa: each stage asks for its own fields, dates in order', () => {
+  const form = (externa: ExternaForm, descricao = '') => ({ numeroItem: '1', nomeItem: 'Martelo', descricao, data: '2026-11-20', emUsoPor: '', externa });
+  const erro = (externa: ExternaForm, descricao = '') => validarManutencao(form(externa, descricao), agora) ?? '';
+  const nova = { ...externaVazia(), problema: 'Fumaceou' };
+  assert.equal(erro(nova), '');
+  assert.match(erro(externaVazia()), /problema/);
+  assert.match(erro({ ...nova, orcamento: 'abc' }), /orçamento/);
+  assert.match(erro({ ...nova, precoNovo: '-5' }), /preço/);
+  assert.match(erro({ ...nova, compradoEm: '2026-12-03' }), /compra/);
+
+  const enviado = avancarEtapa(nova, 'enviado', agora);
+  assert.deepEqual([enviado.status, enviado.enviadoEm], ['enviado', '2026-12-02']);
+  assert.match(erro(enviado), /oficina/);
+  const naOficina = { ...enviado, oficina: ' FOCKINK ' };
+  assert.equal(erro(naOficina), '');
+  assert.match(erro({ ...naOficina, enviadoEm: '2026-11-19' }), /antes/);
+  assert.match(erro({ ...naOficina, enviadoEm: '2026-12-03' }), /futuro/);
+
+  const reparado = avancarEtapa({ ...naOficina, enviadoEm: '2026-11-25' }, 'reparado', agora);
+  assert.equal(reparado.concluidoEm, '2026-12-02');
+  assert.match(erro(reparado), /o que foi feito/);
+  assert.equal(erro(reparado, 'Rolamento'), '');
+  assert.match(erro({ ...reparado, concluidoEm: '2026-11-24' }, 'Rolamento'), /etapa anterior/);
+  assert.match(erro({ ...reparado, concluidoEm: '' }, 'Rolamento'), /devolução/);
+  assert.match(erro(avancarEtapa(nova, 'lixo', agora)), /motivo/);
+  assert.equal(erro(avancarEtapa(nova, 'lixo', agora), 'Quebrou o eixo'), '');
+
+  // Voltar desfaz uma etapa por vez e guarda a oficina.
+  const volta = voltarEtapa(reparado);
+  assert.deepEqual([volta.status, volta.concluidoEm, volta.enviadoEm], ['enviado', '', '2026-11-25']);
+  assert.deepEqual(voltarEtapa(volta), { ...nova, oficina: ' FOCKINK ' });
+  assert.equal(voltarEtapa(avancarEtapa(nova, 'lixo', agora)).status, 'aguardando');
+});
+
+test('almoxarifado externa: values in reais go and come back; unknown stage reads as waiting', () => {
+  assert.equal(valorDoCampo(' '), null);
+  assert.equal(valorDoCampo('1.742,20'), 1742.2);
+  assert.equal(valorDoCampo('111.72'), 111.72);
+  assert.equal(valorDoCampo('R$ 4.100'), 4100);
+  assert.ok(Number.isNaN(valorDoCampo('abc')));
+  const doc = { numeroItem: '42200', nomeItem: 'Bomba', descricao: '', data: '2026-11-20', emUsoPor: '', externa: ext({ status: 'enviado', oficina: 'FOCKINK', enviadoEm: '2026-11-21', orcamento: 1742.2, precoNovo: 4100 }) };
+  const lido = manutencaoDoDocumento('x', doc);
+  assert.deepEqual(lido.externa, doc.externa);
+  assert.equal(manutencaoParaForm(lido).externa?.orcamento, '1.742,20');
+  assert.deepEqual(camposDoForm(manutencaoParaForm(lido)), doc);
+  assert.equal(manutencaoDoDocumento('y', { externa: { status: 'toString' } }).externa?.status, 'aguardando');
+  assert.equal(manutencaoDoDocumento('z', {}).externa, null);
+  assert.equal(percentualDoNovo(1742.2, 4100), 42);
+  assert.equal(percentualDoNovo(10, 0), null);
+  assert.equal(percentualDoNovo(null, 10), null);
+});
+
+test('almoxarifado externa: the list uses the stage date, and filters by place, status and shop', () => {
+  const lista = [
+    m('int', '1', '2026-11-10'),
+    m('cop', '2', '2026-11-01', { descricao: '', externa: ext({ status: 'enviado', oficina: 'COPARE', enviadoEm: '2026-11-20' }) }),
+    m('foc', '3', '2026-11-01', { descricao: 'Rolamento', externa: ext({ status: 'reparado', oficina: 'Fockink', enviadoEm: '2026-11-02', concluidoEm: '2026-11-05' }) }),
+    m('cop2', '4', '2026-11-03', { descricao: '', externa: ext({ status: 'lixo', oficina: 'copare ' }) }),
+  ];
+  assert.deepEqual(ordenarManutencoes(lista).map((x) => x.id), ['cop', 'int', 'foc', 'cop2']);
+  assert.equal(quando(lista[2]), '2026-11-05');
+  assert.equal(textoManutencao(lista[0]), 'Troca da escova');
+  assert.equal(textoManutencao(lista[2]), 'Parou\nFeito: Rolamento');
+  assert.equal(textoManutencao({ descricao: 'Eixo quebrado', externa: ext({ status: 'lixo' }) }), 'Parou\nDescarte: Eixo quebrado');
+  // Etapa desfeita: o texto guardado só volta a aparecer quando terminar de novo.
+  assert.equal(textoManutencao({ descricao: 'Rolamento', externa: ext({ status: 'enviado' }) }), 'Parou');
+  const ids = (f: Partial<typeof SEM_FILTROS>, busca = '') => filtrarManutencoes(lista, busca, { ...SEM_FILTROS, ...f }).map((x) => x.id);
+  assert.equal(ids({}).length, 4);
+  assert.deepEqual(ids({ onde: 'internas' }), ['int']);
+  assert.deepEqual(ids({ onde: 'externas' }), ['cop', 'foc', 'cop2']);
+  assert.deepEqual(ids({ status: 'enviado' }), ['cop']);
+  assert.deepEqual(ids({ oficina: 'COPARE' }), ['cop', 'cop2']);
+  assert.deepEqual(ids({}, 'fockink'), ['foc']);
+  assert.deepEqual(oficinasUsadas(lista), ['COPARE', 'Fockink']);
 });
 
 test('almoxarifado: newest first, then by item number (numeric)', () => {

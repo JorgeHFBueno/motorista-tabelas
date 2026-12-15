@@ -3,7 +3,7 @@
 // inativar, "que fim levou". As máquinas, as pessoas e os gastos vêm do ERP (Function almoxarifadoMaquinasErp, Queries 113, 114
 // e 54); as retiradas e o fim ainda não são gravados. Contrato: The Manuscript, 03_APLICACAO_WEB/19_ALMOXARIFADO.md.
 // Regras puras (sem Firebase), para os testes.
-import type { ManutencaoAlmoxarifado, PessoaRef } from './manutencoesDominio';
+import { quando, type ManutencaoAlmoxarifado, type PessoaRef } from './manutencoesDominio';
 
 /** Quem pegou: uma pessoa do ERP (cod_pessoa e nome), ou um nome escrito à mão, com `id` vazio. */
 export type PessoaRetirada = { id: string; nome: string };
@@ -94,7 +94,7 @@ export const retiradasDaMaquina = (retiradas: readonly Retirada[], maquinaId: st
 /** As manutenções com o mesmo número do item, a mais recente primeiro. */
 export function manutencoesDaMaquina(manutencoes: readonly ManutencaoAlmoxarifado[], maquina: Maquina): ManutencaoAlmoxarifado[] {
   const chave = chaveNumero(maquina.numero);
-  return manutencoes.filter((m) => chave && chaveNumero(m.numeroItem) === chave).sort((a, b) => b.data.localeCompare(a.data));
+  return manutencoes.filter((m) => chave && chaveNumero(m.numeroItem) === chave).sort((a, b) => quando(b).localeCompare(quando(a)));
 }
 
 /**
@@ -104,7 +104,7 @@ export function manutencoesDaMaquina(manutencoes: readonly ManutencaoAlmoxarifad
 export function maquinasDaTela(doErp: readonly Maquina[], manutencoes: readonly ManutencaoAlmoxarifado[]): Maquina[] {
   const conhecidas = new Set(doErp.map((m) => chaveNumero(m.numero)));
   const extras = new Map<string, Maquina>();
-  for (const m of [...manutencoes].sort((a, b) => b.data.localeCompare(a.data))) {
+  for (const m of [...manutencoes].sort((a, b) => quando(b).localeCompare(quando(a)))) {
     const chave = chaveNumero(m.numeroItem);
     if (!chave || conhecidas.has(chave) || extras.has(chave)) continue;
     extras.set(chave, { id: `manut-${chave}`, numero: m.numeroItem.trim(), nome: m.nomeItem.trim() || '(sem nome)', fim: null, doRegistroDeManutencoes: true });

@@ -25,6 +25,21 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'almoxarifado-manutencao-externa',
+    data: '2026-12-14',
+    titulo: 'Manutenção externa no almoxarifado',
+    resumo: 'Acompanhe o item que vai para a oficina: envio, orçamento, devolução ou descarte.',
+    areas: ['almoxarifado'],
+    rota: '/almoxarifado/manutencoes',
+    commit: 'Manutenção externa no almoxarifado',
+    passos: [
+      { titulo: 'Registrar', texto: 'Em Almoxarifado › Manutenções, toque em Nova manutenção e escolha Externa (oficina). Preencha o item, o problema e quem trouxe. Ele fica em Aguardando envio.' },
+      { titulo: 'Enviar', texto: 'Quando o item for para a oficina, abra a linha dele, toque em Enviar, escreva a oficina e salve. O orçamento pode entrar depois; a tela mostra quanto ele é do preço de um novo.' },
+      { titulo: 'Devolvido ou Descartar', texto: 'Na volta, toque em Devolvido e escreva as peças trocadas. Se não valer a pena consertar, toque em Descartar e escreva o motivo. Clicou errado? Voltar etapa desfaz.' },
+      { titulo: 'Achar', texto: 'Filtre por internas ou externas, pelo status e pela oficina. O conserto feito aqui dentro continua como antes, em Interna.' },
+    ],
+  },
+  {
     id: 'almoxarifado-movimentacao',
     data: '2026-12-11',
     titulo: 'Movimentação do almoxarifado',
