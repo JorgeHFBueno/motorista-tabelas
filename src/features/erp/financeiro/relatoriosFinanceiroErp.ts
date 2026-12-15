@@ -1,4 +1,6 @@
-import { collection, doc, documentId, getCountFromServer, getDoc, getDocs, limit, orderBy, query, where, type QueryConstraint } from 'firebase/firestore';
+import {
+  collection, doc, documentId, getCountFromServer, getDocFromServer as getDoc, getDocsFromServer as getDocs, limit, orderBy, query, where, type QueryConstraint,
+} from 'firebase/firestore';
 import { db } from '../../../firebase';
 import '../cadastros/catalogosErp';
 import type { ColunaRel, FiltroRel, RelatorioDef, Valores } from '../estoques/relatoriosEstoque';
@@ -7,7 +9,6 @@ import { PARTES_INDICE_PESSOAS, type EntradaPessoa } from '../pessoas/pessoasReg
 import { UFS } from '../pessoas/pessoasExemplo';
 import type { ReciboConsulta } from './baixasRegras';
 import type { MovimentoErp, Saldos } from './bancosRegras';
-import { buscarAdiantamentos } from './chequesErp';
 import type { LinhaExtratoErp } from './conciliacaoRegras';
 import { somarRealizado } from './orcamentoErp';
 import { MESES_ORCAMENTO, type LinhaOrcado } from './orcamentoRegras';
@@ -17,13 +18,13 @@ import {
   adiantamentosRelatorio, contasPagarReceber, fluxoDeCaixa, maisDias, orcadoRealizado, pagamentosRecebimentos, pendenciasConciliacao, saldosBancarios, saldosNoDia,
   temExtrato, tituloRel, type Contexto, type TituloRel,
 } from './relatoriosFinanceiroRegras';
-import { consultarRecibos } from './titulosErp';
 import { AVISO_TITULOS_REAL, type LinhaTitulo, type TituloErp } from './titulosRegras';
 
 // Relatórios do Financeiro com dados reais (2026-12-15): as definições (filtros e colunas do ERP do Samuel e do Elevor) e a leitura de
 // cada um, ao Gerar. As contas ficam em relatoriosFinanceiroRegras.ts. DRE e Análise de Despesas e Receitas seguem de demonstração
 // (relatoriosFinanceiro.ts), porque dependem da estrutura da DRE do Elevor, que vem com a Contabilidade. Custo de cada um no Manuscript:
-// 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp. As leituras daqui vão sempre ao servidor (getDocFromServer): o cache local pode ter só parte de
+// uma coleção (a aba escondida sai da rede, src/firebase.ts), e relatório com número de cache incompleto é pior que um erro.
 
 type Item = Record<string, string>;
 const LIMITE = 5000;
@@ -52,6 +53,12 @@ async function titulosAbertos(tipos: Array<'P' | 'R'>): Promise<TituloRel[]> {
   const docs = await Promise.all(tipos.map((t) => getDoc(doc(db, 'erp-indices', `titulos-abertos-${t}`))));
   return docs.flatMap((d, k) => ((d.get('itens') ?? []) as Omit<LinhaTitulo, 'tipo'>[]).map((l) => ({ ...l, tipo: tipos[k], cancelado: false })));
 }
+/** Os recibos do período, os mais novos primeiro (até 1.000), como a Consulta de Recibos. */
+const recibosDoPeriodo = async (de: string, ate: string) => (await getDocs(query(collection(db, 'erp-recibos'), where('data', '>=', de), where('data', '<=', ate),
+  orderBy('data', 'desc'), limit(1000)))).docs.map((d) => d.data() as ReciboConsulta);
+/** Os títulos das situações de adiantamento (tipo 99; até 3.000, o Elevor tem cerca de 400). */
+const adiantamentos = async (situacoes: string[]) => (situacoes.length
+  ? (await getDocs(query(collection(db, 'erp-titulos'), where('situacao', 'in', situacoes.slice(0, 10)), limit(3000)))).docs.map((d) => d.data() as TituloErp) : []);
 const lerTitulos = async (restricoes: QueryConstraint[]) => (await getDocs(query(collection(db, 'erp-titulos'), ...restricoes, limit(LIMITE)))).docs.map((d) => d.data() as TituloErp);
 
 /** Os títulos do Contas a Pagar/Receber: os abertos de hoje pela lista pronta; os outros pelo período (os baixados no período pelos recibos). */
@@ -61,7 +68,7 @@ async function titulosDoRelatorio(f: Valores): Promise<{ titulos: TituloRel[]; a
   const de = f.de || '0000-01-01', ate = f.ate || '9999-12-31';
   let lidos: TituloErp[];
   if (f.periodo === 'baixa') {
-    const recibos = await consultarRecibos({ por: 'periodo', de, ate });
+    const recibos = await recibosDoPeriodo(de, ate);
     const codigos = [...new Set(recibos.flatMap((r) => r.titulos))];
     const partes = await Promise.all(Array.from({ length: Math.ceil(codigos.length / 30) }, (_, k) =>
       getDocs(query(collection(db, 'erp-titulos'), where(documentId(), 'in', codigos.slice(k * 30, k * 30 + 30))))));
@@ -192,8 +199,8 @@ const REAIS: RelatorioDef[] = [
       { nome: 'pago', rotulo: 'Pago/Recebido', tipo: 'moeda', total: true },
     ],
     carregar: async (f) => {
-      const [c, recibos] = await Promise.all([contexto(), consultarRecibos({ por: 'periodo', de: f.de || '0000-01-01', ate: f.ate || '9999-12-31' })]);
-      return { linhas: pagamentosRecebimentos(f, recibos as ReciboConsulta[], c), aviso: recibos.length >= 1000 ? 'Lidos os 1.000 recibos mais novos do período; diminua o período para ver os outros.' : undefined };
+      const [c, recibos] = await Promise.all([contexto(), recibosDoPeriodo(f.de || '0000-01-01', f.ate || '9999-12-31')]);
+      return { linhas: pagamentosRecebimentos(f, recibos, c), aviso: recibos.length >= 1000 ? 'Lidos os 1.000 recibos mais novos do período; diminua o período para ver os outros.' : undefined };
     },
   },
   {
@@ -302,7 +309,7 @@ const REAIS: RelatorioDef[] = [
     ],
     carregar: async (f) => {
       const situacoes = (await lerCatalogo('situacoes-titulo')).filter((s) => s.tipo === '99').map((s) => s.codigo);
-      return { linhas: adiantamentosRelatorio(f, await buscarAdiantamentos(situacoes)) };
+      return { linhas: adiantamentosRelatorio(f, await adiantamentos(situacoes)) };
     },
   },
 ];
