@@ -59,6 +59,8 @@ const docDaRodada = (r: Rodada, via: 'volta' | 'avulsa') => ({
   robo: r.robo, inicio: ts(r.inicio), fim: ts(r.fim), estado: r.estado, resumo: r.resumo, etapas: r.etapas, saidas: r.saidas, log: r.log,
   relatorio: r.relatorio, agendador: r.agendador ? { ...r.agendador, ultimaExecucao: ts(r.agendador.ultimaExecucao) } : null,
   origem: r.origem, prevista: r.prevista, codigo: r.codigo, erro: r.erro, maquina: r.maquina, motivo: r.motivo,
+  // Sem trecho, o campo fica de fora: reenviar a rodada sem ele não apaga o trecho final já gravado.
+  ...(r.trecho && { trecho: { ...r.trecho, desde: ts(r.trecho.desde), ultima: ts(r.trecho.ultima) } }),
   via, recebidaEm: FieldValue.serverTimestamp(), expiraEm: Timestamp.fromDate(expiraEm(r.inicio)),
 });
 /** Troca a rodada inteira, menos a revisão do chat, que é de outra rota. */

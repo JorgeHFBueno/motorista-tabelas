@@ -1,7 +1,7 @@
 // Central dos robôs: o que o vigia gravou pela automacoesApi (automacoes/cadastro, automacoes/estado, automacoes-problemas,
 // automacoes-rodadas e automacoes-casos) no modelo das telas (automacoes.ts). Sem Firebase, para ser testado.
 // Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
-import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type AvisoDoRobo, type Caso, type Correcao, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida } from './automacoes';
+import { DIAS_UTEIS, agoraBrasilia, ordenarRodadas, type AgendaParte, type Automacao, type AvisoDoRobo, type Caso, type Correcao, type Etapa, type EtapaResultado, type Pendencia, type Resultado, type Rodada, type Saida, type Trecho } from './automacoes';
 
 // Documentos do Firestore como vieram (o adaptador confere cada campo).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -33,6 +33,12 @@ const MOTIVO: Record<string, string> = {
 };
 
 const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+/** O trecho do robô sem horário fixo (no estado e na rodada que fechou); incompleto, nada. */
+const trechoDe = (v: AnyRecord | null | undefined): Trecho | undefined => {
+  const desde = emBrasilia(v?.desde);
+  const ultima = emBrasilia(v?.ultima);
+  return desde && ultima && Number.isInteger(v?.execucoes) && v!.execucoes > 0 ? { desde, ultima, execucoes: v!.execucoes } : undefined;
+};
 const saidas = (v: unknown): Saida[] => (Array.isArray(v) ? v.filter((s) => s && typeof s.rotulo === 'string' && typeof s.valor === 'string') : []);
 
 /** O que houve na rodada, numa linha: o motivo de não ter rodado, o resumo ou, na falha, o erro; sem nada, undefined. */
@@ -102,7 +108,7 @@ export function montarCentral(cadastro: AnyRecord | undefined, estado: AnyRecord
     const doRobo = abertos.filter((p) => p.data.robo === id).sort((x, y) => String(emBrasilia(y.data.abertoEm)).localeCompare(String(emBrasilia(x.data.abertoEm))));
     const atual: Automacao['atual'] = e && inicio ? {
       id: texto(e.rodada), inicio, fim: emBrasilia(e.fim), resultado, resumo: resumoDe(e) ?? (resultado === 'ok' ? 'Tudo certo' : 'Sem resumo'),
-      naoRodou: e.estado === 'nao_rodou', rodando: e.estado === 'rodando', erro: erroDe(e), saidas: saidas(e.saidas), log: [],
+      naoRodou: e.estado === 'nao_rodou', rodando: e.estado === 'rodando', erro: erroDe(e), saidas: saidas(e.saidas), log: [], trecho: trechoDe(e.trecho),
     } : null;
     return comUltima({
       id, nome: texto(c.nome) ?? id, descricao: texto(c.descricao) ?? '', tecnologia: texto(c.tecnologia), agenda: Array.isArray(c.agenda) ? (c.agenda as AgendaParte[]) : null,
@@ -130,6 +136,7 @@ export function rodadaDoDoc(id: string, r: AnyRecord): RodadaDoc {
     naoRodou: r.estado === 'nao_rodou', rodando: r.estado === 'rodando', prevista: texto(r.prevista), erro: erroDe(r), registro: registroDe(r),
     // A revisão vale para o estado que o chat viu: se a rodada mudou depois, falta revisar de novo.
     revisao: r.revisao && r.revisao.estado === r.estado ? { confere: r.revisao.confere === true, nota: texto(r.revisao.nota) } : undefined,
+    trecho: trechoDe(r.trecho),
     saidas: saidas(r.saidas), log: typeof r.log === 'string' ? r.log.split(/\r?\n/) : [], etapas: Array.isArray(r.etapas) ? r.etapas : [],
     relatorio: texto(r.relatorio) ?? null,
   };

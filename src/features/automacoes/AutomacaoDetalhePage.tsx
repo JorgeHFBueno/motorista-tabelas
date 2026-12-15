@@ -12,7 +12,7 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import {
-  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, erroAlemDoResumo, horaPrevista, porHorario, proximaExecucao, resultadoDe, rodadasDe,
+  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, erroAlemDoResumo, execucoesTexto, trechoTexto, horaPrevista, porHorario, proximaExecucao, resultadoDe, rodadasDe,
   rotuloDaRodada, rotuloDe, type Automacao, type AvisoDoRobo, type Correcao, type Rodada,
 } from './automacoes';
 import { NOTA_DA_MAQUINA, linkDaFicha, notasDoRobo, semLinksDoObsidian } from './acervo';
@@ -83,7 +83,9 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
               {atual && <Typography fontWeight={700} sx={{ mt: 1, color: res.escura }}>{atual.resumo}</Typography>}
               {atual?.erro && erroAlemDoResumo(atual) && <Erro texto={atual.erro} />}
               <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
-                <Info rotulo="Última rodada" valor={atual ? `${dataHoraBr(atual.inicio)} · ${atual.naoRodou ? 'não começou' : duracaoTexto(atual.inicio, atual.fim)}` : 'ainda sem leitura'} />
+                {atual?.trecho
+                  ? <Info rotulo="Trecho atual" valor={trechoTexto(atual.trecho)} />
+                  : <Info rotulo="Última rodada" valor={atual ? `${dataHoraBr(atual.inicio)} · ${atual.naoRodou ? 'não começou' : duracaoTexto(atual.inicio, atual.fim)}` : 'ainda sem leitura'} />}
                 <Info rotulo="Próxima" valor={proxima ? dataHoraBr(proxima) : '—'} />
                 <Info rotulo="Agenda" valor={agendaTexto(a.agenda)} />
                 <Info rotulo="Tecnologia" valor={a.tecnologia ?? A_CONFIRMAR} />
@@ -298,7 +300,10 @@ function LinhaRodada({ r, tentativa, atual = false, anterior = false }: { r: Rod
         {dataHoraBr(r.inicio)}
         {detalhe && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>{detalhe}</Typography>}
       </TableCell>
-      <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.naoRodou ? '—' : duracaoTexto(r.inicio, r.fim)}</TableCell>
+      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+        {r.trecho ? execucoesTexto(r.trecho.execucoes) : r.naoRodou ? '—' : duracaoTexto(r.inicio, r.fim)}
+        {r.trecho && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>até {r.trecho.desde.slice(0, 10) === r.trecho.ultima.slice(0, 10) ? r.trecho.ultima.slice(11, 16) : dataHoraBr(r.trecho.ultima)}</Typography>}
+      </TableCell>
       <TableCell><Chip size="small" color={r.rodando ? 'info' : RESULTADOS[r.resultado].chip} label={rotuloDaRodada(r)} />
         {r.revisao && (
           <Typography variant="caption" color={r.revisao.confere ? 'text.secondary' : 'warning.dark'} sx={{ display: 'block', mt: 0.25, whiteSpace: 'nowrap' }}>

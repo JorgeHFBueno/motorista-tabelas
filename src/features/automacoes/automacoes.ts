@@ -43,7 +43,10 @@ export type Rodada = {
   erro?: string;
   /** O chat conferiu a rodada com o log; a nota diz o que não conferia. */
   revisao?: { confere: boolean; nota?: string };
+  /** Robô sem horário fixo: as execuções seguidas no mesmo estado, desta (a 1ª) até a última. */
+  trecho?: Trecho;
 };
+export type Trecho = { desde: string; ultima: string; execucoes: number };
 /** Um conserto de código que o chat do Samuel registrou (PUT /correcoes/{id}). */
 export type Correcao = { id: string; descricao: string; em: string | null; repositorio: string; commit: string; link: string | null; problema: string | null };
 /** Um aviso que o robô mandou para pessoas (PUT /avisos/{id}), como o chat novo de uma licitação; `link` abre fora da WEB. */
@@ -97,6 +100,12 @@ export const agoraBrasilia = (agora = new Date()) =>
   `${hojeBrasilia(agora)}T${agora.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false })}`;
 export const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 export const dataHoraBr = (iso: string) => `${dataBr(iso)} ${iso.slice(11, 16)}`;
+export const execucoesTexto = (n: number) => (n === 1 ? '1 execução' : `${n.toLocaleString('pt-BR')} execuções`);
+/** "desde 08:10 · 20 execuções · última 09:45"; com a data quando o trecho passa de um dia. */
+export function trechoTexto(t: Trecho) {
+  const hora = (iso: string) => (t.desde.slice(0, 10) === t.ultima.slice(0, 10) ? iso.slice(11, 16) : dataHoraBr(iso));
+  return `desde ${hora(t.desde)} · ${execucoesTexto(t.execucoes)} · última ${hora(t.ultima)}`;
+}
 export const duracaoTexto = (inicio: string, fim: string | null) => {
   if (!fim) return '—';
   const m = Math.max(0, Math.round(emMin(fim) - emMin(inicio)));

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, erroAlemDoResumo, falhouAntes, horaPrevista, ordenarAutomacoes, porHorario, proximaExecucao, resultadoDe, rodadasDe,
-  rotuloDaRodada, rotuloDe,
+  rotuloDaRodada, rotuloDe, execucoesTexto, trechoTexto,
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
 import { linkDaFicha, notasDoRobo, semLinksDoObsidian } from '../src/features/automacoes/acervo';
@@ -268,6 +268,18 @@ test('robot notices (automacoes-avisos, 2026-12-15): Brasília time, only https 
   assert.match(v.link ?? '', /^https:\/\/operacao\.portaldecompraspublicas/);
   assert.equal(avisoDoDoc('a', { link: 'javascript:alert(1)' }).link, null);
   assert.deepEqual([avisoDoDoc('a', {}).titulo, avisoDoDoc('a', {}).texto, avisoDoDoc('a', {}).avisados], ['a', null, 0]);
+});
+
+test('trecho (2026-12-15): robots without a fixed time show the run of executions; incomplete trecho is ignored', () => {
+  assert.equal(trechoTexto({ desde: '2026-12-15T08:10', ultima: '2026-12-15T09:45', execucoes: 20 }), 'desde 08:10 · 20 execuções · última 09:45');
+  assert.equal(trechoTexto({ desde: '2026-12-14T19:45', ultima: '2026-12-15T07:25', execucoes: 1234 }), 'desde 14/12 19:45 · 1.234 execuções · última 15/12 07:25');
+  assert.equal(execucoesTexto(1), '1 execução');
+  const T = { desde: ts('2026-12-15T11:10:00Z'), ultima: ts('2026-12-15T12:45:00Z'), execucoes: 20 };
+  const c = montarCentral({ robos: [{ id: 'notas_logistica', nome: 'Notas' }] }, { robos: { notas_logistica: { estado: 'ok', rodada: 'n1', inicio: ts('2026-12-15T11:10:00Z'), fim: ts('2026-12-15T11:10:20Z'), trecho: T } } }, []);
+  assert.deepEqual(c.automacoes[0].atual?.trecho, { desde: '2026-12-15T08:10', ultima: '2026-12-15T09:45', execucoes: 20 });
+  assert.equal(rodadaDoDoc('n1', { estado: 'ok', inicio: ts('2026-12-15T11:10:00Z'), trecho: T }).trecho?.execucoes, 20);
+  assert.equal(rodadaDoDoc('n1', { estado: 'ok', inicio: ts('2026-12-15T11:10:00Z'), trecho: { ...T, execucoes: 0 } }).trecho, undefined);
+  assert.equal(rodadaDoDoc('n1', { estado: 'ok', inicio: ts('2026-12-15T11:10:00Z') }).trecho, undefined, 'robô com horário, como antes');
 });
 
 test('central: vigia without signal only in its hours (weekdays 07:30–18:00), after 15 minutes', () => {

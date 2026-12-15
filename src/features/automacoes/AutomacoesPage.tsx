@@ -4,7 +4,7 @@ import { Alert, Box, Card, CardActionArea, Chip, CircularProgress, Container, Li
 import { alpha } from '@mui/material/styles';
 import PanToolRounded from '@mui/icons-material/PanToolRounded';
 import {
-  RESULTADOS, agendaTexto, contarPorResultado, corEtapa, dataHoraBr, duracaoTexto, erroAlemDoResumo, falhouAntes, ordenarAutomacoes,
+  RESULTADOS, agendaTexto, contarPorResultado, corEtapa, dataHoraBr, duracaoTexto, erroAlemDoResumo, execucoesTexto, falhouAntes, ordenarAutomacoes,
   porHorario, proximaExecucao, resultadoDe, rodadasDe, rotuloDe, type Automacao, type Rodada,
 } from './automacoes';
 import { ACERVO } from './acervo';
@@ -109,8 +109,12 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
         </Stack>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1.5, mt: 1 }}>
-          <Fato rotulo="Última rodada" valor={a.atual ? dataHoraBr(a.atual.inicio) : '—'}
-            extra={a.atual ? (a.atual.naoRodou ? 'não começou' : duracaoTexto(a.atual.inicio, a.atual.fim)) : undefined} />
+          {a.atual?.trecho ? (
+            <Fato rotulo="Última execução" valor={dataHoraBr(a.atual.trecho.ultima)} extra={`${execucoesTexto(a.atual.trecho.execucoes)} desde ${dataHoraBr(a.atual.trecho.desde)}`} />
+          ) : (
+            <Fato rotulo="Última rodada" valor={a.atual ? dataHoraBr(a.atual.inicio) : '—'}
+              extra={a.atual ? (a.atual.naoRodou ? 'não começou' : duracaoTexto(a.atual.inicio, a.atual.fim)) : undefined} />
+          )}
           <Fato rotulo="Próxima" valor={proxima ? dataHoraBr(proxima) : '—'} />
           <Fato rotulo="Etapas" valor={a.etapas.length ? `${etapasOk} de ${a.etapas.length} certas` : '—'}
             extra={a.grava === undefined ? undefined : a.grava ? 'grava no ERP' : 'não grava no ERP'} />

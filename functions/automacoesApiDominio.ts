@@ -211,7 +211,12 @@ export type Rodada = {
   agendador: { ultimaExecucao: Date | null; resultado: number | null; estadoTarefa: string | null } | null;
   /** `prevista`: o id do horário (as tentativas do mesmo horário ficam juntas na tela). `codigo`: o de saída do comando. */
   origem: typeof ORIGENS[number]; prevista: string | null; codigo: number | null; erro: string | null; maquina: string | null; motivo: Motivo | null;
+  /** Robô sem horário fixo: execuções seguidas no mesmo estado (e, na falha, com o mesmo erro) são uma rodada só, a 1ª. */
+  trecho: Trecho | null;
 };
+/** O trecho (pedido do Samuel, 2026-12-15): de quando a quando e quantas execuções seguidas no mesmo estado. */
+export type Trecho = { desde: Date; ultima: Date; execucoes: number };
+export const MAX_EXECUCOES = 10_000;
 export type Problema = {
   id: string; robo: string; rodada: string | null; titulo: string; causa: string | null; oQueFazer: string[]; comoConferir: string | null;
   caso: string | null; acoes: string[];
@@ -220,7 +225,7 @@ export type Problema = {
 export type Gerente = { vivo: true; desde: null } | { vivo: false; desde: Date };
 export type Volta = {
   voltaEm: Date; vigia: { versao: string | null; maquina: string | null }; cadastroVersao: string | null;
-  robos: { id: string; estado: Estado; rodada: string | null }[]; rodadas: Rodada[]; problemas: Problema[];
+  robos: { id: string; estado: Estado; rodada: string | null; trecho: Trecho | null }[]; rodadas: Rodada[]; problemas: Problema[];
   tratados: { id: string; caso: string | null; em: Date | null }[]; fechadosRecebidos: string[]; gerente: Gerente | null; camposIgnorados: string[];
 };
 
@@ -230,7 +235,7 @@ const estado = (v: unknown, onde: string, permitidos: readonly string[] = ESTADO
 };
 
 const CAMPOS_RODADA = ['id', 'robo', 'inicio', 'fim', 'estado', 'resumo', 'etapas', 'saidas', 'log', 'relatorio', 'agendador',
-  'origem', 'prevista', 'codigo', 'erro', 'maquina', 'motivo'] as const;
+  'origem', 'prevista', 'codigo', 'erro', 'maquina', 'motivo', 'trecho'] as const;
 
 const inteiro = (v: unknown, onde: string): number | null => {
   if (v === undefined || v === null) return null;
@@ -246,6 +251,17 @@ function conferirMotivo(v: unknown, estadoDaRodada: Estado, onde: string, l: Lei
   if (estadoDaRodada !== 'nao_rodou') { l.ignorados.push(onde); return null; }
   if (motivo.tipo !== x.tipo) l.ignorados.push(`${onde}.tipo`);
   return motivo;
+}
+
+/** O trecho: `desde` e `ultima` com fuso, `desde` até `ultima`, e de 1 a 10.000 execuções. */
+function conferirTrecho(v: unknown, onde: string, l: Leitor): Trecho | null {
+  if (v === undefined || v === null) return null;
+  const x = l.objeto(v, onde, ['desde', 'ultima', 'execucoes']);
+  const desde = horario(x.desde, `${onde}.desde`)!;
+  const ultima = horario(x.ultima, `${onde}.ultima`)!;
+  if (desde.getTime() > ultima.getTime()) throw new EntradaInvalida(`${onde}: desde depois da ultima.`);
+  if (!Number.isInteger(x.execucoes) || x.execucoes < 1 || x.execucoes > MAX_EXECUCOES) throw new EntradaInvalida(`${onde}.execucoes: inteiro de 1 a ${MAX_EXECUCOES}.`);
+  return { desde, ultima, execucoes: x.execucoes };
 }
 
 /** Uma rodada, da volta ou da rota avulsa (PUT /rodadas/{id}). */
@@ -284,6 +300,7 @@ function conferirRodada(r: unknown, o: string, l: Leitor, extras: readonly strin
     erro: texto(x.erro, `${o}.erro`, LIMITES.resumo)?.replace(/\s+/g, ' ') ?? null,
     maquina: texto(x.maquina, `${o}.maquina`, LIMITES.rotulo),
     motivo: conferirMotivo(x.motivo, estadoDaRodada, `${o}.motivo`, l),
+    trecho: conferirTrecho(x.trecho, `${o}.trecho`, l),
   };
 }
 
@@ -306,8 +323,11 @@ export function conferirVolta(corpo: unknown): Volta {
   const vigia = v.vigia === undefined || v.vigia === null ? {} : l.objeto(v.vigia, 'vigia', ['versao', 'maquina']);
   const robos = lista(v.robos, 'robos', LIMITES.robos).map((r, i) => {
     const o = `robos[${i}]`;
-    const x = l.objeto(r, o, ['id', 'estado', 'rodada']);
-    return { id: id(x.id, `${o}.id`), estado: estado(x.estado, `${o}.estado`), rodada: x.rodada === undefined || x.rodada === null ? null : id(x.rodada, `${o}.rodada`, LIMITES.ids) };
+    const x = l.objeto(r, o, ['id', 'estado', 'rodada', 'trecho']);
+    const rodada = x.rodada === undefined || x.rodada === null ? null : id(x.rodada, `${o}.rodada`, LIMITES.ids);
+    const trecho = conferirTrecho(x.trecho, `${o}.trecho`, l);
+    if (trecho && !rodada) throw new EntradaInvalida(`${o}.trecho: precisa da rodada (a 1ª execução do trecho).`);
+    return { id: id(x.id, `${o}.id`), estado: estado(x.estado, `${o}.estado`), rodada, trecho };
   });
   if (new Set(robos.map((r) => r.id)).size !== robos.length) throw new EntradaInvalida('robos: id repetido.');
   const rodadas = lista(v.rodadas, 'rodadas', LIMITES.rodadas).map((r, i) => conferirRodada(r, `rodadas[${i}]`, l));
@@ -403,12 +423,12 @@ export function estadoDosRobos(volta: Volta, anterior: unknown, sensiveis: Reado
     if (mesma ? jaTerminou(velho, r.estado) : avulsaEm && avulsaEm.getTime() >= volta.voltaEm.getTime()) {
       novo[r.id] = velho;
     } else if (rodada) {
-      novo[r.id] = estadoDaRodada(rodada, r.estado, velho);
+      novo[r.id] = { ...estadoDaRodada(rodada, r.estado, velho), trecho: r.trecho };
     } else {
       const { inicio = null, fim = null, resumo = null, erro = null, motivo = null, origem = null, etapas = [], saidas = [] } = mesma ? velho : {};
       novo[r.id] = {
         estado: r.estado, anterior: r.estado === 'rodando' || (!r.rodada && SEM_COR.includes(r.estado)) ? corDeAntes(velho) : null,
-        rodada: r.rodada, inicio, fim, resumo, erro, motivo, origem, etapas, saidas,
+        rodada: r.rodada, inicio, fim, resumo, erro, motivo, origem, etapas, saidas, trecho: r.trecho,
       };
     }
   }

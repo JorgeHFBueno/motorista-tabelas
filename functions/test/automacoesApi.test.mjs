@@ -314,3 +314,30 @@ test('robot notice (PUT /avisos/{id}, 2026-12-15): Samuel\'s body, id from the p
   assert.equal(sensivel.titulo, aviso.titulo);
   assert.ok(sensivel.mensagens.every((m) => m.texto === null && m.autor === null));
 });
+
+test('trecho (2026-12-15): robots without a fixed time send one round per run of the same state, with the count in the volta item', () => {
+  const T = { desde: '2026-12-15T08:10:00-03:00', ultima: '2026-12-15T09:45:00-03:00', execucoes: 20 };
+  const rodadaNotas = { id: 'notas_logistica_20261215T081000', robo: 'notas_logistica', inicio: '2026-12-15T08:10:00-03:00', fim: '2026-12-15T08:10:20-03:00', estado: 'ok' };
+  const v = conferirVolta({ formato: 1, voltaEm: '2026-12-15T09:47:00-03:00', robos: [{ id: 'notas_logistica', estado: 'ok', rodada: rodadaNotas.id, trecho: { ...T, cor: 1 } }], rodadas: [rodadaNotas] });
+  assert.deepEqual(v.robos[0].trecho, { desde: new Date('2026-12-15T11:10:00Z'), ultima: new Date('2026-12-15T12:45:00Z'), execucoes: 20 });
+  assert.deepEqual(v.camposIgnorados, ['robos[0].trecho.cor']);
+  assert.equal(v.rodadas[0].trecho, null, 'a rodada que abre o trecho vem sem ele');
+  const e = estadoDosRobos(v, {});
+  assert.equal(e.notas_logistica.trecho.execucoes, 20);
+  assert.equal(e.notas_logistica.rodada, rodadaNotas.id);
+  // Volta seguinte, o trecho continua: sem rodada nova, o estado guarda o que tinha e o trecho novo.
+  const v2 = conferirVolta({ formato: 1, voltaEm: '2026-12-15T09:52:00-03:00', robos: [{ id: 'notas_logistica', estado: 'ok', rodada: rodadaNotas.id, trecho: { ...T, ultima: '2026-12-15T09:50:00-03:00', execucoes: 21 } }] });
+  const e2 = estadoDosRobos(v2, e);
+  assert.deepEqual([e2.notas_logistica.trecho.execucoes, e2.notas_logistica.inicio], [21, e.notas_logistica.inicio]);
+  // A volta que abre o trecho seguinte manda a rodada do que fechou, com o trecho final.
+  const fechada = conferirVolta({ formato: 1, voltaEm: '2026-12-15T09:57:00-03:00', robos: [], rodadas: [{ ...rodadaNotas, trecho: { ...T, execucoes: 22 } }] });
+  assert.equal(fechada.rodadas[0].trecho.execucoes, 22);
+  // Robô com horário: sem trecho, como hoje.
+  assert.equal(estadoDosRobos(voltaDe('2026-12-15T09:00:00-03:00', [{ id: 'conciliacao', estado: 'ok', rodada: null }]), {}).conciliacao.trecho, null);
+  const ruim = (t, extra = {}) => () => conferirVolta({ formato: 1, voltaEm: '2026-12-15T09:47:00-03:00', robos: [{ id: 'notas_logistica', estado: 'ok', rodada: rodadaNotas.id, trecho: t, ...extra }] });
+  assert.throws(ruim({ ...T, desde: T.ultima, ultima: T.desde }), /desde depois/);
+  assert.throws(ruim({ ...T, execucoes: 0 }), /execucoes/);
+  assert.throws(ruim({ ...T, execucoes: 2.5 }), /execucoes/);
+  assert.throws(ruim({ ...T, desde: '2026-12-15T08:10:00' }), /fuso/);
+  assert.throws(ruim(T, { rodada: null }), /precisa da rodada/);
+});
