@@ -50,6 +50,7 @@ const DashboardFinanceiroPage = lazy(() => import('./features/dashboard-financei
 const ManutencoesAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/ManutencoesAlmoxarifadoPage'));
 const MovimentacaoAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/MovimentacaoAlmoxarifadoPage'));
 const MaquinasAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/MaquinasAlmoxarifadoPage'));
+const ControleEscritorioPage = lazy(() => import('./features/escritorio/ControlePage'));
 const NegociosPage = lazy(() => import('./features/comercial/NegociosPage'));
 const ContatosPage = lazy(() => import('./features/comercial/ContatosPage'));
 const ObraDetalhesPage = lazy(() => import('./features/obras/ObraDetalhesPage'));
@@ -254,6 +255,10 @@ export default function App() {
               <Route path="almoxarifado/manutencoes" element={<ManutencoesAlmoxarifadoPage />} />
               <Route path="almoxarifado/movimentacao" element={<MovimentacaoAlmoxarifadoPage />} />
               <Route path="almoxarifado/maquinas" element={<MaquinasAlmoxarifadoPage />} />
+            </Route>
+            {/* Escritório (2026-12-14): Controle, os gastos da estadia dos mestres nas obras. The Manuscript, 25_ESCRITORIO.md. */}
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'escritorio')} />}>
+              <Route path="escritorio/controle" element={<ControleEscritorioPage />} />
             </Route>
             {/* /testes: provas de conceito e de interface com dados fictícios (nada grava no Firestore). O MKIII foi para a
                 produção (/engenharia/cronograma) em 2026-11-17. O MKI é o mock do detalhe da obra com os LOTEs em lista

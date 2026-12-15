@@ -8,8 +8,8 @@ const source = (path: string) => readFileSync(path, 'utf8');
 
 test('ordem padrão das áreas (2026-11-30): Friday | ERP, Comercial | Portal, Engenharia | Gerencial, Logística | Mecânica, DEV', () => {
   // Motorista (só no celular) e The Manuscript (fora da Home) vêm antes e não entram nas colunas da Home. Gestão e
-  // Almoxarifado entraram depois de Comercial (2026-12-02/03).
-  assert.deepEqual(menuPrincipal.map((i) => i.label), ['Motorista', 'The Manuscript', 'Friday', 'ERP', 'Comercial', 'Gestão', 'Almoxarifado', 'Portal do cliente', 'Engenharia', 'Gerencial', 'Logística', 'Mecânica', 'DEV']);
+  // Almoxarifado entraram depois de Comercial (2026-12-02/03); o Escritório, depois do Almoxarifado (2026-12-14).
+  assert.deepEqual(menuPrincipal.map((i) => i.label), ['Motorista', 'The Manuscript', 'Friday', 'ERP', 'Comercial', 'Gestão', 'Almoxarifado', 'Escritório', 'Portal do cliente', 'Engenharia', 'Gerencial', 'Logística', 'Mecânica', 'DEV']);
   assert.deepEqual(menuPrincipal.filter((i) => i.foraDaHome).map((i) => i.label), ['The Manuscript']);
 });
 

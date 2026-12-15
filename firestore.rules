@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     // WEB areas (Manuscript funcionarios.md, 2026-11-16): funcionarios/{uid}.areas = { area: 'ver' | 'editar' }.
-    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, compras, resultado, dashboard, almoxarifado, automacoes, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
+    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, compras, resultado, dashboard, almoxarifado, escritorio, automacoes, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
     // A missing area (or a document without `areas`) = no access; adm2 edits every area. One read of the profile;
     // '' = no access.
     function nivelArea(a) {
@@ -739,7 +739,8 @@ service cloud.firestore {
 
     // Master builders used by the CronoObra planning (document id normalized from the name).
     match /monday-mestres/{mestreId} {
-      allow read: if veArea('engenharia');
+      // O Escritório lê para escolher o mestre no Controle (2026-12-14).
+      allow read: if veArea('engenharia') || veArea('escritorio');
       allow create, update: if editaArea('engenharia')
         && request.resource.data.keys().hasOnly(['nome', 'cor'])
         && nonEmptyString(request.resource.data.nome)
@@ -2502,6 +2503,40 @@ service cloud.firestore {
         && comercialPessoa(request.resource.data.saidaPor)
         && request.resource.data.motivo is string && request.resource.data.motivo.size() > 0 && request.resource.data.motivo.size() <= 500;
       allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------- Escritório (2026-12-14)
+    // Controle (Manuscript 01_FIRESTORE/COLECOES/escritorio-controle.md): um documento por lançamento (aluguel, água, luz,
+    // telefone, alimentação ou outro), com obra (obras-v2) e mestre (monday-mestres) guardados por ID e nome. Nada é
+    // obrigatório ('' = não informado; valor null). A série (repetição por mês ou semana) nasce na criação e não muda.
+    // Área escritorio: 'ver' lê, 'editar' cria, corrige, marca como pago e apaga, assinando com o próprio uid.
+    function escritorioDataOuVazia(t) {
+      return t is string && t.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$');
+    }
+    function escritorioLancamento(d) {
+      return d.keys().hasOnly(['schemaVersion', 'tipo', 'obraId', 'obraNome', 'mestreId', 'mestreNome', 'descricao', 'valor',
+          'vencimento', 'pagoEm', 'serieId', 'serieOrdem', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+        && d.keys().hasAll(['schemaVersion', 'tipo', 'obraId', 'obraNome', 'mestreId', 'mestreNome', 'descricao', 'valor',
+          'vencimento', 'pagoEm', 'serieId', 'serieOrdem', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+        && d.schemaVersion == 1
+        && d.tipo in ['', 'aluguel', 'agua', 'luz', 'telefone', 'alimentacao', 'outro']
+        && d.obraId is string && d.obraId.size() <= 100 && d.obraNome is string && d.obraNome.size() <= 200
+        && d.mestreId is string && d.mestreId.size() <= 100 && d.mestreNome is string && d.mestreNome.size() <= 200
+        && d.descricao is string && d.descricao.size() <= 500
+        && (d.valor == null || (d.valor is number && d.valor >= 0))
+        && escritorioDataOuVazia(d.vencimento) && escritorioDataOuVazia(d.pagoEm)
+        && d.serieId is string && d.serieId.size() <= 100
+        && d.serieOrdem is int && d.serieOrdem >= 0 && d.serieOrdem <= 60
+        && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
+    }
+
+    match /escritorio-controle/{lancamentoId} {
+      allow read: if veArea('escritorio');
+      allow create: if editaArea('escritorio') && escritorioLancamento(request.resource.data)
+        && comercialPessoa(request.resource.data.criadoPor) && request.resource.data.registradoEm == request.time;
+      allow update: if editaArea('escritorio') && escritorioLancamento(request.resource.data)
+        && didNotChange(['criadoPor', 'registradoEm', 'serieId', 'serieOrdem']);
+      allow delete: if editaArea('escritorio');
     }
 
 

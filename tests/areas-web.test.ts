@@ -76,6 +76,15 @@ test('areas: Almoxarifado (/almoxarifado/manutencoes) has ver and editar; adm2 a
   assert.equal(veArea(perfil({ perfis: { adm2: true }, areas: {} }), 'almoxarifado'), true);
 });
 
+test('areas: Escritório (/escritorio/controle) has ver and editar; adm2 always has it (2026-12-14)', () => {
+  assert.deepEqual(areasValidas({ escritorio: 'ver' }), { escritorio: 'ver' });
+  assert.equal(veArea(perfil({ perfis: {}, areas: { escritorio: 'ver' } }), 'escritorio'), true);
+  assert.equal(editaArea(perfil({ perfis: {}, areas: { escritorio: 'ver' } }), 'escritorio'), false);
+  assert.equal(editaArea(perfil({ perfis: {}, areas: { escritorio: 'editar' } }), 'escritorio'), true);
+  assert.equal(veArea(perfil({ perfis: { escritorio: true }, areas: {} }), 'escritorio'), false, 'the old escritorio credential does not open the area');
+  assert.equal(veArea(perfil({ perfis: { adm2: true }, areas: {} }), 'escritorio'), true);
+});
+
 test('areas: Faturamento (/gestao/faturamento) has ver and editar, apart from Gestão; adm2 always has it (2026-12-03)', () => {
   assert.deepEqual(areasValidas({ faturamento: 'ver' }), { faturamento: 'ver' });
   assert.equal(veArea(perfil({ perfis: {}, areas: { faturamento: 'ver' } }), 'faturamento'), true);

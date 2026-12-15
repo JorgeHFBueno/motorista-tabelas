@@ -25,6 +25,21 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'escritorio-controle',
+    data: '2026-12-14',
+    titulo: 'Controle do escritório',
+    resumo: 'Aluguel, água, luz, telefone e alimentação dos mestres em cada obra, num calendário com os vencimentos.',
+    areas: ['escritorio'],
+    rota: '/escritorio/controle',
+    commit: 'Controle do escritório',
+    passos: [
+      { titulo: 'Lançar', texto: 'Em Escritório › Controle, toque em Novo lançamento (ou no + do dia escolhido). Escolha o tipo, a obra e o mestre, e preencha valor e vencimento. Nada é obrigatório.' },
+      { titulo: 'Repetir', texto: 'Em Repetir por, escolha Mês ou Semana e quantas vezes (0 = um só). Cada repetição vira um lançamento próprio: dá para ajustar o valor da luz de um mês sem mexer nos outros.' },
+      { titulo: 'Pagar', texto: 'No calendário, toque no dia: a lista abre ao lado. O círculo marca como pago e o lançamento fica riscado. Tocou errado? Toque de novo.' },
+      { titulo: 'Acompanhar', texto: 'Perto de vencer mostra os vencidos e os próximos. Por obra, Por mestre e Por tipo somam o mês, o ano ou tudo; toque numa linha para ver os lançamentos.' },
+    ],
+  },
+  {
     id: 'almoxarifado-manutencao-externa',
     data: '2026-12-14',
     titulo: 'Manutenção externa no almoxarifado',

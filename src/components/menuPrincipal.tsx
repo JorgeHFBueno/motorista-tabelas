@@ -33,6 +33,8 @@ import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import QueryStatsIcon from '@mui/icons-material/QueryStats';
 import SpaceDashboardOutlinedIcon from '@mui/icons-material/SpaceDashboardOutlined';
+import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined';
+import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
 import IconeDev from '../features/dev-toys/IconeDev';
 import IconeErp from '../features/erp/IconeErp';
 import IconeFriday from '../features/friday-gestao-interna/IconeFriday';
@@ -147,6 +149,17 @@ export const menuPrincipal: MenuPrincipalItem[] = [
       { label: 'Manutenções', to: '/almoxarifado/manutencoes', icon: <HandymanOutlinedIcon />, descricao: 'O que foi feito em cada item do almoxarifado, e quando' },
       { label: 'Movimentação', to: '/almoxarifado/movimentacao', icon: <TransferWithinAStationOutlinedIcon />, descricao: 'Quem entrou no almoxarifado, quando saiu e por quê' },
       { label: 'Máquinas', to: '/almoxarifado/maquinas', icon: <PrecisionManufacturingOutlinedIcon />, descricao: 'Retiradas, devoluções e manutenções de cada máquina (em demonstração)' },
+    ],
+  },
+  {
+    // Escritório (2026-12-14; The Manuscript, 25_ESCRITORIO.md): o Controle dos gastos da estadia dos mestres nas obras.
+    label: 'Escritório',
+    icon: <ApartmentOutlinedIcon fontSize="large" />,
+    color: '#EEF3F7',
+    accent: '#3B6A8C',
+    acesso: ['escritorio'],
+    children: [
+      { label: 'Controle', to: '/escritorio/controle', icon: <EventNoteOutlinedIcon />, descricao: 'Aluguel, água, luz, telefone e alimentação dos mestres em cada obra, com vencimentos' },
     ],
   },
   {
