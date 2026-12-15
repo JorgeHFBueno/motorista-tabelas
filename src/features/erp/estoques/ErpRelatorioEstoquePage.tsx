@@ -10,6 +10,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { Linha } from './campos';
 import { AVISO_ESTOQUES, data, largura, moeda, num } from './estoquesExemplo';
+import { relatorioContabil } from '../contabilidade/contabilidadeErp';
 import { relatorioFinanceiro } from '../financeiro/relatoriosFinanceiroErp';
 import { relatorioComercial } from '../pedidos/relatoriosComercial';
 import { relatorioProducao } from '../producao/relatoriosProducao';
@@ -106,7 +107,10 @@ function Relatorio({ def }: { def: RelatorioDef }) {
         break;
     }
     const opcoes = f.catalogo
-      ? (catalogos[f.catalogo] ?? []).filter((i) => !f.filtroCatalogo || f.filtroCatalogo(i)).map((i) => ({ valor: i.codigo, rotulo: `${i.codigo} - ${i.descricao ?? i.nome ?? ''}` }))
+      // O plano de contas aparece pela classificação ("3.3.1.01.18 - SALÁRIOS"), na ordem dela; os outros catálogos, "código - descrição".
+      ? (catalogos[f.catalogo] ?? []).filter((i) => !f.filtroCatalogo || f.filtroCatalogo(i))
+        .map((i) => ({ valor: i.codigo, rotulo: f.catalogo === 'plano-contas' ? `${i.conta} - ${i.descricao}` : `${i.codigo} - ${i.descricao ?? i.nome ?? ''}` }))
+        .sort((x, y) => (f.catalogo === 'plano-contas' ? x.rotulo.localeCompare(y.rotulo, 'pt-BR', { numeric: true }) : 0))
       : opcoesDoFiltro(f);
     return (
       <select className="campo" style={estilo ?? largura(448)} aria-label={rotulo} value={v} disabled={f.desabilitado} onChange={(e) => mudar(f.nome, e.target.value)}>
@@ -142,8 +146,9 @@ function Relatorio({ def }: { def: RelatorioDef }) {
       {colunas.map((c, i) => <td key={c.nome} className={c.total && numerica(c) ? 'num' : undefined}>{c.total ? formatar(c, totais[c.nome]) : i === 0 ? rotulo : ''}</td>)}
     </tr>
   );
+  // _destaque: a linha de item da DRE (em negrito); _nivel: a conta abaixo dele (recuada). Não são colunas.
   const linhaDados = (l: LinhaRel, n: number) => (
-    <tr key={n}>
+    <tr key={n} className={l._destaque ? 'linha-destaque' : l._nivel ? 'linha-sub' : undefined}>
       {colunas.map((c) => {
         const t = formatar(c, l[c.nome]);
         return <td key={c.nome} className={numerica(c) ? 'num' : undefined}>{c.link && t ? <Link className="linha-link" to={c.link(l)}>{t}</Link> : t}</td>;
@@ -203,10 +208,10 @@ function Relatorio({ def }: { def: RelatorioDef }) {
   );
 }
 
-export default function ErpRelatorioEstoquePage({ modulo = 'estoques' }: { modulo?: 'estoques' | 'financeiro' | 'comercial' | 'producao' }) {
+export default function ErpRelatorioEstoquePage({ modulo = 'estoques' }: { modulo?: 'estoques' | 'financeiro' | 'comercial' | 'producao' | 'contabilidade' }) {
   const { relatorio } = useParams();
   const navigate = useNavigate();
-  const def = modulo === 'financeiro' ? relatorioFinanceiro(relatorio) : modulo === 'comercial' ? relatorioComercial(relatorio)
+  const def = modulo === 'financeiro' ? relatorioFinanceiro(relatorio) : modulo === 'contabilidade' ? relatorioContabil(relatorio) : modulo === 'comercial' ? relatorioComercial(relatorio)
     : modulo === 'producao' ? relatorioProducao(relatorio) : relatorioEstoque(relatorio);
   if (!def) {
     return (
@@ -215,6 +220,8 @@ export default function ErpRelatorioEstoquePage({ modulo = 'estoques' }: { modul
         <div className="botoes">
           {modulo === 'financeiro'
             ? <button className="btn" type="button" onClick={() => navigate('/erp/titulos')}>Consulta Títulos</button>
+            : modulo === 'contabilidade'
+            ? <button className="btn" type="button" onClick={() => navigate('/erp/contabilidade')}>Consulta de Lançamentos</button>
             : modulo === 'comercial'
             ? <button className="btn" type="button" onClick={() => navigate('/erp/pedidos')}>Consulta de Pedidos</button>
             : modulo === 'producao'

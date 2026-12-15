@@ -13,7 +13,9 @@ import type { LinhaExtratoErp } from './conciliacaoRegras';
 import { somarRealizado } from './orcamentoErp';
 import { MESES_ORCAMENTO, type LinhaOrcado } from './orcamentoRegras';
 import type { Projecao } from './projecoesRegras';
-import { RELATORIOS_GERENCIAIS } from './relatoriosFinanceiro';
+import {
+  analiseDespesasReceitas, anosDaDre, calcularDre, colunasDre, ratear, rotulosDaDre, valoresDoRealizado, type ItemDre, type LancamentoAnalise,
+} from './dreRegras';
 import {
   adiantamentosRelatorio, contasPagarReceber, fluxoDeCaixa, maisDias, orcadoRealizado, pagamentosRecebimentos, pendenciasConciliacao, saldosBancarios, saldosNoDia,
   temExtrato, tituloRel, type Contexto, type TituloRel,
@@ -21,8 +23,8 @@ import {
 import { AVISO_TITULOS_REAL, type LinhaTitulo, type TituloErp } from './titulosRegras';
 
 // Relatórios do Financeiro com dados reais (2026-12-15): as definições (filtros e colunas do ERP do Samuel e do Elevor) e a leitura de
-// cada um, ao Gerar. As contas ficam em relatoriosFinanceiroRegras.ts. DRE e Análise de Despesas e Receitas seguem de demonstração
-// (relatoriosFinanceiro.ts), porque dependem da estrutura da DRE do Elevor, que vem com a Contabilidade. Custo de cada um no Manuscript:
+// cada um, ao Gerar. As contas ficam em relatoriosFinanceiroRegras.ts, e as da DRE e da Análise de Despesas e Receitas (reais desde a
+// tarde de 2026-12-15, com a estrutura da DRE do Elevor) em dreRegras.ts. Custo de cada um no Manuscript:
 // 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp. As leituras daqui vão sempre ao servidor (getDocFromServer): o cache local pode ter só parte de
 // uma coleção (a aba escondida sai da rede, src/firebase.ts), e relatório com número de cache incompleto é pior que um erro.
 
@@ -118,6 +120,61 @@ async function pendentesPorConta(contas: Item[]): Promise<Record<string, { lanca
 async function doPeriodo<T>(colecao: string, f: Valores): Promise<T[]> {
   const r: QueryConstraint[] = [...(f.conta ? [where('conta', '==', f.conta)] : []), where('data', '>=', f.de || '0000-01-01'), where('data', '<=', f.ate || '9999-12-31'), limit(LIMITE)];
   return (await getDocs(query(collection(db, colecao), ...r))).docs.map((d) => d.data() as T);
+}
+
+/** O realizado de cada ano (erp-indices/realizado-{ano}, 1 leitura por ano); o ano que ainda não tem é somado agora (erpOrcamentoRealizado). */
+async function realizadoDosAnos(anos: number[]): Promise<{ porAno: Record<number, Record<string, number>>; calculadoEm?: Date }> {
+  const porAno: Record<number, Record<string, number>> = {};
+  let calculadoEm: Date | undefined;
+  await Promise.all(anos.map(async (ano) => {
+    const ler = () => getDoc(doc(db, 'erp-indices', `realizado-${ano}`));
+    let d = await ler();
+    if (!d.exists()) { await somarRealizado(ano); d = await ler(); }
+    porAno[ano] = (d.get('valores') ?? {}) as Record<string, number>;
+    const em = d.get('calculadoEm')?.toDate?.() as Date | undefined;
+    if (em && (!calculadoEm || em < calculadoEm)) calculadoEm = em;
+  }));
+  return { porAno, calculadoEm };
+}
+
+/** Os valores da Análise de Despesas e Receitas: o realizado (lançamentos no banco, ou títulos pela emissão) e o projetado (o saldo dos
+ *  títulos e as projeções pendentes, pelo vencimento), cada um com o rateio do plano. */
+async function lancamentosDaAnalise(f: Valores): Promise<{ lancamentos: LancamentoAnalise[]; aviso?: string }> {
+  const de = f.de || '0000-01-01', ate = f.ate || '9999-12-31';
+  const daEmpresa = (e: string) => !f.empresa || e === f.empresa;
+  const r: LancamentoAnalise[] = [];
+  let cheio = false;
+  if (f.analise !== 'projetado' && f.regime !== 'competencia') {
+    const movs = await doPeriodo<MovimentoErp>('erp-movimentos', { de, ate });
+    cheio ||= movs.length >= LIMITE;
+    for (const m of movs) {
+      if (!daEmpresa(m.empresa) || m.saldoInicial || m.origem?.tipo === 'transferencia') continue;
+      for (const l of m.rateio ?? []) r.push({ plano: l.plano, centro: l.centro ?? '', subcentro: l.subcentro ?? '', pessoa: m.nomePessoa || m.pessoa || '', valor: (m.natureza === 'E' ? 1 : -1) * l.valor });
+    }
+  }
+  const porTitulos = async (campo: 'emissao' | 'vencimento') => (await Promise.all((['P', 'R'] as const).map((t) =>
+    lerTitulos([where('tipo', '==', t), where(campo, '>=', de), where(campo, '<=', ate), orderBy(campo)])))).flat();
+  if (f.analise !== 'projetado' && f.regime === 'competencia') {
+    const titulos = await porTitulos('emissao');
+    cheio ||= titulos.length >= LIMITE;
+    for (const t of titulos) {
+      if (t.cancelamento || !daEmpresa(t.empresa)) continue;
+      for (const l of t.rateio) r.push({ plano: l.plano, centro: l.centro, subcentro: l.subcentro ?? '', pessoa: t.nomePessoa || t.pessoa, valor: (t.tipo === 'R' ? 1 : -1) * l.valor });
+    }
+  }
+  if (f.analise !== 'realizado') {
+    const [titulos, projecoes, c] = await Promise.all([porTitulos('vencimento'), lerCatalogo('projecoes'), contexto()]);
+    cheio ||= titulos.length >= LIMITE;
+    for (const t of titulos) {
+      if (t.cancelamento || !(t.saldo > 0.005) || !daEmpresa(t.empresa)) continue;
+      for (const l of ratear(t.saldo, t.rateio)) r.push({ ...l, pessoa: t.nomePessoa || t.pessoa, valor: (t.tipo === 'R' ? 1 : -1) * l.valor });
+    }
+    for (const x of projecoes as unknown as Projecao[]) {
+      if (x.titulo || x.movimento || x.vencimento < de || x.vencimento > ate || !daEmpresa(x.empresa)) continue;
+      r.push({ plano: x.plano, centro: x.centro, subcentro: '', pessoa: c.pessoas.get(x.pessoa)?.nome ?? x.pessoa, valor: (x.tipo === 'R' ? 1 : -1) * Number(x.valor) });
+    }
+  }
+  return { lancamentos: r, aviso: cheio ? `Uma das leituras parou em ${LIMITE.toLocaleString('pt-BR')} documentos; diminua o período.` : undefined };
 }
 
 const COLUNAS_TITULO = (so: (...a: string[]) => (f: Valores) => boolean): ColunaRel[] => [
@@ -312,8 +369,68 @@ const REAIS: RelatorioDef[] = [
       return { linhas: adiantamentosRelatorio(f, await adiantamentos(situacoes)) };
     },
   },
+  {
+    id: 'dre', titulo: 'DRE Financeiro', elevor: 'RL_DREFinanceiro.aspx', aviso: AVISO_TITULOS_REAL,
+    ajuda: 'A DRE com a estrutura do Elevor (cada linha soma contas do plano, com as analíticas abaixo delas, ou outras linhas), pelo regime de caixa: o realizado somado no Orçamento Financeiro, mês a mês, a partir dos lançamentos no banco (transferências não entram). O período vale em meses inteiros. Linha "(-)": o que saiu aparece positivo e a linha que a usa tira. CMV - Composição fica zero: o custo das vendas ainda não existe no ERP. Por Mês mostra até 12 meses; Por Ano, até 5; Comparativo põe o mesmo período do ano anterior ao lado.',
+    filtros: [
+      EMPRESA,
+      { nome: 'de', rotulo: 'Período', tipo: 'data', padrao: 'inicio_ano', par: 'ate' },
+      { nome: 'ate', rotulo: 'a', tipo: 'data', padrao: 'fim_mes', par: 'sem_lancamento' },
+      { nome: 'sem_lancamento', rotulo: 'Mostrar Contas sem Lançamento', tipo: 'caixa' },
+      { nome: 'centro', rotulo: 'Centro de Custo', tipo: 'opcoes', catalogo: 'centros-custo', largura: 448 },
+      { nome: 'agrupamento', rotulo: 'Agrupamento', tipo: 'opcoes', padrao: 'mes', obrigatorio: true, opcoes: ops(['periodo', 'Período'], ['mes', 'Por Mês'], ['ano', 'Por Ano'], ['comparativo', 'Comparativo']) },
+    ],
+    rotulos: rotulosDaDre,
+    colunas: [
+      { nome: 'linha', rotulo: 'Conta' },
+      ...Array.from({ length: 12 }, (_, i) => ({ nome: `m${i + 1}`, rotulo: `mês ${i + 1}`, tipo: 'moeda' as const, soSe: (f: Valores) => f.agrupamento === 'mes' })),
+      ...Array.from({ length: 5 }, (_, i) => ({ nome: `a${i + 1}`, rotulo: `ano ${i + 1}`, tipo: 'moeda' as const, soSe: (f: Valores) => f.agrupamento === 'ano' })),
+      { nome: 'anterior', rotulo: 'Ano anterior', tipo: 'moeda', soSe: (f) => f.agrupamento === 'comparativo' },
+      { nome: 'total', rotulo: 'Total', tipo: 'moeda' },
+      { nome: 'variacao', rotulo: 'Variação %', tipo: 'percentual', soSe: (f) => f.agrupamento === 'comparativo' },
+    ],
+    carregar: async (f) => {
+      if (!f.de || !f.ate || f.de > f.ate) return { linhas: [], aviso: 'Informe o período.' };
+      const anos = anosDaDre(f);
+      if (anos.length > 6) return { linhas: [], aviso: 'O período pode ter até 5 anos.' };
+      const [estrutura, planos, real] = await Promise.all([
+        getDoc(doc(db, 'erp-catalogos', 'dre-financeiro')), lerCatalogo('plano-contas'), realizadoDosAnos(anos),
+      ]);
+      const itens = (estrutura.get('itens') ?? []) as ItemDre[];
+      if (!itens.length) return { linhas: [], aviso: 'A estrutura da DRE (erp-catalogos/dre-financeiro) ainda não foi importada.' };
+      const linhas = calcularDre(itens, planos, valoresDoRealizado(real.porAno, f.empresa ?? '', f.centro ?? ''), colunasDre(f), f.sem_lancamento === 'true');
+      return { linhas, aviso: real.calculadoEm ? `Realizado somado em ${real.calculadoEm.toLocaleString('pt-BR')} (atualize no Orçamento Financeiro).` : undefined };
+    },
+  },
+  {
+    id: 'analise-despesas-receitas', titulo: 'Análise de Despesas e Receitas', elevor: 'GR_AnaliseDespesasReceitas.aspx', aviso: AVISO_TITULOS_REAL,
+    ajuda: 'Realizado = os lançamentos no banco com plano de contas (caixa; transferências não entram) ou os títulos pela emissão (competência). Projetado = o saldo dos títulos em aberto e as projeções pendentes, pelo vencimento. Sintética junta pela conta do 3º grau do plano (ex.: 3.3.1). As contas marcadas "Não Listar no Relatório Analise Despesas/Receitas" ficam fora. As caixas de Tipo Despesa/Receita do Elevor ficaram fora: o nome de cada código do plano ainda não foi conferido.',
+    filtros: [
+      EMPRESA,
+      { nome: 'plano', rotulo: 'Plano Contas', tipo: 'opcoes', catalogo: 'plano-contas', largura: 448 },
+      { nome: 'centro', rotulo: 'Centros de Custo', tipo: 'opcoes', catalogo: 'centros-custo', largura: 448 },
+      { nome: 'de', rotulo: 'Período', tipo: 'data', padrao: 'inicio_ano', par: 'ate' },
+      { nome: 'ate', rotulo: 'a', tipo: 'data', padrao: 'hoje' },
+      { nome: 'analise', rotulo: 'Análise', tipo: 'opcoes', padrao: 'realizado', obrigatorio: true, opcoes: ops(['projetado', 'Projetado'], ['realizado', 'Realizado'], ['ambas', 'Ambas']) },
+      { nome: 'tipo_analise', rotulo: 'Tipo Analise', tipo: 'opcoes', padrao: 'analitica', obrigatorio: true, opcoes: ops(['analitica', 'Analítica'], ['sintetica', 'Sintética']) },
+      { nome: 'regime', rotulo: 'Regime', tipo: 'opcoes', padrao: 'caixa', obrigatorio: true, opcoes: ops(['caixa', 'Caixa'], ['competencia', 'Competência']) },
+      { nome: 'tipo_conta', rotulo: 'Tipo Conta', tipo: 'opcoes', padrao: 'ambas', obrigatorio: true, opcoes: ops(['despesas', 'Despesas'], ['receitas', 'Receitas'], ['ambas', 'Ambas']) },
+      { nome: 'agrupar_subcentros', rotulo: 'Agrupar por Sub Centro de Custos', tipo: 'caixa' },
+      { nome: 'por', rotulo: 'Agrupar por', tipo: 'opcoes', mais: true, opcoes: ops(['conta', 'Plano de contas'], ['centro', 'Centro de custo'], ['pessoa', 'Cliente/Fornecedor']) },
+    ],
+    colunas: [
+      { nome: 'item', rotulo: 'Item' }, { nome: 'receitas', rotulo: 'Receitas', tipo: 'moeda', total: true }, { nome: 'despesas', rotulo: 'Despesas', tipo: 'moeda', total: true },
+      { nome: 'resultado', rotulo: 'Resultado', tipo: 'moeda', total: true }, { nome: 'participacao', rotulo: '% das despesas', tipo: 'percentual' },
+    ],
+    carregar: async (f) => {
+      const [{ lancamentos, aviso }, planos, centros, subcentros] = await Promise.all([
+        lancamentosDaAnalise(f), lerCatalogo('plano-contas'), lerCatalogo('centros-custo'), lerCatalogo('subcentros-custo'),
+      ]);
+      return { linhas: analiseDespesasReceitas(f, lancamentos, planos, porCodigo(centros), porCodigo(subcentros)), aviso };
+    },
+  },
 ];
 
-/** Os relatórios do Financeiro: os reais e, de demonstração, a DRE e a Análise de Despesas e Receitas. */
-export const RELATORIOS_FINANCEIRO: RelatorioDef[] = [...REAIS, ...RELATORIOS_GERENCIAIS];
+/** Os relatórios do Financeiro, todos com dados reais. */
+export const RELATORIOS_FINANCEIRO: RelatorioDef[] = REAIS;
 export const relatorioFinanceiro = (id: string | undefined) => RELATORIOS_FINANCEIRO.find((r) => r.id === id) ?? null;

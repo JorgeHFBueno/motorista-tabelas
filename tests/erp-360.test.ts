@@ -436,3 +436,83 @@ test('limpeza Regras da Conciliação: Elevor rules with the value and date rang
     historico: 'RESGATE AUTOMATICO', ativo: '1' });
   assert.throws(() => regrasConciliacaoDoElevor([r(1, { HistoricoExtrato: '' })]), /sem texto e documento/);
 });
+
+// ---------------- Estrutura das DREs (2026-12-15) ----------------
+import { dreDoElevor } from '../tools/erp-elevor/limpezaDre';
+
+test('DRE do Elevor: items in Sequencia order, P = account and I = item lines, dangling references dropped with a notice', () => {
+  const avisos: string[] = [];
+  const itens = [
+    { Cod: '113', Sequencia: '3', Descricao: '(=)RECEITA  LÍQUIDA', TipoCusto: '0' }, { Cod: '111', Sequencia: '1', Descricao: '(=) RECEITA BRUTA', TipoCusto: '0' },
+    { Cod: '160', Sequencia: '6', Descricao: 'CMV - COMPOSIÇÃO', TipoCusto: '1' },
+  ];
+  const contas = [
+    { Cod: '2', CodFinanceiroDreItens: '113', Tipo: 'I', Operador: '-', CodPlanoContas: '120' },
+    { Cod: '1', CodFinanceiroDreItens: '113', Tipo: 'I', Operador: '+', CodPlanoContas: '111' },
+    { Cod: '3', CodFinanceiroDreItens: '111', Tipo: 'P', Operador: '+', CodPlanoContas: '89' },
+    { Cod: '4', CodFinanceiroDreItens: '111', Tipo: 'P', Operador: '+', CodPlanoContas: '353' },
+  ];
+  const r = dreDoElevor(itens, contas, 'CodFinanceiroDreItens', new Set(['89']), (a) => avisos.push(a));
+  assert.deepEqual(r, [
+    { codigo: '111', sequencia: 1, descricao: '(=) RECEITA BRUTA', linhas: [{ operador: '+', tipo: 'conta', codigo: '89' }] },
+    { codigo: '113', sequencia: 3, descricao: '(=) RECEITA LÍQUIDA', linhas: [{ operador: '+', tipo: 'item', codigo: '111' }] },
+    { codigo: '160', sequencia: 6, descricao: 'CMV - COMPOSIÇÃO', custo: true, linhas: [] },
+  ]);
+  assert.equal(avisos.length, 2);
+});
+
+// ---------------- Contabilidade (2026-12-15) ----------------
+import { conferirContabilidade, contabilidadeDoElevor } from '../tools/erp-elevor/limpezaContabilidade';
+
+test('Contabilidade do Elevor: one document per entry number with its debit/credit lines and origin; yearly index by month, company and account', () => {
+  const l = (cod: number, nr: number, tipo: string, tl: string, conta: string, valor: unknown, extra: Record<string, unknown> = {}) => ({
+    Cod: String(cod), NrLancamento: String(nr), Tipo: tipo, TipoLancamento: tl, ContaNumero: conta, Valor: valor, CodEmpresas: '3', Data: '2024-02-19T00:00:00.000',
+    CodHistoricos: '12', HistoricoComplementar: 'PGTO. 85 a PARABONI  COMÃ©RCIO', CodClientes: '2909', CodCentrosCusto: null, CodFinanceiroTitulos: '877',
+    CodFinanceiroTitulosPagamentos: '980', CodFinanceiroBancosCaixa: '0', CodNotas: '0', NrNota: null, CodProducoes: '0', ...extra,
+  });
+  const linhas = [
+    l(10000, 4627, 'CP', 'C', '252', 445.11), l(9999, 4627, 'CP', 'D', '251', '445.11'),
+    l(11050, 5148, 'CR', 'D', '222', 4.49, { CodEmpresas: '1', Data: '2025-01-08T00:00:00.000' }), l(11051, 5148, 'CR', 'C', '250', 246.15, { CodEmpresas: '1', Data: '2025-01-08T00:00:00.000' }),
+    l(11052, 5148, 'CR', 'D', '252', 241.66, { CodEmpresas: '1', Data: '2025-01-08T00:00:00.000', CodCentrosCusto: '5' }),
+    l(1, 21, 'NT', 'C', '269', '5799', { CodFinanceiroTitulos: '0', CodFinanceiroTitulosPagamentos: '0', CodNotas: '22', NrNota: '14' }),
+    l(2, 21, 'NT', 'D', '250', '5799', { CodFinanceiroTitulos: '0', CodFinanceiroTitulosPagamentos: '0', CodNotas: '22', NrNota: '14', CodProducoes: '7' }),
+    l(3, null as unknown as number, 'BC', 'D', '1', 1),
+  ];
+  const avisos: string[] = [];
+  const docs = contabilidadeDoElevor(linhas, [{ Ano: '2025', CodEmpresas: '1', ContaNumero: '369', Tipo: 'D', Saldo: '5000' }], (a) => avisos.push(a));
+  assert.deepEqual(docs['erp-contabilidade/9999'], {
+    codigo: '9999', numero: '4627', empresa: '3', data: '2024-02-19', historico: '12', complemento: 'PGTO. 85 a PARABONI COMÉRCIO', pessoa: '2909',
+    origem: { tipo: 'pagar', titulo: '877', baixa: '980' },
+    linhas: [{ conta: '251', natureza: 'D', valor: 445.11, centro: '' }, { conta: '252', natureza: 'C', valor: 445.11, centro: '' }], contas: ['251', '252'], valor: 445.11,
+  });
+  assert.deepEqual((docs['erp-contabilidade/1'] as { origem: unknown }).origem, { tipo: 'outro', nota: '22', numeroNota: '14' }, 'a line points to a production');
+  assert.equal((docs['erp-contabilidade/11050'] as { valor: number }).valor, 246.15);
+  assert.deepEqual(docs['erp-indices/contabil-2024'], { ano: 2024, lancamentos: 2, iniciais: {}, valores: { '02|3|251': [445.11, 0], '02|3|252': [0, 445.11], '02|3|269': [0, 5799], '02|3|250': [5799, 0] } });
+  assert.deepEqual((docs['erp-indices/contabil-2025'] as { iniciais: unknown }).iniciais, { '1|369': 5000 });
+  assert.equal(avisos.length, 2, 'no entry number; the production origin');
+  const conf = conferirContabilidade(linhas, docs);
+  assert.ok(conf.every((c) => c.startsWith('igual')), conf.join('\n'));
+});
+
+test('Contabilidade do Elevor: the same number on another day or company is another entry; a line without D/C goes to the side that balances', () => {
+  const l = (cod: number, nr: number, emp: string, dia: string, tl: string, conta: string, valor: number) => ({
+    Cod: String(cod), NrLancamento: String(nr), Tipo: 'BC', TipoLancamento: tl, ContaNumero: conta, Valor: valor, CodEmpresas: emp, Data: `${dia}T00:00:00.000`,
+  });
+  const linhas = [
+    l(45921, 19980, '3', '2025-02-03', 'C', '252', 176200), l(45922, 19980, '3', '2025-02-03', 'D', '252', 176200),
+    l(45923, 19980, '3', '2025-02-04', 'C', '252', 5100), l(45924, 19980, '3', '2025-02-04', 'D', '252', 5100),
+    l(63826, 19980, '1', '2025-02-04', 'C', '340', 5100), l(63827, 19980, '1', '2025-02-04', 'D', '369', 5100),
+    l(43418, 18604, '2', '2025-02-03', '', '270', 116), l(43419, 18604, '2', '2025-02-03', 'C', '280', 116),
+    l(43459, 18636, '2', '2025-02-03', 'D', '188', 50456.1),
+  ];
+  const avisos: string[] = [];
+  const docs = contabilidadeDoElevor(linhas, [], (a) => avisos.push(a));
+  const lanc = Object.entries(docs).filter(([k]) => k.startsWith('erp-contabilidade/')).map(([k, d]) => [k, d.numero, d.empresa, d.data]);
+  assert.deepEqual(lanc, [
+    ['erp-contabilidade/45921', '19980', '3', '2025-02-03'], ['erp-contabilidade/45923', '19980', '3', '2025-02-04'], ['erp-contabilidade/63826', '19980', '1', '2025-02-04'],
+    ['erp-contabilidade/43418', '18604', '2', '2025-02-03'], ['erp-contabilidade/43459', '18636', '2', '2025-02-03'],
+  ]);
+  assert.deepEqual((docs['erp-contabilidade/43418'].linhas as Array<{ natureza: string }>).map((x) => x.natureza), ['D', 'C']);
+  assert.deepEqual(avisos.map((a) => a.split(' ')[0]), ['2', '1', '1'], 'repeated numbers, lines without D/C, one-sided entries');
+  assert.ok(conferirContabilidade(linhas, docs).every((c) => c.startsWith('igual')), conferirContabilidade(linhas, docs).join('\n'));
+});

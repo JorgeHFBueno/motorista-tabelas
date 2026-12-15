@@ -246,6 +246,8 @@
 .erp-elevor .resumo-linha b { color: var(--texto-forte); font-weight: 700; }
 .erp-elevor .negativo, .erp-elevor .resumo-linha b.negativo { color: var(--ledur-destructive); }
 .erp-elevor .grade .linha-quebra td { background: var(--grade-hover); color: var(--texto-forte); font-weight: 700; padding: 8px 10px; }
+.erp-elevor .grade .linha-destaque td { font-weight: 700; color: var(--texto-forte); }
+.erp-elevor .grade .linha-sub td:first-child { padding-left: 28px; }
 .erp-elevor .grade .marcar { width: 34px; vertical-align: middle; }
 .erp-elevor .grade-titulo { font-weight: 700; color: var(--texto-forte); margin: 22px 0 0; }
 /* Tipo do produto */

@@ -160,6 +160,17 @@ export const MENU_ERP: ModuloErp[] = [
     ],
   },
   {
+    // Contábil (2026-12-15): a contabilidade do Elevor, só consulta (o ERP ainda não gera lançamentos).
+    rotulo: 'Contábil', icone: AccountBalanceOutlined, filhos: [
+      { rotulo: 'Contabilidade', icone: BalanceOutlined, filhos: [
+        { rotulo: 'Consulta de Lançamentos', para: '/erp/contabilidade' },
+        { rotulo: 'Razão', para: '/erp/contabilidade/relatorios/razao' },
+        { rotulo: 'Balancete', para: '/erp/contabilidade/relatorios/balancete' },
+        { rotulo: 'DRE Contábil', para: '/erp/contabilidade/relatorios/dre-contabil' },
+      ] },
+    ],
+  },
+  {
     rotulo: 'Produção', icone: FactoryOutlined, filhos: [
       { rotulo: 'Produção (MRP)', icone: FactoryOutlined, filhos: [
         { rotulo: 'Lançamento de Produção', para: '/erp/producoes/novo' },

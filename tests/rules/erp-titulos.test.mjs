@@ -4,7 +4,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebas
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 // ERP, títulos (Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): erp-titulos/{codigo} e a lista dos abertos erp-indices/titulos-abertos-P/R;
-// as baixas (parte 2): erp-recibos, erp-movimentos e erp-saldos; o extrato e a conciliação (parte 4): erp-extratos e erp-conciliacoes; os cheques (parte 5): erp-cheques; e o orçamento (2026-12-15): erp-orcamento.
+// as baixas (parte 2): erp-recibos, erp-movimentos e erp-saldos; o extrato e a conciliação (parte 4): erp-extratos e erp-conciliacoes; os cheques (parte 5): erp-cheques; o orçamento (2026-12-15): erp-orcamento; e a contabilidade (2026-12-15): erp-contabilidade.
 // No começo só adm2 lê; ninguém grava pelo cliente (as Functions erpTituloGravar, erpTituloCancelar e erpTituloExcluir gravam).
 const projectId = 'demo-firebase-rules';
 let env;
@@ -38,13 +38,14 @@ before(async () => {
     await setDoc(doc(db, 'erp-conciliacoes', '1000000'), { conta: '5' });
     await setDoc(doc(db, 'erp-cheques', '1000000'), { numero: '000851', documentoTitular: '12345678909' });
     await setDoc(doc(db, 'erp-orcamento', '2026'), { ano: 2026, itens: [] });
+    await setDoc(doc(db, 'erp-contabilidade', '4627'), { numero: '4627', contas: ['251', '252'] });
   });
 });
 
 after(async () => env?.cleanup());
 
 test('[firestore] erp-titulos: only an active adm2 reads', async () => {
-  for (const [colecao, id] of [['erp-titulos', '1000000'], ['erp-indices', 'titulos-abertos-P'], ['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5'], ['erp-extratos', '5_1'], ['erp-conciliacoes', '1000000'], ['erp-cheques', '1000000'], ['erp-orcamento', '2026']]) {
+  for (const [colecao, id] of [['erp-titulos', '1000000'], ['erp-indices', 'titulos-abertos-P'], ['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5'], ['erp-extratos', '5_1'], ['erp-conciliacoes', '1000000'], ['erp-cheques', '1000000'], ['erp-orcamento', '2026'], ['erp-contabilidade', '4627']]) {
     await assertSucceeds(getDoc(doc(dbAs('adm2'), colecao, id)));
     for (const quem of ['erp', 'outro', 'inativo']) await assertFails(getDoc(doc(dbAs(quem), colecao, id)));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), colecao, id)));
@@ -58,7 +59,7 @@ test('[firestore] erp-titulos: nobody writes from the client, not even adm2', as
   await assertFails(setDoc(doc(db, 'erp-titulos', '12611'), pessoa));
   await assertFails(deleteDoc(doc(db, 'erp-titulos', '1000000')));
   await assertFails(setDoc(doc(db, 'erp-indices', 'titulos-abertos-P'), { itens: [] }));
-  for (const [colecao, id] of [['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5'], ['erp-extratos', '5_1'], ['erp-conciliacoes', '1000000'], ['erp-cheques', '1000000'], ['erp-orcamento', '2026']]) {
+  for (const [colecao, id] of [['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5'], ['erp-extratos', '5_1'], ['erp-conciliacoes', '1000000'], ['erp-cheques', '1000000'], ['erp-orcamento', '2026'], ['erp-contabilidade', '4627']]) {
     await assertFails(setDoc(doc(db, colecao, id), { x: 1 }));
     await assertFails(deleteDoc(doc(db, colecao, id)));
   }
