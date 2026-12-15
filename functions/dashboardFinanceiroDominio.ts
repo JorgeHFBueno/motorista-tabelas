@@ -89,14 +89,15 @@ export function lerPedido(corpo: unknown) {
   return { dataInicio, dataFim, filtros, parametros: { DataInicio: dataInicio, DataFim: dataFim } };
 }
 
-/** `{ codObra, dataInicio, dataFim }`, até 1830 dias (cerca de 5 anos); null quando inválido. */
+/** `{ codObra, dataInicio, dataFim }`, até 1830 dias (cerca de 5 anos); null quando inválido. A query 74 recebe as datas em
+ *  AAAAMMDD: a AAAA-MM-DD passou a ser recusada pelo ERP360 ("conversão de varchar em datetime fora do intervalo", 2026-12-15). */
 export function lerPedidoHistorico(corpo: unknown) {
   if (!ehObjeto(corpo) || Object.keys(corpo).sort().join(',') !== 'codObra,dataFim,dataInicio') return null;
   if (typeof corpo.codObra !== 'string' || !/^[1-9]\d{0,19}$/.test(corpo.codObra)) return null;
   if (!periodo(corpo.dataInicio, corpo.dataFim, HISTORICO_MAX_DIAS)) return null;
   const dataInicio = corpo.dataInicio as string;
   const dataFim = corpo.dataFim as string;
-  return { codObra: corpo.codObra, dataInicio, dataFim, parametros: { CodObra: corpo.codObra, DataInicio: dataInicio, DataFim: dataFim } };
+  return { codObra: corpo.codObra, dataInicio, dataFim, parametros: { CodObra: corpo.codObra, DataInicio: dataInicio.replace(/-/g, ''), DataFim: dataFim.replace(/-/g, '') } };
 }
 
 function numero(v: unknown) {

@@ -38,7 +38,7 @@ test('pedido e filtros: período de até 1 ano; empresa, obra e regime por códi
   assert.equal(lerPedido({ dataInicio: '2025-01-01', dataFim: '2026-01-02' }), null);
   assert.equal(lerFiltros({ codObra: '1 OR 1=1' }), null);
   assert.equal(lerFiltros({ outro: 1 }), null);
-  assert.deepEqual(lerPedidoHistorico({ codObra: '10', dataInicio: '2022-01-01', dataFim: '2026-12-01' }).parametros, { CodObra: '10', DataInicio: '2022-01-01', DataFim: '2026-12-01' });
+  assert.deepEqual(lerPedidoHistorico({ codObra: '10', dataInicio: '2022-01-01', dataFim: '2026-12-01' }).parametros, { CodObra: '10', DataInicio: '20220101', DataFim: '20261201' }, 'a 74 recebe AAAAMMDD');
   assert.equal(lerPedidoHistorico({ codObra: '10', dataInicio: '2020-01-01', dataFim: '2026-12-01' }), null, 'até 1830 dias');
 });
 

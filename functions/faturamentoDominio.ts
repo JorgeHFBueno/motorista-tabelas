@@ -38,6 +38,10 @@ function dataIso(valor: unknown): Date | null {
   return Number.isNaN(data.valueOf()) || data.toISOString().slice(0, 10) !== valor ? null : data;
 }
 
+/** Data como as queries 72 e 73 esperam (AAAAMMDD): a AAAA-MM-DD era lida como ano-dia-mês pelo SQL Server do ERP360,
+ *  e a 72 recusava ("conversão de varchar em datetime fora do intervalo"), desde 2026-12-15. */
+export const dataErp = (iso: string) => iso.replace(/-/g, '');
+
 function periodoValido(corpo: Objeto, maxDias: number) {
   const inicio = dataIso(corpo.dataInicio);
   const fim = dataIso(corpo.dataFim);
@@ -50,11 +54,11 @@ function chavesExatas(corpo: unknown, esperadas: string[]): corpo is Objeto {
   return chaves.length === esperadas.length && chaves.every((c, i) => c === esperadas[i]);
 }
 
-/** `{ dataInicio, dataFim }` em AAAA-MM-DD, até 1 ano; null quando inválido. */
+/** `{ dataInicio, dataFim }` em AAAA-MM-DD, até 1 ano; null quando inválido. Para o ERP, as datas vão em AAAAMMDD. */
 export function lerPedidoFaturamento(corpo: unknown) {
   if (!chavesExatas(corpo, ['dataFim', 'dataInicio']) || !periodoValido(corpo, FATURAMENTO_MAX_DIAS)) return null;
   const { dataInicio, dataFim } = corpo as { dataInicio: string; dataFim: string };
-  return { dataInicio, dataFim, parametros: { DataInicio: dataInicio, DataFim: dataFim } };
+  return { dataInicio, dataFim, parametros: { DataInicio: dataErp(dataInicio), DataFim: dataErp(dataFim) } };
 }
 
 /** `{ codEmpresa: string | null, dataInicio, dataFim }`, até 31 dias; null quando inválido. */
@@ -64,7 +68,7 @@ export function lerPedidoNotas(corpo: unknown) {
   if (codEmpresa !== null && (typeof codEmpresa !== 'string' || !/^[1-9]\d{0,9}$/.test(codEmpresa))) return null;
   if (!periodoValido(corpo, FATURAMENTO_NOTAS_MAX_DIAS)) return null;
   const { dataInicio, dataFim } = corpo as { dataInicio: string; dataFim: string };
-  return { codEmpresa: codEmpresa as string | null, dataInicio, dataFim, parametros: { CodEmpresa: codEmpresa || '0', DataInicio: dataInicio, DataFim: dataFim } };
+  return { codEmpresa: codEmpresa as string | null, dataInicio, dataFim, parametros: { CodEmpresa: codEmpresa || '0', DataInicio: dataErp(dataInicio), DataFim: dataErp(dataFim) } };
 }
 
 const dinheiro = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;

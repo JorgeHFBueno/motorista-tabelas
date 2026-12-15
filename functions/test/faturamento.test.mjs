@@ -15,7 +15,7 @@ const linha = (extra = {}) => ({
 const PERIODO = { dataInicio: '2026-01-01', dataFim: '2026-06-30' };
 
 test('pedido dos totais: datas válidas, início antes do fim, até 1 ano e só as duas chaves', () => {
-  assert.deepEqual(lerPedidoFaturamento({ dataInicio: '2026-01-01', dataFim: '2026-12-31' }).parametros, { DataInicio: '2026-01-01', DataFim: '2026-12-31' });
+  assert.deepEqual(lerPedidoFaturamento({ dataInicio: '2026-01-01', dataFim: '2026-12-31' }).parametros, { DataInicio: '20260101', DataFim: '20261231' }, 'o ERP recebe AAAAMMDD');
   assert.equal(lerPedidoFaturamento({ dataInicio: '2025-01-01', dataFim: '2026-01-02' }), null);
   assert.equal(lerPedidoFaturamento({ dataInicio: '2026-02-01', dataFim: '2026-01-01' }), null);
   assert.equal(lerPedidoFaturamento({ dataInicio: '2026-01-01', dataFim: '2026-02-30' }), null);
@@ -24,7 +24,7 @@ test('pedido dos totais: datas válidas, início antes do fim, até 1 ano e só 
 });
 
 test('pedido das notas: empresa opcional (0 = todas) e até 31 dias', () => {
-  assert.deepEqual(lerPedidoNotas({ codEmpresa: null, dataInicio: '2026-05-01', dataFim: '2026-05-31' }).parametros, { CodEmpresa: '0', DataInicio: '2026-05-01', DataFim: '2026-05-31' });
+  assert.deepEqual(lerPedidoNotas({ codEmpresa: null, dataInicio: '2026-05-01', dataFim: '2026-05-31' }).parametros, { CodEmpresa: '0', DataInicio: '20260501', DataFim: '20260531' });
   assert.equal(lerPedidoNotas({ codEmpresa: '2', dataInicio: '2026-05-01', dataFim: '2026-05-31' }).parametros.CodEmpresa, '2');
   assert.equal(lerPedidoNotas({ codEmpresa: null, dataInicio: '2026-05-01', dataFim: '2026-06-01' }), null);
   assert.equal(lerPedidoNotas({ codEmpresa: '0', dataInicio: '2026-05-01', dataFim: '2026-05-02' }), null);
@@ -138,7 +138,7 @@ test('totais: só quem vê a área faturamento; clientes só para quem edita (ou
   assert.equal((await s.resumo('ver', PERIODO)).clientes, null);
   assert.equal((await s.resumo('editar', PERIODO)).clientes.itens.length, 1);
   assert.equal((await s.resumo('adm2', PERIODO)).clientes.itens.length, 1);
-  assert.deepEqual(chamadas[0], { queryId: 72, parametros: { DataInicio: '2026-01-01', DataFim: '2026-06-30' } });
+  assert.deepEqual(chamadas[0], { queryId: 72, parametros: { DataInicio: '20260101', DataFim: '20260630' } });
   await assert.rejects(s.resumo('ver', { dataInicio: '2024-01-01', dataFim: '2026-01-01' }), { code: 'invalid-argument' });
   assert.doesNotMatch(JSON.stringify(registros), /Cliente Sintetico|1000/, 'o log não guarda cliente nem valor');
 });
@@ -150,6 +150,6 @@ test('notas: só quem edita a área faturamento (ou adm2), na query 73', async (
   const r = await s.notas('editar', NOTAS);
   assert.equal(r.quantidade, 1);
   assert.equal((await s.notas('adm2', NOTAS)).truncado, false);
-  assert.deepEqual(chamadas[0], { queryId: QUERY_FATURAMENTO_NOTAS, parametros: { CodEmpresa: '0', DataInicio: '2026-05-01', DataFim: '2026-05-31' } });
+  assert.deepEqual(chamadas[0], { queryId: QUERY_FATURAMENTO_NOTAS, parametros: { CodEmpresa: '0', DataInicio: '20260501', DataFim: '20260531' } });
   await assert.rejects(s.notas('editar', { ...NOTAS, dataFim: '2026-06-15' }), { code: 'invalid-argument' });
 });
