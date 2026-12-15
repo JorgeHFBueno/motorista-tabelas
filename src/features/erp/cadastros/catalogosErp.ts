@@ -57,6 +57,11 @@ export async function gravarItemCatalogo(catalogo: string, novo: boolean, item: 
   return r.data.item;
 }
 
+/** Exclui um item do catálogo (só nos que a Function deixa: as projeções pendentes). */
+export async function excluirItemCatalogo(catalogo: string, chave: string) {
+  await httpsCallable<{ catalogo: string; excluir: string }, { item: Record<string, string> }>(functions, 'erpCatalogoGravar')({ catalogo, excluir: chave });
+}
+
 /** A mensagem da Function para a ficha (as de conferência vêm prontas). */
 export function mensagemDoErro(e: unknown): string {
   const erro = e as { code?: string; message?: string };

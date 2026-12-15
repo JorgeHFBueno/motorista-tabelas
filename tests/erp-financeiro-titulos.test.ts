@@ -1,5 +1,5 @@
 // Títulos do ERP com dados reais (Módulo 2 — Financeiro, 2026-12-10): as regras puras da consulta e da ficha de /erp/titulos (parte 1)
-// da baixa, da exclusão de baixa (parte 2) e da Consulta de Recibos (2026-12-15) e dos cheques e adiantamentos (parte 5) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
+// da baixa, da exclusão de baixa (parte 2), da Consulta de Recibos, do Orçamento e das Projeções (2026-12-15) e dos cheques e adiantamentos (parte 5) (npm run test:erp-financeiro-titulos). As Functions têm os testes delas
 // (functions/test/erpTitulos.test.mjs e erpBaixas.test.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -185,4 +185,74 @@ test('Consulta de Recibos: filters type (adiantamento apart), situation, company
   const nomes = (c: string) => ({ 7: 'SETE', 8: 'OITO', 9: 'NOVE' } as Record<string, string>)[c] ?? '';
   assert.deepEqual(pessoasDoRecibo(rs[4], nomes), [{ codigo: '8', nome: 'P8' }, { codigo: '7', nome: 'P7' }], 'names kept in the baixas');
   assert.deepEqual(pessoasDoRecibo({ ...rs[3], pessoas: ['9'] }, nomes), [{ codigo: '9', nome: 'NOVE' }], 'no baixas: name from the cadastro');
+});
+
+// ---------------- Orçamento e Projeções (2026-12-15) ----------------
+import { filtroOrcamentoPadrao, matrizOrcamento, pedidoDoOrcamento, valorOrcado, variacaoOrcamento } from '../src/features/erp/financeiro/orcamentoRegras';
+import { efetivada, FILTRO_PROJECOES, filtrarProjecoes, movimentoDaProjecao, tituloDaProjecao, type Projecao } from '../src/features/erp/financeiro/projecoesRegras';
+
+const PLANOS = [
+  { codigo: '1', conta: '3', descricao: 'RECEITAS', analitica: '' }, { codigo: '94', conta: '3.1', descricao: 'VENDAS', analitica: '1' },
+  { codigo: '5', conta: '4', descricao: 'DESPESAS', analitica: '' }, { codigo: '6', conta: '4.1', descricao: 'COMPRAS', analitica: '' },
+  { codigo: '116', conta: '4.1.01', descricao: 'MATERIAL', analitica: '1' }, { codigo: '117', conta: '4.1.02', descricao: 'FRETE', analitica: '1' },
+  { codigo: '26', conta: '1.3.2.01.03', descricao: 'CONSORCIOS', analitica: '1', foraOrcamento: '1' },
+];
+
+test('Orçamento: real plan by classification, group-wide budget for any company, realized in module from the summed bank entries, synthetic sums', () => {
+  const f = filtroOrcamentoPadrao('2026-03-10');
+  assert.deepEqual([f.tipo, f.ano, f.mes], ['anual', '2026', '3']);
+  const orcado = [
+    { mes: 1, empresa: '1', plano: '116', centro: '4', valor: 1000 }, { mes: 1, empresa: '', plano: '117', centro: '', valor: 200 },
+    { mes: 2, empresa: '2', plano: '116', centro: '4', valor: 500 }, { mes: 1, empresa: '1', plano: '26', centro: '', valor: 9 },
+  ];
+  const realizado = { '01|1|116|4': -800, '01|1|117|': -250.5, '01|2|116|4': -100, '02|2|116|4': -50, '01|1|94|4': 3000, '01|1|26|': -7 };
+  const m = matrizOrcamento(f, PLANOS, orcado, realizado);
+  assert.deepEqual(m.linhas.map((l) => l.classificacao), ['3', '3.1', '4', '4.1', '4.1.01', '4.1.02'], 'sorted, CONSORCIOS out of the budget');
+  const l = (c: string, mm = m) => mm.linhas.find((x) => x.classificacao === c)!;
+  assert.deepEqual([l('4.1.01').orcado[0], l('4.1.01').realizado[0], l('4.1.01').orcado[1], l('4.1.01').realizado[1]], [1000, 900, 500, 50]);
+  assert.deepEqual([l('4.1').orcado[0], l('4.1').realizado[0], l('4').totalOrcado, l('4').totalRealizado], [1200, 1150.5, 1700, 1200.5]);
+  assert.equal(l('3.1').totalRealizado, 3000);
+  const ledur = matrizOrcamento({ ...f, empresa: '1', centro: '' }, PLANOS, orcado, realizado);
+  assert.deepEqual([l('4.1.01', ledur).orcado[0], l('4.1.01', ledur).realizado[0], l('4.1.02', ledur).orcado[0]], [1000, 800, 200], 'group-wide budget counts');
+  assert.deepEqual([l('4.1.02', ledur).proprio![0], l('4.1.01', ledur).proprio![0]], [0, 0], 'own = exactly this company and no centre');
+  const centro4 = matrizOrcamento({ ...f, centro: '4', soMovimento: true }, PLANOS, orcado, realizado);
+  assert.deepEqual(centro4.linhas.map((x) => x.classificacao), ['3', '3.1', '4', '4.1', '4.1.01']);
+  const fev = matrizOrcamento({ ...f, tipo: 'mes', mes: '2' }, PLANOS, orcado, realizado);
+  assert.deepEqual([fev.meses, l('4.1.01', fev).totalOrcado, l('4.1.01', fev).totalRealizado], [[2], 500, 50]);
+  assert.equal(variacaoOrcamento(100, 80), -20);
+  assert.equal(variacaoOrcamento(0, 80), 0);
+});
+
+test('Orçamento Gravar: only changed analytic values for the filter company/centre; empty deletes; invalid refused; nothing changed = null', () => {
+  const f = { ...filtroOrcamentoPadrao('2026-03-10'), empresa: '1', centro: '4' };
+  const m = matrizOrcamento(f, PLANOS, [{ mes: 1, empresa: '1', plano: '116', centro: '4', valor: 1000 }], {});
+  assert.equal(valorOrcado('2.500,50'), 2500.5);
+  assert.equal(valorOrcado(''), 0);
+  assert.ok(Number.isNaN(valorOrcado('abc')));
+  assert.equal(pedidoDoOrcamento(m, f, { '116-1': '1.000,00', '117-2': '' }), null);
+  assert.deepEqual(pedidoDoOrcamento(m, f, { '116-1': '', '117-2': '2.500,5', '6-1': '99' }),
+    { ano: 2026, empresa: '1', centro: '4', valores: [{ plano: '116', mes: 1, valor: 0 }, { plano: '117', mes: 2, valor: 2500.5 }] }, 'synthetic keys ignored');
+  assert.match(String(pedidoDoOrcamento(m, f, { '117-3': '-5' })), /Valor inválido: "-5" \(FRETE, Mar\)/);
+});
+
+test('Projeções: pending/effective, filters, título and bank entry built from the projection', () => {
+  const p = (x: Partial<Projecao>): Projecao => ({ codigo: '1', tipo: 'P', empresa: '1', pessoa: '508', numero: '', sequencia: '', vencimento: '2026-12-20', valor: '1500.5',
+    plano: '116', centro: '4', historico: 'Folha de dezembro', titulo: '', movimento: '', ...x });
+  const itens = [p({}), p({ codigo: '2', tipo: 'R', vencimento: '2026-12-10', valor: '90', empresa: '2' }), p({ codigo: '3', titulo: '1000009' }), p({ codigo: '4', vencimento: '2026-12-10', valor: '300' })];
+  assert.deepEqual(filtrarProjecoes(itens, FILTRO_PROJECOES).map((x) => x.codigo), ['2', '4', '1'], 'pending by date');
+  assert.deepEqual(filtrarProjecoes(itens, { ...FILTRO_PROJECOES, efetivada: 'sim' }).map((x) => x.codigo), ['3']);
+  assert.deepEqual(filtrarProjecoes(itens, { ...FILTRO_PROJECOES, tipo: 'P', valorDe: '1.000,00' }).map((x) => x.codigo), ['1']);
+  assert.deepEqual(filtrarProjecoes(itens, { ...FILTRO_PROJECOES, empresa: '2', ate: '2026-12-15' }).map((x) => x.codigo), ['2']);
+  assert.ok(efetivada(itens[2]) && !efetivada(itens[0]));
+  const escolha = { tipoDocumento: '7', situacao: '1' };
+  const t = tituloDaProjecao(itens[0], escolha, '2026-12-15') as Record<string, unknown>;
+  assert.deepEqual([t.numero, t.emissao, t.vencimento, t.valor, t.rateio], ['PRJ 1', '2026-12-15', '2026-12-20', 1500.5, [{ plano: '116', centro: '4', subcentro: '', valor: 1500.5 }]]);
+  assert.equal((tituloDaProjecao(itens[3], escolha, '2026-12-15') as Record<string, unknown>).emissao, '2026-12-10', 'overdue: issued on the due date');
+  assert.match(String(tituloDaProjecao(p({ pessoa: '' }), escolha, '2026-12-15')), /cliente\/fornecedor/);
+  assert.match(String(tituloDaProjecao(itens[2], escolha, '2026-12-15')), /efetivada/);
+  assert.equal(tituloDaProjecao(itens[0], { ...escolha, situacao: '' }, '2026-12-15'), 'Escolha a situação.');
+  const mv = movimentoDaProjecao(itens[1], '5', '2026-12-15') as Record<string, unknown>;
+  assert.deepEqual([mv.tipo, mv.conta, mv.data, mv.natureza, mv.valor, mv.plano], ['lancamento', '5', '2026-12-10', 'E', 90, '116']);
+  assert.match(String(movimentoDaProjecao(itens[0], '5', '2026-12-15')), /data futura/);
+  assert.equal(movimentoDaProjecao(itens[1], '', '2026-12-15'), 'Escolha a conta (banco ou caixa).');
 });

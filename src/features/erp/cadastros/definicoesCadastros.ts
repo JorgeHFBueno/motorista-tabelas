@@ -1,10 +1,5 @@
 import type { Campo, Item } from '../camposFicha';
-import { EMPRESAS } from '../estoques/estoquesExemplo';
-import { CENTROS_CUSTO } from '../financeiro/titulosExemplo';
-import { PLANOS_PROJECAO, PROJECOES_EXEMPLO } from '../financeiro/fluxoExemplo';
-import { ORCAMENTO_EXEMPLO } from '../financeiro/orcamentoExemplo';
-import { PLANO_CONTAS_EXEMPLO } from '../financeiro/planoContasExemplo';
-import { PESSOAS_EXEMPLO, UFS } from '../pessoas/pessoasExemplo';
+import { UFS } from '../pessoas/pessoasExemplo';
 import { MARCAS_STATUS, STATUS_PEDIDO } from '../pedidos/pedidosExemplo';
 import { STATUS_PRODUCAO } from '../producao/producaoExemplo';
 import type { DefCadastro, Registro, Valores } from './cadastroSimples';
@@ -524,34 +519,6 @@ const statusProducaoDef: DefCadastro = {
   obrigatorios: ['Descrição'], tamanhos: { Descrição: 60 }, faixas: { Sequência: [0, 999] },
 };
 
-// ---------------- Lançamentos do Orçamento (2026-12-02) ----------------
-// O cadastro "orcamento" do ERP do Samuel (cadastros/financeiro.ts): a consulta dos lançamentos que a matriz do Orçamento Financeiro soma
-// (o link Lançamentos daquela tela), com o orçado de exemplo.
-const MESES_NUM = Array.from({ length: 12 }, (_, i) => String(i + 1));
-const contaOrc = (id: number) => { const c = PLANO_CONTAS_EXEMPLO.find((x) => x.id === id); return c ? `${c.classificacao} - ${c.descricao}` : ''; };
-const orcamento: DefCadastro = {
-  id: 'orcamento', titulo: 'Orçamento Financeiro', tituloFicha: 'Orçamento Financeiro', singular: 'linha do orçamento', feminino: true, elevor: 'FN_Orcamento',
-  aviso: AVISO('os lançamentos são o orçado de exemplo da tela do Orçamento'),
-  ajuda: 'Valor orçado por mês e conta (despesa negativa não precisa: informe o valor positivo). Compare no relatório Orçado × Realizado.',
-  pesquisa: { rotulo: 'Pesquisa:', campos: ['Ano'], largura: 120 },
-  colunas: [{ rotulo: 'Ano', valor: v('Ano'), num: true, link: true }, { rotulo: 'Mês', valor: v('Mês'), num: true }, { rotulo: 'Empresa', valor: v('Empresa') },
-    { rotulo: 'Plano de contas', valor: v('Plano de contas'), link: true }, { rotulo: 'Centro de custo', valor: v('Centro de custo') },
-    { rotulo: 'Valor orçado', valor: (r) => Number(r.valores['Valor orçado']).toLocaleString('pt-BR', { minimumFractionDigits: 2 }), num: true }],
-  campos: [
-    t('Ano', 'curto', { tipo: 'numero' }), op('Mês', MESES_NUM, 'curto', { junto: true }), op('Empresa', EMPRESAS.map((e) => e.nome), 'cheio', { ajuda: 'vazio = grupo todo' }),
-    op('Plano de contas', PLANO_CONTAS_EXEMPLO.filter((c) => c.analitica).map((c) => `${c.classificacao} - ${c.descricao}`), 'cheio'),
-    op('Centro de custo', CENTROS_CUSTO, 'medio'), { rotulo: 'Valor orçado', tipo: 'moeda', largura: 'curto' },
-  ],
-  novo: {},
-  registros: ORCAMENTO_EXEMPLO.map((l, i) => reg(i + 1, {
-    Ano: String(l.ano), Mês: String(l.mes), Empresa: l.empresa ? EMPRESAS.find((e) => e.id === l.empresa)?.nome ?? '' : '', 'Plano de contas': contaOrc(l.conta),
-    'Centro de custo': l.centro ?? '', 'Valor orçado': String(l.valor),
-  })),
-  ordem: (a, b) => Number(b.valores.Ano) - Number(a.valores.Ano) || Number(a.valores.Mês) - Number(b.valores.Mês)
-    || a.valores['Plano de contas'].localeCompare(b.valores['Plano de contas'], 'pt-BR', { numeric: true }),
-  obrigatorios: ['Ano', 'Mês', 'Plano de contas', 'Valor orçado'], faixas: { Ano: [2000, 2100], Mês: [1, 12], 'Valor orçado': [0] },
-};
-
 // ---------------- Regras da Conciliação Bancária e Projeções (2026-12-03) ----------------
 // Os três que no ERP do Samuel são "operação do Financeiro" no formato de cadastro (server/src/erp/cadastros/financeiro.ts):
 // regras_conciliacao, regras_conciliacao_ignorar (abertas pela aba Configurações para Lançamentos Automáticos da Conciliação) e
@@ -615,32 +582,37 @@ const regrasIgnorar: DefCadastro = {
   ordem: porId, obrigatorios: [], tamanhos: TAMANHOS_EXTRATO, faixas: { 'Valor de': [0], 'Valor até': [0] },
   real: { catalogo: 'regras-conciliacao-ignorar', chave: 'Código', campos: CAMPOS_EXTRATO, deOutros: { Conta: { catalogo: 'contas-bancarias', filtro: (i) => i.ativo === '1' } } },
 };
-const PESSOAS_PROJECAO = [...new Set([...PESSOAS_EXEMPLO.map((p) => p.nome), ...PROJECOES_EXEMPLO.map((x) => x.pessoa).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+// Projeções com dados reais (2026-12-15): erp-catalogos/projecoes, começando vazio (no Elevor, a Ledur usou uma vez). A ficha grava pela
+// erpCatalogoGravar; a consulta, Gerar Títulos, Gerar Bancos/Caixa e Excluir ficam na tela própria (/erp/financeiro/projecoes).
+const TIPO_PROJECAO = { P: 'Pagar', R: 'Receber' };
 const projecoes: DefCadastro = {
   id: 'projecoes', titulo: 'Projeções Fluxo de Caixa', tituloFicha: 'Lançamento de Projeções', singular: 'projeção', feminino: true, elevor: 'FN_Projecoes',
-  aviso: AVISO('as projeções são as de exemplo do Fluxo de Caixa'), negrito: true, consulta: '/erp/financeiro/projecoes',
-  ajuda: 'Valores previstos que ainda não são título (ex.: folha, impostos do mês). Entram no Fluxo de Caixa; "Gerar Títulos" transforma em título.',
+  aviso: AVISO_REAL, negrito: true, consulta: '/erp/financeiro/projecoes',
+  ajuda: 'Valores previstos que ainda não são título (ex.: folha, impostos do mês). Na consulta das Projeções, "Gerar Títulos" transforma em título e "Gerar Bancos/Caixa" lança direto no banco.',
   pesquisa: null,
-  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Cliente', valor: v('Cliente') }, { rotulo: 'Número', valor: v('Número') },
-    { rotulo: 'Seq.', valor: v('Seq.') }, { rotulo: 'Data', valor: v('Período') }, { rotulo: 'Conta', valor: v('Conta') }, { rotulo: 'Valor', valor: v('Valor'), num: true }],
+  colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Histórico', valor: v('Histórico'), link: true }, { rotulo: 'Vencimento', valor: v('Vencimento') },
+    { rotulo: 'Valor', valor: v('Valor'), num: true }],
   campos: [
-    rd('Tipo', ['Pagar', 'Receber']), op('Empresa', EMPRESAS.map((e) => e.nome), 'cheio'), op('Cliente', PESSOAS_PROJECAO, 'cheio'),
-    t('Número', 'medio'), t('Seq.', 'curto', { tipo: 'numero', junto: true }), { rotulo: 'Período', tipo: 'data' }, { rotulo: 'Valor', tipo: 'moeda', junto: true },
-    op('Conta', PLANOS_PROJECAO, 'cheio'), op('Centro de Custo', CENTROS_CUSTO, 'cheio'), t('Histórico', 'cheio'), ATIVO,
+    t('Código', 'curto', { desabilitado: true }), rd('Tipo', Object.values(TIPO_PROJECAO)), op('Empresa', [], 'cheio'),
+    t('Cliente (código)', 'curto', { tipo: 'numero', ajuda: 'o código do cadastro de pessoas; precisa para Gerar Títulos' }),
+    t('Número', 'medio'), t('Seq.', 'curto', { tipo: 'numero', junto: true }), { rotulo: 'Vencimento', tipo: 'data' }, { rotulo: 'Valor', tipo: 'moeda', junto: true },
+    op('Conta', [], 'cheio'), op('Centro de Custo', [], 'cheio'), t('Histórico', 'cheio'),
+    t('Título gerado', 'curto', { desabilitado: true }), t('Lançamento no banco', 'curto', { desabilitado: true, junto: true }),
   ],
-  novo: { Tipo: 'Pagar', Ativo: 'Sim' },
-  registros: PROJECOES_EXEMPLO.map((x) => reg(x.id, {
-    Tipo: x.tipo === 'P' ? 'Pagar' : 'Receber', Empresa: EMPRESAS.find((e) => e.id === x.empresa)?.nome ?? '', Cliente: x.pessoa, Número: x.numero,
-    'Seq.': x.sequencia === null ? '' : String(x.sequencia), Período: x.vencimento, Valor: String(x.valor), Conta: x.plano, 'Centro de Custo': x.centro,
-    Histórico: x.descricao, Ativo: 'Sim',
-  })),
-  ordem: (a, b) => a.valores.Período.localeCompare(b.valores.Período) || Number(a.id) - Number(b.id),
-  obrigatorios: ['Tipo', 'Empresa', 'Período', 'Valor', 'Histórico'], tamanhos: { Número: 20, Histórico: 120 }, faixas: { 'Seq.': [1, 999], Valor: [0.01] },
-  acoes: [{
-    rotulo: 'Gerar Títulos', esconder: (r) => Boolean(PROJECOES_EXEMPLO.find((x) => x.id === r.id)?.efetivada),
-    aviso: 'Demonstração: nada foi gravado. No ERP, pergunta "Gerar o título a pagar/receber desta projeção? Ela sai do fluxo de caixa como projeção e entra como título." e abre o título gerado.',
-  }],
+  novo: { Tipo: 'Pagar' }, registros: [],
+  ordem: porId,
+  obrigatorios: ['Tipo', 'Empresa', 'Vencimento', 'Valor', 'Conta', 'Histórico'], tamanhos: { Número: 20, Histórico: 120 }, faixas: { 'Seq.': [1, 999], Valor: [0.01] },
+  real: {
+    catalogo: 'projecoes', chave: 'Código', mapas: { Tipo: TIPO_PROJECAO },
+    campos: {
+      Código: 'codigo', Tipo: 'tipo', Empresa: 'empresa', 'Cliente (código)': 'pessoa', Número: 'numero', 'Seq.': 'sequencia', Vencimento: 'vencimento', Valor: 'valor',
+      Conta: 'plano', 'Centro de Custo': 'centro', Histórico: 'historico', 'Título gerado': 'titulo', 'Lançamento no banco': 'movimento',
+    },
+    deOutros: {
+      Empresa: { catalogo: 'empresas' }, Conta: { catalogo: 'plano-contas', filtro: (i) => i.analitica === '1' }, 'Centro de Custo': { catalogo: 'centros-custo' },
+    },
+  },
 };
 
-export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, unidades, marcas, naturezasOperacao, aliquotas, cidades, motivos, mensagens, statusPedido, tabelasPreco, fasesObra, vendedores, statusProducaoDef, orcamento, regrasConciliacao, regrasIgnorar, projecoes];
+export const CADASTROS_SIMPLES: DefCadastro[] = [gruposProdutos, unidades, marcas, naturezasOperacao, aliquotas, cidades, motivos, mensagens, statusPedido, tabelasPreco, fasesObra, vendedores, statusProducaoDef, regrasConciliacao, regrasIgnorar, projecoes];
 export const cadastroSimples = (id: string | undefined) => CADASTROS_SIMPLES.find((d) => d.id === id) ?? null;

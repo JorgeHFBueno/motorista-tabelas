@@ -14,7 +14,8 @@ type Item = Record<string, string>;
 /**
  * `gerada`: a chave é um número que a Function dá ao item novo (o seguinte ao maior). `parecida`: o nome repetido é conferido sem
  * acento, espaço e pontuação (marca "NOBRE-TINTAS" = "NOBRE TINTAS"), só entre os itens com o mesmo valor em `entre` (os grupos
- * irmãos), quando há. `naLista`: conferência com os outros itens (o pai do grupo).
+ * irmãos), quando há. `naLista`: conferência com os outros itens (o pai do grupo). `excluivel`: o item pode ser excluído
+ * (`excluir: chave` no pedido); `naExclusao` diz por que um item não sai.
  */
 type DefCatalogo = {
   chave: string; rotulo: string; gerada?: true; parecida?: { campo: string; entre?: string };
@@ -24,6 +25,7 @@ type DefCatalogo = {
    */
   campos: Record<string, { obrigatorio?: true; max: number; padrao?: RegExp; invalido?: string; comoVeio?: true; digitos?: true; decimal?: true }>;
   naLista?: (item: Item, itens: Item[]) => string;
+  excluivel?: true; naExclusao?: (item: Item) => string;
 };
 
 /** O pai do grupo existe e o grupo não fica pai de si mesmo (nem por um neto). */
@@ -238,6 +240,13 @@ function conferirRegraConciliacao(item: Item): string {
   if (!item.texto && !item.documento) return 'Informe o texto do histórico ou o documento.';
   if (item.valorDe && item.valorAte && Number(item.valorDe) > Number(item.valorAte)) return 'O valor começa depois de terminar.';
   if (item.dataDe && item.dataAte && item.dataDe > item.dataAte) return 'A data começa depois de terminar.';
+  return '';
+}
+
+/** Projeções: valor previsto (sem título) a pagar ou a receber, positivo; a efetivada guarda o título ou o lançamento que gerou. */
+function conferirProjecao(item: Item): string {
+  if (!(Number(item.valor) > 0)) return 'Informe o valor (maior que zero).';
+  if (item.titulo && item.movimento) return 'A projeção vira título ou lançamento no banco, não os dois.';
   return '';
 }
 
@@ -498,6 +507,19 @@ export const CATALOGOS: Record<string, DefCatalogo> = {
       plano: { ...CODIGO, obrigatorio: true }, centro: CODIGO, historico: { max: 200 },
     },
   },
+  // Projeções do Fluxo de Caixa (2026-12-15; FN_Projecoes do Elevor, que a Ledur usou uma vez, por isso começa vazia): o que se
+  // espera pagar ou receber sem título lançado. Pendente sem `titulo` e sem `movimento`; "Gerar Títulos" e "Gerar Bancos/Caixa"
+  // gravam o código do que geraram. Só a pendente se exclui.
+  projecoes: {
+    chave: 'codigo', rotulo: 'a projeção', gerada: true, naLista: conferirProjecao, excluivel: true,
+    naExclusao: (i) => (i.titulo || i.movimento ? 'A projeção já foi efetivada: exclua o título ou o lançamento que ela gerou.' : ''),
+    campos: {
+      codigo: CODIGO, tipo: { obrigatorio: true, max: 1, padrao: /^[PR]$/, invalido: 'P (pagar) ou R (receber)' }, empresa: { ...CODIGO, obrigatorio: true },
+      pessoa: CODIGO, numero: TEXTO(20), sequencia: { max: 3, padrao: /^\d{1,3}$/, invalido: 'de 1 a 999' }, vencimento: { ...DATA, obrigatorio: true },
+      valor: { ...VALOR, obrigatorio: true }, plano: { ...CODIGO, obrigatorio: true }, centro: CODIGO, historico: { obrigatorio: true, max: 120, comoVeio: true },
+      titulo: CODIGO, movimento: CODIGO,
+    },
+  },
   'regras-conciliacao-ignorar': { chave: 'codigo', rotulo: 'a regra', gerada: true, naLista: conferirRegraConciliacao, campos: FILTRO_EXTRATO },
   // Vendedores (2026-12-08): os funcionários do Elevor, só com o necessário para pedido e comissão (sem CPF, endereço, telefone e banco).
   vendedores: {
@@ -565,9 +587,24 @@ export function createErpCatalogosService(store: ErpCatalogosStore) {
   return async (uid: string | undefined, data: unknown): Promise<{ item: Item }> => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
     if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
-    const { catalogo, novo, item: entrada } = (data ?? {}) as AnyRecord;
+    const { catalogo, novo, item: entrada, excluir } = (data ?? {}) as AnyRecord;
     const def = typeof catalogo === 'string' && Object.prototype.hasOwnProperty.call(CATALOGOS, catalogo) ? CATALOGOS[catalogo] : null;
     if (!def) throw new HttpsError('invalid-argument', 'Catálogo desconhecido.');
+    if (excluir !== undefined) {
+      if (!def.excluivel) throw new HttpsError('failed-precondition', `Não se exclui ${def.rotulo}.`);
+      const chave = typeof excluir === 'string' ? excluir.trim() : '';
+      if (!chave) throw new HttpsError('invalid-argument', `Informe ${def.chave}.`);
+      let apagado: Item = {};
+      await store.atualizar(catalogo as string, uid, (itens) => {
+        const achado = itens.find((i) => i[def.chave] === chave);
+        if (!achado) throw new HttpsError('not-found', `Não existe ${def.rotulo} ${chave}.`);
+        const problema = def.naExclusao?.(achado);
+        if (problema) throw new HttpsError('failed-precondition', problema);
+        apagado = achado;
+        return itens.filter((i) => i !== achado);
+      });
+      return { item: apagado };
+    }
     if (typeof novo !== 'boolean') throw new HttpsError('invalid-argument', 'Informe se o item é novo.');
     const item = conferirItem(def, entrada);
     if (typeof item === 'string') throw new HttpsError('invalid-argument', item);

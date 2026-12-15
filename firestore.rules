@@ -2635,6 +2635,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ERP, orçamento (2026-12-15; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): o orçado do ano. Só adm2 lê; grava a Function
+    // erpOrcamentoGravar. O realizado somado fica em erp-indices/realizado-{ano} (erpOrcamentoRealizado).
+    match /erp-orcamento/{ano} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;

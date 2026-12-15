@@ -1,31 +1,28 @@
-import { Fragment, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import CloseIcon from '@mui/icons-material/Close';
 import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined';
-import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { EMPRESAS, hoje, moeda } from '../estoques/estoquesExemplo';
-import { CENTROS_CUSTO, nomeEmpresa } from './titulosExemplo';
-import {
-  filtroOrcamentoPadrao, gravarOrcamento, matrizOrcamento, MESES_ORCAMENTO, ORCAMENTO_EXEMPLO, valorOrcado, variacaoOrcamento,
-  type FiltroOrcamento, type LancamentoOrcamento,
-} from './orcamentoExemplo';
+import { mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
+import { hoje, moeda } from '../estoques/estoquesExemplo';
+import { gravarOrcamento, somarRealizado, useOrcado, useRealizado } from './orcamentoErp';
+import { filtroOrcamentoPadrao, matrizOrcamento, MESES_ORCAMENTO, pedidoDoOrcamento, variacaoOrcamento, type FiltroOrcamento } from './orcamentoRegras';
+import { AVISO_TITULOS_REAL, opcao } from './titulosRegras';
 
-// /erp/financeiro/orcamento: Orçamento Financeiro (FN_Orcamento do Elevor), como o do ERP do Samuel (web/src/erp/financeiro/
-// Orcamento.tsx): matriz plano de contas × meses, cada mês com Orçado / Realizado / Variação %, 3 meses por vez (as setas
-// passam) e o Total no fim. Filtros numa janela (Tipo de Data Anual ou Mês/Ano, Empresa, Centro de Custo, só contas com
-// movimento). Editar troca o Orçado das contas analíticas por campos e Gravar grava para a empresa e o centro do filtro.
-// Demonstração: o Gravar muda só a cópia desta tela (vale até sair dela); nada é gravado. Diferença do Elevor: no ano atual
-// a tela abre nos 3 meses do mês de hoje (o Elevor abre em Jan/Fev/Mar), porque o realizado de exemplo começa em outubro.
-// The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/financeiro/orcamento: Orçamento Financeiro (FN_Orcamento do Elevor) com dados reais (2026-12-15), como o do ERP do Samuel: matriz
+// plano de contas × meses, cada mês com Orçado / Realizado / Variação %, 3 meses por vez (as setas passam) e o Total no fim. Filtros numa
+// janela (Tipo de Data Anual ou Mês/Ano, Empresa, Centro de Custo, só contas com movimento). Editar troca o Orçado das contas analíticas
+// por campos e Gravar grava para a empresa e o centro do filtro (erpOrcamentoGravar, erp-orcamento/{ano}; começa vazio: no Elevor a
+// Ledur quase não usou). O realizado vem pronto de erp-indices/realizado-{ano} (1 leitura); a tela pede a soma quando o ano ainda não
+// tem e no "Atualizar realizado" (erpOrcamentoRealizado). No ano atual a tela abre nos 3 meses do mês de hoje (o Elevor abre em Jan).
+// The Manuscript, 01_FIRESTORE/COLECOES/erp-financeiro.md.
 
 const POR_VEZ = 3;
-const AVISO = 'Demonstração: o orçado e o realizado são exemplos (o realizado vem das baixas dos títulos e dos lançamentos no banco de exemplo, de outubro em diante) e nada é gravado. Os dados reais virão do Elevor.';
-const chave = (conta: number, mes: number) => `${conta}-${mes}`;
+const chave = (conta: string, mes: number) => `${conta}-${mes}`;
 /** Primeiro mês da janela de 3 que contém o mês de hoje, no ano de hoje; nos outros anos, Jan. */
 const inicioPara = (f: FiltroOrcamento, dia: string) => (f.tipo === 'anual' && f.ano === dia.slice(0, 4) ? Math.floor((Number(dia.slice(5, 7)) - 1) / POR_VEZ) * POR_VEZ : 0);
 
@@ -35,14 +32,33 @@ export default function ErpOrcamentoPage() {
   const [filtro, setFiltro] = useState<FiltroOrcamento>(() => filtroOrcamentoPadrao(dia));
   const [form, setForm] = useState<FiltroOrcamento>(filtro);
   const [janela, setJanela] = useState(false);
-  const [lancamentos, setLancamentos] = useState<LancamentoOrcamento[]>(ORCAMENTO_EXEMPLO);
   const [inicio, setInicio] = useState(() => inicioPara(filtro, dia));
   const [editando, setEditando] = useState(false);
   const [edicao, setEdicao] = useState<Record<string, string>>({});
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
-  const dados = useMemo(() => matrizOrcamento(filtro, lancamentos), [filtro, lancamentos]);
+  const [ocupado, setOcupado] = useState(false);
+  const [somando, setSomando] = useState(false);
+  const ano = Number(filtro.ano);
+  const empresas = useItensCatalogo('empresas').itens;
+  const centros = useItensCatalogo('centros-custo').itens;
+  const planos = useItensCatalogo('plano-contas');
+  const orcado = useOrcado(ano);
+  const realizado = useRealizado(ano);
+  const nomeEmpresa = (c: string) => empresas.find((x) => x.codigo === c)?.descricao ?? c;
+  const dados = useMemo(() => matrizOrcamento(filtro, planos.itens, orcado.itens, realizado.realizado?.valores ?? {}), [filtro, planos.itens, orcado.itens, realizado.realizado]);
   const meses = dados.meses;
+  const somar = async () => {
+    setSomando(true);
+    try { await somarRealizado(ano); } catch (e) { setErro(`Não foi possível somar o realizado: ${mensagemDoErro(e)}`); } finally { setSomando(false); }
+  };
+  // O ano que ainda não tem o realizado somado pede a soma uma vez, sozinho.
+  const pedidos = useRef(new Set<number>());
+  useEffect(() => {
+    if (realizado.carregando || realizado.existe || realizado.erro || pedidos.current.has(ano)) return;
+    pedidos.current.add(ano);
+    void somar();
+  });
 
   const pesquisar = () => {
     if (!/^\d{4}$/.test(form.ano)) { setErro('Informe o ano com 4 dígitos.'); return; }
@@ -51,24 +67,23 @@ export default function ErpOrcamentoPage() {
   };
   const editar = () => {
     const e: Record<string, string> = {};
-    for (const l of dados.linhas) if (l.proprio) meses.forEach((m, i) => { e[chave(l.id, m)] = l.proprio![i] ? moeda(l.proprio![i]) : ''; });
+    for (const l of dados.linhas) if (l.proprio) meses.forEach((m, i) => { e[chave(l.codigo, m)] = l.proprio![i] ? moeda(l.proprio![i]) : ''; });
     setEdicao(e); setEditando(true); setAviso(''); setErro('');
   };
-  const alterados = () => {
-    const r: Array<{ conta: number; mes: number; valor: string }> = [];
-    for (const l of dados.linhas) if (l.proprio) meses.forEach((m, i) => {
-      const v = edicao[chave(l.id, m)] ?? '';
-      if (valorOrcado(v) !== l.proprio![i]) r.push({ conta: l.id, mes: m, valor: v });
-    });
-    return r;
-  };
-  const gravar = () => {
-    const lista = alterados();
-    if (!lista.length) { setEditando(false); return; }
-    const r = gravarOrcamento(lancamentos, filtro, lista);
-    if ('erro' in r) { setErro(r.erro); return; }
-    setLancamentos(r.lancamentos); setEditando(false); setErro('');
-    setAviso(`Demonstração: nada foi gravado. A tela passou a mostrar ${r.gravados} valor${r.gravados === 1 ? '' : 'es'}${r.apagados ? ` e ${r.apagados} apagado${r.apagados === 1 ? '' : 's'}` : ''} (vale até sair dela); no ERP, isso ficaria gravado no orçamento.`);
+  const gravar = async () => {
+    const pedido = pedidoDoOrcamento(dados, filtro, edicao);
+    if (pedido === null) { setEditando(false); return; }
+    if (typeof pedido === 'string') { setErro(pedido); return; }
+    setOcupado(true);
+    try {
+      const r = await gravarOrcamento(pedido);
+      setEditando(false); setErro('');
+      setAviso(`Orçamento gravado: ${r.gravados} valor${r.gravados === 1 ? '' : 'es'}${r.apagados ? ` e ${r.apagados} apagado${r.apagados === 1 ? '' : 's'}` : ''}.`);
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    } finally {
+      setOcupado(false);
+    }
   };
 
   // Grade: com `todos`, os meses todos de uma vez (a que vai para a impressão); sem, a da tela (3 meses e as setas).
@@ -96,8 +111,8 @@ export default function ErpOrcamentoPage() {
         </thead>
         <tbody>
           {dados.linhas.map((l) => (
-            <tr key={l.id} className={l.analitica ? 'analitica' : 'sintetica'}>
-              <td className="orc-cod" style={{ ['--nivel' as string]: l.nivel }}>{l.id}</td>
+            <tr key={l.codigo} className={l.analitica ? 'analitica' : 'sintetica'}>
+              <td className="orc-cod" style={{ ['--nivel' as string]: l.nivel }}>{l.codigo}</td>
               <td className="orc-conta" title={l.classificacao}>{l.descricao}</td>
               {idx.map((i, k) => {
                 const m = lista[k];
@@ -106,9 +121,9 @@ export default function ErpOrcamentoPage() {
                   <Fragment key={m}>
                     <td className="num">
                       {editando && !todos && l.proprio ? (
-                        <input className="campo orc-campo" inputMode="decimal" aria-label={`Orçado ${l.descricao} ${MESES_ORCAMENTO[m - 1]}`} value={edicao[chave(l.id, m)] ?? ''}
+                        <input className="campo orc-campo" inputMode="decimal" aria-label={`Orçado ${l.descricao} ${MESES_ORCAMENTO[m - 1]}`} value={edicao[chave(l.codigo, m)] ?? ''}
                           title={outros ? `O orçado mostrado inclui ${moeda(outros)} de outras empresas/centros; aqui grava só o do filtro.` : undefined}
-                          onChange={(e) => setEdicao((x) => ({ ...x, [chave(l.id, m)]: e.target.value }))} />
+                          onChange={(e) => setEdicao((x) => ({ ...x, [chave(l.codigo, m)]: e.target.value }))} />
                       ) : moeda(l.orcado[i])}
                     </td>
                     <td className="num">{moeda(l.realizado[i])}</td>
@@ -122,7 +137,7 @@ export default function ErpOrcamentoPage() {
               <td className="num">{moeda(variacaoOrcamento(l.totalOrcado, l.totalRealizado))}</td>
             </tr>
           ))}
-          {!dados.linhas.length && <tr><td colSpan={lista.length * 3 + 6} className="vazio">Nenhuma conta encontrada.</td></tr>}
+          {!dados.linhas.length && <tr><td colSpan={lista.length * 3 + 6} className="vazio">{planos.carregando ? 'Carregando…' : 'Nenhuma conta encontrada.'}</td></tr>}
         </tbody>
       </table>
     );
@@ -130,33 +145,39 @@ export default function ErpOrcamentoPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO}</div>
+      <div className="erp-aviso">{AVISO_TITULOS_REAL}</div>
       <div className="orc-botoes nao-imprimir">
         <button className="btn" type="button" title="Selecionar Filtros" onClick={() => { setForm(filtro); setErro(''); setJanela(true); }}><FilterAltOutlinedIcon /> Filtros</button>
         {editando ? (
           <>
-            <button className="btn primario" type="button" onClick={gravar}>Gravar</button>
+            <button className="btn primario" type="button" disabled={ocupado} onClick={() => void gravar()}>Gravar</button>
             <button className="btn" type="button" onClick={() => { setEditando(false); setErro(''); }}>Cancelar</button>
           </>
         ) : (
-          <button className="btn" type="button" onClick={editar} title="Passa o Orçado das contas analíticas para campos editáveis">Editar</button>
+          <button className="btn" type="button" onClick={editar} disabled={planos.carregando || orcado.carregando} title="Passa o Orçado das contas analíticas para campos editáveis">Editar</button>
         )}
         <button className="btn" type="button" onClick={() => window.print()}><PrintOutlinedIcon /> Imprimir</button>
-        {/* Lançamentos (2026-12-02): a consulta dos lançamentos de orçamento, como o link do ERP do Samuel (cadastro simples "orcamento"). */}
-        <Link className="btn" to="/erp/cad/orcamento" title="Consulta dos lançamentos de orçamento (por mês, conta, empresa e centro)"><FormatListBulletedIcon /> Lançamentos</Link>
+        <button className="btn" type="button" disabled={somando} onClick={() => void somar()}
+          title="Soma de novo os lançamentos no banco do ano (o realizado fica guardado; some de novo depois de baixar ou lançar)"><RefreshIcon /> Atualizar realizado</button>
       </div>
       <div className="orc-resumo">
         {filtro.tipo === 'mes' ? `${MESES_ORCAMENTO[Number(filtro.mes) - 1]}/${filtro.ano}` : `Ano ${filtro.ano}`}
-        {' · '}{filtro.empresa ? nomeEmpresa(Number(filtro.empresa)) : 'Todas as empresas'}
+        {' · '}{filtro.empresa ? nomeEmpresa(filtro.empresa) : 'Todas as empresas'}
         {' · '}{filtro.centro ? `Centro de custo ${filtro.centro}` : 'Todos os centros de custo'}
         {filtro.soMovimento ? ' · Só contas com movimento' : ''}
+        <div className="muted small">
+          {somando ? 'Somando o realizado do ano…' : realizado.realizado
+            ? `Realizado: ${realizado.realizado.movimentos} lançamentos no banco, somados em ${realizado.realizado.calculadoEm?.toLocaleString('pt-BR') ?? '—'}.`
+            : realizado.carregando ? '' : 'O realizado deste ano ainda não foi somado.'}
+        </div>
       </div>
       {editando && (
         <div className="orc-dica nao-imprimir">
-          Gravando o orçado de <b>{filtro.empresa ? nomeEmpresa(Number(filtro.empresa)) : 'grupo todo (sem empresa)'}</b>, centro de custo <b>{filtro.centro || 'nenhum'}</b>.
+          Gravando o orçado de <b>{filtro.empresa ? nomeEmpresa(filtro.empresa) : 'grupo todo (sem empresa)'}</b>, centro de custo <b>{filtro.centro ? opcao(centros.find((c) => c.codigo === filtro.centro)) || filtro.centro : 'nenhum'}</b>.
           Conta sintética é a soma das analíticas. Valor vazio ou zero apaga.
         </div>
       )}
+      {[planos.erro, orcado.erro, realizado.erro].filter(Boolean).map((x) => <div key={x} className="mensagem erro">{x}</div>)}
       {erro && !janela && <div className="mensagem erro">{erro}</div>}
       {aviso && <div className="mensagem">{aviso}</div>}
       <div className="orc-rolagem">{grade(false)}</div>
@@ -186,13 +207,13 @@ export default function ErpOrcamentoPage() {
               <div className="orc-filtro-linha">
                 <span className="orc-rotulo">Empresa:</span>
                 <select className="campo orc-lista" aria-label="Empresa" value={form.empresa} onChange={(e) => setForm((f) => ({ ...f, empresa: e.target.value }))}>
-                  <option value="" />{EMPRESAS.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+                  <option value="" />{empresas.map((x) => <option key={x.codigo} value={x.codigo}>{opcao(x)}</option>)}
                 </select>
               </div>
               <div className="orc-filtro-linha">
                 <span className="orc-rotulo">Centro de Custo:</span>
                 <select className="campo orc-lista" aria-label="Centro de Custo" value={form.centro} onChange={(e) => setForm((f) => ({ ...f, centro: e.target.value }))}>
-                  <option value="" />{CENTROS_CUSTO.map((c) => <option key={c}>{c}</option>)}
+                  <option value="" />{centros.map((c) => <option key={c.codigo} value={c.codigo}>{opcao(c)}</option>)}
                 </select>
               </div>
               <label className="orc-marcar">

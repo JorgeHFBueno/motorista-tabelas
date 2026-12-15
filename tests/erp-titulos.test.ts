@@ -12,14 +12,14 @@ import {
 } from '../src/features/erp/financeiro/relatoriosFinanceiro';
 import { relatorioEstoque } from '../src/features/erp/estoques/relatoriosEstoque';
 import { SALDOS as SALDOS_ESTOQUE } from '../src/features/erp/estoques/estoquesExemplo';
-import { CONTAS_BANCO as CONTAS_SALDO, PROJECOES_EXEMPLO as PROJECOES_FICHA, saldoDaConta as saldoContaBanco } from '../src/features/erp/financeiro/fluxoExemplo';
+import { CONTAS_BANCO as CONTAS_SALDO, saldoDaConta as saldoContaBanco } from '../src/features/erp/financeiro/fluxoExemplo';
 import { EXTRATO_BANCO as EXTRATO_PEND } from '../src/features/erp/financeiro/conciliacaoExemplo';
 import {
   CONCILIACOES_INICIAIS, CONTAS_CONCILIACAO, EXTRATO_BANCO, lerOfx, montarGrade, situacaoDoDia,
 } from '../src/features/erp/financeiro/conciliacaoExemplo';
 import { NOTAS_EXEMPLO } from '../src/features/erp/notas/notasExemplo';
 import {
-  filtroOrcamentoPadrao, gravarOrcamento, matrizOrcamento, ORCAMENTO_EXEMPLO, valorOrcado, variacaoOrcamento,
+  filtroOrcamentoPadrao, matrizOrcamento,
 } from '../src/features/erp/financeiro/orcamentoExemplo';
 import { conferirConta, filtrarPlano, PLANO_CONTAS_EXEMPLO } from '../src/features/erp/financeiro/planoContasExemplo';
 import {
@@ -254,8 +254,6 @@ test('Orçamento: realizado comes from título baixas and bank entries (cash, ab
     assert.equal(s.totalOrcado, Math.round(filhas.reduce((a, l) => a + l.totalOrcado, 0) * 100) / 100, s.classificacao);
     s.realizado.forEach((v, i) => assert.equal(v, Math.round(filhas.reduce((a, l) => a + l.realizado[i], 0) * 100) / 100, `${s.classificacao} mês ${i + 1}`));
   }
-  assert.equal(variacaoOrcamento(100, 80), -20);
-  assert.equal(variacaoOrcamento(0, 80), 0);
 });
 
 test('Orçamento filters: company (group-wide budget counts for every company), cost centre, month and only accounts with movement', () => {
@@ -272,28 +270,6 @@ test('Orçamento filters: company (group-wide budget counts for every company), 
   assert.deepEqual(dezembro.meses, [12]);
   assert.equal(linha(dezembro, '4.1.01').totalOrcado, 270000);
   assert.equal(matrizOrcamento({ ...base, ano: '2025' }).linhas.every((l) => !l.totalOrcado && !l.totalRealizado), true);
-});
-
-test('Orçamento Editar/Gravar writes the filter company/centre value, zero deletes, synthetic and invalid values are refused', () => {
-  const f = { ...filtroOrcamentoPadrao('2026-11-30'), empresa: '1', centro: 'FÁBRICA' };
-  assert.equal(valorOrcado('2.500,50'), 2500.5);
-  assert.equal(valorOrcado(''), 0);
-  assert.ok(Number.isNaN(valorOrcado('abc')));
-  const r = gravarOrcamento(ORCAMENTO_EXEMPLO, f, [{ conta: 17, mes: 1, valor: '2.500,00' }, { conta: 20, mes: 2, valor: '' }]);
-  assert.ok(!('erro' in r));
-  if ('erro' in r) return;
-  assert.equal(r.gravados, 1);
-  assert.equal(r.apagados, 1);
-  const m = matrizOrcamento(f, r.lancamentos);
-  const linha = (c: string) => m.linhas.find((l) => l.classificacao === c)!;
-  assert.equal(linha('3.1.04').orcado[0], 2500);
-  assert.equal(linha('3.1.04').proprio![0], 2500);
-  assert.equal(linha('3.2.09').orcado[1], 0);
-  assert.equal(linha('3.2.09').orcado[2], 2000, 'other months untouched');
-  assert.equal(r.lancamentos.length, ORCAMENTO_EXEMPLO.length - 1, 'one replaced, one removed');
-  assert.equal(ORCAMENTO_EXEMPLO.length, 16 * 12, 'the sample list itself is not changed');
-  assert.deepEqual(gravarOrcamento(ORCAMENTO_EXEMPLO, f, [{ conta: 16, mes: 1, valor: '10' }]), { erro: 'A conta MANUTENÇÃO é sintética: o orçado dela é a soma das analíticas.' });
-  assert.deepEqual(gravarOrcamento(ORCAMENTO_EXEMPLO, f, [{ conta: 17, mes: 3, valor: '-5' }]), { erro: 'Valor inválido: "-5" (Mar).' });
 });
 
 test('Orçado × Realizado: analytic accounts with budget or actual, difference and % realized; month and company filters', () => {
@@ -494,7 +470,7 @@ test('Obras: the obras of the measurement títulos are registered with their sub
 });
 
 test('Cadastros simples: every definition is consistent (unique labels, sample values and required fields are real fields)', () => {
-  assert.equal(CADASTROS_SIMPLES.length, 17);
+  assert.equal(CADASTROS_SIMPLES.length, 16); // o orcamento saiu em 2026-12-15 (o orçado é gravado pela matriz da tela)
   for (const def of CADASTROS_SIMPLES) {
     const rotulos = camposDe(def).map((c) => c.rotulo);
     assert.equal(new Set(rotulos).size, rotulos.length, `${def.id}: duplicated labels`);
@@ -836,19 +812,6 @@ test('Relatórios da Produção: OPs by period, synthetic and component summary;
   assert.equal(consumoPrevistoReal({ de: '2026-12-01', ate: '2026-12-31' }).length, 0);
 });
 
-test('Lançamentos do Orçamento: one line per sample budget entry, newest year first; Gravar checks year, month and value like the ERP', () => {
-  const def = cadastroSimples('orcamento')!;
-  const lista = filtrarCadastro(def, filtroInicial(def));
-  const total = lista.reduce((s, r) => s + Number(r.valores['Valor orçado']), 0);
-  assert.equal(lista.length, ORCAMENTO_EXEMPLO.length);
-  assert.equal(Math.round(total * 100), Math.round(ORCAMENTO_EXEMPLO.reduce((t, l) => t + l.valor, 0) * 100));
-  assert.ok(lista.every((r) => r.valores['Plano de contas']));
-  assert.equal(filtrarCadastro(def, { ...filtroInicial(def), texto: '2025' }).length, 0);
-  assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '13', 'Plano de contas': 'X', 'Valor orçado': '10' }), 'Mês: um número de 1 a 12.');
-  assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '1', 'Plano de contas': 'X', 'Valor orçado': '-1' }), 'Valor orçado: no mínimo 0.');
-  assert.equal(conferirCadastro(def, { Ano: '2026', Mês: '1', 'Plano de contas': '' , 'Valor orçado': '1' }), 'Informe Plano de contas.');
-});
-
 test('Configurações: the highest level among the profiles of a user wins, admins can do everything, sample data is consistent', () => {
   const ids = new Set<string>(RECURSOS.map((r) => r.id));
   assert.ok(PERFIS_EXEMPLO.every((p) => Object.keys(p.permissoes).every((r) => ids.has(r))));
@@ -876,19 +839,21 @@ test('Auditoria: filters like the ERP route (user, system, action, text, object 
   assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, de: '2026-12-01', ate: '2026-12-01' }).map((h) => h.id), [14, 13, 12]);
 });
 
-test('Fichas novas: Projeções (consulta própria, Gerar Títulos só na pendente) e as regras da conciliação, com a conferência do ERP', () => {
-  const prj = cadastroSimples('projecoes')!;
+test('Fichas novas: Projeções (catálogo real, consulta própria) e as regras da conciliação, com a conferência do ERP', () => {
+  // As Projeções são catálogo real desde 2026-12-15: os códigos viram opções na ficha e voltam como códigos.
+  const proj = { codigo: '1', tipo: 'R', empresa: '1', pessoa: '508', numero: 'MED 4', sequencia: '1', vencimento: '2026-12-20', valor: '1500.5', plano: '94', centro: '2',
+    historico: 'Medição 4', titulo: '', movimento: '' };
+  const outrosPrj = { empresas: [{ codigo: '1', descricao: 'LEDUR' }], 'plano-contas': [{ codigo: '94', descricao: 'VENDAS', analitica: '1' }, { codigo: '9', descricao: 'RECEITAS', analitica: '' }],
+    'centros-custo': [{ codigo: '2', descricao: 'ESCRITÓRIO' }] };
+  const prj = defDoCatalogo(cadastroSimples('projecoes')!, [proj], outrosPrj);
   assert.equal(prj.consulta, '/erp/financeiro/projecoes');
-  assert.equal(prj.registros.length, PROJECOES_FICHA.length);
-  const efetivada = prj.registros.find((r) => PROJECOES_FICHA.find((x) => x.id === r.id)!.efetivada)!;
-  const pendente = prj.registros.find((r) => !PROJECOES_FICHA.find((x) => x.id === r.id)!.efetivada)!;
-  assert.equal(prj.acoes![0].esconder!(efetivada), true);
-  assert.equal(prj.acoes![0].esconder!(pendente), false);
-  const ok = { Tipo: 'Pagar', Empresa: 'X', Período: '2026-12-10', Valor: '10', Histórico: 'Folha' };
-  assert.equal(conferirCadastro(prj, ok), '');
-  assert.equal(conferirCadastro(prj, { ...ok, Valor: '0' }), 'Valor: no mínimo 0,01.');
-  assert.equal(conferirCadastro(prj, { ...ok, 'Seq.': '1000' }), 'Seq.: um número de 1 a 999.');
-  assert.equal(conferirCadastro(prj, { ...ok, Histórico: '' }), 'Informe Histórico.');
+  const vp = prj.registros[0].valores;
+  assert.deepEqual([vp.Tipo, vp.Empresa, vp.Conta, vp['Centro de Custo'], vp.Valor], ['Receber', '1 - LEDUR', '94 - VENDAS', '2 - ESCRITÓRIO', '1500,5']);
+  assert.deepEqual(itemDaFicha(prj, vp), proj);
+  assert.equal(conferirCadastro(prj, vp), '');
+  assert.equal(conferirCadastro(prj, { ...vp, Valor: '0' }), 'Valor: no mínimo 0,01.');
+  assert.equal(conferirCadastro(prj, { ...vp, 'Seq.': '1000' }), 'Seq.: um número de 1 a 999.');
+  assert.equal(conferirCadastro(prj, { ...vp, Histórico: '' }), 'Informe Histórico.');
   // As regras da Conciliação são catálogos reais desde 2026-12-14: os códigos viram opções na ficha e voltam como códigos.
   const regra = { codigo: '5', texto: 'TARIFA', documento: 'COB1', conta: '5', valorDe: '1.8', valorAte: '1.8', dataDe: '', dataAte: '', valePara: 'S', plano: '227', centro: '2', historico: '', ativo: '1' };
   const outros = { 'contas-bancarias': [{ codigo: '5', descricao: 'SICREDI', ativo: '1' }], 'plano-contas': [{ codigo: '227', descricao: 'TARIFAS', analitica: '1' }, { codigo: '1', descricao: 'ATIVO', analitica: '' }], 'centros-custo': [{ codigo: '2', descricao: 'ESCRITÓRIO' }] };

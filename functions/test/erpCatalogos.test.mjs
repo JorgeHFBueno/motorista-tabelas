@@ -182,3 +182,29 @@ test('Regras da conciliação: a text or a document is needed, ranges in order, 
   await recusa({ ...regra, plano: '' }, /Informe plano/);
   await recusa({ ...regra, valePara: 'X' }, /valePara/);
 });
+
+test('projecoes: generated code, P/R, required fields, positive value, title or movement; only a pending one is deleted', async () => {
+  const { estado, service } = montar([], 'projecoes');
+  const p = { tipo: 'P', empresa: '1', pessoa: '508', numero: 'nf 1', sequencia: '1', vencimento: '2026-12-20', valor: '1500,50', plano: '116', centro: '4', historico: 'Folha de dezembro', titulo: '', movimento: '' };
+  const { item } = await service('adm', { catalogo: 'projecoes', novo: true, item: p });
+  assert.equal(item.codigo, '1');
+  assert.equal(item.valor, '1500.50');
+  assert.equal(item.numero, 'NF 1');
+  assert.equal(item.historico, 'Folha de dezembro', 'history as typed');
+  await assert.rejects(service('adm', { catalogo: 'projecoes', novo: true, item: { ...p, tipo: 'X' } }), (e) => e.code === 'invalid-argument');
+  await assert.rejects(service('adm', { catalogo: 'projecoes', novo: true, item: { ...p, valor: '0' } }), (e) => /maior que zero/.test(e.message));
+  await assert.rejects(service('adm', { catalogo: 'projecoes', novo: true, item: { ...p, vencimento: '' } }), (e) => e.code === 'invalid-argument');
+  await assert.rejects(service('adm', { catalogo: 'projecoes', novo: true, item: { ...p, titulo: '1000000', movimento: '1000001' } }), (e) => /não os dois/.test(e.message));
+  await service('adm', { catalogo: 'projecoes', novo: true, item: p });
+  await service('adm', { catalogo: 'projecoes', novo: false, item: { ...p, codigo: '2', titulo: '1000005' } });
+  await assert.rejects(service('adm', { catalogo: 'projecoes', excluir: '2' }), (e) => e.code === 'failed-precondition' && /efetivada/.test(e.message));
+  await assert.rejects(service('adm', { catalogo: 'projecoes', excluir: '9' }), (e) => e.code === 'not-found');
+  assert.deepEqual(await service('adm', { catalogo: 'projecoes', excluir: '1' }), { item: estado.itens.length === 1 ? { ...item } : null });
+  assert.deepEqual(estado.itens.map((i) => i.codigo), ['2']);
+  await assert.rejects(service('erp', { catalogo: 'projecoes', excluir: '2' }), (e) => e.code === 'permission-denied');
+});
+
+test('catalogs without excluivel refuse deleting', async () => {
+  const { service } = montar([{ sigla: 'UN', descricao: 'UNIDADE' }]);
+  await assert.rejects(service('adm', { catalogo: 'unidades', excluir: 'UN' }), (e) => e.code === 'failed-precondition');
+});
