@@ -229,7 +229,7 @@ export default function App() {
             {/* Gestão › Compras (2026-12-03): o retrato das compras de material que o robô do Financeiro envia (comprasApi), lido pela
                 Function comprasRetrato, com área própria; veio do /MKI do ledur-dashboard-financeiro. The Manuscript, 21_COMPRAS.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
-              <Route path="gestao/compras" element={<ComprasPage />} />
+              <Route path="almoxarifado/compras" element={<ComprasPage />} />
             </Route>
             {/* Gestão › Resultado por obra (2026-12-03): receita, custo e margem de cada obra lidos do ERP360 (Functions resultadoObras e
                 resultadoObrasNotas), com área própria; veio do Painel de Obras do ledur-dashboard-financeiro. The Manuscript, 22_RESULTADO_POR_OBRA.md. */}
@@ -266,7 +266,7 @@ export default function App() {
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'engenharia')} />}>
               <Route path="testes/mki" element={<TesteMkiPage />} />
             </Route>
-            {/* Cotações (2026-12-09): protótipo para a diretoria, entre o quadro de Compras do Friday e /gestao/compras; quem vê Compras. */}
+            {/* Cotações (2026-12-09): protótipo para a diretoria, entre o quadro de Compras do Friday e /almoxarifado/compras; quem vê Compras. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
               <Route path="testes/cotacoes" element={<TesteCotacoesPage />} />
             </Route>

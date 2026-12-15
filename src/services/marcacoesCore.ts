@@ -44,7 +44,7 @@ const AREA_DA_PAGINA: readonly [string, Area | null][] = [
   ['/testes/cotacoes', 'compras'],
   ['/comercial', 'comercial'],
   ['/gestao/faturamento', 'faturamento'],
-  ['/gestao/compras', 'compras'],
+  ['/almoxarifado/compras', 'compras'],
   ['/gestao/resultado-obras', 'resultado'],
   ['/gestao/dashboard-financeiro', 'dashboard'],
   ['/almoxarifado', 'almoxarifado'],

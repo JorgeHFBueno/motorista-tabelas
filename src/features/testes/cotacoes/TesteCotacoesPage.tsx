@@ -19,7 +19,7 @@ import {
 import './cotacoes.css';
 
 /**
- * /testes/cotacoes (2026-12-09, protótipo para a diretoria): a etapa entre o quadro de Compras do Friday (a demanda) e /gestao/compras
+ * /testes/cotacoes (2026-12-09, protótipo para a diretoria): a etapa entre o quadro de Compras do Friday (a demanda) e /almoxarifado/compras
  * (o histórico). O robô do outro DEV manda e-mail a centenas de fornecedores, quem se interessa chama no WhatsApp, uma IA cota e o
  * resultado chega aqui: as propostas lado a lado, comparadas entre si e com a última compra. A aba Conversas mostra como as mensagens
  * chegariam em cada opção de API do WhatsApp. Tudo fictício e em memória (dadosCotacoes.ts): nada lê nem grava no Firestore.

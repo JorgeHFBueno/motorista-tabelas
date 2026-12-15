@@ -59,7 +59,7 @@ const DESCRICAO: Record<ApiDeArea['id'], string> = {
     + 'motivo nas Observações marcando o ADMINISTRATIVO.',
   automacoes: 'Central dos robôs (/automacoes), área Central dos robôs: o vigia do Samuel envia, no fim de cada volta, o estado de '
     + 'cada robô, as rodadas e os problemas, e quando mudam, o cadastro dos robôs e o caderno de casos.',
-  compras: 'Retrato das compras de material da tela Compras (/gestao/compras), área Compras: o robô do Financeiro envia todo dia o '
+  compras: 'Retrato das compras de material da tela Compras (/almoxarifado/compras), área Compras: o robô do Financeiro envia todo dia o '
     + 'retrato já somado (notas recebidas no SIEG, cruzadas com o ERP), que é conferido antes de substituir o anterior.',
 };
 

@@ -123,8 +123,9 @@ export const menuPrincipal: MenuPrincipalItem[] = [
   },
   {
     // Gestão (2026-12-02; The Manuscript, 18_GESTAO_DE_PROJETOS.md): Projetos estratégicos, protótipo sem gravação. O Faturamento
-    // (2026-12-03; 20_FATURAMENTO.md), as Compras (21_COMPRAS.md), o Resultado por obra (22_RESULTADO_POR_OBRA.md) e o Dashboard
-    // financeiro (23_DASHBOARD_FINANCEIRO.md) têm área própria: aparecem a quem vê a área deles, com ou sem a gestao.
+    // (2026-12-03; 20_FATURAMENTO.md), o Resultado por obra (22_RESULTADO_POR_OBRA.md) e o Dashboard financeiro
+    // (23_DASHBOARD_FINANCEIRO.md) têm área própria: aparecem a quem vê a área deles, com ou sem a gestao. As Compras foram
+    // para o Almoxarifado em 2026-12-15.
     label: 'Gestão',
     icon: <FlagOutlinedIcon fontSize="large" />,
     color: '#EDF5F4',
@@ -133,13 +134,13 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     children: [
       { label: 'Projetos', to: '/gestao/projetos', icon: <FlagOutlinedIcon />, descricao: 'Projetos e ações estratégicas: etapas, responsáveis e prazos' },
       { label: 'Faturamento', to: '/gestao/faturamento', icon: <PaidOutlinedIcon />, descricao: 'Receita bruta do grupo por mês, tipo e empresa, lida do ERP', acesso: ['faturamento'] },
-      { label: 'Compras', to: '/gestao/compras', icon: <ShoppingCartOutlinedIcon />, descricao: 'Gasto com material por empresa, categoria, produto e fornecedor, e o aumento de preços', acesso: ['compras'] },
       { label: 'Resultado por obra', to: '/gestao/resultado-obras', icon: <QueryStatsIcon />, descricao: 'Receita, custo, contribuição e margem de cada obra, por competência e caixa', acesso: ['resultado'] },
       { label: 'Dashboard financeiro', to: '/gestao/dashboard-financeiro', icon: <SpaceDashboardOutlinedIcon />, descricao: 'Competência e caixa, obras, empresas, custos, tributos e reconciliação, com a Auditoria', acesso: ['dashboard'] },
     ],
   },
   {
     // Almoxarifado (2026-12-02; The Manuscript, 19_ALMOXARIFADO.md): as Manutenções dos itens, a Movimentação (2026-12-11) e as Máquinas (2026-12-11, esqueleto).
+    // Compras (21_COMPRAS.md) veio da Gestão em 2026-12-15 e continua com a área própria (compras): aparece a quem a vê, com ou sem almoxarifado.
     label: 'Almoxarifado',
     icon: <Inventory2OutlinedIcon fontSize="large" />,
     color: '#F4F1EA',
@@ -149,6 +150,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
       { label: 'Manutenções', to: '/almoxarifado/manutencoes', icon: <HandymanOutlinedIcon />, descricao: 'O que foi feito em cada item do almoxarifado, e quando' },
       { label: 'Movimentação', to: '/almoxarifado/movimentacao', icon: <TransferWithinAStationOutlinedIcon />, descricao: 'Quem entrou no almoxarifado, quando saiu e por quê' },
       { label: 'Máquinas', to: '/almoxarifado/maquinas', icon: <PrecisionManufacturingOutlinedIcon />, descricao: 'Retiradas, devoluções e manutenções de cada máquina (em demonstração)' },
+      { label: 'Compras', to: '/almoxarifado/compras', icon: <ShoppingCartOutlinedIcon />, descricao: 'Gasto com material por empresa, categoria, produto e fornecedor, e o aumento de preços', acesso: ['compras'] },
     ],
   },
   {

@@ -1,4 +1,4 @@
-// Compras da Gestão (/gestao/compras; Manuscript 03_APLICACAO_WEB/21_COMPRAS.md): regras sem Firebase, para serem testadas.
+// Compras do Almoxarifado (/almoxarifado/compras, até 2026-12-15 na Gestão; Manuscript 03_APLICACAO_WEB/21_COMPRAS.md): regras sem Firebase, para serem testadas.
 // O robô do Financeiro monta todo dia o "retrato" das compras de material (NF-e e NFS-e recebidas no SIEG, cruzadas com o ERP e
 // com o regime de cada fornecedor), já agregado e sem nota a nota, e o envia pela comprasApi. Antes de gravar, a Function confere
 // o retrato inteiro (formato 2 do docs/COMPRAS.md do ledur-dashboard-financeiro, onde a aba nasceu): um retrato com defeito é

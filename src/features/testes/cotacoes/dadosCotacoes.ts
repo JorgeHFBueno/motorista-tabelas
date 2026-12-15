@@ -1,5 +1,5 @@
 // /testes/cotacoes: dados fictícios das cotações (em memória; nada vem do Firestore, das Functions nem do WhatsApp). Fornecedores,
-// preços e conversas são inventados. A "última compra" imita o que viria do retrato de /gestao/compras (preço médio do último mês
+// preços e conversas são inventados. A "última compra" imita o que viria do retrato de /almoxarifado/compras (preço médio do último mês
 // comprado), sem lê-lo.
 
 export type Situacao = 'emails' | 'whatsapp' | 'negociando' | 'pronta' | 'decidida';

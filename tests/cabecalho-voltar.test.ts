@@ -206,3 +206,15 @@ test('Nova entrada de diesel fica no card da bomba, abaixo do seletor', () => {
   const fimDoCard = bombas.indexOf('{cards.map(');
   assert.ok(seletor > 0 && seletor < botao && botao < fimDoCard);
 });
+
+test('Compras foi da Gestão para o Almoxarifado (2026-12-15): /almoxarifado/compras, área própria compras', () => {
+  const app = readFileSync('src/App.tsx', 'utf8');
+  assert.match(app, /permite=\{\(p\) => veArea\(p, 'compras'\)\} \/>\}>\s*<Route path="almoxarifado\/compras" element=\{<ComprasPage \/>\} \/>/);
+  assert.doesNotMatch(app, /gestao\/compras/);
+  // Só a área compras: o grupo Almoxarifado aparece só com Compras, e a Gestão some.
+  assert.deepEqual(grupo(perfil({ areas: { compras: 'ver' } }), 'Almoxarifado'), ['Compras']);
+  assert.equal(grupo(perfil({ areas: { compras: 'ver' } }), 'Gestão'), undefined);
+  // Só almoxarifado não vê Compras.
+  assert.equal(grupo(perfil({ areas: { almoxarifado: 'editar' } }), 'Almoxarifado')?.includes('Compras'), false);
+  assert.equal(rotaAnterior('/almoxarifado/compras'), '/');
+});

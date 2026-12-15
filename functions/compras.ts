@@ -1,4 +1,4 @@
-// Compras da Gestão (/gestao/compras; Manuscript 03_APLICACAO_WEB/21_COMPRAS.md e 02_APIS_FUNCTIONS/10_APIS_POR_AREA.md#api-de-compras).
+// Compras do Almoxarifado (/almoxarifado/compras, até 2026-12-15 na Gestão; Manuscript 03_APLICACAO_WEB/21_COMPRAS.md e 02_APIS_FUNCTIONS/10_APIS_POR_AREA.md#api-de-compras).
 // O retrato das compras de material fica num arquivo só no Cloud Storage, compras/retrato.json (o anterior em
 // compras/retrato-anterior.json), que só as Functions leem e gravam (storage.rules nega tudo fora das regras próprias):
 // - comprasApi (HTTP, robôs): a chave `X-Compras-Chave: cmpr_...` de uma pessoa da área Compras; GET /eu, GET /retrato (o que está

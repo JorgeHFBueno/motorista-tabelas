@@ -51,7 +51,7 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/comercial/contatos', titulo: 'Contatos comerciais' },
   { padrao: '/gestao/projetos', titulo: 'Projetos Estratégicos' },
   { padrao: '/gestao/faturamento', titulo: 'Faturamento' },
-  { padrao: '/gestao/compras', titulo: 'Compras' },
+  { padrao: '/almoxarifado/compras', titulo: 'Compras' },
   { padrao: '/gestao/resultado-obras', titulo: 'Resultado por obra' },
   { padrao: '/gestao/dashboard-financeiro', titulo: 'Dashboard financeiro' },
   { padrao: '/almoxarifado/manutencoes', titulo: 'Manutenções do almoxarifado' },
