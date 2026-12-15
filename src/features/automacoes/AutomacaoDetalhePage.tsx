@@ -12,7 +12,7 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import {
-  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, horaPrevista, porHorario, proximaExecucao, resultadoDe, rodadasDe,
+  RESULTADOS, agendaTexto, automacaoPorId, corEtapa, dataBr, dataHoraBr, duracaoTexto, erroAlemDoResumo, horaPrevista, porHorario, proximaExecucao, resultadoDe, rodadasDe,
   rotuloDaRodada, rotuloDe, type Automacao, type Correcao, type Rodada,
 } from './automacoes';
 import { NOTA_DA_MAQUINA, linkDaFicha, notasDoRobo, semLinksDoObsidian } from './acervo';
@@ -81,7 +81,7 @@ function Detalhe({ a, lista, carregando, erro }: { a: Automacao; lista: Automaca
               </Stack>
               <Typography color="text.secondary" sx={{ mt: 0.5 }}>{a.descricao}</Typography>
               {atual && <Typography fontWeight={700} sx={{ mt: 1, color: res.escura }}>{atual.resumo}</Typography>}
-              {atual?.erro && atual.erro !== atual.resumo && <Erro texto={atual.erro} />}
+              {atual?.erro && erroAlemDoResumo(atual) && <Erro texto={atual.erro} />}
               <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
                 <Info rotulo="Última rodada" valor={atual ? `${dataHoraBr(atual.inicio)} · ${atual.naoRodou ? 'não começou' : duracaoTexto(atual.inicio, atual.fim)}` : 'ainda sem leitura'} />
                 <Info rotulo="Próxima" valor={proxima ? dataHoraBr(proxima) : '—'} />
@@ -305,7 +305,7 @@ function LinhaRodada({ r, tentativa, atual = false, anterior = false }: { r: Rod
         )}
       </TableCell>
       <TableCell>
-        {r.resumo}{r.erro && r.erro !== r.resumo && <Erro texto={r.erro} />}
+        {r.resumo}{r.erro && erroAlemDoResumo(r) && <Erro texto={r.erro} />}
         {r.revisao?.nota && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>Revisão: {r.revisao.nota}</Typography>}
       </TableCell>
     </TableRow>

@@ -147,6 +147,10 @@ export const rotuloDe = (a: Automacao) => a.rotulo ?? (a.atual?.naoRodou ? 'Não
 /** A rodada atual e as anteriores conhecidas, da mais recente para a mais antiga. */
 export const rodadasDe = (a: Automacao): Rodada[] => (a.atual ? [a.atual, ...a.historico] : [...a.historico]);
 
+/** A linha do erro, quando ela acrescenta algo ao resumo (o vigia costuma pôr o erro dentro do resumo). */
+export const erroAlemDoResumo = (r: Pick<Rodada, 'erro' | 'resumo'> | null | undefined) =>
+  (r?.erro && !r.resumo.includes(r.erro) ? r.erro : undefined);
+
 export const rotuloDaRodada = (r: Rodada) => (r.rodando ? 'Rodando' : r.naoRodou ? 'Não rodou' : RESULTADOS[r.resultado].rotulo);
 
 /** Da mais recente para a mais antiga, pelo fim (ou pelo início, se ainda roda): a refeita à mão pode ter o início do horário. */

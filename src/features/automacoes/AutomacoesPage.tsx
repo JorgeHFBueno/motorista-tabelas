@@ -4,7 +4,7 @@ import { Alert, Box, Card, CardActionArea, Chip, CircularProgress, Container, Li
 import { alpha } from '@mui/material/styles';
 import PanToolRounded from '@mui/icons-material/PanToolRounded';
 import {
-  RESULTADOS, agendaTexto, contarPorResultado, corEtapa, dataHoraBr, duracaoTexto, falhouAntes, ordenarAutomacoes,
+  RESULTADOS, agendaTexto, contarPorResultado, corEtapa, dataHoraBr, duracaoTexto, erroAlemDoResumo, falhouAntes, ordenarAutomacoes,
   porHorario, proximaExecucao, resultadoDe, rodadasDe, rotuloDe, type Automacao, type Rodada,
 } from './automacoes';
 import { ACERVO } from './acervo';
@@ -103,7 +103,7 @@ function CardAutomacao({ a, agora }: { a: Automacao; agora: string }) {
             <Typography variant="body2" fontWeight={600} sx={{ mt: 0.5, color: res.escura }}>
               {a.atual?.resumo ?? a.descricao}
             </Typography>
-            {a.atual?.erro && a.atual.erro !== a.atual.resumo && <Typography variant="caption" noWrap title={a.atual.erro} sx={{ display: 'block', fontFamily: 'monospace', color: 'error.dark' }}>{a.atual.erro}</Typography>}
+            {erroAlemDoResumo(a.atual) && <Typography variant="caption" noWrap title={a.atual?.erro} sx={{ display: 'block', fontFamily: 'monospace', color: 'error.dark' }}>{a.atual?.erro}</Typography>}
           </Box>
           <RoboLed modelo="painel" rosto={rostoDe(a)} resultado={r} largura={96} />
         </Stack>

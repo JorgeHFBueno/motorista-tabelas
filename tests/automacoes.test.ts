@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, falhouAntes, horaPrevista, ordenarAutomacoes, porHorario, proximaExecucao, resultadoDe, rodadasDe,
+  DIAS_UTEIS, FIM_DE_SEMANA, agendaTexto, contarPorResultado, erroAlemDoResumo, falhouAntes, horaPrevista, ordenarAutomacoes, porHorario, proximaExecucao, resultadoDe, rodadasDe,
   rotuloDaRodada, rotuloDe,
   type AgendaParte, type Automacao,
 } from '../src/features/automacoes/automacoes';
@@ -228,6 +228,11 @@ test('round texts: the reason instead of a bare "não rodou", the error when the
   assert.equal(r({ estado: 'falha', erro: 'TimeoutError' }).resumo, 'TimeoutError');
   assert.equal(r({ estado: 'ok', erro: 'aviso' }).erro, undefined, 'o erro só aparece na falha');
   assert.deepEqual([r({ estado: 'rodando' }), r({ estado: 'nao_rodou' }), r({ estado: 'falha' })].map(rotuloDaRodada), ['Rodando', 'Não rodou', 'Erro']);
+  // A ConLicitação de 15/12: o vigia põe o erro dentro do resumo; a tela não repete a linha.
+  const comErro = (resumo: string) => r({ estado: 'falha', resumo, erro: 'status COMPLETED_WITH_FAILURES, 1 falha(s)' });
+  assert.equal(erroAlemDoResumo(comErro('saiu com codigo 1 (03:00-03:05): status COMPLETED_WITH_FAILURES, 1 falha(s)')), undefined);
+  assert.equal(erroAlemDoResumo(comErro('Parou na baixa')), 'status COMPLETED_WITH_FAILURES, 1 falha(s)');
+  assert.equal(erroAlemDoResumo(null), undefined);
 });
 
 test('central detail: a running robot shows the live round and keeps the earlier attempts in the history', () => {
