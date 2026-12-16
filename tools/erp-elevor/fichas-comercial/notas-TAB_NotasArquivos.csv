@@ -1,0 +1,8 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodNotas;int;Arquivos (aba);Público;descartar;;dentro da nota (arquivos[])
+CodUsuarios;int;;Interno;descartar;;auditoria
+Data;datetime;Data (upload);Público;converter;arquivos[].data;AAAA-MM-DD
+Descricao;varchar(100);Descrição (upload);Interno;renomear;arquivos[].descricao;
+Arquivo;varchar(100);;Interno;converter;arquivos[].nome;"só o nome: o arquivo não está no backup; ao baixar dos arquivos do Elevor, vira caminho no Storage"
+Origem;int;;Público;decidir na puxada;arquivos[].origem;medir valores

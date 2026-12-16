@@ -1,0 +1,40 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+cod;int not null;;Interno;descartar;;linha da lista (a posição basta)
+CodPedidos;int;;Interno;descartar;;estrutura: o pai do documento (a linha vira item de lista dentro dele)
+CodUsuarios;int;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
+Tipo;tinyint;Forma;Interno;converter;pagamentos[].forma;"código → dinheiro|cheque|cartao|boleto|a_prazo; confirmar os códigos"
+Data;datetime;;Interno;converter;pagamentos[].vencimento;"datetime → AAAA-MM-DD; a ficha não mostra (entra na tela)"
+valor;money;Valor;Interno;manter;pagamentos[].valor;
+codBancos;int;Banco;Interno;renomear;pagamentos[].banco;código em erp-catalogos/contas-bancarias
+ChequeBanco;varchar(20);;Interno;decidir na puxada;;"cheque recebido no pedido; o cheque em si já está em erp-cheques"
+ChequeNumero;varchar(15);;Interno;decidir na puxada;;idem
+ChequeTitular;varchar(100);;Pessoal;decidir na puxada;;"nome do emitente (pessoal); idem"
+codBandeirasCartao;int;;Interno;decidir na puxada;pagamentos[].bandeira;código em erp-catalogos/bandeiras-cartao, se usado
+BoletoTaxa;money;;Interno;descartar;;parâmetros do boleto vêm da conta de cobrança
+BoletoEmissor;tinyint;;Interno;descartar;;idem
+BoletoProtesto;tinyint;;Interno;descartar;;idem
+BoletoJuros;money;;Interno;descartar;;idem
+BoletoMulta;money;;Interno;descartar;;idem
+BoletoRegistro;tinyint;;Interno;descartar;;idem
+BoletoCarteira;varchar(10);;Interno;descartar;;idem
+CodClientesAvalista;int;;Interno;descartar;;avalista (não usado)
+CodMeiosPagamentos;int;;Interno;renomear;pagamentos[].meio;código em erp-catalogos/meios-pagamento
+Observacao;varchar(200);;Interno;manter;pagamentos[].observacao;
+CreditoCodFinanceiroTitulos;int;;Interno;decidir na puxada;pagamentos[].credito;título de crédito usado no pagamento (código em erp-titulos)
+CodFinanceiroTitulos;int;;Interno;renomear;pagamentos[].titulo;título gerado (código em erp-titulos, já importado)
+CodCondicoesPagamentos;int;;Interno;renomear;pagamentos[].condicao;código em erp-catalogos/condicoes-pagamento
+ParcelaCartao;tinyint;;Interno;decidir na puxada;;cartão: ficar se usado
+TotalParcelasCartao;tinyint;;Interno;decidir na puxada;;cartão: ficar se usado
+TipoCartao;tinyint;;Interno;decidir na puxada;;cartão (crédito/débito): ficar se usado
+BoletoAbatimento;money;;Interno;descartar;;parâmetro do boleto
+TipoCheque;tinyint;;Interno;decidir na puxada;;cheque: ficar se usado
+ValorTotalParcelamento;decimal;;Interno;descartar;;calculado
+CodFinanceiroAdiantamentos;int;;Interno;renomear;pagamentos[].adiantamento;código do adiantamento do Elevor (em erp-titulos é título de situação tipo 99)
+IDTransacaoPix;varchar(100);;Interno;descartar;;integração PIX do Elevor
+PixCopiaCola;varchar(500);;Pessoal sensível ou segredo;descartar;;"cifrado na 360; cobrança PIX vencida, sem uso: não decifrar, some com a 360"
+DataExpiracaoPix;datetime;;Interno;descartar;;integração PIX do Elevor
+PixConfirmado;bit;;Interno;descartar;;integração PIX do Elevor
+IDTransacaoCartao;varchar(20);;Interno;descartar;;TEF
+NSUCartao;varchar(20);;Interno;descartar;;TEF
+ObservacaoFinanceiraParcela;varchar(300);;Interno;decidir na puxada;;se tiver texto, juntar a pagamentos[].observacao
+ErroCreditoAdiantamentoAutomatico;varchar(max);;Interno;descartar;;log de erro do Elevor

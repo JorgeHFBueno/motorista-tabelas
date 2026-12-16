@@ -1,0 +1,124 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;renomear;codigo;1 linha: erp-catalogos/ctes (emitidos)
+CodEmpresas;int;;Público;renomear;empresa;
+NumeroCTe;int;;Público;converter;numero;
+DataEmissao;datetime;;Público;converter;emissao;
+HoraEmissao;varchar(5);;Público;renomear;horaEmissao;
+Serie;varchar(3);;Público;renomear;serie;
+Modelo;varchar(3);;Público;renomear;modelo;
+EmissaoPropria;varchar(1);;Público;converter;emissaoPropria;
+Situacao;varchar(1);;Público;converter;situacao;
+CodFuncionarios;int;;Interno;descartar;;
+CodNaturezaOperacao;int;;Público;renomear;natureza;
+CFOP;varchar(5);;Público;renomear;cfop;
+Tipo;bit;;Público;converter;tipo;
+CodClientesRemetente;int;;Público;renomear;remetente;
+CodClientesDestinatario;int;;Público;renomear;destinatario;
+CodCidadesInicioPrestacao;int;;Público;renomear;cidadeInicio;
+CodCidadesTerminoPrestacao;int;;Público;renomear;cidadeFim;
+TipoFrete;varchar(1);;Público;renomear;tomador;
+CodClientesFrete;int;;Público;renomear;pessoaFrete;
+Mensagem;varchar(2000);;Interno;renomear;mensagem;
+Produto;varchar(60);;Público;renomear;produtoPredominante;
+ValorTotalProdutos;money;;Interno;renomear;valorCarga;
+QuantidadeVolumes;varchar(50);;Público;decidir na puxada;;
+PesoBruto;money;;Público;renomear;pesoBruto;
+PesoLiquido;money;;Público;decidir na puxada;;
+Modalidade;varchar(2);;Público;renomear;modal;
+ValorFrete;money;;Interno;renomear;valorFrete;
+DataPrevisaoEntrega;datetime;;Público;decidir na puxada;;
+AliquotaICMS;varchar(5);;Interno;converter;aliquotaIcms;
+ValorBaseICMS;money;;Interno;renomear;baseIcms;
+ValorICMS;money;;Interno;renomear;valorIcms;
+ValorContabil;money;;Interno;renomear;valorTotal;
+CodUsuariosCriacao;int;;Interno;descartar;;auditoria
+DataCriacao;datetime;;Interno;descartar;;auditoria
+CTeTipoAmbiente;tinyint;;Público;decidir na puxada;;homologação não entra
+CTeID;varchar(50);;Público;converter;chave;"44 dígitos; OBRIGATÓRIO"
+CTeProtocoloEnvio;varchar(50);;Público;renomear;protocolo;OBRIGATÓRIO
+CTeProtocoloCancelamento;varchar(50);;Público;renomear;cancelamento.protocolo;
+CTeLote;varchar(50);;Público;descartar;;emissor
+CTeDataRecebimento;varchar(50);;Público;converter;autorizadaEm;
+MotivoCancelamento;varchar(200);;Interno;renomear;cancelamento.motivo;
+EmailEnviado;tinyint;;Interno;descartar;;e-mail
+EmailRecebido;tinyint;;Interno;descartar;;e-mail
+Denegado;varchar(1);;Público;converter;situacao;
+FormaPagamento;tinyint;;Público;decidir na puxada;;
+ResponsavelSeguro;int;;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
+NomeSeguradora;varchar(30);;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
+NumeroApolice;varchar(20);;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
+NumeroAverbacao;varchar(20);;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
+ValorCargaAverbacao;money;;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
+CodTransportador;int;;Público;decidir na puxada;transportador;
+RenavamTransportador;varchar(11);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+PlacaTransportador;varchar(7);;Pessoal;decidir na puxada;veiculo.placa;
+TaraTransportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+CapacidadeKgTransportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+CapacidadeM3Transportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+TipoVeiculoTransportador;tinyint;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+TipoRodadoTransportador;varchar(2);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+TipoCarroceriatransportador;varchar(2);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+UFTransportador;varchar(2);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+TipoPropriedadeTransportador;varchar(1);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+CodClientesProprietarioTransportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+RNTRCProprietarioTransportador;varchar(8);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+TipoProprietarioTransportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
+NomeMotoristaTransportador;varchar(60);;Pessoal;decidir na puxada;motorista.nome;
+CPFMotoristaTransportador;varchar(11);;Pessoal;decidir na puxada;motorista.cpf;cifrado na 360: se o CT-e ficar, decifrar e gravar em claro (CPF é Pessoal)
+CSTPis;varchar(2);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+CSTCofins;varchar(2);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliqPis;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliqCofins;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+BaseCalculoPis;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+BaseCalculoCofins;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorPis;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorCofins;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+CodCentrosCusto;int;;Interno;decidir na puxada;centro;
+CST;varchar(2);;Público;renomear;cst;
+CodClientesExpedidor;int;;Público;decidir na puxada;expedidor;
+CodClientesRecebedor;int;;Público;decidir na puxada;recebedor;
+AliquotaInternaUFDestino;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliquotaDifal;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorDiferencialAliquota;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorDiferencialAliquotaUFOrigem;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorDiferencialAliquotaUFDestino;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorFCP;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliquotaFCP;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+CTeGlobalizado;bit;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+ValorPedagio;decimal;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+TipoServico;tinyint;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+CodViagens;int;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+CodRegrasPisCofins;int;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+CodSubCentrosCusto;int;;Interno;decidir na puxada;subcentro;
+CodConhecimentosTransporteOrigem;int;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+TipoCTe;int;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+CodConhecimentosTransporteAnulacao;int;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+CodNumericoChaveAcesso;int;;Público;descartar;;dentro da chave
+CodClientesRemetenteInscricoes;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
+CodClientesExpedidorInscricoes;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
+CodClientesDestinatarioInscricoes;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
+CodClientesRecebedorInscricoes;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
+CTeContingencia;tinyint;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+ValorICMSDesonerado;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+CodigoBeneficioFiscal;varchar(10);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+Cubagem;decimal;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+Litros;decimal;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+CodMotivoCancelamento;int;;Público;decidir na puxada;;
+CSTCBSIBS;varchar(3);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ClassificacaoTributariaCBSIBS;varchar(7);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+BaseCalculo;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliquotaCBS;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ReducaoAliquotaCBS;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliquotaEfetivaCBS;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorCBS;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ReducaoAliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliquotaEfetivaIBSEstadual;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorIBSEstadual;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ReducaoAliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+AliquotaEfetivaIBSMunicipal;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+ValorIBSMunicipal;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+CodRegrasCBSIBS;int;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+CodClientesEnderecosRemetente;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
+CodClientesEnderecosDestinatario;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta

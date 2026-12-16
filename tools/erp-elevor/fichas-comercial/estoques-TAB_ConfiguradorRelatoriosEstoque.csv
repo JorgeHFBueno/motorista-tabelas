@@ -1,0 +1,128 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+cod;int;Conferência: Configuração (desligada);Interno;decidir na puxada;codigo;as 2 configurações salvas da RL_Estoques. Se a equipe usa, vão para erp-catalogos/configuracoes-conferencia-estoque { codigo, descricao, colunas[], agrupamento, situacao, ordem }, senão a tabela inteira sai
+Descricao;varchar(50);Conferência: Configuração (nome);Interno;decidir na puxada;descricao;idem
+Empresa;varchar(100);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+TipoEstoque;varchar(1000);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+Grupo;varchar(1000);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+Estado;varchar(1000);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkCodProdutos;tinyint;Conferência: coluna codigo;Interno;decidir na puxada;colunas[] += 'codigo';só se a configuração vier (ver cod)
+CodProdutos;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkReferencia;tinyint;Conferência: coluna referencia;Interno;decidir na puxada;colunas[] += 'referencia';só se a configuração vier (ver cod)
+Referencia;varchar(50);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkCodigoBarras;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+CodigoBarras;varchar(50);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkMarca;tinyint;Conferência: coluna marca;Interno;decidir na puxada;colunas[] += 'marca';só se a configuração vier (ver cod)
+Marca;varchar(50);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkDescricaoProduto;tinyint;Conferência: coluna descricao;Interno;decidir na puxada;colunas[] += 'descricao';só se a configuração vier (ver cod)
+DescricaoProduto;varchar(100);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkUnidadevenda;tinyint;Conferência: coluna unidade;Interno;decidir na puxada;colunas[] += 'unidade';só se a configuração vier (ver cod)
+chkUnidadeCompra;tinyint;Conferência: coluna unidade_compra;Interno;decidir na puxada;colunas[] += 'unidade_compra';só se a configuração vier (ver cod)
+chkNcm;tinyint;Conferência: coluna ncm;Interno;decidir na puxada;colunas[] += 'ncm';só se a configuração vier (ver cod)
+Ncm;varchar(30);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkLocalizacao;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+Localizacao;varchar(30);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkEstoqueMinimo;tinyint;Conferência: coluna estoque_minimo;Interno;decidir na puxada;colunas[] += 'estoque_minimo';só se a configuração vier (ver cod)
+EstoqueMinimo;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkEstoqueMinimoMultiplicador;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkValorUnitarioUltimaCompra;tinyint;Conferência: coluna valor_ultima_compra;Interno;decidir na puxada;colunas[] += 'valor_ultima_compra';só se a configuração vier (ver cod)
+chkDisponivel;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+Disponivel;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkSaldoPedidos;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+Saldopedidos;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkSaldoPedidosAEntregar;tinyint;Conferência: coluna pedidos_entregar;Interno;decidir na puxada;colunas[] += 'pedidos_entregar';só se a configuração vier (ver cod)
+SaldoPedidosAEntregar;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkSaldoPedidosAReceber;tinyint;Conferência: coluna pedidos_receber;Interno;decidir na puxada;colunas[] += 'pedidos_receber';só se a configuração vier (ver cod)
+SaldoPedidosAReceber;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkSaldoPreVendasAFaturar;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+SaldoPreVendasAFaturar;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkSaldoVendasFuturas;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+SaldoVendasFuturas;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkQuantidadeOSNaoFinalizadas;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+QuantidadeOSNaoFinalizadas;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkEspacoContagem;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkAbaixoEstoqueMinimo;tinyint;Conferência: filtro de saldo;Interno;decidir na puxada;;filtro salvo, descartar (o filtro é escolhido na hora)
+rblAgrupamento;tinyint;Conferência: Agrupamento;Interno;decidir na puxada;agrupamento;medir os códigos (nenhum/grupo/similaridade?)
+Situacao;varchar(2);Conferência: Situação dos produtos;Interno;decidir na puxada;situacao;medir (A/I/T?)
+CodCategorias;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkValorTotalEstoquePreco;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkSaldoComprassFuturas;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+SaldoComprasFuturas;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkDisponivelXCusto;tinyint;Conferência: coluna total_custo;Interno;decidir na puxada;colunas[] += 'total_custo';só se a configuração vier (ver cod)
+DisponivelXCusto;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkDisponivelXCustoMedio;tinyint;Conferência: coluna total;Interno;decidir na puxada;colunas[] += 'total';só se a configuração vier (ver cod)
+DisponivelXCustoMedio;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkdescricaoReduzidaProduto;bit;Conferência: coluna descricao_reduzida;Interno;decidir na puxada;colunas[] += 'descricao_reduzida';só se a configuração vier (ver cod)
+descricaoReduzidaproduto;varchar(100);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkMargemPrecoCusto;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+drlCodProdutosPrecosMargemPrecoCusto;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+drlCustoCustoMedioMargemPrecoCusto;varchar(2);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+rblMargemMCMRKMargemPrecoCusto;varchar(3);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+drlOrdem;tinyint;Conferência: Ordem;Interno;decidir na puxada;ordem;medir os códigos
+chkLote;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+Lote;varchar(30);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkValidadeLote;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkGrupo;tinyint;Conferência: coluna grupo;Interno;decidir na puxada;colunas[] += 'grupo';só se a configuração vier (ver cod)
+chkCustoCotacaoLiquido;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+CustoCotacaoLiquido;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkCategoria;tinyint;Conferência: coluna categoria;Interno;decidir na puxada;colunas[] += 'categoria';só se a configuração vier (ver cod)
+chkSaldoImportacaoAtracado;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkSaldoImportacaoEmbarcado;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkSaldoImportacaoAguardandoEmbarque;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+SaldoImportacaoAtracado;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+SaldoImportacaoEmbarcado;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+SaldoImportacaoAguardandoEmbarque;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkQuantidadeCompra;tinyint;Conferência: coluna quantidade_compra;Interno;decidir na puxada;colunas[] += 'quantidade_compra';só se a configuração vier (ver cod)
+QuantidadeCompra;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkGrade;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+Grade;varchar(30);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkSaldoImportacaoAndamento;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+SaldoImportacaoAndamento;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+ECommerce;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+CodProdutosPrecos;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+Rotatividade;bit;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+PeriodoRotatividade;varchar(4);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+OpcoesRotatividade;varchar(2);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkCustoProducao;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+TipoCustoProducao;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+CustoProducao;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkCodigoAssociacaoProduto;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkAplicacoesProduto;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+PesoBruto;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+PesoLiquido;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkPesoBruto;tinyint;Conferência: coluna peso_bruto;Interno;decidir na puxada;colunas[] += 'peso_bruto';só se a configuração vier (ver cod)
+chkPesoLiquido;tinyint;Conferência: coluna peso_liquido;Interno;decidir na puxada;colunas[] += 'peso_liquido';só se a configuração vier (ver cod)
+chkPrincipioAtivo;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+PrincipioAtivo;varchar(60);;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+Produto;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkEstoqueMaximo;tinyint;Conferência: coluna estoque_maximo;Interno;decidir na puxada;colunas[] += 'estoque_maximo';só se a configuração vier (ver cod)
+chkAcimaEstoqueMaximo;tinyint;Conferência: filtro de saldo;Interno;decidir na puxada;;idem
+EstoqueMaximo;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkDataUltimaCompra;tinyint;Conferência: coluna ultima_compra;Interno;decidir na puxada;colunas[] += 'ultima_compra';só se a configuração vier (ver cod)
+chkQuantidadeEstoqueEmbalagem;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkSaldoComprasFuturas;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkMostrarImagem;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkTextoDetalhesProduto;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkQuantidadeProdutoFinalPRD;tinyint;Conferência: coluna producoes;Interno;decidir na puxada;colunas[] += 'producoes';só se a configuração vier (ver cod)
+chkMostrarSomaEstoques;tinyint;;Interno;decidir na puxada;;soma das empresas, descartar se 0 nas 2
+chkValorTotalDisponivelPreco;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+CodProdutosPrecosDisponivelPreco;int;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkQuantidadeUltimaCompra;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkNumeroRegistroInmetro;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkComprasNoPeriodo;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkMostrarVolumeEmbalagem;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkDataFabricacao;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkCubagem;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkGrupoSimilaridade;tinyint;Conferência: coluna grupo_similaridade;Interno;decidir na puxada;colunas[] += 'grupo_similaridade';só se a configuração vier (ver cod)
+chkDisponivelXValorComercial;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+DisponivelXValorComercial;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkDisponivelXValorMedioComercial;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+DisponivelXValorMedioComercial;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+chkQuantidadeNotasEmTransito;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkMostrarFornecedorUltimaCompra;tinyint;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkMostrarNumeroRegistroMinisterio;bit;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+chkMostrarUnidadeMedidaEmbalagem;bit;;Interno;descartar;;coluna da RL_Estoques sem lugar na nossa Conferência (lote, grade, importação, e-commerce, imagem, sementes, margem etc.)
+SugestaoCompra;bit;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+SugestaoCompraTipoEstoques;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+SugestaoCompraOpcoes;tinyint;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+MostrarQuantidadeKGSemente;bit;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora
+MostrarEmbalagemSemente;bit;;Interno;descartar;;valor de filtro salvo na configuração, o filtro é escolhido na hora

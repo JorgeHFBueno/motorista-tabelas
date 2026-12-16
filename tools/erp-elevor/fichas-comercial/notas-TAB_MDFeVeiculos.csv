@@ -1,0 +1,15 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;converter;;liga os condutores
+CodMDFe;int;;Público;descartar;;
+CodUsuarios;int;;Interno;descartar;;auditoria
+Tipo;tinyint;;Público;renomear;veiculos[].tipo;tração/reboque
+Placa;varchar(7);;Pessoal;renomear;veiculos[].placa;
+Tara;money;;Público;renomear;veiculos[].tara;
+CodClientesProprietario;int;;Público;decidir na puxada;veiculos[].proprietario;
+TipoProprietario;tinyint;;Público;decidir na puxada;;
+TipoRodado;varchar(2);;Público;renomear;veiculos[].tipoRodado;
+TipoCarroceria;varchar(2);;Público;renomear;veiculos[].tipoCarroceria;
+UFLicenciamento;varchar(2);;Público;renomear;veiculos[].uf;
+Capacidade;money;;Público;renomear;veiculos[].capacidade;
+Renavam;varchar(11);;Público;renomear;veiculos[].renavam;
+TipoTransportador;int;;Público;decidir na puxada;;

@@ -1,0 +1,18 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;renomear;codigo;11 linhas: erp-catalogos/ctes (destinados), ou junto das notas destinadas
+CodEmpresas;int;;Público;renomear;empresa;
+Numero;int;;Público;converter;numero;
+DataEmissao;datetime;;Público;converter;emissao;
+Emitente;varchar(100);;Público;renomear;emitente;
+Remetente;varchar(100);;Público;renomear;remetente;
+Destinatario;varchar(100);;Público;renomear;destinatario;
+ValorPrestacao;money;;Interno;renomear;valor;
+CTeID;varchar(50);ID CTe (Entrada);Público;renomear;chave;
+NSU;varchar(15);;Público;descartar;;controle da distribuição DF-e do Elevor
+Situacao;varchar(1);;Público;converter;situacao;
+CTeUF;varchar(2);;Público;renomear;uf;
+CTeProtocoloManifestacaoDesacordo;varchar(50);;Público;decidir na puxada;protocoloDesacordo;
+CTeLancado;bit;;Público;converter;lancado;liga à nota de entrada (modelo 57) pela chave
+LancamentoDocumentoReferenciado;bit;;Público;decidir na puxada;;
+InconformidadesLancamentoAutomatico;varchar(-1);;Interno;descartar;;mensagem do lançamento automático do Elevor
+StatusDocumento;int;;Público;decidir na puxada;;resumo × completo

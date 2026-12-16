@@ -1,0 +1,5 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;;Interno;descartar;;linha da lista
+CodPedidos;int not null;;Interno;descartar;;estrutura: o pai do documento (a linha vira item de lista dentro dele)
+Descricao;varchar(100) not null;(Arquivos, só no Elevor);Interno;manter;arquivos[].descricao;
+Arquivo;varchar(100) not null;(Arquivos, só no Elevor);Interno;renomear;arquivos[].nome;"só o nome; o arquivo está no servidor do Elevor (baixar antes do fim); caminho no Storage quando subir"

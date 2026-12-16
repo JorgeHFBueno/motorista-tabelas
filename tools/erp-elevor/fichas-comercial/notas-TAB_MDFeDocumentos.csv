@@ -1,0 +1,7 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodMDFeDescarregamentos;int;;Público;descartar;;dentro do descarregamento
+Tipo;tinyint;;Público;converter;descarregamentos[].documentos[].tipo;"NF-e/CT-e; confirmar"
+ChaveAcesso;varchar(50);;Público;renomear;descarregamentos[].documentos[].chave;na conversão também a nota (código Elevor) achada pela chave
+PesoBruto;money;;Público;renomear;descarregamentos[].documentos[].pesoBruto;
+Valor;money;;Interno;renomear;descarregamentos[].documentos[].valor;

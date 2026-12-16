@@ -1,0 +1,7 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;ordem na lista basta
+NFeID;varchar(44);;Público;converter;;"liga pela chave: vira manifestacoes[] em erp-notas-destinadas/{chave}; medir as chaves sem destinada"
+TipoManifestacao;int;;Público;converter;manifestacoes[].tipo;confirmar 210200 confirmação, 210210 ciência, 210220 desconhecimento, 210240 não realizada
+Data;datetime;;Público;converter;manifestacoes[].data;data e hora
+CodUsuarios;int;;Interno;descartar;;auditoria
+Motivo;varchar(255);;Interno;renomear;manifestacoes[].motivo;justificativa (operação não realizada)

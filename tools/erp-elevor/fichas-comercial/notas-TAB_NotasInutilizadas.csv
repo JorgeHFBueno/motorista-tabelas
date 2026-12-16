@@ -1,0 +1,12 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;renomear;codigo;chave do item no catálogo erp-catalogos/notas-inutilizadas
+CodEmpresas;int;;Público;renomear;empresa;
+Ano;varchar(4);;Público;renomear;ano;
+Serie;varchar(3);;Público;renomear;serie;
+Modelo;varchar(3);;Público;renomear;modelo;
+NumeroNota;int;;Público;converter;numero;uma linha por número (confirmar se não há faixa)
+NFeID;varchar(50);;Público;renomear;id;ID da inutilização
+NFeProtocoloInutilizacao;varchar(50);;Público;renomear;protocolo;OBRIGATÓRIO guardar
+NFeTipoAmbiente;varchar(1);;Público;decidir na puxada;;homologação não entra
+Motivo;varchar(255);;Interno;renomear;motivo;
+NFeDataRecebimento;datetime;;Público;converter;data;data e hora

@@ -1,0 +1,62 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;renomear;codigo;6 linhas: erp-catalogos/mdfes
+CodEmpresas;int;;Público;renomear;empresa;
+Numero;int;;Público;converter;numero;
+Serie;varchar(3);;Público;renomear;serie;
+Modelo;varchar(3);;Público;renomear;modelo;
+DataEmissao;datetime;;Público;converter;emissao;
+HoraEmissao;varchar(5);;Público;renomear;horaEmissao;
+MDFeTipoAmbiente;tinyint;;Público;decidir na puxada;;homologação não entra
+MDFeID;varchar(50);;Público;converter;chave;"44 dígitos; OBRIGATÓRIO"
+MDFeProtocoloEnvio;varchar(15);;Público;renomear;protocolo;OBRIGATÓRIO
+MDFeLote;varchar(15);;Público;descartar;;emissor
+MDFeDataRecebimento;datetime;;Público;converter;autorizadaEm;
+MDFeProtocoloCancelamento;varchar(15);;Público;renomear;cancelamento.protocolo;
+MotivoCancelamento;varchar(200);;Interno;renomear;cancelamento.motivo;
+ModalidadeTransporte;tinyint;;Público;renomear;modal;
+DataViagem;datetime;;Público;converter;viagem.data;
+HoraViagem;varchar(5);;Público;renomear;viagem.hora;
+UFCarregamento;varchar(2);;Público;renomear;ufCarregamento;
+UFDescarregamento;varchar(2);;Público;renomear;ufDescarregamento;
+Mensagem;varchar(5000);;Interno;renomear;mensagem;
+CodUsuariosCriacao;int;;Interno;descartar;;auditoria
+MDFeDataEncerramento;datetime;;Público;converter;encerramento.data;evento de encerramento: guardar
+MDFeProtocoloEncerramento;varchar(15);;Público;renomear;encerramento.protocolo;
+Situacao;char(1);;Público;converter;situacao;
+CIOT;varchar(12);;Público;decidir na puxada;;"CIOT/contratante: frete de terceiro (TAC); provável vazio"
+CodClientesResponsavelCIOT;int;;Público;decidir na puxada;;"CIOT/contratante: frete de terceiro (TAC); provável vazio"
+CodClientesContratante;int;;Público;decidir na puxada;;"CIOT/contratante: frete de terceiro (TAC); provável vazio"
+MDFeTipoEmitente;tinyint;;Público;renomear;tipoEmitente;
+TipoCarga;varchar(2);;Público;renomear;tipoCarga;
+DescricaoProdutoPredominante;varchar(120);;Público;renomear;produtoPredominante.descricao;
+NCMProdutoPredominante;varchar(8);;Público;renomear;produtoPredominante.ncm;
+CodigoBarraProdutoPredominante;varchar(14);;Público;decidir na puxada;;
+CEPCidadeCarregamento;varchar(10);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
+LatitudeCidadeCarregamento;varchar(20);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
+LongitudeCidadeCarregamento;varchar(20);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
+CEPCidadeDescarregamento;varchar(10);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
+LatitudeCidadeDescarregamento;varchar(20);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
+LongitudeCidadeDescarregamento;varchar(20);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
+CodNumericoChaveAcesso;int;;Público;descartar;;dentro da chave
+CodMotivoCancelamento;int;;Público;decidir na puxada;;
+CodClientesResponsavelPagamentoFrete;int;;Público;decidir na puxada;pagamentoFrete.pessoa;
+CPFCNPJResponsavelPagamentoFrete;varchar(14);;Pessoal;descartar;;"cifrado na 360: repete o documento da pessoa (CodClientesResponsavelPagamentoFrete); não decifrar"
+ValorFrete;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+ValorPedagio;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+ValorImpostos;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+ValorDespesas;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+ValorOutros;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+DescricaoOutros;varchar(60);;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+ValorContrato;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+PrazoPagamento;int;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+TipoDadosBancarios;tinyint;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
+CodigoBanco;varchar(5);;Pessoal sensível ou segredo;decidir na puxada;;"cifrado na 360: se tiver valor, levar para a lista de contas (cifrada) da pessoa em erp-pessoas; no MDF-e, sai"
+Agencia;varchar(10);;Pessoal sensível ou segredo;decidir na puxada;;idem
+PIX;varchar(60);;Pessoal sensível ou segredo;decidir na puxada;;idem
+CNPJInstituicaoPagamento;varchar(14);;Público;decidir na puxada;;
+CodClientesFornecedoraValePedagio;int;;Interno;decidir na puxada;;vale-pedágio: provável vazio
+CodClientesResponsavelPagamentoValePedagio;int;;Interno;decidir na puxada;;vale-pedágio: provável vazio
+NumeroComprovanteIDVPOValePedagio;varchar(20);;Interno;decidir na puxada;;vale-pedágio: provável vazio
+ValorValePedagio;decimal;;Interno;decidir na puxada;;vale-pedágio: provável vazio
+TipoValePedagio;varchar(2);;Interno;decidir na puxada;;vale-pedágio: provável vazio
+CategoriaVeiculoValePedagio;varchar(2);;Interno;decidir na puxada;;vale-pedágio: provável vazio

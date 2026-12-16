@@ -1,0 +1,11 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;Contagem: Código;Interno;converter;codigo (ID do documento);ID = Cod em texto, novas a partir de 1.000.000 (erp-contadores/contagens)
+CodEmpresas;int;Contagem: Empresa;Interno;renomear;empresa;
+Data;datetime;Contagem: Data;Interno;converter;data;AAAA-MM-DD, é a data em que o saldo do sistema é comparado
+Status;int;Contagem: Status;Interno;converter;status;medir os códigos: esperado 1 Aberto, 2 Enviado, 3 Listado Divergentes, 4 Estoque Atualizado (a ordem da tela) -> 'aberta', 'enviada', 'divergentes', 'atualizada'
+Numero;varchar(50);;Interno;decidir na puxada;numero;número de controle (SolicitarNumeroControleVolumes), descartar se vazio
+CodClientes;int;(falta) cliente do estoque de terceiros;Interno;decidir na puxada;terceiro;o cliente da contagem de Fábrica/Retirado (SolicitarClienteVolumes), obrigatório no tipo 3 no erp. Medir preenchimento
+CodNotas;int;;Interno;decidir na puxada;;contagem/conferência de volumes de uma nota, descartar se vazio
+CodUsuariosCriador;int;Contagens: Usuário;Interno;renomear;usuarioElevor;como no Kardex: código do Elevor, nos novos, criadoPor = uid
+TipoEstoque;int;Contagem: Tipo de Estoque;Interno;converter;tipoEstoque;'1' a '3', nulo -> '1'
+OrigemMobile;bit;;Interno;descartar;;app do Elevor, não existe aqui

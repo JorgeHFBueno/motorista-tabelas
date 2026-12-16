@@ -1,0 +1,5 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;converter;;liga os documentos ao descarregamento
+CodMDFe;int;;Público;descartar;;dentro do MDF-e
+CodUsuarios;int;;Interno;descartar;;auditoria
+CodCidades;int;;Público;renomear;descarregamentos[].cidade;

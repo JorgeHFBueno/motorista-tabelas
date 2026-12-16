@@ -1,0 +1,17 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;;Interno;descartar;;"histórico de preços (190): fora; o preço vigente já está em erp-produtos"
+CodProdutos;int;;Interno;descartar;;idem (se a equipe quiser o histórico: precos[].historico dentro do produto)
+CodProdutosPrecosTipos;int;;Interno;descartar;;idem
+CodUsuarios;int;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
+Preco;money;;Interno;descartar;;idem
+Data;datetime;;Interno;descartar;;idem
+Custo;decimal;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+PercentualICMS;decimal;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+PercentualComissao;decimal;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+PercentualDespesasAdministrativas;decimal;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+PercentualFrete;decimal;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+PercentualPisCofins;decimal;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+PercentualMargem;decimal;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+TipoValorBaseOrigem;tinyint;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+CodProdutosPrecoRegras;int;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)
+ValorBaseOrigem;decimal;;Interno;descartar;;formação do preço (TAB_ProdutosPrecoRegras: 1 linha)

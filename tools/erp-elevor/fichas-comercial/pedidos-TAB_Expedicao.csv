@@ -1,0 +1,25 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;Número;Interno;renomear;codigo;"ID de erp-expedicoes/{Cod}; é o número que a tela mostra; novas a partir de 1.000.000"
+CodEmpresas;int;Empresa;Interno;renomear;empresa;
+Data;datetime;Data;Interno;converter;data;datetime → AAAA-MM-DD
+CodUsuarioCriacao;int;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
+CodExpedicaoStatus;int;Status;Interno;converter;status;1 → aberta, 2 → finalizada (confirmar)
+TipoFrete;int;Tipo de Frete;Interno;converter;modalidadeFrete;"para os códigos da NF-e, como no pedido; confirmar os valores do Elevor"
+CodTransportador;int;Transportador;Interno;renomear;transportador;código em erp-pessoas
+PlacaTransportador;varchar(7);Placa;Interno;renomear;placa;
+UFTransportador;varchar(2);UF;Interno;renomear;ufPlaca;
+DataSaida;datetime;Data Saída;Interno;converter;dataSaida;datetime → AAAA-MM-DD
+HoraSaida;varchar(5);(Hora Saída, só no Elevor);Interno;manter;horaSaida;"HH:MM; entra na tela"
+CodClientesVeiculos;int;(Veículo, só no Elevor);Interno;renomear;veiculo;"veículo do transportador (lista veiculos em erp-pessoas); entra na tela"
+DataFechamento;datetime;;Interno;converter;dataFechamento;datetime → AAAA-MM-DD (quando finalizou)
+MensagemNota;varchar(2000);(Mensagem para NF, só no Elevor);Interno;renomear;mensagemNota;entra na tela
+Observacao;varchar(2000);Observação;Interno;manter;observacao;
+CodFuncionarios;int;(Funcionário, só no Elevor);Interno;renomear;funcionario;"código em erp-catalogos/vendedores (os funcionários do Elevor); entra na tela"
+TipoExpedicao;int not null;;Interno;decidir na puxada;;NOT NULL, sem campo: ver os valores (só um → sai)
+MotoristaTransportador;varchar(100);(Motorista, só no Elevor);Pessoal;renomear;motorista;"nome; entra na tela"
+CodPedidosStatusLogistica;int;;Interno;descartar;;TAB_PedidosStatusLogistica vazia
+CpfMotoristaTransportador;varchar(11);(CPF Motorista, só no Elevor);Pessoal;converter;cpfMotorista;"cifrado na 360: decifrar na limpeza e gravar em claro (Rules), como o CPF de Pessoas; descartar se quase vazio"
+DataChegada;datetime;Data Chegada;Interno;converter;dataChegada;datetime → AAAA-MM-DD
+HoraChegada;varchar(8);(Hora Chegada, só no Elevor);Interno;converter;horaChegada;"varchar(8) → HH:MM; entra na tela"
+CodRotas;int;;Interno;descartar;;TAB_Rotas vazia
+Identificacao;varchar(30);(Identificação, só no Elevor);Interno;manter;identificacao;"a demo procura a Identificação na placa; entra na tela"

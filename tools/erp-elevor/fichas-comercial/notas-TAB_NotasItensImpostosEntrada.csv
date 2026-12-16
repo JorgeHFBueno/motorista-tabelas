@@ -1,0 +1,58 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;uma linha por item (confirmar 1:1)
+CodNotasItens;int;;Público;converter;;liga ao item: vira itens[].xml
+CodUsuarios;int;;Interno;descartar;;auditoria
+CFOP;varchar(5);CFOP (do XML);Público;renomear;xml.cfop;como veio no XML do fornecedor
+Quantidade;decimal;;Público;renomear;xml.quantidade;na unidade do fornecedor
+ValorUnitario;decimal;;Interno;renomear;xml.valorUnitario;
+ValorTotal;decimal;;Interno;renomear;xml.valorTotal;
+CSOSN;varchar(3);;Público;renomear;xml.csosn;
+CSTICMS;varchar(2);;Público;renomear;xml.cst;
+PercentualReducaoBaseICMS;decimal;;Interno;decidir na puxada;xml.reducaoBase;
+BaseCalculoICMS;decimal;Base Cálculo ($);Interno;renomear;xml.baseIcms;
+PercentualAliquotaICMS;decimal;;Interno;renomear;xml.aliqIcms;
+ValorICMS;decimal;;Interno;renomear;xml.icms;
+PercentualAliquotaICMSFCP;decimal;;Interno;decidir na puxada;xml.aliqFcp;
+BaseCalculoICMSFCP;decimal;;Interno;decidir na puxada;xml.baseFcp;
+ValorICMSFCP;decimal;;Interno;decidir na puxada;xml.fcp;
+ValorICMSDesonerado;decimal;;Interno;decidir na puxada;xml.icmsDesonerado;
+PercentualDiferimento;decimal;;Interno;decidir na puxada;;diferimento
+ValorICMSOperacao;decimal;;Interno;decidir na puxada;;diferimento
+ValorICMSDiferido;decimal;;Interno;decidir na puxada;;diferimento
+PercentualMVA;decimal;;Interno;renomear;xml.mva;
+PercentualReducaoBaseICMSST;decimal;;Interno;decidir na puxada;;
+BaseCalculoICMSST;decimal;Base Cálculo ST ($);Interno;renomear;xml.baseSt;
+PercentualAliquotaICMSST;decimal;;Interno;renomear;xml.aliqSt;
+ValorICMSST;decimal;;Interno;renomear;xml.icmsSt;
+PercentualAliquotaICMSSTFCP;decimal;;Interno;renomear;xml.aliqFcpSt;
+BaseCalculoICMSSTFCP;decimal;;Interno;renomear;xml.baseFcpSt;
+ValorICMSSTFCP;decimal;;Interno;renomear;xml.fcpSt;
+CSTIPI;varchar(2);;Público;renomear;xml.cstIpi;
+BaseCalculoIPI;decimal;;Interno;renomear;xml.baseIpi;
+PercentualAliquotaIPI;decimal;;Interno;renomear;xml.aliqIpi;
+ValorIPI;decimal;;Interno;renomear;xml.ipi;
+CSTPIS;varchar(2);;Público;renomear;xml.cstPis;
+PercentualAliquotaPIS;decimal;;Interno;renomear;xml.aliqPis;
+BaseCalculoPIS;decimal;;Interno;renomear;xml.basePis;
+ValorPIS;decimal;;Interno;renomear;xml.pis;
+CSTCOFINS;varchar(2);;Público;renomear;xml.cstCofins;
+PercentualAliquotaCOFINS;decimal;;Interno;renomear;xml.aliqCofins;
+BaseCalculoCOFINS;decimal;;Interno;renomear;xml.baseCofins;
+ValorCOFINS;decimal;;Interno;renomear;xml.cofins;
+UnidadeXML;varchar(6);UN (do XML);Público;renomear;xml.unidade;
+FatorConversao;varchar(10);Fator;Público;converter;xml.fator;varchar → número (unidade da nota → unidade do estoque)
+CSTCBSIBS;varchar(3);;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+ClassificacaoTributariaCBSIBS;varchar(7);;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+BaseCalculo;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+AliquotaCBS;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+ReducaoAliquotaCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
+AliquotaEfetivaCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
+ValorCBS;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+AliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+ReducaoAliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
+AliquotaEfetivaIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
+ValorIBSEstadual;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+AliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+ReducaoAliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
+AliquotaEfetivaIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
+ValorIBSMunicipal;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)

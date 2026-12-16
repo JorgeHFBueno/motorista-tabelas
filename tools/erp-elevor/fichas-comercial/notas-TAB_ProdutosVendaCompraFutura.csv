@@ -1,0 +1,11 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodNotas;int;;Público;converter;;a nota da venda/compra futura (o item fica com futura{})
+CodNotasItens;int;;Público;converter;;o item que recebe itens[].futura
+CodProdutos;int;;Público;descartar;;já está no item
+Tipo;tinyint;;Público;converter;futura.tipo;"venda ou compra futura; confirmar códigos"
+QuantidadeFutura;money;;Público;renomear;futura.quantidade;
+DevolucaoFutura;money;;Público;renomear;futura.devolvida;
+RemessaFutura;money;;Público;renomear;futura.remetida;
+DevolucaoRemessaFutura;money;;Público;renomear;futura.devolucaoRemessa;
+Situacao;varchar(1);;Público;converter;futura.situacao;"aberta/encerrada; confirmar códigos. Se todas encerradas e antigas, a tabela inteira pode sair"

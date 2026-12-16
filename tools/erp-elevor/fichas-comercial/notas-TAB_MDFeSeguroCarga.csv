@@ -1,0 +1,9 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodMDFe;int;;Público;descartar;;
+CodUsuarios;int;;Interno;descartar;;auditoria
+ResponsavelSeguro;int;;Público;renomear;seguro.responsavel;
+CodClientesResponsavelSeguro;int;;Público;renomear;seguro.pessoa;
+CodClientesSeguradora;int;;Público;renomear;seguro.seguradora;
+NumeroApoliceSeguro;varchar(20);;Interno;renomear;seguro.apolice;
+NumeroAverbacaoSeguro;varchar(2000);;Interno;renomear;seguro.averbacao;

@@ -1,0 +1,54 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;ordem na lista basta
+CodNotas;int;;Público;descartar;;a forma fica dentro da nota (formasPagamento[])
+CodUsuarios;int;;Interno;descartar;;auditoria
+Tipo;tinyint;Forma;Público;converter;forma;"código → dinheiro, cheque, cartao, boleto, a_prazo...; medir valores e confirmar o significado"
+Data;datetime;Data / Vencimento;Público;converter;vencimento;AAAA-MM-DD
+Valor;money;Valor;Interno;renomear;valor;
+CodBancos;int;Banco;Interno;renomear;banco;conta de erp-catalogos/contas-bancarias
+ChequeBanco;varchar(20);;Pessoal;decidir na puxada;cheque.banco;o cheque em si já está em erp-cheques (TAB_Cheques.CodNotas)
+ChequeNumero;varchar(15);;Pessoal;decidir na puxada;cheque.numero;idem
+ChequeTitular;varchar(100);;Pessoal;decidir na puxada;cheque.titular;idem
+CodBandeirasCartao;int;;Público;decidir na puxada;bandeira;erp-catalogos/bandeiras-cartao
+BoletoTaxa;money;;Interno;decidir na puxada;;os dados do boleto ficam no título (erp-titulos.boleto)
+BoletoEmissor;tinyint;;Interno;decidir na puxada;;idem
+BoletoProtesto;tinyint;;Interno;decidir na puxada;;idem
+BoletoJuros;money;;Interno;decidir na puxada;;idem
+BoletoMulta;money;;Interno;decidir na puxada;;idem
+BoletoRegistro;tinyint;;Interno;decidir na puxada;;idem
+BoletoCarteira;varchar(10);;Interno;decidir na puxada;;idem
+CodClientesAvalista;int;;Público;decidir na puxada;avalista;
+CreditoCodFinanceiroTitulos;int;;Público;decidir na puxada;creditoTitulo;adiantamento/crédito usado (título de situação tipo 99)
+Observacao;varchar(200);;Interno;renomear;observacao;
+DataTransacaoTef;datetime;;Interno;descartar;;TEF/POS do PDV (não usado)
+HoraTransacaoTef;varchar(8);;Interno;descartar;;TEF/POS do PDV (não usado)
+StatusTransacaoTef;tinyint;;Interno;descartar;;TEF/POS do PDV (não usado)
+CodMeiosPagamentos;int;;Público;renomear;meio;erp-catalogos/meios-pagamento
+CodCondicoesPagamentos;int;;Público;renomear;condicao;erp-catalogos/condicoes-pagamento
+CodFinanceiroTitulos;int;(Título, detalhe da nota);Público;renomear;titulo;código do título em erp-titulos (já importado com o código do Elevor)
+ParcelaCartao;tinyint;;Público;decidir na puxada;;
+TotalParcelasCartao;tinyint;;Público;decidir na puxada;;
+TipoCartao;tinyint;;Público;decidir na puxada;;crédito/débito
+BoletoAbatimento;money;;Interno;decidir na puxada;;idem
+CodValesPresente;int;;Interno;descartar;;vale-presente (PDV)
+ConhecimentoTransporteEntrada;tinyint;;Público;decidir na puxada;cte;a forma é do CT-e do frete na Entrada
+TipoCheque;tinyint;;Público;decidir na puxada;;
+RedeAdquirenteTEF;varchar(30);;Interno;descartar;;TEF/POS do PDV (não usado)
+ValorTotalParcelamento;decimal;;Interno;decidir na puxada;;
+BoletoLinhaDigitavel;varchar(60);;Interno;decidir na puxada;;idem (erp-titulos.linhaDigitavel)
+IDTransacaoPix;varchar(100);;Interno;decidir na puxada;;"PIX dinâmico; provável vazio"
+TransacaoTEF;bit;;Interno;descartar;;TEF/POS do PDV (não usado)
+TEFCancelado;bit;;Interno;descartar;;TEF/POS do PDV (não usado)
+NSUCartao;varchar(20);;Interno;descartar;;TEF/POS do PDV (não usado)
+TEFConfirmado;bit;;Interno;descartar;;TEF/POS do PDV (não usado)
+TEFRedeAdquirente;varchar(20);;Interno;descartar;;TEF/POS do PDV (não usado)
+TEFComprovanteCartaoCliente;varchar(2000);;Pessoal sensível ou segredo;descartar;;"comprovante TEF; cifrado na 360: não decifrar, sai"
+TEFComprovanteCartaoEstabelecimento;varchar(2000);;Pessoal sensível ou segredo;descartar;;"comprovante TEF; cifrado na 360: não decifrar, sai"
+TEFDataTransacao;date;;Interno;descartar;;TEF/POS do PDV (não usado)
+TEFHoraTransacao;varchar(8);;Interno;descartar;;TEF/POS do PDV (não usado)
+TipoPosTransacao;tinyint;;Interno;descartar;;TEF/POS do PDV (não usado)
+PixOrigemPedidoPreVenda;bit;;Interno;descartar;;pré-venda
+TransacaoPOS;bit;;Interno;descartar;;TEF/POS do PDV (não usado)
+CodigoFinalizacaoTransacaoCartao;varchar(30);;Interno;descartar;;TEF/POS do PDV (não usado)
+IDTransacaoCartao;varchar(20);;Interno;descartar;;TEF/POS do PDV (não usado)
+ObservacaoFinanceiraParcela;varchar(300);;Interno;decidir na puxada;observacaoFinanceira;

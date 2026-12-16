@@ -1,0 +1,5 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodConhecimentosTransporte;int;;Público;descartar;;dentro do CT-e (nfes[])
+CodUsuarios;int;;Interno;descartar;;auditoria
+NFeID;varchar(50);;Público;renomear;nfes[];chaves das NF-e transportadas

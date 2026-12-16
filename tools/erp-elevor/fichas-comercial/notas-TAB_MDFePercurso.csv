@@ -1,0 +1,5 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodMDFe;int;;Público;descartar;;
+CodUsuarios;int;;Interno;descartar;;auditoria
+UF;varchar(2);;Público;renomear;percurso[];UFs na ordem

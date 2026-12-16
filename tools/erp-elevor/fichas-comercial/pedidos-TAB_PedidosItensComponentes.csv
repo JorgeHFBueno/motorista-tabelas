@@ -1,0 +1,7 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;;Interno;descartar;;linha da lista
+CodPedidosItens;int not null;;Interno;descartar;;estrutura: o item onde o componente entra, em itens[].componentes
+CodProdutos;int not null;(Componentes do Produto, só no Elevor);Interno;decidir na puxada;itens[].componentes[].produto;"25 linhas: ver se são de pedidos abertos/recentes; se não, a tabela inteira sai"
+Quantidade;numeric not null;;Interno;decidir na puxada;itens[].componentes[].quantidade;idem
+Lote;varchar(50);;Interno;decidir na puxada;itens[].componentes[].lote;idem
+Imprimir;bit;;Interno;decidir na puxada;itens[].componentes[].imprimir;idem

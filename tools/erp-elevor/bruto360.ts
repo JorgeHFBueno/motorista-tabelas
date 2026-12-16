@@ -61,6 +61,38 @@ export function caberNoDocumento(linha: Linha, limite = LIMITE_DOCUMENTO): { lin
 export const ehSensivel =(cfg: TabelaCfg, coluna: string) =>
   (cfg.claras ? !cfg.claras.includes(coluna) : Boolean(cfg.cifrar?.includes(coluna)));
 
+/** Colunas que podem ter dado de pessoa ou texto livre: a medição mostra só a contagem, nunca os valores. */
+const PODE_SER_PESSOAL = /nome|raz[aã]o|fantasia|endere|logradouro|bairro|complemento|cep|cpf|cnpj|rg$|email|e-mail|fone|celular|contato|observ|obs$|texto|mensagem|descri|hist[oó]rico|placa|motorista|condutor|xml|pix|banco|agencia|conta|chave|senha|token|arquivo|caminho|url|ip$/i;
+
+export type MedidaColuna = { coluna: string; preenchidas: number; naoZero: number; valores: [string, number][] | null };
+
+/**
+ * Preenchimento de cada coluna para a ficha de limpeza (The Manuscript, 24_ERP_IMPLANTACAO.md, "Limpeza de 360 para erp"):
+ * preenchidas = nem nulo nem texto vazio; naoZero = além disso, diferente de 0 e de false (o Elevor grava 0 como padrão).
+ * Os valores (com a contagem) só saem de coluna não sensível, sem cara de dado pessoal ou texto livre, com até 12 valores
+ * distintos de até 20 caracteres: são os códigos a conferir (Tipo, Situacao, TipoFrete).
+ */
+export function medirColunas(linhas: Linha[], cfg: TabelaCfg): MedidaColuna[] {
+  const colunas = [...new Set(linhas.flatMap((l) => Object.keys(l)))];
+  return colunas.map((coluna) => {
+    const contagem = new Map<string, number>();
+    let preenchidas = 0;
+    let naoZero = 0;
+    for (const linha of linhas) {
+      const v = linha[coluna];
+      if (v === null || v === undefined || (typeof v === 'string' && !v.trim())) continue;
+      preenchidas += 1;
+      if (v !== 0 && v !== false && v !== '0') naoZero += 1;
+      const chave = typeof v === 'string' ? v.trim() : JSON.stringify(v);
+      contagem.set(chave, (contagem.get(chave) ?? 0) + 1);
+    }
+    const mostrar = !ehSensivel(cfg, coluna) && !PODE_SER_PESSOAL.test(coluna) && contagem.size <= 12
+      && [...contagem.keys()].every((k) => k.length <= 20);
+    const valores = mostrar ? [...contagem.entries()].sort((a, b) => b[1] - a[1]) : null;
+    return { coluna, preenchidas, naoZero, valores };
+  });
+}
+
 const PREFIXO = 'cifra:v1:';
 /** Chave de 32 bytes em base64 (o conteúdo do segredo ERP_CHAVE_DADOS). */
 export function lerChave(base64: string): Buffer {

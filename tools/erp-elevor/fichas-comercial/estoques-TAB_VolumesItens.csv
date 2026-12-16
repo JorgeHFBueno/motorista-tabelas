@@ -1,0 +1,9 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Interno;descartar;;chave técnica, os itens ficam numa lista dentro da contagem
+CodVolumes;int;;Interno;converter;(documento erp-contagens/{CodVolumes});agrupa os itens na contagem
+CodProdutos;int;Contagem: Cód/Cód.barras, grade Cod/Produto;Interno;renomear;itens[].produto;medir: o mesmo produto repetido na contagem (a tela soma, no erp uma linha por produto, somando)
+CodUsuarios;int;;Interno;decidir na puxada;itens[].usuarioElevor;quem contou o item, descartar se igual ao criador em todas
+Quantidade;money;Contagem: Quantidade;Interno;renomear;itens[].quantidade;
+Numero;varchar(50);;Interno;decidir na puxada;;número de controle do volume, descartar se vazio
+Lote;varchar(50);;Interno;decidir na puxada;;descartar se vazio (sem controle de lote)
+DataContagem;datetime;Contagem: grade Data;Interno;converter;itens[].data;AAAA-MM-DD (hora só se UtilizarControleDataHoraContagemProdutos = 1)

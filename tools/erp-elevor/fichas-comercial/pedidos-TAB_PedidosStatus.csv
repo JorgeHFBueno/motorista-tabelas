@@ -1,0 +1,36 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;Código;Interno;renomear;codigo;chave do item em erp-catalogos/status-pedido
+Descricao;varchar(50);Descrição;Interno;manter;descricao;
+Texto;varchar(500);Texto;Interno;manter;texto;
+StatusAnterior;int;Status Anterior (lista);Interno;converter;anteriores;"um código → lista de 1 (vazia = qualquer); ver o modelo da transição"
+StatusPosterior;int;Status Posterior (lista);Interno;converter;posteriores;idem
+MostrarPainel;bit;Mostrar Painel;Interno;renomear;mostrarPainel;caixa como no motor de cadastros (1 ou vazio)
+Disponivel;bit;Atualiza Estoque Disponível;Interno;renomear;atualizaDisponivel;"caixa como no motor de cadastros (1 ou vazio); reserva o estoque da carteira"
+MostrarPDV;bit;Mostrar PDV;Interno;renomear;mostrarPdv;"caixa como no motor de cadastros (1 ou vazio); PDV não é usado: pode sair da tela"
+NaoConsiderarLimiteCredito;bit;Não Considerar no Limite de Crédito;Interno;renomear;naoConsiderarLimiteCredito;caixa como no motor de cadastros (1 ou vazio)
+PermiteGerarFinanceiroFormasPagamento;bit;Permitir Gerar Financeiro Pelas Formas de Pagamento;Interno;renomear;gerarFinanceiro;caixa como no motor de cadastros (1 ou vazio)
+NaoPermiteGerarExpedicao;bit;Não Permite Gerar Expedição;Interno;renomear;naoPermiteExpedicao;caixa como no motor de cadastros (1 ou vazio)
+ImprimirAssinaturaResponsavel;bit;Incluir Assinatura do Responsável na Impressão;Interno;renomear;assinaturaResponsavel;caixa como no motor de cadastros (1 ou vazio)
+NaoObrigarSeparacaoFaturamento;bit;Não Obrigar Separação Para Faturamento;Interno;renomear;naoObrigarSeparacao;caixa como no motor de cadastros (1 ou vazio)
+LiberadoFaturamento;bit;Liberado para Faturamento;Interno;renomear;liberadoFaturamento;caixa como no motor de cadastros (1 ou vazio)
+ListarFluxoCaixa;bit;Listar no Fluxo de Caixa;Interno;renomear;listarFluxoCaixa;caixa como no motor de cadastros (1 ou vazio)
+DescricaoPortalCliente;varchar(50);;Interno;descartar;;portal do cliente do Elevor
+NaoValidarPrecoMinimoDescontoMaximo;bit;Não Validar Preço Mínimo/Desconto Máximo;Interno;renomear;naoValidarPrecoMinimo;caixa como no motor de cadastros (1 ou vazio)
+ValidarValorPedidoMinimo;bit;Validar Valor Pedido Mínimo;Interno;renomear;validarPedidoMinimo;caixa como no motor de cadastros (1 ou vazio)
+PermiteGerarCreditoAdiantamento;bit;Permite Gerar Crédito/Adiantamento;Interno;renomear;gerarCredito;caixa como no motor de cadastros (1 ou vazio)
+NaoValidarClienteDevedor;bit;Não Validar Cliente Devedor;Interno;renomear;naoValidarDevedor;caixa como no motor de cadastros (1 ou vazio)
+MensagemPedidos;varchar(6000);Mensagem Pedidos;Interno;renomear;mensagem;
+ValidarConfirmacaoRecebimento;bit;;Interno;decidir na puxada;;"sem campo; ficar se marcado em algum status"
+FormasPagamentoRecebimento;varchar(20);;Interno;decidir na puxada;;"sem campo; ficar se preenchido"
+NaoImprimirReferencia;bit;Não Imprimir Referência;Interno;renomear;naoImprimirReferencia;caixa como no motor de cadastros (1 ou vazio)
+ListarRelatorioContasReceber;bit;Listar no Relatório de Contas a Pagar/Receber;Interno;renomear;listarContasPagarReceber;caixa como no motor de cadastros (1 ou vazio)
+HabilitarAssinaturaEletronica;bit;;Interno;descartar;;assinatura eletrônica (integração)
+AplicaRegraPromocao;bit;(Aplica Regra de Promoção, só no Elevor);Interno;descartar;;"regra de promoção (recurso não usado; a AplicaRegraPromocao do status vem junto)"
+PararPassagemAutomatica;bit not null;;Interno;decidir na puxada;;passagem automática de status: ver se algum usa (com o comando SQL)
+TipoStatusAnterior;int;Tipo do Status Anterior;Interno;decidir na puxada;;Status Cadastrado ou Comando SQL: sai se nenhum usa SQL (o ERP só tem status)
+TipoStatusPosterior;int;Tipo do Status Posterior;Interno;decidir na puxada;;idem
+ConsultaSQLStatusAnterior;varchar(max);Comando SQL do Status Anterior;Interno;descartar;;"SQL do banco do Elevor não roda aqui; se houver, o texto vai para a ficha e a regra é reescrita"
+ConsultaSQLStatusPosterior;varchar(max);Comando SQL do Status Posterior;Interno;descartar;;idem
+ImprimirQRCodePix;bit;QR Code Pix;Interno;renomear;qrCodePix;caixa como no motor de cadastros (1 ou vazio)
+BuscarTransportadora;bit;;Interno;descartar;;regras de transportadora (tabela vazia)
+PriorizarEntrega;int;;Interno;decidir na puxada;;"sem campo; ficar se usado"

@@ -1,0 +1,6 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;ordem na lista basta
+CodNotas;int;;Público;descartar;;o rateio fica dentro da nota (rateio[])
+CodCentrosCusto;int;Centros de Custo;Interno;renomear;rateio[].centro;erp-catalogos/centros-custo
+Valor;money;;Interno;renomear;rateio[].valor;confirmar que soma o valor da nota
+CodSubCentrosCusto;int;;Interno;renomear;rateio[].subcentro;erp-catalogos/subcentros-custo (o caminho até a obra)

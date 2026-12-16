@@ -1,0 +1,41 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Interno;descartar;;chave técnica, a chave é empresa + tipo + cliente dentro do produto
+CodEmpresas;int;Conferência: Empresa;Interno;renomear;estoques[].empresa;já feito (limpezaProdutos)
+CodProdutos;int;;Interno;converter;(documento erp-produtos/{CodProdutos});já feito
+CodProdutosSituacao;int;;Interno;decidir na puxada;;situação do produto por empresa? descartar se vazio/igual
+EstoqueAtual;money;Conferência: Estoque, Acerto: Saldo atual;Interno;renomear;estoques[].saldo;já feito, na virada vira o saldo inicial. Daqui em diante só a Function de estoque muda (mesma transação do erp-kardex)
+EstoqueAnterior;money;;Interno;descartar;;saldo antes do último movimento: sai do Kardex
+Custo;decimal;Conferência: Custo;Interno;renomear;estoques[].custo;já feito, o custo da última entrada com custo
+CustoMedio;decimal;Conferência: Custo Médio;Interno;renomear;estoques[].custoMedio;já feito, saldo inicial do custo médio da virada
+EstoqueTerceiro;money;;Interno;decidir na puxada;;quantidade "em terceiros" do Elevor, medir: se preenchido, comparar com as linhas tipo 2/3
+DataUltimaAlteracao;datetime;;Interno;descartar;;
+DataUltimaSaida;datetime;Conferência: Data Última Saída;Interno;renomear;estoques[].ultimaSaida;já feito, a Function atualiza na saída
+DataUltimaEntrada;datetime;Conferência: Data Última Entrada;Interno;renomear;estoques[].ultimaEntrada;já feito, a Function atualiza na entrada
+ValorUltimaCompra;money;Conferência: Valor Unitário Última Compra;Interno;manter;estoques[].valorUltimaCompra;NOVO: a coluna existe na Conferência e a limpeza de Produtos não trouxe, a Function grava na entrada por nota de compra
+DataUltimaCompra;datetime;Conferência: Mostrar data da última compra;Interno;renomear;estoques[].ultimaCompra;já feito
+CustoReal;decimal;;Interno;decidir na puxada;;descartar se vazio ou igual ao Custo
+CustoCotacaoLiquido;decimal;;Interno;descartar;;o produto já tem custoCotacao (TAB_Produtos), medir se difere por empresa
+CustoCotacaoFrete;decimal;;Interno;descartar;;composição da cotação, não usada
+CustoCotacaoICMS;decimal;;Interno;descartar;;idem
+CustoCotacaoBruto;money;;Interno;descartar;;idem
+CustoCotacaoIPI;decimal;;Interno;descartar;;idem
+CustoCotacaoVariacao;decimal;;Interno;descartar;;idem
+LocalEstoque;varchar(30);Conferência: Ordem Local Estoque (desligada);Interno;decidir na puxada;estoques[].local;manter se preenchido (endereço no almoxarifado), senão descartar e tirar a ordem da tela
+CustoAnterior;decimal;;Interno;descartar;;sai do Kardex
+CustoMedioAnterior;decimal;;Interno;descartar;;sai do Kardex
+CustoComImpostos;decimal;;Interno;decidir na puxada;;descartar se vazio ou igual ao Custo
+CustoMedioComImpostos;decimal;;Interno;decidir na puxada;;descartar se vazio ou igual ao CustoMedio
+CustoAnteriorComImpostos;decimal;;Interno;descartar;;
+CustoMedioAnteriorComImpostos;decimal;;Interno;descartar;;
+CodClientes;int;(falta) cliente do estoque de terceiros;Interno;renomear;estoques[].cliente;já feito, o terceiro da chave (Retirado sempre com cliente). No Kardex o mesmo dado está em CodClientesEstoque (a confirmar)
+TipoEstoque;tinyint;Conferência/Acerto/Contagem: Tipo de Estoque;Interno;renomear;estoques[].tipo;já feito: '1' Próprio, '2' Fábrica, '3' Retirado
+NumeroSerie;varchar(50);;Interno;decidir na puxada;;descartar se vazio
+Lote;varchar(50);;Interno;decidir na puxada;;descartar se vazio, se houver, o lote entra na chave do saldo (não esperado)
+EstoqueMinimo;money;Conferência: Estoque Mínimo;Interno;renomear;estoques[].minimo;já feito
+EstoqueMaximo;money;Conferência: Estoque Máximo;Interno;renomear;estoques[].maximo;já feito
+TipoEstoqueMinimo;tinyint;;Interno;decidir na puxada;;medir os códigos (quantidade fixa x dias de demanda?), descartar se igual em todas
+TipoEstoqueMaximo;tinyint;;Interno;decidir na puxada;;idem
+DataAquisicao;datetime;Acerto do Elevor: Data Aquisição;Interno;decidir na puxada;;descartar se vazio
+CustoBaseAVista;decimal;Acerto do Elevor: Custo base à vista;Interno;decidir na puxada;;descartar se vazio
+DataCustoBaseAVista;datetime;;Interno;decidir na puxada;;descartar se vazio
+CustoBaseAVistaAnterior;decimal;;Interno;descartar;;

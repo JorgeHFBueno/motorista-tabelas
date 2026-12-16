@@ -1,0 +1,5 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;;Interno;descartar;;permissão por status: o acesso do ERP é por área (ver/editar), só adm2 no começo
+CodPedidosStatus;int not null;;Interno;descartar;;"idem; listar na ficha quem usa cada status, para os perfis do ERP depois"
+CodUsuarios;int;;Interno;descartar;;idem
+CodUsuariosGrupos;int;;Interno;descartar;;idem

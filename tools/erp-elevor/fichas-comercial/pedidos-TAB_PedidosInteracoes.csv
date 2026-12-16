@@ -1,0 +1,7 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;;Interno;descartar;;a ordem é a data
+CodUsuarios;int;;Interno;converter;interacoes[].autor;"usuário do Elevor (12) → nome por de-para (TAB_Usuarios não vem na puxada); no ERP, o uid e o nome de quem gravou"
+CodPedidos;int;;Interno;descartar;;estrutura: o pai do documento (a linha vira item de lista dentro dele)
+Data;datetime;;Interno;converter;interacoes[].quando;datetime → AAAA-MM-DDTHH:MM
+Status;int;;Interno;manter;interacoes[].status;status do pedido no momento (código do catálogo)
+Texto;varchar(350);;Interno;manter;interacoes[].texto;"até 350; pode citar pessoas (nível Interno, acesso pelas Rules)"

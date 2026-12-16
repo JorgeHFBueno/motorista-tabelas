@@ -1,0 +1,9 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;;Interno;descartar;;a fase se identifica pelo trio pavimento/fase/subfase dentro do item (é como a expedição aponta)
+CodPedidosItens;int not null;;Interno;descartar;;estrutura: o item (Cod) onde a fase entra, em itens[].fases
+CodProdutos;int not null;;Interno;descartar;;"igual ao produto do item; conferir na conversão"
+CodPavimento;int;Fases da obra > Pavimento;Interno;renomear;itens[].fases[].pavimento;código em erp-catalogos/fases-obra
+CodFase;int;Fases da obra > Fase;Interno;renomear;itens[].fases[].fase;código em erp-catalogos/fases-obra
+CodSubFase;int;Fases da obra > Subfase;Interno;renomear;itens[].fases[].subfase;código em erp-catalogos/fases-obra
+Quantidade;money not null;Quantidade da fase;Interno;manter;itens[].fases[].quantidade;
+QuantidadeEntregue;decimal;Entregue da fase;Interno;renomear;itens[].fases[].entregue;"gravado pela Function da expedição; conferir com as expedições"

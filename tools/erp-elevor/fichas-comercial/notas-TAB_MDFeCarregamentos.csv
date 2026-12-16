@@ -1,0 +1,5 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodMDFe;int;;Público;descartar;;dentro do MDF-e
+CodUsuarios;int;;Interno;descartar;;auditoria
+CodCidades;int;;Público;renomear;carregamentos[];código da cidade

@@ -1,0 +1,299 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;Cod. (consulta);Público;converter;codigo;"ID do documento em texto; nota nova numera a partir de 1.000.000 (erp-contadores/notas)"
+CodEmpresas;int;Empresa;Público;renomear;empresa;código da empresa (erp-catalogos/empresas)
+NumeroNota;bigint;Número / Número Nota;Público;converter;numero;"em texto; confirmar unicidade por empresa+tipo+modelo+série+emitente"
+CodClientes;int;Cliente / Fornecedor;Público;renomear;pessoa;código de erp-pessoas (destinatário na saída, emitente na entrada)
+DataEmissao;datetime;Data Emissão (saída) / Data Entrada (entrada);Público;converter;emissao (saída) / entrada (entrada);"AAAA-MM-DD; na Entrada o Elevor guarda aqui a DATA DE ENTRADA (ver DataEmissaoOriginal)"
+CodTransportadores;int;Transportador;Público;renomear;transporte.transportador;código de erp-pessoas
+CodVendedorAuxiliar;int;;Interno;decidir na puxada;vendedorAuxiliar;"só se tiver uso; comissão do auxiliar"
+CodPlanoContas;int;Plano de Contas;Interno;renomear;plano;conta analítica do erp-catalogos/plano-contas
+CodNaturezaOperacao;int;Natureza de Operação;Público;renomear;natureza;código de erp-catalogos/naturezas
+Situacao;varchar(1);Situação (consulta);Público;converter;situacao;"código do Elevor (letra); medir os valores; Denegada entra aqui"
+CodCodigosFiscais;varchar(6);CFOP (da natureza);Público;renomear;cfop;"CFOP do cabeçalho; o de cada item fica no item"
+CodCodigosFiscaisPrestacaoServicos;varchar(6);;Público;decidir na puxada;cfopServico;só nas notas com serviço
+CodVendedor;int;Vendedor (Emissão) / Funcionário (Entrada);Interno;renomear;vendedor;código de erp-catalogos/vendedores
+Mensagem;varchar(5000);Mensagem;Interno;renomear;mensagem;até 5000
+ValorTotalProduto;money;Valor Produtos / Total dos Produtos;Interno;renomear;valorProdutos;
+ValorTotalServico;money;;Interno;decidir na puxada;valorServicos;só se houver nota de serviço
+ValorContabil;money;Total da Nota / Valor Total (consulta);Interno;renomear;valorTotal;conferir contra ValorEntrada e contra a soma dos títulos
+CodBancos;int;Banco;Interno;renomear;banco;conta de erp-catalogos/contas-bancarias (banco padrão dos títulos)
+Especie;varchar(4);Espécie;Público;renomear;especie;"hoje fixa ""NF"" na nossa Entrada; medir valores"
+Serie;varchar(5);Série;Público;renomear;serie;
+ObservacaoLivros;varchar(20);;Interno;decidir na puxada;observacaoLivros;"livros fiscais; só se tiver uso"
+DataEmissaoOriginal;datetime;Data Emissão Original;Público;converter;emissao (entrada);"AAAA-MM-DD; na entrada é a emissão do fornecedor; vazio → DataEmissao"
+DataSaida;datetime;Data Saída;Público;converter;saida;AAAA-MM-DD (dhSaiEnt)
+CodCidades;int;Cidade;Público;renomear;cidade;"código IBGE de erp-catalogos/cidades; medir se é a cidade da pessoa"
+HoraSaida;varchar(5);Hora Saída;Público;renomear;horaSaida;HH:MM
+CodMotivoCancelamento;int;;Público;renomear;cancelamento.motivoCodigo;erp-catalogos/motivos
+PercentualAcrescimo;money;Acréscimo (%);Interno;renomear;percentualAcrescimo;
+NotaOrigem;int;;Público;decidir na puxada;notaOrigemNumero;"int: parece o número da nota de origem; comparar com CodNotaOrigem"
+PercentualDesconto;money;Desconto (%);Interno;renomear;percentualDesconto;
+PercentualFrete;money;;Interno;decidir na puxada;percentualFrete;só se tiver uso
+ValorEntrada;money;Valor Nota (Entrada);Interno;decidir na puxada;valorTotal;"comparar com ValorContabil; se igual em todas, descartar"
+ValorAcrescimo;money;Acréscimo Valor;Interno;renomear;valorAcrescimo;
+ValorDesconto;money;Desconto Valor / Valor Desconto;Interno;renomear;valorDesconto;
+ValorFrete;money;Valor Frete / Frete;Interno;renomear;valorFrete;
+ValorDespesas;money;Despesas Acessórias;Interno;renomear;valorDespesas;
+ValorBaseIcm1;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcm2;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcm3;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcm4;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcm5;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcm6;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcm7;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcm8;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcm9;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida1;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida2;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida3;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida4;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida5;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida6;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida7;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida8;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorBaseIcmReduzida9;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm1;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm2;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm3;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm4;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm5;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm6;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm7;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm8;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcm9;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida1;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida2;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida3;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida4;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida5;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida6;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida7;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida8;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+PorcentagemAliquotaIcmReduzida9;money;;Interno;descartar;;"faixas de ICMS do livro fiscal (9 bases, 9 reduzidas e as alíquotas): recalculáveis dos itens; conferir na puxada que a soma bate com ValorICM"
+ValorICM;money;Valor ICM;Interno;renomear;valorIcms;
+ValorICMIsento;money;Isentas (Entrada, aba Impostos);Interno;renomear;valorIcmsIsentas;
+ValorICMOutras;money;Outros (Entrada, aba Impostos);Interno;renomear;valorIcmsOutras;
+ValorICMFrete;money;;Interno;decidir na puxada;valorIcmsFrete;
+ValorSubstituicaTributaria;money;Substituição Tributária / Valor do ICMS Retido;Interno;renomear;valorIcmsSt;
+ValorSubstituicaTributariaBase;money;Base Cálculo ST ($);Interno;renomear;baseIcmsSt;
+ValorSubstituicaTributariaBaseCheia;money;;Interno;decidir na puxada;baseIcmsStCheia;
+ValorSubstituicaTributariaAlicota;money;;Interno;decidir na puxada;aliquotaIcmsSt;"a alíquota vale por item; provável descartar"
+ValorEventuais;money;;Interno;decidir na puxada;valorEventuais;
+ValorIPI;money;Valor IPI;Interno;renomear;valorIpi;
+ValorIPIBase;money;;Interno;renomear;baseIpi;
+ValorIPIIsento;money;;Interno;decidir na puxada;valorIpiIsento;"livro de IPI; Ledur é contribuinte de IPI?"
+ValorIPIOutros;money;;Interno;decidir na puxada;valorIpiOutros;idem
+ValorDolar;money;;Interno;descartar;;cotação em dólar (não usada)
+ValorDolarQuantidade;money;;Interno;descartar;;cotação em dólar (não usada)
+ValorComissao;money;Comissão ($);Interno;renomear;valorComissao;
+ValorComissaoG;money;;Interno;decidir na puxada;valorComissaoGerente;
+ValorPIS;money;;Interno;renomear;valorPis;
+ValorCOFINS;money;;Interno;renomear;valorCofins;
+ValorIRF;money;Valor do IRRF;Interno;renomear;retencoes.irrf;retenções (só as diferentes de zero)
+ValorINSS;money;Valor do INSS;Interno;renomear;retencoes.inss;
+ValorISSQN;money;Valor do ISSQN;Interno;renomear;valorIssqn;
+DevolucaoTitulo;bit;;Interno;decidir na puxada;devolucaoTitulo;"devolução abatendo título; ver ligação com erp-titulos"
+TipoFrete;int;Frete Por Conta / Tipo Frete;Público;converter;transporte.modalidade;confirmar se é o código da NF-e (0 emitente/CIF, 1 destinatário/FOB, 9 sem frete) ou o do Elevor (1 = CIF na expedição)
+Tipo;bit;Tipo (Entrada/Saída);Público;converter;tipo;"bit → ""E"" ou ""S""; confirmar o sentido pelo Tipo da natureza"
+MotivoCancelamento;varchar(200);;Interno;renomear;cancelamento.motivo;
+CodMedicos;int;;Pessoal sensível ou segredo;descartar;;receituário agronômico (não usado)
+Receita;varchar(10);;Pessoal sensível ou segredo;descartar;;"receituário; cifrado na 360: não decifrar, sai"
+NomePaciente;varchar(30);;Pessoal sensível ou segredo;descartar;;"receituário; cifrado na 360: não decifrar, sai"
+PlacaTransportador;varchar(10);Placa;Pessoal;renomear;transporte.placa;
+DescricaoTransportador;varchar(100);Descrição (Transportador);Pessoal;renomear;transporte.nome;nome copiado na emissão
+CNPJCPFTransportador;varchar(15);CNPJ/CPF (Transportador);Pessoal;converter;transporte.documento;"cifrado na 360: decifrar em memória e gravar em claro (CPF é Pessoal; CNPJ Público)"
+UFTransportador;varchar(2);UF (placa);Público;renomear;transporte.uf;
+QuantidadeVolumes;varchar(50);Quantidade Volumes;Público;converter;transporte.volumes.quantidade;varchar → número
+EspecieVolumes;varchar(50);Espécie (volumes);Público;renomear;transporte.volumes.especie;
+MarcaVolumes;varchar(50);Marca;Público;renomear;transporte.volumes.marca;
+NumeroVolumes;varchar(50);Numeração Volumes;Público;renomear;transporte.volumes.numeracao;
+Editada;varchar(1);;Interno;descartar;;marca interna do Elevor
+Origem;varchar(50);;Interno;decidir na puxada;origem;medir valores (pedido, XML, PDV...)
+CodUsuariosCriacao;int;;Interno;descartar;;auditoria (usuários do Elevor não migram)
+DataCriacao;datetime;;Interno;descartar;;auditoria
+CodUsuariosAlteracao;int;;Interno;descartar;;auditoria
+DataAlteracao;datetime;;Interno;descartar;;auditoria
+DespesasViagem;money;;Interno;decidir na puxada;despesasViagem;
+CodClientesInscricoes;int;;Público;decidir na puxada;inscricao;inscrição estadual alternativa da pessoa
+DescontoPontualidadePercentual;money;Desconto Pontualidade(%);Interno;renomear;descontoPontualidade.percentual;
+DescontoPontualidadeValor;money;Desconto Pontualidade($);Interno;renomear;descontoPontualidade.valor;
+CodNotaOrigem;int;;Público;renomear;notaOrigem;código Elevor da nota de origem (devolução, complemento)
+ValorFunrural;money;;Interno;decidir na puxada;retencoes.funrural;"compra de produtor rural; só se houver"
+NFP;varchar(20);;Público;descartar;;nota de produtor (agro)
+Modelo;varchar(3);Modelo;Público;renomear;modelo;"55, 57 (CT-e lançado como nota), 65, 01, NFS-e...; medir valores"
+NFeID;varchar(50);ID NF-e;Público;converter;chave;"só os 44 dígitos (tirar prefixo ""NFe""); OBRIGATÓRIO guardar (5 anos)"
+NFeProtocoloEnvio;varchar(50);;Público;renomear;protocolo;"protocolo de autorização; OBRIGATÓRIO guardar"
+NFeProtocoloCancelamento;varchar(50);;Público;renomear;cancelamento.protocolo;
+NFeLote;varchar(50);;Público;descartar;;interno do emissor do Elevor
+NFeContingencia;tinyint;;Público;decidir na puxada;contingencia;"tpEmis; manter só se houver nota em contingência"
+NFeTipoAmbiente;tinyint;;Público;decidir na puxada;;"1 produção, 2 homologação: notas de homologação NÃO entram; depois descartar a coluna"
+EmissaoPropria;varchar(1);Emissão Própria;Público;converter;emissaoPropria;"""S""/""N"" → booleano"
+MensagensICMS;varchar(2000);Mensagem ICMS;Interno;renomear;mensagemIcms;
+MensagensAdicionais;varchar(5000);Mensagem Adicional;Interno;renomear;mensagemAdicional;
+Safra;int;;Público;descartar;;agro
+ValorRoyalties;money;;Interno;descartar;;agro
+UFEmbarque;varchar(2);UF Embarque;Público;decidir na puxada;transporte.ufEmbarque;"exportação; tela tem, provável vazio"
+LocalEmbarque;varchar(50);Local Embarque;Público;decidir na puxada;transporte.localEmbarque;idem
+NFeDataRecebimento;varchar(50);;Público;converter;autorizadaEm;"texto → data e hora ISO (dhRecbto); OBRIGATÓRIO guardar"
+EmailEnviado;tinyint;;Interno;descartar;;envio de e-mail do Elevor
+EmailRecebido;tinyint;;Interno;descartar;;envio de e-mail do Elevor
+CodCLientesVeiculos;int;;Público;decidir na puxada;transporte.veiculo;veículo da pessoa (erp-pessoas.veiculos)
+CodNotaReferencia;int;;Público;decidir na puxada;notaReferencia;comparar com TAB_NotasReferenciadas
+SomenteICMS;tinyint;;Interno;decidir na puxada;somenteIcms;nota complementar só de ICMS
+Denegada;varchar(1);;Público;converter;situacao;"""S"" → situação denegada (junto com Situacao)"
+ValorRetISSQN;money;Valor do ISSQN Retido;Interno;renomear;retencoes.issqn;
+PesoBruto;money;Peso Bruto;Público;renomear;transporte.pesoBruto;
+PesoLiquido;money;Peso Líquido;Público;renomear;transporte.pesoLiquido;
+ValorDinheiro;money;;Interno;descartar;;resumo das formas de pagamento (recalculável)
+ValorCheque;money;;Interno;descartar;;idem
+ValorCartao;money;;Interno;descartar;;idem
+ValorBoleto;money;;Interno;descartar;;idem
+ValorAPrazo;money;;Interno;descartar;;idem
+CodTerminal;int;;Interno;descartar;;PDV
+DataHoraVenda;varchar(25);;Interno;descartar;;PDV
+DataHoraFaturamento;varchar(25);;Interno;decidir na puxada;faturadaEm;texto → data e hora
+DataHoraEntrega;varchar(25);Entregue em (Controle de Entregas);Interno;converter;entrega.em;"texto → data e hora ISO; medir formato"
+CodExpedicao;int;Expedição (Notas em Trânsito);Público;renomear;expedicao;código Elevor da expedição
+CodClientesDestinoFinanceiro;int;;Público;decidir na puxada;pessoaFinanceiro;pessoa dos títulos quando diferente
+ValorGuiaST;money;Valor Guia ST;Interno;renomear;valorGuiaSt;
+ValorDiferencialAliquota;money;Valor Diferencial de Alíquotas;Interno;renomear;valorDifal;
+OutrosValoresAdicionais;money;;Interno;decidir na puxada;outrosValores;
+CidadeTransportador;varchar(50);Cidade (Transportador);Público;renomear;transporte.cidade;texto
+ValorSenar;money;;Interno;decidir na puxada;retencoes.senar;junto com Funrural
+StatusTransferencia;tinyint;;Interno;decidir na puxada;transferencia.status;transferência entre empresas
+ContraNota;int;;Público;decidir na puxada;contraNota;contra-nota de produtor (FS_ContraNotas)
+NFSeID;varchar(50);;Público;decidir na puxada;nfse.id;NFS-e: manter se houver nota de serviço emitida
+NFSeProtocoloEnvio;varchar(50);;Público;decidir na puxada;nfse.protocolo;
+NFSeProtocoloCancelamento;varchar(50);;Público;decidir na puxada;nfse.protocoloCancelamento;
+NFSeLote;varchar(50);;Público;descartar;;interno do emissor
+NFSeTipoAmbiente;tinyint;;Público;decidir na puxada;;como NFeTipoAmbiente: filtra homologação
+NFSeDataRecebimento;varchar(50);;Público;decidir na puxada;nfse.autorizadaEm;texto → data e hora
+NFSeSituacaoLote;int;;Público;descartar;;interno do emissor
+NFSeCodigoVerificacao;varchar(50);;Público;decidir na puxada;nfse.codigoVerificacao;
+HoraEmissao;varchar(8);;Público;renomear;horaEmissao;
+CNPJCPFCliente;varchar(14);CNPJ/CPF;Pessoal;converter;documento;"cifrado na 360: decifrar em memória e gravar em claro com as Rules (CPF Pessoal; CNPJ Público); é o documento impresso na nota"
+DescricaoCliente;varchar(60);Cliente (nome na consulta);Pessoal;renomear;nomePessoa;nome copiado na emissão, como em erp-titulos
+CodImpProcessos;int;;Interno;descartar;;importação/Comex
+ValorDespesasImportacao;money;;Interno;descartar;;Comex
+ValorCSLL;money;Valor CSLL Retido;Interno;renomear;retencoes.csll;
+ValorICMOperacao;money;;Interno;decidir na puxada;valorIcmsOperacao;diferimento
+ValorICMDiferido;money;;Interno;decidir na puxada;valorIcmsDiferido;diferimento
+NFPeID;varchar(44);;Público;descartar;;nota de produtor eletrônica (agro)
+ValorOutrasDeducoesNFSE;money;;Interno;decidir na puxada;nfse.outrasDeducoes;
+ValorDiferencialAliquotaUFOrigem;money;;Interno;decidir na puxada;valorDifalOrigem;partilha do DIFAL (venda a não contribuinte de outra UF)
+ValorDiferencialAliquotaUFDestino;money;Valor FCP UF Destino? (Entrada);Interno;decidir na puxada;valorDifalDestino;idem
+IndicadorPresenca;tinyint;Presença (Emissão);Público;renomear;indicadorPresenca;indPres da NF-e
+NFPSerie;varchar(3);;Público;descartar;;agro
+CodClientesEnderecos;int;;Pessoal;decidir na puxada;endereco;endereço alternativo da pessoa
+IncidenciaISSQN;char(1);;Público;decidir na puxada;nfse.incidencia;
+DescricaoItemICMS;varchar(120);;Interno;decidir na puxada;;
+BaseCalculoISSQN;money;Base de Cálculo do ISSQN;Interno;renomear;baseIssqn;
+ResponsavelRetencaoISSQN;char(1);;Público;decidir na puxada;nfse.responsavelRetencao;
+ValorFCP;money;Valor FCP;Interno;renomear;valorFcp;
+MensagemErroEnvioEmail;varchar(-1);;Interno;descartar;;envio de e-mail do Elevor
+Entregue;bit;Entregue (Controle de Entregas);Interno;converter;entrega.entregue;bit → booleano
+ValorCDO;money;;Interno;descartar;;agro (contribuição estadual)
+CodContratos;int;;Interno;decidir na puxada;;"módulo de contratos do Elevor; provável vazio"
+DataPrevisaoEntrega;datetime;Data Previsão Entrega;Interno;converter;transporte.previsaoEntrega;AAAA-MM-DD
+CodCidadeIBGEIncidenciaISSQN;int;;Público;decidir na puxada;nfse.cidadeIncidencia;
+ValorFreteCotacao;money;;Interno;descartar;;cotação de frete do Elevor
+CodClientesDestinatarioCTe;int;;Público;decidir na puxada;cte.destinatario;CT-e lançado como nota (modelo 57)
+CodClientesRemetenteCTe;int;Remetente (Entrada, CT-e);Público;decidir na puxada;cte.remetente;idem
+CodigoCancelamentoNFSe;int;;Público;decidir na puxada;nfse.codigoCancelamento;
+DataCancelamento;datetime;;Público;converter;cancelamento.quando;AAAA-MM-DD
+VendaInterestadualRetiradaPresencial;bit;;Público;decidir na puxada;;
+CodFinanceiroBancosCaixaFechamento;int;;Interno;descartar;;fechamento de caixa do PDV
+LiberadoTransmissaoNFeAcimaValor;bit;;Interno;descartar;;trava do emissor do Elevor
+BaseCalculoISSQNRetido;decimal;Base de Cálculo do ISSQN Retido;Interno;renomear;retencoes.baseIssqn;
+ValorIsentasNaoTributadosISSQN;decimal;;Interno;decidir na puxada;nfse.isentas;
+AliquotaISSQN;decimal;;Interno;decidir na puxada;aliquotaIssqn;
+BaseCalculoINSS;decimal;Base de Cálculo do INSS;Interno;renomear;retencoes.baseInss;
+BaseCalculoFCPST;decimal;Base Cálculo FCP ST ($);Interno;renomear;baseFcpSt;
+ValorFCPST;decimal;Valor FCP ST;Interno;renomear;valorFcpSt;
+CodComexProcessos;int;;Interno;descartar;;Comex
+CodNotasValorUtilizadoOutrasDeducoes;int;;Interno;decidir na puxada;;dedução da NFS-e
+BaseCalculoFCPICMS;decimal;Base Cálculo FCP ($);Interno;renomear;baseFcp;
+ValorFCPICMS;decimal;;Interno;decidir na puxada;;comparar com ValorFCP
+NumeroOSSofit;int;;Interno;descartar;;integração Sofit
+DataUltimaIntegracaoSofit;datetime;;Interno;descartar;;integração Sofit
+ValorBaseCalculoFunruralSenar;decimal;;Interno;decidir na puxada;retencoes.baseFunrural;junto com Funrural
+ValorICMSDesonerado;decimal;Valor ICM Desonerado;Interno;renomear;valorIcmsDesonerado;
+ValorBaseICMSDesonerado;decimal;;Interno;decidir na puxada;baseIcmsDesonerado;
+ValorServicoRetencaoTransporte;decimal;Valor do Serviço (retenção);Interno;decidir na puxada;transporte.retencao.valorServico;"retTransp; tela tem, provável vazio"
+ValorBaseCalculoRetencaoTransporte;decimal;Base de Cálculo da Retenção;Interno;decidir na puxada;transporte.retencao.base;
+AliquotaRetencaoTransporte;decimal;Alíquota da Retenção;Interno;decidir na puxada;transporte.retencao.aliquota;
+ValorICMSRetencaoTransporte;decimal;Valor do ICMS Retido (retenção);Interno;decidir na puxada;transporte.retencao.icms;
+CFOPRetencaoTransporte;varchar(5);;Público;decidir na puxada;transporte.retencao.cfop;
+CodCidadesInicioRetencaoTransporte;int;Cidade de Inicio da Prestação;Público;decidir na puxada;transporte.retencao.cidade;
+ValorFETHAB;decimal;;Interno;descartar;;fundo agro MT
+ValorIMAFIR;decimal;;Interno;descartar;;fundo agro MT
+ValorPisRetencao;decimal;Valor PIS Retido;Interno;renomear;retencoes.pis;
+ValorCofinsRetencao;decimal;Valor COFINS Retido;Interno;renomear;retencoes.cofins;
+NFeMensagemFisco;varchar(200);;Interno;decidir na puxada;mensagemFisco;infAdFisco
+ValorCargaFreteCTE;decimal;Valor da Carga (Entrada, CT-e);Interno;decidir na puxada;cte.valorCarga;
+BaseCalculoCSLL;decimal;;Interno;renomear;retencoes.baseCsll;
+BaseCalculoIRRF;decimal;Base de Cálculo do IRRF;Interno;renomear;retencoes.baseIrrf;
+BaseCalculoPISRetencao;decimal;;Interno;renomear;retencoes.basePis;
+BaseCalculoCOFINSRetencao;decimal;;Interno;renomear;retencoes.baseCofins;
+CodigoBeneficioFiscal;varchar(10);;Público;decidir na puxada;codigoBeneficioFiscal;"cBenef; vale por item"
+DescontoPontosFidelidade;decimal;;Interno;descartar;;fidelidade (PDV)
+ValorFUNDERSUL;decimal;;Interno;descartar;;fundo agro MS
+ValorFUNDEMS;decimal;;Interno;descartar;;fundo agro MS
+CodClientesEnderecosRetirada;int;;Pessoal;decidir na puxada;enderecoRetirada;
+CodContratosModelos;int;;Interno;descartar;;contratos do Elevor
+DescontoFinanceiroPercentual;decimal;;Interno;decidir na puxada;percentualDescontoFinanceiro;
+CFeNumero;int;;Público;descartar;;SAT/CF-e (SP)
+SerieEquipamentoSat;varchar(15);;Público;descartar;;SAT
+CfeAssinaturaQrCode;varchar(400);;Público;descartar;;SAT
+RestricaoVeiculos;int;;Público;descartar;;venda de veículo novo
+TipoCTe;tinyint;;Público;decidir na puxada;cte.tipo;CT-e lançado como nota
+ValorSeguro;money;Seguro ($) / Seguro;Interno;renomear;valorSeguro;
+InscricaoEstadualST;varchar(18);;Público;decidir na puxada;inscricaoEstadualSt;IE de substituto na UF de destino
+MotoristaTransportador;varchar(100);Motorista;Pessoal;renomear;transporte.motorista;nome
+CodCondicoes;int;;Interno;decidir na puxada;condicao;erp-catalogos/condicoes-pagamento
+IntegradaGiver;bit;;Interno;descartar;;integração
+NaoEnviaCpfCnpjSefaz;bit;;Público;descartar;;NFC-e consumidor sem documento
+CodNumericoChaveAcesso;int;;Público;descartar;;cNF: já está dentro da chave
+ValorGuiaFCPST;decimal;;Interno;decidir na puxada;valorGuiaFcpSt;
+ArquivoAnexoEmailBytes;varbinary(-1);;Pessoal sensível ou segredo;descartar;;"anexo do e-mail; cifrado na 360: não decifrar, sai"
+ArquivoAnexoEmailDescricao;varchar(100);;Interno;descartar;;envio de e-mail
+CodECommerce;int;;Interno;descartar;;e-commerce
+IntegradoECommerce;bit;;Interno;descartar;;e-commerce
+IntegracaoID;varchar(4000);;Interno;descartar;;integração
+IntegradaConciliadorasCartoes;bit;;Interno;descartar;;integração
+ValorIAGRO;decimal;;Interno;descartar;;fundo agro MS
+ValorFUNDEINFRA;decimal;;Interno;descartar;;fundo agro GO
+CodUsuariosCancelamento;int;;Interno;descartar;;auditoria
+EnderecoObra;varchar(200);;Pessoal;decidir na puxada;obra.endereco;NFS-e de construção civil (a Ledur é construtora): manter se houver
+DataControleSincronizacao;datetime;;Interno;descartar;;integração
+CodClientesExpedidorCTe;int;;Público;decidir na puxada;cte.expedidor;
+CodClientesRecebedorCTe;int;;Público;decidir na puxada;cte.recebedor;
+CodigoObra;varchar(30);;Público;decidir na puxada;obra.codigo;CNO/CEI da obra (NFS-e, INSS)
+ArtNFSe;varchar(30);;Público;decidir na puxada;obra.art;ART da obra
+ValorRoyaltiesContratos;decimal;;Interno;descartar;;agro
+OutrosValoresComerciais;money;;Interno;decidir na puxada;outrosValoresComerciais;
+ErroIntegracaoEcommerce;varchar(1000);;Interno;descartar;;e-commerce
+CodNotasTransferenciaOrigem;int;;Público;decidir na puxada;transferencia.origem;nota de origem da transferência entre empresas
+CodRegrasTransportadora;int;;Interno;descartar;;regras de frete do Elevor
+CodRotinasAutomaticasExecucao;int;;Interno;descartar;;rotina automática do Elevor
+CodTecnicoResponsavelReceituario;int;;Pessoal;descartar;;receituário
+CpfTecnicoResponsavelReceituario;varchar(11);;Pessoal;descartar;;"receituário; cifrado na 360: não decifrar, sai"
+IndicadoresOperacaoNFSe;varchar(10);;Público;decidir na puxada;nfse.indicadores;
+NFSeCodCidadeIBGEPrestacaoServico;int;;Público;decidir na puxada;nfse.cidadePrestacao;
+NFSeLocalPrestacaoServico;tinyint;;Público;decidir na puxada;nfse.localPrestacao;
+ImprimirMensagemContratosGraosItem;bit;;Interno;descartar;;agro
+NumeroNFSe;varchar(50);;Público;decidir na puxada;nfse.numero;número da NFS-e na prefeitura
+CodClientesObra;int;;Público;decidir na puxada;obra.pessoa;
+EnderecoBairroObra;varchar(100);;Pessoal;decidir na puxada;obra.bairro;
+EnderecoNumeroObra;varchar(10);;Pessoal;decidir na puxada;obra.numero;
+EnderecoComplementoObra;varchar(100);;Pessoal;decidir na puxada;obra.complemento;
+CEPObra;varchar(10);;Pessoal;decidir na puxada;obra.cep;
+CodDestinatarioServico;int;;Público;decidir na puxada;nfse.destinatario;
+CodigoCIB;varchar(8);;Público;decidir na puxada;imovel.cib;"Cadastro Imobiliário Brasileiro (reforma); provável vazio"
+CodClientesImovel;int;;Público;decidir na puxada;imovel.pessoa;provável vazio
+EnderecoImovel;varchar(200);;Pessoal;decidir na puxada;imovel.endereco;provável vazio
+EnderecoBairroImovel;varchar(100);;Pessoal;decidir na puxada;imovel.bairro;
+EnderecoNumeroImovel;varchar(10);;Pessoal;decidir na puxada;imovel.numero;
+EnderecoComplementoImovel;varchar(100);;Pessoal;decidir na puxada;imovel.complemento;
+CEPImovel;varchar(10);;Pessoal;decidir na puxada;imovel.cep;
+ImprimirCamposAdicionaisCupomFiscal;bit;;Interno;descartar;;cupom fiscal (PDV)

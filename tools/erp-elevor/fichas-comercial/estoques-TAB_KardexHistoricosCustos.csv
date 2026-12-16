@@ -1,0 +1,27 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Interno;descartar;;chave técnica, a composição fica dentro do movimento
+CodKardex;int;;Interno;converter;(documento erp-kardex/{CodKardex});liga a composição ao movimento. Medir: 1 linha por CodKardex ou várias (histórico de recálculo, por exemplo o CT-e do frete chegando depois)? Se várias, fica a última em composicaoCusto
+ValorUnitario;decimal;;Interno;renomear;composicaoCusto.valorUnitario;NOT NULL, o preço unitário da nota antes de somar/diminuir
+ValorFrete;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.frete;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorFreteCTE;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.freteCte;só os valores diferentes de zero, descartar a coluna se zero em todas. frete do CT-e rateado
+ValorIPI;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.ipi;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorDespesasAcessorias;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.despesas;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorSubstituicaoTributaria;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.st;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorFCPST;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.fcpSt;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorGuiaST;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.guiaSt;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorDiferencialAliquota;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.difal;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorDesconto;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.desconto;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorAbatimento;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.abatimento;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorICM;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.icms;só os valores diferentes de zero, descartar a coluna se zero em todas. crédito que diminui o custo quando DiminuirICMSProprio... = 1
+ValorPIS;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.pis;só os valores diferentes de zero, descartar a coluna se zero em todas. crédito, ver DiminuirPisCofins...
+ValorCOFINS;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.cofins;só os valores diferentes de zero, descartar a coluna se zero em todas. crédito, ver DiminuirPisCofins...
+ValorCOFINSImportacao;decimal;;Interno;decidir na puxada;;importação: a Ledur não importa, descartar se zero
+ValorDescontoProcessoImportacao;decimal;;Interno;decidir na puxada;;importação, descartar se zero
+OutrosValoresAdicionaisCompra;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.outros;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorII;decimal;;Interno;decidir na puxada;;imposto de importação, descartar se zero
+ValorSeguro;money;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.seguro;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorGuiaFCPST;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.guiaFcpSt;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorICMSCTE;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.icmsCte;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorIcmsSTRetidoCompra;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.stRetido;só os valores diferentes de zero, descartar a coluna se zero em todas
+ValorDevolvido;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.devolvido;só os valores diferentes de zero, descartar a coluna se zero em todas. devolução de compra
+ValorSubstituicaoTributariaDiminuirCusto;decimal;Produto: modal Composição do Custo (sem tela aqui);Interno;decidir na puxada;composicaoCusto.stDiminuir;só os valores diferentes de zero, descartar a coluna se zero em todas

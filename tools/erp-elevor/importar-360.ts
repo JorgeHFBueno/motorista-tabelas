@@ -12,11 +12,13 @@
  *                                                                                   ERP_CHAVE_DADOS ou uma chave de teste).
  *   node <scratchpad>/importar-360.mjs --pasta <elevor-360> --aplicar               → grava na produção, com a chave do Secret Manager.
  *   --tabelas TAB_A,TAB_B  só essas tabelas (a cota grátis é de 20 mil gravações por dia; a puxada inteira tem cerca de 61 mil).
+ *   --medir  na simulação, também o preenchimento de cada coluna para as fichas de limpeza, em linhas
+ *            "tabela;coluna;linhas;preenchidas;não zero;valores" (valores só dos códigos: medirColunas, em bruto360.ts).
  * Usa a sessão do Firebase CLI (firebase login) da conta do responsável; a REST com essa conta não passa pelas Rules. */
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { caberNoDocumento, camposDoDocumento, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, type Linha, type TabelaCfg } from './bruto360';
+import { caberNoDocumento, camposDoDocumento, ehSensivel, idDoDocumento, lerChave, medirColunas, nomeColecao, novaChave, type Linha, type TabelaCfg } from './bruto360';
 import configuracao from './tabelas-360.json';
 
 const args = process.argv.slice(2);
@@ -28,6 +30,8 @@ const SO = opcao('--tabelas')?.split(',').map((t) => t.trim()).filter(Boolean) ?
 if (!PASTA) throw new Error('Informe --pasta <pasta gerada pelo extrair-360.ps1>.');
 if (APLICAR && EMULADOR) throw new Error('--aplicar e --emulador não vão juntos.');
 const GRAVAR = APLICAR || Boolean(EMULADOR);
+const MEDIR = args.includes('--medir');
+if (MEDIR && GRAVAR) throw new Error('--medir é só na simulação.');
 
 const PROJETO = 'app-motor-api';
 const DB = `projects/${PROJETO}/databases/(default)`;
@@ -87,6 +91,12 @@ async function main() {
     const semCod = ids.filter((id) => id.startsWith('linha-')).length;
     console.log(`  ${cfg.tabela} → ${colecao}: ${linhas.length} linha(s), ${colunas.length} coluna(s), ${cifradas.length} cifrada(s)${semCod ? `, ${semCod} sem Cod (ID pela posição)` : ''}`);
     ajustes.forEach((a, i) => { if (a.esvaziadas.length) console.log(`    ${ids[i]}: acima de 1 MiB, gravado com ${a.esvaziadas.join(', ')} vazio`); });
+    if (MEDIR) {
+      for (const m of medirColunas(lidas, cfg)) {
+        const valores = m.valores ? m.valores.map(([v, n]) => `${v}=${n}`).join(' ') : '';
+        console.log(`${cfg.tabela};${m.coluna};${lidas.length};${m.preenchidas};${m.naoZero};${valores}`);
+      }
+    }
     if (!GRAVAR) { total += linhas.length; continue; }
     for (let i = 0; i < linhas.length; i += 400) {
       const writes = linhas.slice(i, i + 400).map((linha, j) => ({

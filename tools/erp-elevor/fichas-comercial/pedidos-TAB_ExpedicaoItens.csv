@@ -1,0 +1,21 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;;Interno;descartar;;linha da lista
+CodExpedicao;int;;Interno;descartar;;estrutura: a expedição (documento) onde a linha entra, em itens[]
+CodUsuarios;int;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
+CodPedidos;int;Nº do pedido;Interno;renomear;itens[].pedido;"código em erp-pedidos; + pedidos[] (lista sem repetir) no documento para array-contains"
+ItemPedido;int;Item;Interno;converter;itens[].item;"confirmar se é a sequência (Item) ou o Cod do item; vira a sequência"
+CodNotas;int;;Interno;renomear;itens[].nota;código da nota (Notas, mesmo módulo)
+CodProdutos;int;Produto;Interno;renomear;itens[].produto;"copiado do item do pedido; conferir"
+Quantidade;money;Quantidade;Interno;manter;itens[].quantidade;
+QuantidadeSeparada;money;;Interno;decidir na puxada;itens[].separada;separação: ficar se diferir da quantidade
+SequenciaEntrega;int;;Interno;decidir na puxada;;ordem de entrega na carga: ficar se usado
+CodClientesEnderecos;int;;Interno;descartar;;TAB_ClientesEnderecos vazia
+CodAgendamentoEntregas;int;;Interno;descartar;;agendamento (tabelas vazias)
+CodAgendamentoEntregaItens;int;;Interno;descartar;;agendamento (tabelas vazias)
+CodProdutosKitPai;int;;Interno;decidir na puxada;;kit: como no item do pedido
+CodProdutosOrigem;int;;Interno;decidir na puxada;;produto de origem (troca na carga?): ficar se usado
+IntegradaFusion;bit;;Interno;descartar;;integração
+CodPavimento;int;Fase (carteira);Interno;renomear;itens[].pavimento;"o trio aponta a fase do item do pedido (a demo usa a posição; a conversão grava o trio)"
+CodFase;int;Fase (carteira);Interno;renomear;itens[].fase;idem
+CodSubFase;int;Fase (carteira);Interno;renomear;itens[].subfase;idem
+IdKitProdutos;varchar(15);;Interno;decidir na puxada;;kit: como no item do pedido

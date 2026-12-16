@@ -1,0 +1,5 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodMDFeVeiculos;int;;Público;descartar;;dentro do veículo
+Nome;varchar(50);;Pessoal;renomear;veiculos[].condutores[].nome;
+CPF;varchar(11);;Pessoal;converter;veiculos[].condutores[].cpf;cifrado na 360: decifrar em memória e gravar em claro com as Rules (CPF é Pessoal)

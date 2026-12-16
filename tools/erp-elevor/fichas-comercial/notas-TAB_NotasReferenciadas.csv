@@ -1,0 +1,6 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodUsuarios;int;;Interno;descartar;;auditoria
+CodNotas;int;;Público;descartar;;dentro da nota (referenciadas[])
+CodNotaOrigem;int;;Público;renomear;referenciadas[].nota;código Elevor, quando a nota é nossa
+NFeID;varchar(44);;Público;renomear;referenciadas[].chave;"obrigatória na NF-e (refNFe); 44 dígitos"

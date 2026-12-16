@@ -1,0 +1,11 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;
+CodProdutosVendaCompraFutura;int;;Público;converter;;liga ao item da nota futura: vira futura.movimentos[]
+CodNotas;int;;Público;renomear;futura.movimentos[].nota;nota da remessa/devolução
+CodNotasItens;int;;Público;converter;futura.movimentos[].item;Cod → número do item
+CodProdutos;int;;Público;decidir na puxada;;igual ao do item? se sim, descartar
+CodProdutosOrigem;int;;Público;decidir na puxada;;
+DataEmissao;datetime;;Público;converter;futura.movimentos[].data;
+Tipo;tinyint;;Público;converter;futura.movimentos[].tipo;"remessa/devolução; confirmar códigos"
+Quantidade;money;;Público;renomear;futura.movimentos[].quantidade;
+Situacao;varchar(1);;Público;converter;futura.movimentos[].situacao;

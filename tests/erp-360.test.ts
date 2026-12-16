@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  caberNoDocumento, camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, nomeColecao, novaChave, valorRest,
+  caberNoDocumento, camposDoDocumento, cifrar, decifrar, ehSensivel, idDoDocumento, lerChave, medirColunas, nomeColecao, novaChave, valorRest,
 } from '../tools/erp-elevor/bruto360';
 import { FAMILIAS_GRUPO, LIMPEZAS, MARCAS_UNIFICADAS, gruposDoElevor, mapaDeMarcas, marcasDoElevor, unidadesDoElevor } from '../tools/erp-elevor/limpeza';
 import { codigoComDigito, digitoVerificador, itemLC116, textoDoHtml } from '../tools/erp-elevor/limpezaProdutos';
@@ -69,6 +69,22 @@ test('360-*: a row over the document limit gets its biggest text column emptied 
   assert.equal(r.linha.Obs, grande.Obs);
   assert.ok(grande.Texto.length > 1_000_000, 'the input row is not changed');
   assert.deepEqual(caberNoDocumento({ Cod: 2, A: 'x'.repeat(60), B: 'y'.repeat(50) }, 60).esvaziadas, ['A', 'B']);
+});
+
+test('360-*: column measure for the cleanup fichas counts filled and non-zero, and shows values only of plain code columns', () => {
+  const linhas = [
+    { Cod: 1, Tipo: 'S', Situacao: 0, NomeCliente: 'A', CNPJCPFCliente: 'x', Obs: '' },
+    { Cod: 2, Tipo: 'E', Situacao: 1, NomeCliente: 'B', CNPJCPFCliente: null, Obs: null },
+    { Cod: 3, Tipo: 'S', Situacao: 1, NomeCliente: 'C', CNPJCPFCliente: 'y', Obs: '  ' },
+  ];
+  const m = Object.fromEntries(medirColunas(linhas, { tabela: 'TAB_Notas', cifrar: ['CNPJCPFCliente'] }).map((c) => [c.coluna, c]));
+  assert.deepEqual(m.Tipo, { coluna: 'Tipo', preenchidas: 3, naoZero: 3, valores: [['S', 2], ['E', 1]] });
+  assert.deepEqual(m.Situacao, { coluna: 'Situacao', preenchidas: 3, naoZero: 2, valores: [['1', 2], ['0', 1]] });
+  assert.equal(m.NomeCliente.valores, null, 'names never show');
+  assert.deepEqual(m.CNPJCPFCliente, { coluna: 'CNPJCPFCliente', preenchidas: 2, naoZero: 2, valores: null });
+  assert.equal(m.Obs.preenchidas, 0, 'blank text is empty');
+  const muitos = Array.from({ length: 13 }, (_, i) => ({ Cod: i, Serie: String(i) }));
+  assert.equal(medirColunas(muitos, { tabela: 'T' }).find((c) => c.coluna === 'Serie')!.valores, null, 'over 12 distinct values');
 });
 
 test('360-*: REST values keep the type (big or decimal numbers go as double)', () => {

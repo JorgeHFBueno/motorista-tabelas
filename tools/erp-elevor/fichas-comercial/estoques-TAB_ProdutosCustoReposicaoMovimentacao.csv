@@ -1,0 +1,7 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Interno;descartar;;chave técnica
+Data;datetime;;Interno;decidir na puxada;custoReposicaoEm;só a data da última linha de cada produto, se o custo de reposição ficar
+CodUsuarios;int;;Interno;descartar;;quem mudou o custo de reposição, o histórico não vem
+CodProdutos;int;;Interno;converter;(documento erp-produtos/{CodProdutos});agrupa por produto, medir quantos produtos distintos
+Valor;decimal;Relatórios de Produção: Tipo de Custo = Custo Reposição (hoje usa o custo atual), bases de preço [Custo Reposição];Interno;decidir na puxada;erp-produtos.custoReposicao;o último valor de cada produto vira o custo de reposição atual no produto, o histórico (9.432) é descartado. Descartar tudo se o custo de reposição não for usado (tabelas de preço e naturezas com AtualizarCustoReposicao)
+Historico;varchar(100);;Interno;decidir na puxada;;medir os textos distintos: se são automáticos (nota de entrada, Atualizar Custo Reposição) a história se refaz pelas notas, descartar

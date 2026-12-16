@@ -1,0 +1,5 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;Status (Aberto/Finalizado);Interno;converter;;"status fixo no código (aberta/finalizada), sem catálogo; confirmar 1 Aberto e 2 Finalizado"
+Descricao;varchar(100);Status;Interno;descartar;;fixo no código
+StatusPadraoFaturamento;bit;;Interno;descartar;;fixo no código
+BloquearAlteracaoExpedicao;bit not null;;Interno;descartar;;fixo: a finalizada só muda por Reabrir

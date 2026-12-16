@@ -1,0 +1,106 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int not null;;Interno;renomear;itens[].codigo;"guardado no item para a conversão casar notas e expedições; o item novo não tem"
+CodOrcamentos;int;;Interno;descartar;;orçamento do Elevor (sem tela)
+Sequencial;int;;Interno;decidir na puxada;;"ver se difere de Item; a ordem fica em itens[].item"
+CodUsuarios;int;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
+CodProdutos;int;Produto;Interno;renomear;itens[].produto;código em erp-produtos
+CodProdutosPrecos;int;;Interno;descartar;;"linha de preço do produto; a tabela fica em CodProdutosPrecosTipos"
+Quantidade;money;Quantidade;Interno;manter;itens[].quantidade;
+Preco;money;Valor Uni.;Interno;decidir na puxada;;"há Preco (money) e ValorUnidade (decimal): ver se diferem; fica um"
+CodPedidos;int;;Interno;descartar;;estrutura: o pai do documento (a linha vira item de lista dentro dele)
+ValorUnidade;decimal;Valor Uni.;Interno;renomear;itens[].valorUnitario;decimal: preferido ao Preco se forem iguais
+ValorTotal;money;;Interno;descartar;;"calculado (quantidade × unitário − desconto); conferência na conversão"
+DataEntrega;datetime;Data Entrega (item);Interno;converter;itens[].dataEntrega;datetime → AAAA-MM-DD
+Item;int;;Interno;manter;itens[].item;a sequência do item: chave das ligações pedido + item (nota e expedição)
+CodProducao;int;;Interno;renomear;itens[].producao;"código da OP (módulo Produção, a seguir); guarda o código do Elevor"
+CodCulturas;int;;Interno;descartar;;agro (não usado pela Ledur)
+CodProdutosPrecosTipos;int;Tabela de preço (Preço Venda/[Custo]/...);Interno;renomear;itens[].tabelaPreco;código em erp-catalogos/tabelas-preco ou base fixa (97, 98, 99, 99998, 99999)
+ItemPedidoCliente;int;;Interno;decidir na puxada;itens[].itemPedidoCliente;item na ordem de compra do cliente (vai para a NF-e)
+CodReceitaDiagnosticos;int;;Interno;descartar;;agro (não usado pela Ledur)
+QuantidadeMedidas;money;;Interno;decidir na puxada;;medidas da peça (pré-fabricados?): ficar se usado
+Altura;money;;Interno;decidir na puxada;;medidas da peça: ficar se usado
+Comprimento;money;;Interno;decidir na puxada;;medidas da peça: ficar se usado
+PercentualDesconto;decimal;;Interno;descartar;;calculado a partir do desconto
+PrecoTabela;money;;Interno;decidir na puxada;;"preço de tabela na hora da venda; ficar só se houver relatório de desconto"
+CodEmbalagens;int;;Interno;descartar;;Embalagens aposentada
+CodSementesTratamentos;int;;Interno;descartar;;agro (não usado pela Ledur)
+CodNotaOrigem;int;;Interno;decidir na puxada;;"nota de origem (devolução/remessa; ""Item Origem"" do relatório)"
+DescricaoProdutos;varchar(120);;Interno;decidir na puxada;itens[].descricao;ficar só nos itens com descrição diferente da do produto
+CustoTabela;money;;Interno;decidir na puxada;;"custo na hora da venda (margem); ficar se usado"
+CodNotasItensOrigem;int;;Interno;decidir na puxada;;par de CodNotaOrigem
+PrecoMinimoLiberado;bit;;Interno;descartar;;liberação pontual
+PercentualDescontoFinanceiro;decimal;;Interno;decidir na puxada;;desconto financeiro: descartar se zerado
+CodProdutosPeneiras;int;;Interno;descartar;;agro (não usado pela Ledur)
+ObservacoesNF;varchar(500);Observação do item;Interno;renomear;itens[].observacao;o texto do item que vai para a NF
+ValorUnitarioDescontoComissao;money;;Interno;descartar;;comissão
+ValorUnitarioDescontoFinanceiro;decimal;;Interno;decidir na puxada;;par de PercentualDescontoFinanceiro
+ValorDescontoUnitario;money;Desconto (item);Interno;converter;itens[].desconto;unitário × quantidade → desconto do item em R$ (como a demo)
+ValorFreteEmbutidoTabelaPreco;decimal;;Interno;descartar;;formação de preço
+NumeroPedidoCliente;varchar(20);;Interno;decidir na puxada;itens[].pedidoCliente;"ordem de compra do cliente por item (xPed da NF-e); o cabeçalho tem numeroOrigem"
+PrecoTabelaFlex;money;;Interno;descartar;;preço flex
+CodClientesPrecosEspecifico;int;;Interno;descartar;;preço específico por cliente (não usado)
+CST;varchar(3);;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaICMS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorBaseCalculoICMS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorICMS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaICMSST;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorBaseCalculoICMST;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorICMSST;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+MVA;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+CFOP;varchar(5);;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+CSOSN;varchar(3);;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaIPI;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorBaseCalculoIPI;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorIPI;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+CodRegrasICMS;int;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+DescontoPontualidadeValorUnitario;decimal;;Interno;descartar;;rateio do desconto de pontualidade do cabeçalho
+PercentualComissaoVendedor;money;;Interno;decidir na puxada;itens[].comissao;comissão por item: ficar só se algum item tiver % (os vendedores têm 0)
+PercentualComissaoGerente;money;;Interno;decidir na puxada;;comissão do gerente (o ERP não tem gerente)
+PercentualComissaoVendedorAuxiliar;money;;Interno;decidir na puxada;;comissão do vendedor auxiliar
+QuantidadeEntregue;decimal;Entregue (fases/carteira);Interno;renomear;itens[].entregue;"gravado pela Function da expedição; conferir com a soma das expedições finalizadas"
+QuantidadeUnidades;money;;Interno;decidir na puxada;;"campo txtQuantidadeUnidades do Elevor; ficar se usado"
+AliquotaICMSFCPST;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorBaseCalculoICMSFCPST;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorICMSFCPST;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaDifal;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+BaseCalculoDifal;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorDifal;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+Safra;int;;Interno;descartar;;agro (não usado pela Ledur)
+CodProdutosFormulacoes;int;;Interno;renomear;itens[].formulacao;código da fórmula dentro do produto (Produção)
+CodProdutosKitPai;int;;Interno;decidir na puxada;;kit: ficar se usado (com IdKitProdutos)
+CodTiposAplicacaoAgrotoxicos;int;;Interno;descartar;;agro (não usado pela Ledur)
+CodRegrasPromocoes;int;;Interno;descartar;;"regra de promoção (recurso não usado; a AplicaRegraPromocao do status vem junto)"
+PercentualDescontoRegraPromocao;decimal;;Interno;descartar;;"regra de promoção (recurso não usado; a AplicaRegraPromocao do status vem junto)"
+ValorDescontoUnitarioRegraPromocao;decimal;;Interno;descartar;;"regra de promoção (recurso não usado; a AplicaRegraPromocao do status vem junto)"
+NaoValidarRegraPromocao;bit;;Interno;descartar;;"regra de promoção (recurso não usado; a AplicaRegraPromocao do status vem junto)"
+CodRegrasPromocoesItemSemSaldo;int;;Interno;descartar;;"regra de promoção (recurso não usado; a AplicaRegraPromocao do status vem junto)"
+DescontoUnitarioSenhaLiberacao;decimal;;Interno;descartar;;liberação pontual por senha
+ObservacaoAdicionalItem;varchar(4000);;Interno;decidir na puxada;;se tiver texto, juntar a itens[].observacao
+QuantidadeDisponivelLiberado;money;;Interno;descartar;;liberação pontual de estoque
+ValorFreteUnitario;money;;Interno;descartar;;rateio do frete do cabeçalho
+AliquotaICMSDiferido;money;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorICMSDesonerado;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorAbatimento;decimal;;Interno;descartar;;abatimento (sem campo)
+BaseCalculoICMSDesonerado;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+NumeroAplicacoes;int;;Interno;descartar;;agro (não usado pela Ledur)
+Largura;money;;Interno;decidir na puxada;;medidas da peça: ficar se usado
+CodEquipamentos;int;;Interno;descartar;;equipamentos (sem tela)
+ValorPIS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorCOFINS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+CSTCBSIBS;varchar(3);;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ClassificacaoTributariaCBSIBS;varchar(7);;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+BaseCalculo;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaCBS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ReducaoAliquotaCBS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaEfetivaCBS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorCBS;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaIBSEstadual;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ReducaoAliquotaIBSEstadual;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaEfetivaIBSEstadual;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorIBSEstadual;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaIBSMunicipal;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ReducaoAliquotaIBSMunicipal;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+AliquotaEfetivaIBSMunicipal;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+ValorIBSMunicipal;decimal;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+CodRegrasCBSIBS;int;;Interno;descartar;;"imposto do item: recalculado no faturamento pela natureza e pelas regras fiscais; conferir na puxada se o ValorLiquido do pedido soma IPI/ST"
+IdKitProdutos;varchar(15);;Interno;decidir na puxada;;kit: ficar se usado
