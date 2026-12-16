@@ -33,7 +33,7 @@ export const LANCAMENTOS: Lancamento[] = [
     commit: 'Silenciar página',
     passos: [
       { titulo: 'Silenciar', texto: 'No sino, clique com o botão direito num aviso (no celular, toque e segure) e escolha Silenciar. Um aviso do Friday silencia o Friday inteiro; nas outras áreas, só a tela de onde ele veio, como o Cronograma Logístico.' },
-      { titulo: 'O que muda', texto: 'Os avisos dessa página continuam no sino, mais apagados e com o sino riscado, mas não contam no número vermelho e não aparecem como notificação no computador ou no celular. Os das outras páginas seguem normais.' },
+      { titulo: 'O que muda', texto: 'Os avisos dessa página continuam chegando ao sino, em amarelo e com o sino riscado: o número vermelho conta as outras páginas e um número amarelo conta as silenciadas. Eles só não aparecem mais como notificação no computador ou no celular.' },
       { titulo: 'Reativar', texto: 'Clique com o botão direito num aviso silenciado e escolha Reativar, ou abra o ⋯ do painel de Avisos: em Páginas silenciadas estão todas, cada uma com Reativar.' },
     ],
   },

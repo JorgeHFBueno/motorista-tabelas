@@ -9,7 +9,7 @@ import { registrarAberturaDaMarcacao } from '../services/marcacoes';
 import { rotaDaPagina, usaWeb } from '../services/marcacoesCore';
 import { estadoPush, ligarPush, registrarAparelho, type EstadoPush } from '../services/push';
 import { ehAppMotorista } from '../features/saida-chegada/appMotorista';
-import { fundoSuave } from '../theme/cores';
+import { claroEscuro, fundoSuave } from '../theme/cores';
 import { useCabecalhoPagina } from './cabecalhoPagina';
 import MarcarPaginaDialog from './MarcarPaginaDialog';
 import ConversaMarcacao from './ConversaMarcacao';
@@ -19,7 +19,8 @@ import TarefasDaPaginaDialog from './TarefasDaPaginaDialog';
 // real. O painel segue o do monday: busca, "Só não lidos", grupos por período e, em cada cartão, o tempo e a bolinha de
 // não lido à direita. Clicar marca como lido e abre a tela do aviso (rota). Com o push ligado neste navegador, o aviso
 // também vira notificação do sistema operacional; o clique nela abre a rota com ?aviso=<id>, que aqui marca como lido.
-// Botão direito (ou toque longo) num aviso: marcar como lido/não lido, abrir em nova guia e reagir (avisosReagir).
+// Botão direito (ou toque longo) num aviso: marcar como lido/não lido, abrir em nova guia, silenciar a página e reagir.
+// Página silenciada: os não lidos dela contam no número amarelo (o vermelho é o das outras) e o cartão fica amarelado.
 // No topo do painel, "Marcar alguém nesta página" (piloto de 2026-12-08, marcacoes): o aviso de quem foi marcado abre a
 // página com ?marcacao=<id>, que aqui grava a abertura (abertoEm; com ?via=updog, vinda do app UpDog) e sai do endereço,
 // como o ?aviso=; e abre a conversa da tarefa ao lado da página (ConversaMarcacao, versão 2). Ao lado, "Tarefas da
@@ -32,6 +33,11 @@ const AZUL = '#0073ea';
 const FUNDO_AVISO = fundoSuave('#f0f6ff', AZUL, 16);
 const FUNDO_NAO_LIDO = fundoSuave('#e5f0ff', AZUL, 22);
 const FUNDO_NAO_LIDO_HOVER = fundoSuave('#d4e5ff', AZUL, 30);
+// Páginas silenciadas (2026-12-16): o amarelo-laranja da Ledur (o dos lançamentos) no número, na bolinha e no fundo.
+const AMARELO = '#E79A25';
+const COR_SILENCIADO = claroEscuro(AMARELO, '#F0AE45');
+const FUNDO_SILENCIADO = fundoSuave('#fff4e0', AMARELO, 22);
+const FUNDO_SILENCIADO_HOVER = fundoSuave('#ffe9c2', AMARELO, 30);
 const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || '?';
 
 type Props = { botaoSx: object };
@@ -104,6 +110,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
   };
 
   const naoLidas = lista.filter(n => !n.lida && !(paginaDoAviso(n) in silenciadas)).length;
+  const naoLidasSilenciadas = lista.filter(n => !n.lida && paginaDoAviso(n) in silenciadas).length;
   const fechar = () => { setAncoraMais(null); setAncora(null); };
   const abrir = (n: Aviso) => {
     fechar();
@@ -169,7 +176,7 @@ export default function BotaoAvisos({ botaoSx }: Props) {
     <>
       <Tooltip title="Avisos">
         <IconButton
-          aria-label={`Avisos${naoLidas ? `: ${naoLidas} não lidos` : ''}`}
+          aria-label={`Avisos${naoLidas ? `: ${naoLidas} não lidos` : ''}${naoLidasSilenciadas ? `, ${naoLidasSilenciadas} de páginas silenciadas` : ''}`}
           onClick={(e) => setAncora(e.currentTarget)}
           sx={{ ...botaoSx, width: 40, height: 40, position: 'relative' }}
         >
@@ -180,6 +187,14 @@ export default function BotaoAvisos({ botaoSx }: Props) {
               minWidth: 18, height: 18, borderRadius: '9px', display: 'grid', placeItems: 'center', px: '4px', border: '2px solid var(--ledur-cabecalho)',
             }}>
               {naoLidas > 9 ? '9+' : naoLidas}
+            </Box>
+          )}
+          {naoLidasSilenciadas > 0 && (
+            <Box component="span" sx={{
+              position: 'absolute', bottom: -5, right: -5, bgcolor: COR_SILENCIADO, color: '#12293B', fontSize: 10, fontWeight: 700,
+              minWidth: 18, height: 18, borderRadius: '9px', display: 'grid', placeItems: 'center', px: '4px', border: '2px solid var(--ledur-cabecalho)',
+            }}>
+              {naoLidasSilenciadas > 9 ? '9+' : naoLidasSilenciadas}
             </Box>
           )}
         </IconButton>
@@ -347,9 +362,9 @@ function Cartao({ aviso: n, silenciado, onAbrir, onMenu }: { aviso: Aviso; silen
       onTouchStart={inicioToque} onTouchEnd={fimToque} onTouchMove={fimToque}
       sx={{
         display: 'flex', alignItems: 'flex-start', gap: 1.25, width: '100%', textAlign: 'left', p: 1.5, mb: 1, borderRadius: 2,
-        border: 1, borderColor: n.lida ? 'divider' : 'transparent', bgcolor: n.lida ? 'background.paper' : FUNDO_NAO_LIDO,
-        '&:hover': { bgcolor: n.lida ? 'action.hover' : FUNDO_NAO_LIDO_HOVER },
-        opacity: silenciado ? 0.55 : 1,
+        border: 1, borderColor: n.lida ? 'divider' : 'transparent',
+        bgcolor: n.lida ? 'background.paper' : silenciado ? FUNDO_SILENCIADO : FUNDO_NAO_LIDO,
+        '&:hover': { bgcolor: n.lida ? 'action.hover' : silenciado ? FUNDO_SILENCIADO_HOVER : FUNDO_NAO_LIDO_HOVER },
       }}
     >
       <Box sx={{ position: 'relative', flex: 'none', display: 'inline-flex' }}>
@@ -379,9 +394,9 @@ function Cartao({ aviso: n, silenciado, onAbrir, onMenu }: { aviso: Aviso; silen
         )}
       </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flex: 'none', color: 'text.secondary', fontSize: 12 }}>
-        {silenciado && <Box component="span" title="Página silenciada" sx={{ display: 'inline-flex' }}><BellOff size={13} /></Box>}
+        {silenciado && <Box component="span" title="Página silenciada" sx={{ display: 'inline-flex', color: COR_SILENCIADO }}><BellOff size={13} /></Box>}
         <small>{tempoRelativo(n.criadoEm)}</small>
-        {!n.lida && <Box component="span" aria-label="Não lido" sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: AZUL }} />}
+        {!n.lida && <Box component="span" aria-label="Não lido" sx={{ width: 9, height: 9, borderRadius: '50%', bgcolor: silenciado ? COR_SILENCIADO : AZUL }} />}
       </Box>
     </ButtonBase>
   );
