@@ -28,13 +28,20 @@ const TIPOS: Record<string, OrigemContabil['tipo']> = { NT: 'nota', BC: 'banco',
 const OUTRAS_ORIGENS = ['CodProducoes', 'CodChequesMovimentacoes', 'CodConhecimentosTransporte', 'CodConhecimentosTransporteOS', 'CodProdutos',
   'CodValesPresenteCancelamento', 'CodProducoesSementes', 'CodProducoesSementesItensDescartes', 'CodAgroAtividades'];
 
+/**
+ * A data do lançamento de banco com o ano digitado errado no Elevor, pelo movimento (o código do Elevor): a mesma correção que a importação
+ * do Financeiro fez pela data de criação do movimento (dataCorrigida em limpezaFinanceiro.ts), para os dois ficarem iguais. Os ajustes de
+ * 31/12/2000 (movimentos 21639 e 21640) ficam como no Financeiro.
+ */
+export const DATAS_DOS_MOVIMENTOS: Record<string, string> = { 25217: '2026-02-02' };
+
 /** Os lançamentos (número, empresa e data) e o índice de cada ano. */
 export function contabilidadeDoElevor(linhas: Linha[], iniciais: Linha[], avisar: (a: string) => void): Record<string, Record<string, unknown>> {
   const grupos = new Map<string, Linha[]>();
   for (const l of linhas) {
     const n = codigo(l.NrLancamento);
     if (!n) { avisar(`Linha ${String(l.Cod)} sem número de lançamento; fica fora.`); continue; }
-    const k = `${n}|${codigo(l.CodEmpresas)}|${String(l.Data ?? '').slice(0, 10)}`;
+    const k = `${n}|${codigo(l.CodEmpresas)}|${DATAS_DOS_MOVIMENTOS[codigo(l.CodFinanceiroBancosCaixa)] ?? String(l.Data ?? '').slice(0, 10)}`;
     const g = grupos.get(k);
     if (g) g.push(l); else grupos.set(k, [l]);
   }
@@ -107,7 +114,7 @@ export function conferirContabilidade(linhas: Linha[], docs: Record<string, Reco
   // A linha sem D/C conta só no total (o lado dela sai da conta do lançamento).
   for (const l of linhas) {
     if (!codigo(l.NrLancamento)) continue;
-    const base = `${codigo(l.CodEmpresas)}|${String(l.Data).slice(0, 4)}`;
+    const base = `${codigo(l.CodEmpresas)}|${(DATAS_DOS_MOVIMENTOS[codigo(l.CodFinanceiroBancosCaixa)] ?? String(l.Data)).slice(0, 4)}`;
     somar(elevor, `${base}|total`, numero(l.Valor));
     if (l.TipoLancamento === 'D' || l.TipoLancamento === 'C') somar(elevor, `${base}|${l.TipoLancamento}`, numero(l.Valor)); else somar(elevor, `${base}|sem`, numero(l.Valor));
   }

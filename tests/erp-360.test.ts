@@ -516,3 +516,12 @@ test('Contabilidade do Elevor: the same number on another day or company is anot
   assert.deepEqual(avisos.map((a) => a.split(' ')[0]), ['2', '1', '1'], 'repeated numbers, lines without D/C, one-sided entries');
   assert.ok(conferirContabilidade(linhas, docs).every((c) => c.startsWith('igual')), conferirContabilidade(linhas, docs).join('\n'));
 });
+
+test('Contabilidade do Elevor: the bank entry dated 2616 takes the date the Financeiro import gave its movement', () => {
+  const l = (cod: number, tl: string, conta: string) => ({ Cod: String(cod), NrLancamento: '42702', Tipo: 'BC', TipoLancamento: tl, ContaNumero: conta, Valor: 136.21, CodEmpresas: '3', Data: '2616-02-02T00:00:00.000', CodFinanceiroBancosCaixa: '25217' });
+  const linhas = [l(88565, 'C', '275'), l(88566, 'D', '5')];
+  const docs = contabilidadeDoElevor(linhas, [], () => undefined);
+  assert.equal(docs['erp-contabilidade/88565'].data, '2026-02-02');
+  assert.deepEqual(Object.keys(docs).filter((k) => k.startsWith('erp-indices/')), ['erp-indices/contabil-2026']);
+  assert.ok(conferirContabilidade(linhas, docs).every((c) => c.startsWith('igual')));
+});

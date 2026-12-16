@@ -19,8 +19,6 @@ export type IndiceContabil = { ano: number; valores: Record<string, [number, num
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 const porClassificacao = (a: Item, b: Item) => a.conta.localeCompare(b.conta, 'pt-BR', { numeric: true });
 const mesDe = (d: string) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1;
-/** O primeiro ano da contabilidade do Elevor (outubro de 2023). */
-export const PRIMEIRO_ANO_CONTABIL = 2023;
 
 export const ORIGENS_CONTABIL: Record<OrigemContabil['tipo'], string> = { nota: 'Nota', banco: 'Bancos/Caixa', pagar: 'Baixa a pagar', receber: 'Baixa a receber', outro: 'Outra' };
 /** Conta de resultado (Tipo Conta 04): o saldo recomeça a cada ano. */

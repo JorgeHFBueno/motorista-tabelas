@@ -1,9 +1,9 @@
-import { collection, doc, getDocFromServer as getDoc, getDocsFromServer as getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, documentId, getDocFromServer as getDoc, getDocsFromServer as getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import type { FiltroRel, RelatorioDef, Valores } from '../estoques/relatoriosEstoque';
 import { anosDaDre, calcularDre, colunasDre, rotulosDaDre, type ItemDre } from '../financeiro/dreRegras';
 import {
-  balancete, PRIMEIRO_ANO_CONTABIL, razao, saldosAntes, valoresContabeis, type BuscaLancamentos, type IndiceContabil, type LancamentoContabil,
+  balancete, razao, saldosAntes, valoresContabeis, type BuscaLancamentos, type IndiceContabil, type LancamentoContabil,
 } from './contabilidadeRegras';
 
 // Contabilidade do ERP (2026-12-15): a leitura da Consulta de Lançamentos e os relatórios (Razão, Balancete e DRE Contábil), ao Gerar. As
@@ -30,11 +30,11 @@ export async function consultarLancamentos(b: BuscaLancamentos): Promise<{ lista
   return { lista, cheio: lista.length >= (b.conta ? LIMITE : 1000) };
 }
 
-/** Os índices dos anos (erp-indices/contabil-{ano}), do primeiro ano da contabilidade até o último pedido (1 leitura por ano). */
-async function indicesAte(ultimo: number, primeiro = PRIMEIRO_ANO_CONTABIL): Promise<IndiceContabil[]> {
-  const anos = Array.from({ length: Math.max(0, ultimo - primeiro + 1) }, (_, i) => primeiro + i);
-  const docs = await Promise.all(anos.map((a) => getDoc(doc(db, 'erp-indices', `contabil-${a}`))));
-  return docs.filter((d) => d.exists()).map((d) => d.data() as IndiceContabil);
+/** Os índices dos anos que existem (erp-indices/contabil-{ano}, 1 leitura por ano), do primeiro até o último pedido. Lê todos pelo
+ *  prefixo do ID: há lançamentos fora dos anos da contabilidade (os ajustes de 31/12/2000 do Elevor). */
+async function indicesAte(ultimo: number, primeiro = 0): Promise<IndiceContabil[]> {
+  const docs = await getDocs(query(collection(db, 'erp-indices'), where(documentId(), '>=', 'contabil-'), where(documentId(), '<', 'contabil.')));
+  return docs.docs.map((d) => d.data() as IndiceContabil).filter((i) => i.ano >= primeiro && i.ano <= ultimo);
 }
 
 const periodoValido = (f: Valores) => Boolean(f.de && f.ate && f.de <= f.ate);
