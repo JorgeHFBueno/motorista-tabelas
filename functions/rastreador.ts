@@ -21,8 +21,8 @@ import {
 } from './rastreadorDominio.js';
 import { cidadeEstado } from './logisticaLocal.js';
 
-const fulltrackApiKey = defineSecret('FULLTRACK_API_KEY');
-const fulltrackSecretKey = defineSecret('FULLTRACK_SECRET_KEY');
+export const fulltrackApiKey = defineSecret('FULLTRACK_API_KEY');
+export const fulltrackSecretKey = defineSecret('FULLTRACK_SECRET_KEY');
 
 const REGIAO = 'southamerica-east1';
 const BASE = 'https://ws.fulltrack2.com';
@@ -42,7 +42,7 @@ const ID_VALIDO = /^[\w-]{1,128}$/;
 type AnyRecord = Record<string, any>;
 type Chaves = { apiKey: string; secretKey: string };
 
-async function fulltrack(caminho: string, chaves: Chaves): Promise<AnyRecord[]> {
+export async function fulltrack(caminho: string, chaves: Chaves): Promise<AnyRecord[]> {
   const resposta = await fetch(`${BASE}/${caminho}`, { headers: { apiKey: chaves.apiKey, secretKey: chaves.secretKey }, signal: AbortSignal.timeout(120_000) });
   if (!resposta.ok) throw new Error(`Fulltrack ${caminho.split('/').slice(0, 2).join('/')}: HTTP ${resposta.status}`);
   const corpo = await resposta.json() as AnyRecord;
@@ -397,7 +397,7 @@ export async function processarRastreador(chaves: Chaves, opcoes: Opcoes = {}) {
   return resumo;
 }
 
-function chavesDaFulltrack(): Chaves | null {
+export function chavesDaFulltrack(): Chaves | null {
   const apiKey = fulltrackApiKey.value()?.trim(), secretKey = fulltrackSecretKey.value()?.trim();
   return apiKey && secretKey ? { apiKey, secretKey } : null;
 }

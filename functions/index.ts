@@ -58,6 +58,7 @@ export { logisticaNotaLink } from './logisticaNotaLink.js';
 export { plannixPreFabricados } from './plannixPreFabricados.js';
 export { funcionariosImportarFriday } from './funcionariosImportarFriday.js';
 export { rastreadorBuscarPlaca, rastreadorCompletar, rastreadorViagens } from './rastreador.js';
+export { rastreadorLevantamentoMaquinas } from './rastreadorLevantamento.js'; // TEMPORÁRIO (2026-12-16): possivelmente limpar depois
 
 export const api = onRequest(app);
 export const adminApi = onRequest(adminApp);

@@ -607,3 +607,21 @@ export function rastreadoresSemVeiculo(ultimos: AnyRecord[], ligados: Map<string
     })
     .sort((a, b) => String(a.nome ?? a.placa).localeCompare(String(b.nome ?? b.placa), 'pt-BR'));
 }
+
+/**
+ * TEMPORÁRIO (2026-12-16): viagem de uma máquina com rastreador sem cadastro, resumida para o levantamento: saída,
+ * volta, até onde foi e as paradas de 30 min ou mais (no máximo 30, as mais longas), para ver se esteve numa obra.
+ */
+export function viagemResumida(v: ViagemAberta & { chegada?: Ponto | null }) {
+  const paradas = paradasDaViagem(v)
+    .filter((p) => p.fim - p.inicio >= 30 * 60e3)
+    .sort((a, b) => (b.fim - b.inicio) - (a.fim - a.inicio))
+    .slice(0, 30)
+    .sort((a, b) => a.inicio - b.inicio);
+  return {
+    saida: { t: v.saida.t, lat: v.saida.lat, lng: v.saida.lng },
+    chegada: v.chegada ? { t: v.chegada.t, lat: v.chegada.lat, lng: v.chegada.lng } : null,
+    maisLongeKm: Math.round(v.maisLongeM / 100) / 10,
+    paradas: paradas.map((p) => ({ inicio: p.inicio, fim: p.fim, lat: p.lat, lng: p.lng })),
+  };
+}

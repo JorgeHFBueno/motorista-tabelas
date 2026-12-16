@@ -351,3 +351,12 @@ test('rastreadores sem veículo: os da conta que não ligaram a nenhuma placa (n
   assert.deepEqual(lista[0].ultimoPonto, { t: Date.UTC(2026, 11, 10, 13, 0, 0), lat: -27.57, lng: -54.66 });
   assert.equal(lista[1].horimetroH, null);
 });
+
+test('viagem resumida (levantamento temporário das máquinas): só as paradas de 30 min ou mais, as 30 mais longas', () => {
+  const v = { saida: { t: T0, lat: 1, lng: 2, km: null }, chegada: { t: T0 + 10 * H, lat: 1, lng: 2, km: null }, maisLongeM: 12345, atual: null,
+    paradas: [{ inicio: T0 + H, fim: T0 + H + 20 * 60e3, lat: 3, lng: 4 }, { inicio: T0 + 2 * H, fim: T0 + 5 * H, lat: 5, lng: 6 }] };
+  const r = d.viagemResumida(v);
+  assert.equal(r.maisLongeKm, 12.3);
+  assert.deepEqual(r.paradas, [{ inicio: T0 + 2 * H, fim: T0 + 5 * H, lat: 5, lng: 6 }]);
+  assert.deepEqual(r.chegada, { t: T0 + 10 * H, lat: 1, lng: 2 });
+});
