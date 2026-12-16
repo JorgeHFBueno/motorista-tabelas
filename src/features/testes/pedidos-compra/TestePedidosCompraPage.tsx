@@ -48,7 +48,8 @@ export default function TestePedidosCompraPage() {
   const hoje = hojeBrasilia();
   const eu = useMemo<Pessoa>(() => ({ id: EU_ID, nome: authorizationProfile?.nome?.trim() || 'Você', setor: 'Você' }), [authorizationProfile?.nome]);
   const [pedidos, setPedidos] = useState<Pedido[]>(() => pedidosDeExemplo(hoje, eu));
-  const [aba, setAba] = useState<Aba>('meus');
+  // Quem edita (e o adm2) abre direto em todos os pedidos; quem só vê fica em Meus pedidos (2026-12-16).
+  const [aba, setAba] = useState<Aba>(() => (veCompras ? 'compras' : 'meus'));
   const [aviso, setAviso] = useState('');
 
   const criar = (n: NovoPedido): string | null => {

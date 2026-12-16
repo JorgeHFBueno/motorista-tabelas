@@ -218,5 +218,7 @@ test('grupo Compras (2026-12-16): editar vê Painel, Cotações e Pedidos; ver s
   assert.equal(grupo(perfil({ areas: { almoxarifado: 'editar' } }), 'Almoxarifado')?.includes('Compras'), false);
   // Nos Pedidos, só quem edita vê a aba do Compras.
   assert.match(readFileSync('src/features/testes/pedidos-compra/TestePedidosCompraPage.tsx', 'utf8'), /const veCompras = editaArea\(authorizationProfile, 'compras'\)/);
+  // Quem edita (e o adm2) abre direto na aba de todos os pedidos.
+  assert.match(readFileSync('src/features/testes/pedidos-compra/TestePedidosCompraPage.tsx', 'utf8'), /useState<Aba>\(\(\) => \(veCompras \? 'compras' : 'meus'\)\)/);
   assert.equal(rotaAnterior('/compras/pedidos'), '/');
 });
