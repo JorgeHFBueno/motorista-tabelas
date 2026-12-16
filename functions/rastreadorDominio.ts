@@ -301,6 +301,8 @@ export function kmRastreadorNaHora(t: number, viagens: ViagemKm[]): number | nul
 }
 
 export type AmostraKm = { t: number; km: number; kmRastreador: number };
+/** Leitura guardada no estado do veículo (`calibracao.amostras`), com o hodômetro já achado na hora dela. */
+export type GuardadaKm = AmostraKm & { id: string; fonte: 'atividade' | 'combustivel' };
 
 /**
  * Leituras do painel (Saída/Chegada do App e da WEB, completadas por uma pessoa, abastecimentos) com o hodômetro do
@@ -309,16 +311,21 @@ export type AmostraKm = { t: number; km: number; kmRastreador: number };
  * mais de rastreador entre elas: o painel fora de 0,8 a 1,25 vez o rastreador (KM com a casa decimal, digitado errado)
  * deixa o veículo sem KM, a completar.
  */
-export function calibrar(leituras: LeituraPainel[], viagens: ViagemKm[]) {
-  const amostras = leituras
+export function calibrar(leituras: LeituraPainel[], viagens: ViagemKm[], guardadas: GuardadaKm[] = [], desde = -Infinity) {
+  const novas = leituras
     .filter((l) => Number.isFinite(l.km) && l.km > 0)
-    .sort((a, b) => b.t - a.t)
     .flatMap((l) => {
       const kr = kmRastreadorNaHora(l.t, viagens);
       return kr == null ? [] : [{ ...l, kmRastreador: Math.round(kr), diferenca: Math.round(l.km - kr) }];
-    })
-    .slice(0, CALIBRACAO_AMOSTRAS);
-  if (!amostras.length) return { ajusteKm: null, motivo: 'nenhum KM informado perto de uma saída ou volta nos últimos 15 dias', amostras, conferencia: null };
+    });
+  // As guardadas de antes da janela das leituras (15 dias) continuam valendo: o hodômetro é só um contador, então uma
+  // base antiga segue certa, e a trava não solta só porque a leitura que a armou ficou velha (2026-12-16). Dentro da
+  // janela, vale o que foi lido agora (a leitura corrigida ou apagada no painel muda aqui também).
+  const antigas = guardadas
+    .filter((g) => g.t < desde && Number.isFinite(g.km) && Number.isFinite(g.kmRastreador) && !novas.some((n) => n.id === g.id))
+    .map((g) => ({ ...g, diferenca: Math.round(g.km - g.kmRastreador) }));
+  const amostras = [...novas, ...antigas].sort((a, b) => b.t - a.t).slice(0, CALIBRACAO_AMOSTRAS);
+  if (!amostras.length) return { ajusteKm: null, motivo: 'nenhum KM informado perto de uma saída ou volta', amostras, conferencia: null };
   const recente = amostras[0];
   const anterior = amostras.find((a) => recente.kmRastreador - a.kmRastreador >= CONFERENCIA_MINIMA_KM);
   const conferencia = anterior ? {
@@ -571,4 +578,32 @@ export function planoCompletar(args: {
     registros.chegada = { estado: 'rastreador', atividadeId: id, faltam: [], km: e.chegada.km, motorista, obra: { id: OBRA_FABRICA_ID, nome: texto(fabrica.nomeObra) }, destino: LOCAL_PADRAO_CHEGADA, motivo: MOTIVO_CHEGADA, completadoPor };
   }
   return { gravar, registros };
+}
+
+// ---- TEMPORÁRIO (2026-12-16): levantamento das máquinas com rastreador. Marcado para possivelmente limpar depois. ----
+
+/**
+ * Rastreadores da conta que não ligaram a nenhum veículo `PLACA` (máquinas sem placa, se tiverem rastreador), da lista
+ * do `events/all` que a rodada já lê. Só para o levantamento pedido pelo responsável em 2026-12-16: a rodada guarda
+ * em `frota.rastreadoresSemVeiculo` e nada mais os usa. Horímetro em segundos na Fulltrack; 99.999 h ou mais é inválido.
+ */
+export function rastreadoresSemVeiculo(ultimos: AnyRecord[], ligados: Map<string, { veiculoId: string; outros: string[] }>) {
+  const usados = new Set([...ligados.values()].flatMap((l) => [l.veiculoId, ...l.outros]));
+  const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+  return ultimos
+    .filter((r) => r.ras_vei_id != null && !usados.has(String(r.ras_vei_id)))
+    .map((r) => {
+      const ponto = pontoFulltrack(r);
+      const horimetro = num(r.ras_eve_horimetro);
+      return {
+        veiculoId: String(r.ras_vei_id),
+        placa: texto(r.ras_vei_placa) || null,
+        nome: texto(r.ras_vei_veiculo) || null,
+        ultimaComunicacao: dataFulltrack(r.ras_ras_data_ult_comunicacao),
+        ultimoPonto: ponto ? { t: ponto.t, lat: ponto.lat, lng: ponto.lng } : null,
+        horimetroH: horimetro != null && horimetro > 0 && horimetro < 99999 * 3600 ? Math.round(horimetro / 360) / 10 : null,
+        hodometroKm: ponto?.km == null ? null : Math.round(ponto.km),
+      };
+    })
+    .sort((a, b) => String(a.nome ?? a.placa).localeCompare(String(b.nome ?? b.placa), 'pt-BR'));
 }

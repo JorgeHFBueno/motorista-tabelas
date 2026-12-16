@@ -306,3 +306,48 @@ test('registros: a completada por uma pessoa conta como gravada, com o motorista
   assert.equal(r.chegada.estado, 'rastreador');
   assert.deepEqual(r.gravar.map((g) => g.campos.motorista), [{ uid: 'u3', nome: 'Ciclano' }]);
 });
+
+// ---- 2026-12-16: a base e a trava não expiram com a janela de 15 dias ----
+test('calibração: as leituras guardadas de antes da janela seguem valendo (base e trava)', () => {
+  const desde = T0 + 20 * H;
+  const guardadas = [
+    { id: 'velha1', fonte: 'atividade', t: T0, km: 1252066, kmRastreador: 1000 },
+    { id: 'velha2', fonte: 'combustivel', t: T0 + 12 * H, km: 1253066, kmRastreador: 1100 },
+  ];
+  // Sem leitura nova: a base é a guardada (não some), e a trava armada por elas continua.
+  const trava = d.calibrar([], viagensKm, guardadas, desde);
+  assert.equal(trava.ajusteKm, null);
+  assert.match(trava.motivo, /não acompanha/);
+  const base = d.calibrar([], viagensKm, [{ id: 'b', fonte: 'atividade', t: T0, km: 403000, kmRastreador: 1000 }], desde);
+  assert.equal(d.kmPainelNaHora(base, T0 + 30 * H, 1250), 403250);
+  // Uma leitura nova certa ainda confere com a guardada errada: segue travado; duas novas certas soltam.
+  const umaNova = d.calibrar([{ id: 'n1', fonte: 'atividade', t: T0 + 30 * H + 10 * 60e3, km: 125332 }], viagensKm, guardadas, desde);
+  assert.equal(umaNova.ajusteKm, null);
+  const viagens3 = [...viagensKm, { saida: { t: T0 + 48 * H, km: 1250 }, chegada: { t: T0 + 50 * H, km: 1300 } }];
+  const duasNovas = d.calibrar([
+    { id: 'n1', fonte: 'atividade', t: T0 + 30 * H + 10 * 60e3, km: 125332 },
+    { id: 'n2', fonte: 'atividade', t: T0 + 50 * H + 10 * 60e3, km: 125382 },
+  ], viagens3, guardadas, desde);
+  assert.equal(duasNovas.ajusteKm, 124082);
+  assert.equal(duasNovas.conferencia.razao, 1);
+  // Dentro da janela, só vale o que foi lido agora (a guardada que sumiu do painel sai).
+  const dentro = d.calibrar([], viagensKm, [{ id: 'x', fonte: 'atividade', t: desde + H, km: 5000, kmRastreador: 1000 }], desde);
+  assert.equal(dentro.amostras.length, 0);
+});
+
+// ---- TEMPORÁRIO (2026-12-16): levantamento das máquinas com rastreador ----
+test('rastreadores sem veículo: os da conta que não ligaram a nenhuma placa (nem como outro rastreador da placa)', () => {
+  const ultimos = [
+    { ras_vei_id: '1', ras_vei_placa: 'AAA1B11', ras_vei_veiculo: 'CAMINHAO' },
+    { ras_vei_id: '2', ras_vei_placa: 'AAA1B11 -', ras_vei_veiculo: 'LOCALIZADOR' },
+    { ras_vei_id: '3', ras_vei_placa: '', ras_vei_veiculo: 'ESCAVADEIRA KOMATSU', ras_eve_horimetro: '36000', ras_eve_hodometro: '5000', ras_eve_data_gps: '10/12/2026 13:00:00', ras_eve_latitude: '-27.57', ras_eve_longitude: '-54.66', ras_ras_data_ult_comunicacao: '10/12/2026 13:05:00' },
+    { ras_vei_id: '4', ras_vei_placa: 'XYZ', ras_vei_veiculo: 'GERADOR', ras_eve_horimetro: String(99999 * 3600) },
+  ];
+  const ligados = new Map([['v1', { veiculoId: '1', outros: ['2'] }]]);
+  const lista = d.rastreadoresSemVeiculo(ultimos, ligados);
+  assert.deepEqual(lista.map((r) => r.veiculoId), ['3', '4']);
+  assert.deepEqual([lista[0].nome, lista[0].placa, lista[0].horimetroH, lista[0].hodometroKm], ['ESCAVADEIRA KOMATSU', null, 10, 5]);
+  assert.equal(lista[0].ultimaComunicacao, Date.UTC(2026, 11, 10, 13, 5, 0));
+  assert.deepEqual(lista[0].ultimoPonto, { t: Date.UTC(2026, 11, 10, 13, 0, 0), lat: -27.57, lng: -54.66 });
+  assert.equal(lista[1].horimetroH, null);
+});

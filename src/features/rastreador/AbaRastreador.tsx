@@ -234,8 +234,8 @@ export default function AbaRastreador({ filtros, atividades, dados }: { filtros:
           <AccordionDetails>
             <Typography variant="caption" color="text.secondary" component="p" mb={1}>
               O hodômetro do rastreador não é o do veículo: é só a soma do que o rastreador andou. O KM de cada saída e volta é o último KM informado
-              (Saída/Chegada do App ou da WEB, completada, abastecimento) dos últimos 15 dias, com o veículo na Fábrica ou a até 60 min da saída/volta,
-              mais o que o rastreador andou desde ele. Trava: se entre as duas leituras mais recentes (com 20 km ou mais de rastreador) o painel andou
+              (Saída/Chegada do App ou da WEB, completada, abastecimento), com o veículo na Fábrica ou a até 60 min da saída/volta, mais o que o
+              rastreador andou desde ele. As 7 leituras mais recentes ficam guardadas, mesmo antigas: a base e a trava não expiram. Trava: se entre as duas leituras mais recentes (com 20 km ou mais de rastreador) o painel andou
               menos de 0,8 ou mais de 1,25 vez o rastreador (KM com a casa decimal, digitado errado), o veículo fica com o KM a completar. Recalculado a cada rodada.
             </Typography>
             <Stack spacing={1}>

@@ -16,7 +16,7 @@ import { editaArea } from './credenciais.js';
 import {
   BORDAS_DIAS, CALIBRACAO_DIAS, OBRA_FABRICA_ID, PROGRAMACAO_ANTES_DIAS, REAVALIAR_DIAS, bordaDaViagem, calibrar,
   diaBrasilia, documentoViagem, entradaCompletar, estadoInicial, idViagem, juntarBordas, kmPainelNaHora, ligarRastreadores, ordenarPontos,
-  planoCompletar, pontoFulltrack, processarPontos, registrosDaViagem, somaDias,
+  planoCompletar, pontoFulltrack, processarPontos, rastreadoresSemVeiculo, registrosDaViagem, somaDias,
   type AtividadeLida, type EstadoVeiculo, type LeituraPainel, type Ponto, type ViagemAberta, type ViagemKm,
 } from './rastreadorDominio.js';
 import { cidadeEstado } from './logisticaLocal.js';
@@ -301,7 +301,11 @@ export async function processarRastreador(chaves: Chaves, opcoes: Opcoes = {}) {
   }
   const calibracoes = new Map<string, ReturnType<typeof calibrar>>();
   for (const itemId of ligados.keys()) {
-    const c = calibrar(leiturasPainel.get(itemId) ?? [], (estados[itemId]?.bordas ?? []) as ViagemKm[]);
+    const guardadas = ((estados[itemId]?.calibracao?.amostras ?? []) as AnyRecord[]).flatMap((a) => {
+      const t = a.data instanceof Timestamp ? a.data.toMillis() : a.data instanceof Date ? a.data.getTime() : null;
+      return t == null || typeof a.id !== 'string' ? [] : [{ id: a.id, fonte: a.fonte === 'combustivel' ? 'combustivel' as const : 'atividade' as const, t, km: Number(a.km), kmRastreador: Number(a.kmRastreador) }];
+    });
+    const c = calibrar(leiturasPainel.get(itemId) ?? [], (estados[itemId]?.bordas ?? []) as ViagemKm[], guardadas, agora - CALIBRACAO_DIAS * 864e5);
     calibracoes.set(itemId, c);
     const novo = {
       ...estados[itemId],
@@ -374,6 +378,15 @@ export async function processarRastreador(chaves: Chaves, opcoes: Opcoes = {}) {
 
   // 6. O estado dos veículos que mudaram, num documento só.
   const ref = db.collection(VEICULOS).doc(FROTA);
+  // TEMPORÁRIO (2026-12-16, levantamento das máquinas; possivelmente limpar depois): na rodada agendada, os
+  // rastreadores que não ligaram a nenhum veículo, da lista que a rodada já leu (nenhuma chamada nem leitura a mais).
+  if (!itens && frota.existia) {
+    const semVeiculo = rastreadoresSemVeiculo(ultimos, ligados).map((r) => ({
+      ...r, ultimaComunicacao: r.ultimaComunicacao == null ? null : new Date(r.ultimaComunicacao),
+      ultimoPonto: r.ultimoPonto ? { ...r.ultimoPonto, data: new Date(r.ultimoPonto.t) } : null,
+    }));
+    await ref.update('rastreadoresSemVeiculo', { temporario: true, motivo: 'levantamento das máquinas com rastreador (2026-12-16); possivelmente limpar depois', em: new Date(agora), lista: semVeiculo });
+  }
   if (!frota.existia) {
     await ref.set({ schemaVersion: 2, veiculos: estados, atualizadoEm: FieldValue.serverTimestamp() });
   } else if (alterados.size) {
