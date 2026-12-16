@@ -221,6 +221,8 @@ test('documento: campos do contrato checklists-v2, campo a campo', () => {
     medidor: { tipo: 'horimetro', valor: 8600, anterior: 8700, corrigido: true },
     guincho: true,
     motoristaOperador: { uid: 'uid-user', nome: 'User' },
+    id_obra: null,
+    id_obra_snap: null,
     assinatura: {
       status: 'assinada', path: 'checklists-v2/AbCdEfGhIjKlMnOpQrSt/assinatura_1.jpg', em: new Date('2026-11-02T09:30:00Z'),
       bytes: 31000, largura: 1200, altura: 560,
@@ -251,6 +253,25 @@ test('documento: campos do contrato checklists-v2, campo a campo', () => {
   assert.equal(porId.traseira_sirene_re.observacao, null);
   assert.equal(porId.lateral_esquerda_pneu_frente.observacao, 'Pneu 123');
   assert.equal(porId.guincho_oleo.parte, 'guincho');
+});
+
+test('documento: obra só na Saída, no formato do Combustível (id_obra + id_obra_snap); rascunho antigo sem obra', () => {
+  const p = pendente();
+  const obra = { id: 'ob1', codObra: 123, siglaObra: 'HOSP', nomeObra: 'Hospital', local: 'Palmeira das Missões - RS' };
+  const saida = montarDocumento({ ...p, rascunho: { ...p.rascunho, tipo: 'saida', obra } }, null);
+  assert.equal(saida.id_obra, 'ob1');
+  assert.deepEqual(saida.id_obra_snap, { codObra: 123, siglaObra: 'HOSP', nomeObra: 'Hospital', local: 'Palmeira das Missões - RS' });
+  const chegada = montarDocumento({ ...p, rascunho: { ...p.rascunho, tipo: 'chegada', obra } }, null);
+  assert.equal(chegada.id_obra, null);
+  assert.equal(chegada.id_obra_snap, null);
+  const { obra: _semObra, ...antigo } = { ...p.rascunho, tipo: 'saida' as const };
+  void _semObra;
+  const doRascunhoAntigo = montarDocumento({ ...p, rascunho: antigo }, null);
+  assert.equal(doRascunhoAntigo.id_obra, null);
+  assert.equal(doRascunhoAntigo.id_obra_snap, null);
+  assert.equal(normalizarChecklist({ tipo: 'saida', id_obra_snap: obra }, 'c1').obra, 'HOSP — Hospital');
+  assert.equal(normalizarChecklist({ tipo: 'saida', id_obra_snap: { nomeObra: 'Fábrica', siglaObra: '' } }, 'c2').obra, 'Fábrica');
+  assert.equal(normalizarChecklist({ tipo: 'chegada' }, 'c3').obra, '');
 });
 
 test('documento: motorista digitado e motorista ausente', () => {

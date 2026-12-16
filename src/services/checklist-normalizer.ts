@@ -12,6 +12,8 @@ export type Checklist = {
   medidor: { tipo: string; valor: number | null } | null;
   guincho: boolean;
   motorista: string;
+  /** Obra da Saída ("SIGLA — Nome", `id_obra_snap`); vazia sem obra, na Chegada e antes de 2026-11-19. */
+  obra: string;
   mecanico: string;
   assinatura: string;
   /** Storage path of the signature image (`assinatura.status == 'assinada'`), or null. */
@@ -50,6 +52,7 @@ export function normalizarChecklist(raw: Record<string, unknown>, id: string): C
     medidor: raw.medidor ? { tipo: text(medidor.tipo), valor: typeof medidor.valor === 'number' ? medidor.valor : null } : null,
     guincho: raw.guincho === true,
     motorista: text(map(raw.motoristaOperador).nome),
+    obra: [text(map(raw.id_obra_snap).siglaObra), text(map(raw.id_obra_snap).nomeObra)].filter(Boolean).join(' — '),
     mecanico: text(map(raw.criadoPor).nome),
     assinatura: assinatura.status === 'assinada' ? 'Assinada' : assinatura.status === 'ausente' ? `Ausente${text(assinatura.motivo) ? ` — ${text(assinatura.motivo)}` : ''}` : '—',
     assinaturaPath: assinatura.status === 'assinada' ? text(assinatura.path) || null : null,

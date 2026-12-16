@@ -1,6 +1,7 @@
 // Checklist em preenchimento e concluído aguardando envio, no mesmo formato do app Flutter
 // (lib/features/checklist/models/checklist_rascunho.dart e checklist_pendente.dart).
 import { catalogoParaCategoria, itensDoCatalogo, type CatalogoId, type ChecklistItemDef } from './catalogo';
+import type { ObraV2 } from '../../../utils/cadastrosV2';
 
 export type ChecklistStatus = 'ok' | 'avaria' | 'nao_se_aplica';
 export type ChecklistTipo = 'saida' | 'chegada';
@@ -33,6 +34,11 @@ export type ChecklistVeiculo = {
   medidorUltimo: number | null;
 };
 
+/** Obra de `obras-v2` para onde o veículo sai (só na Saída, opcional; desde 2026-12-16, como no app desde 2026-11-19). */
+export type ChecklistObra = Pick<ObraV2, 'id' | 'codObra' | 'siglaObra' | 'nomeObra' | 'local'>;
+
+export const obraDoChecklist = (o: ObraV2): ChecklistObra => ({ id: o.id, codObra: o.codObra, siglaObra: o.siglaObra, nomeObra: o.nomeObra, local: o.local });
+
 /** Para quem o checklist foi feito; `uid` nulo quando o nome foi digitado. */
 export type ChecklistMotorista = { uid: string | null; nome: string };
 
@@ -51,6 +57,8 @@ export type ChecklistRascunho = {
   /** O mecânico confirmou um medidor menor que o último ("Esse é o KM correto"): o envio corrige o cadastro. */
   medidorCorrigido: boolean;
   motorista: ChecklistMotorista | null;
+  /** Só na Saída; ausente nos rascunhos de antes de 2026-12-16 (vale como sem obra). */
+  obra?: ChecklistObra | null;
   /** Preenchida na conclusão. */
   assinatura: ChecklistAssinatura | null;
   respostas: Record<string, ChecklistResposta>;
@@ -99,6 +107,7 @@ export function novoRascunho(dados: {
     medidor: null,
     medidorCorrigido: false,
     motorista: null,
+    obra: null,
     assinatura: null,
     respostas: {},
   };

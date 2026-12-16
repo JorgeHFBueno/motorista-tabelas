@@ -100,6 +100,7 @@ export default function ChecklistDetalhePage() {
     ['Veículo', [c.placa, c.veiculoNome].filter(Boolean).join(' — ') || '—'],
     [c.medidor?.tipo === 'horimetro' ? 'Horímetro' : 'KM', c.medidor?.valor != null ? new Intl.NumberFormat('pt-BR').format(c.medidor.valor) : '—'],
     ['Motorista', c.motorista || '—'],
+    ...(c.tipo === 'saida' ? [['Obra', c.obra || '—'] as [string, string]] : []),
     ['Feito por', c.mecanico || '—'],
     ['Assinatura', c.assinatura],
     ['Com guincho', c.guincho ? 'Sim' : 'Não'],

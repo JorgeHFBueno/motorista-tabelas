@@ -39,6 +39,7 @@ export default function ChecklistsPage() {
     { field: 'placa', headerName: 'Veículo', minWidth: 130, flex: 1 },
     { field: 'veiculoNome', headerName: 'Descrição', minWidth: 160, flex: 1.2 },
     { field: 'motorista', headerName: 'Motorista', minWidth: 160, flex: 1.2 },
+    { field: 'obra', headerName: 'Obra', minWidth: 170, flex: 1.2 },
     { field: 'mecanico', headerName: 'Feito por', minWidth: 150, flex: 1.1 },
     { field: 'avarias', headerName: 'Avarias', minWidth: 90, flex: 0.5, valueGetter: (_v, row) => row.totais.avaria, renderCell: ({ value }) => (value ? <Chip size="small" color="error" label={value} /> : '0') },
     { field: 'origem', headerName: 'Origem', minWidth: 120, flex: 0.7, valueGetter: (_v, row) => (row.migradoDoLegado ? 'Checklist antigo' : 'App') },

@@ -2,6 +2,7 @@
 // (checklist_historico_extra.dart e manutencao_historico_extra.dart): o mecânico (e o adm2) vê os de todos os
 // mecânicos. Só o resumo: os detalhes completos ficam na WEB.
 import type { Checklist } from '../../../services/checklist-normalizer';
+import { obraLabel } from '../../../utils/cadastrosV2';
 import type { ChecklistPendente } from '../../checklist-mecanico/domain/rascunho';
 import { totais } from '../../checklist-mecanico/domain/regras';
 import { dataDoCartao, type RevisaoLida } from '../../revisao/domain/documento';
@@ -31,7 +32,7 @@ export function resumoDeChecklist(c: Checklist): ResumoMecanico {
     tipo: 'checklist',
     data: c.concluidoEm,
     veiculo: c.placa || '—',
-    linhas: linhas([['Tipo', tipoChecklist(c.tipo)], ['Motorista', c.motorista], ['Por', c.mecanico], ['Avarias', String(c.totais.avaria)]]),
+    linhas: linhas([['Tipo', tipoChecklist(c.tipo)], ['Motorista', c.motorista], ['Obra', c.obra], ['Por', c.mecanico], ['Avarias', String(c.totais.avaria)]]),
     envio: null,
   };
 }
@@ -43,7 +44,10 @@ export function resumoDeChecklistPendente(p: ChecklistPendente): ResumoMecanico 
     tipo: 'checklist',
     data: p.concluidoEm,
     veiculo: r.veiculo.identificador,
-    linhas: linhas([['Tipo', tipoChecklist(r.tipo)], ['Motorista', r.motorista?.nome], ['Por', p.autor.nome], ['Avarias', String(totais(r).avaria)]]),
+    linhas: linhas([
+      ['Tipo', tipoChecklist(r.tipo)], ['Motorista', r.motorista?.nome], ['Obra', r.tipo === 'saida' && r.obra ? obraLabel(r.obra) : null],
+      ['Por', p.autor.nome], ['Avarias', String(totais(r).avaria)],
+    ]),
     envio: 'aguardando',
   };
 }

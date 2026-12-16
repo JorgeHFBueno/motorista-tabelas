@@ -8,9 +8,9 @@ import ConstructionRoundedIcon from '@mui/icons-material/ConstructionRounded';
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { itemFrotaLabel, type ItemFrotaV2 } from '../../utils/cadastrosV2';
+import { itemFrotaLabel, type ItemFrotaV2, type ObraV2 } from '../../utils/cadastrosV2';
 import { catalogoParaCategoria, type CatalogoId } from './domain/catalogo';
-import { novoRascunho, type ChecklistMotorista, type ChecklistRascunho, type ChecklistTipo } from './domain/rascunho';
+import { novoRascunho, type ChecklistMotorista, type ChecklistObra, type ChecklistRascunho, type ChecklistTipo } from './domain/rascunho';
 import { aplicarNaoSeAplicaLembrados, medidorAbaixoDoUltimo, progresso, validarMedidor } from './domain/regras';
 import { carregarRascunho, descartarRascunho, salvarRascunho } from './data/armazenamentoLocal';
 import {
@@ -19,6 +19,8 @@ import {
 import { enviador, useFilaEnvio } from './data/filaEnvio';
 import MedidorCampo from './components/MedidorCampo';
 import MotoristaCampo from './components/MotoristaCampo';
+import ObraCampo from './components/ObraCampo';
+import { listarObrasAtividade } from '../saida-chegada/data/atividadesFirestore';
 import AvisoInstalar from '../saida-chegada/components/AvisoInstalar';
 import PaginaMotorista from '../saida-chegada/components/PaginaMotorista';
 
@@ -27,7 +29,7 @@ type Inicio =
   | { estado: 'carregando' }
   | { estado: 'erro' }
   | { estado: 'rascunho'; rascunho: ChecklistRascunho }
-  | { estado: 'novo'; veiculos: ItemFrotaV2[]; motoristas: ChecklistMotorista[] };
+  | { estado: 'novo'; veiculos: ItemFrotaV2[]; motoristas: ChecklistMotorista[]; obras: ObraV2[] };
 
 const botaoGrande = { minHeight: 52, fontSize: 16, fontWeight: 700, textTransform: 'none' } as const;
 
@@ -53,7 +55,12 @@ export default function ChecklistInicioPage() {
         console.warn('Checklist: sem a lista de motoristas', error);
         return [] as ChecklistMotorista[];
       });
-      setInicio({ estado: 'novo', veiculos: await listarVeiculosChecklist(), motoristas: await motoristas });
+      // Sem a lista de obras (sem conexão e sem cópia no aparelho), a Saída começa sem obra.
+      const obras = listarObrasAtividade().catch((error) => {
+        console.warn('Checklist: sem a lista de obras', error);
+        return [] as ObraV2[];
+      });
+      setInicio({ estado: 'novo', veiculos: await listarVeiculosChecklist(), motoristas: await motoristas, obras: await obras });
     } catch (error) {
       console.error('Checklist: falha ao carregar', error);
       setInicio({ estado: 'erro' });
@@ -98,7 +105,7 @@ export default function ChecklistInicioPage() {
       {inicio.estado === 'rascunho' && (
         <EmAndamento rascunho={inicio.rascunho} onContinuar={() => navigate('/motorista/checklist/itens')} onDescartado={() => void carregar()} />
       )}
-      {inicio.estado === 'novo' && <Formulario veiculos={inicio.veiculos} motoristas={inicio.motoristas} onComecou={() => navigate('/motorista/checklist/itens')} />}
+      {inicio.estado === 'novo' && <Formulario veiculos={inicio.veiculos} motoristas={inicio.motoristas} obras={inicio.obras} onComecou={() => navigate('/motorista/checklist/itens')} />}
       <Snackbar open={aviso != null} autoHideDuration={5000} onClose={() => setAviso(null)} message={aviso} anchorOrigin={{ vertical: 'top', horizontal: 'center' }} />
     </PaginaMotorista>
   );
@@ -131,7 +138,7 @@ function EmAndamento({ rascunho, onContinuar, onDescartado }: { rascunho: Checkl
   );
 }
 
-function Formulario({ veiculos, motoristas, onComecou }: { veiculos: ItemFrotaV2[]; motoristas: ChecklistMotorista[]; onComecou: () => void }) {
+function Formulario({ veiculos, motoristas, obras, onComecou }: { veiculos: ItemFrotaV2[]; motoristas: ChecklistMotorista[]; obras: ObraV2[]; onComecou: () => void }) {
   // Veículo (PLACA) ou Máquina (EXTRA), como no app; trocar recomeça a busca.
   const [catalogo, setCatalogo] = useState<CatalogoId>('veiculos');
   const [veiculo, setVeiculo] = useState<ItemFrotaV2 | null>(null);
@@ -139,6 +146,7 @@ function Formulario({ veiculos, motoristas, onComecou }: { veiculos: ItemFrotaV2
   const [corrigido, setCorrigido] = useState(false);
   const [motorista, setMotorista] = useState<ChecklistMotorista | null>(null);
   const [tipo, setTipo] = useState<ChecklistTipo>('saida');
+  const [obra, setObra] = useState<ChecklistObra | null>(null);
   const [guincho, setGuincho] = useState(false);
   const [comecando, setComecando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -159,6 +167,7 @@ function Formulario({ veiculos, motoristas, onComecou }: { veiculos: ItemFrotaV2
       guincho,
       medidor: valor,
       motorista,
+      obra: tipo === 'saida' ? obra : null,
       medidorCorrigido: medidorAbaixoDoUltimo(valor, dados.medidorUltimo),
     };
     try {
@@ -226,10 +235,12 @@ function Formulario({ veiculos, motoristas, onComecou }: { veiculos: ItemFrotaV2
         />
       )}
       <MotoristaCampo motoristas={motoristas} valor={motorista} onChange={(m) => { setMotorista(m); setErro(null); }} disabled={comecando} />
-      <ToggleButtonGroup exclusive fullWidth color="primary" value={tipo} disabled={comecando} onChange={(_, novo: ChecklistTipo | null) => { if (novo) setTipo(novo); }}>
+      <ToggleButtonGroup exclusive fullWidth color="primary" value={tipo} disabled={comecando} onChange={(_, novo: ChecklistTipo | null) => { if (!novo) return; setTipo(novo); if (novo === 'chegada') setObra(null); }}>
         <ToggleButton value="saida" sx={botaoGrande}>Saída</ToggleButton>
         <ToggleButton value="chegada" sx={botaoGrande}>Chegada</ToggleButton>
       </ToggleButtonGroup>
+      {/* Só na Saída; trocar para Chegada tira a obra (como no app). */}
+      {tipo === 'saida' && <ObraCampo obras={obras} valor={obra} onChange={setObra} disabled={comecando} />}
       <FormControlLabel
         control={<Switch checked={guincho} disabled={comecando} onChange={(e) => setGuincho(e.target.checked)} />}
         label="Com guincho"

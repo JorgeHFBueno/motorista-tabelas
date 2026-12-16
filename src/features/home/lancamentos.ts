@@ -25,6 +25,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'checklist-obra-saida',
+    data: '2026-12-16',
+    titulo: 'Obra no checklist de Saída',
+    resumo: 'No checklist de Saída, o mecânico informa para qual obra o veículo vai, como já fazia no app.',
+    areas: [],
+    rota: '/motorista/checklist',
+    commit: 'Obra no checklist',
+    passos: [
+      { titulo: 'Escolher a obra', texto: 'No app Motorista, em Checklist, escolha Saída: abaixo aparece Obra (opcional). Busque por nome, sigla ou local e toque na obra da lista.' },
+      { titulo: 'Trocar ou tirar', texto: 'Na página Dados do checklist dá para trocar ou apagar a obra. Na Chegada não há obra: trocar para Chegada tira a que estava escolhida.' },
+      { titulo: 'Onde ver', texto: 'A obra aparece no histórico do Checklist, no Meu histórico e, na WEB, em Mecânica › Checklists (coluna Obra e no detalhe).' },
+    ],
+  },
+  {
     id: 'avisos-silenciar-pagina',
     data: '2026-12-15',
     titulo: 'Silenciar uma página nos Avisos',

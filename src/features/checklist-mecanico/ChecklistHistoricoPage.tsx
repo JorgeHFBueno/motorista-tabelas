@@ -80,6 +80,7 @@ export default function ChecklistHistoricoPage() {
                       {c.concluidoEm ? dataHora.format(c.concluidoEm) : '—'} · {avarias(c.totais.avaria)}
                     </Typography>
                     {c.motorista && <Typography variant="body2" color="text.secondary" noWrap>Motorista: {c.motorista}</Typography>}
+                    {c.obra && <Typography variant="body2" color="text.secondary" noWrap>Obra: {c.obra}</Typography>}
                   </Box>
                   {c.totais.avaria > 0 && <Chip size="small" color="error" label={avarias(c.totais.avaria)} />}
                 </Stack>

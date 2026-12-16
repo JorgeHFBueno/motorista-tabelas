@@ -1,5 +1,6 @@
 // Documento de `checklists-v2/{id}` e arquivos do Storage, campo a campo como o app Flutter
 // (checklist_pendente.dart → documento(), fotos, caminhoAssinatura) e a transação de checklist_envio.dart.
+import { obraSnapshot } from '../../../utils/cadastrosV2';
 import { catalogoDoRascunho, itensDoRascunho, respostaDe, type ChecklistFoto, type ChecklistPendente } from './rascunho';
 import { CATALOGOS, usaHorimetro } from './catalogo';
 import { totais } from './regras';
@@ -62,6 +63,9 @@ export function montarDocumento(p: ChecklistPendente, registradoEm: unknown): Re
     guincho: r.guincho,
     // Mesmo formato do Combustível: uid nulo para nome digitado.
     motoristaOperador: r.motorista ? { uid: r.motorista.uid, nome: r.motorista.nome } : null,
+    // Obra da Saída (opcional), no formato do Combustível e da Saída/Chegada; nula na Chegada e na Saída sem obra.
+    id_obra: r.tipo === 'saida' && r.obra ? r.obra.id : null,
+    id_obra_snap: r.tipo === 'saida' && r.obra ? obraSnapshot({ ...r.obra, status: '', lotes: [] }) : null,
     assinatura: a == null
       ? null
       : a.ausente

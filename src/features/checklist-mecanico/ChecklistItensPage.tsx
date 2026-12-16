@@ -29,6 +29,9 @@ import AssinaturaDialog from './components/AssinaturaDialog';
 import ItemCard from './components/ItemCard';
 import MedidorCampo from './components/MedidorCampo';
 import MotoristaCampo from './components/MotoristaCampo';
+import ObraCampo from './components/ObraCampo';
+import { listarObrasAtividade } from '../saida-chegada/data/atividadesFirestore';
+import type { ObraV2 } from '../../utils/cadastrosV2';
 
 import LoadingFallback from '../../components/LoadingFallback';
 const ATRASO_SALVAR_MS = 400;
@@ -41,6 +44,8 @@ export default function ChecklistItensPage() {
   const { currentUser, authorizationProfile } = useAuth();
   const [rascunho, setRascunho] = useState<ChecklistRascunho | null>(null);
   const [motoristas, setMotoristas] = useState<ChecklistMotorista[]>([]);
+  // Obras para trocar ou tirar a da Saída (null: carregando; vazia: sem a lista).
+  const [obras, setObras] = useState<ObraV2[] | null>(null);
   const [pagina, setPagina] = useState(0);
   const [mostrarPendencias, setMostrarPendencias] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -74,6 +79,10 @@ export default function ChecklistItensPage() {
       });
     // Sem conexão: o nome pode ser digitado.
     listarMotoristasChecklist().then((lista) => { if (ativo) setMotoristas(lista); }).catch((error) => console.warn('Checklist: sem a lista de motoristas', error));
+    listarObrasAtividade().then((lista) => { if (ativo) setObras(lista); }).catch((error) => {
+      console.warn('Checklist: sem a lista de obras', error);
+      if (ativo) setObras([]);
+    });
     return () => { ativo = false; };
   }, [navigate]);
 
@@ -247,7 +256,7 @@ export default function ChecklistItensPage() {
 
       <Box sx={{ maxWidth: 640, mx: 'auto', px: 1.5, py: 1.5 }}>
         {atual === 0
-          ? <PaginaDados rascunho={rascunho} motoristas={motoristas} mostrarPendencias={mostrarPendencias} alterar={alterar} />
+          ? <PaginaDados rascunho={rascunho} motoristas={motoristas} obras={obras} mostrarPendencias={mostrarPendencias} alterar={alterar} />
           : (
             <PaginaParte
               parte={partes[atual - 1]}
@@ -280,9 +289,10 @@ export default function ChecklistItensPage() {
   );
 }
 
-function PaginaDados({ rascunho, motoristas, mostrarPendencias, alterar }: {
+function PaginaDados({ rascunho, motoristas, obras, mostrarPendencias, alterar }: {
   rascunho: ChecklistRascunho;
   motoristas: ChecklistMotorista[];
+  obras: ObraV2[] | null;
   mostrarPendencias: boolean;
   alterar: (mudar: (r: ChecklistRascunho) => ChecklistRascunho) => void;
 }) {
@@ -307,6 +317,9 @@ function PaginaDados({ rascunho, motoristas, mostrarPendencias, alterar }: {
               onChange={(motorista) => alterar((r) => ({ ...r, motorista }))}
               erro={erroMotorista}
             />
+            {rascunho.tipo === 'saida' && (
+              <ObraCampo obras={obras} valor={rascunho.obra ?? null} onChange={(obra) => alterar((r) => ({ ...r, obra }))} />
+            )}
             <MedidorCampo
               horimetro={horimetro}
               ultimo={veiculo.medidorUltimo}
