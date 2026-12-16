@@ -625,3 +625,73 @@ export function viagemResumida(v: ViagemAberta & { chegada?: Ponto | null }) {
     paradas: paradas.map((p) => ({ inicio: p.inicio, fim: p.fim, lat: p.lat, lng: p.lng })),
   };
 }
+
+/**
+ * TEMPORÁRIO (2026-12-16): ponto do histórico de uma máquina com o que o "Eventos Consolidados" do painel usa: ignição,
+ * velocidade, horímetro (segundos → horas; 99.999 h ou mais é inválido) e hodômetro (metros → km).
+ */
+export type PontoMaquina = { t: number; lat: number; lng: number; ignicao: boolean | null; velocidade: number; horimetroH: number | null; km: number | null };
+export function pontoMaquina(e: AnyRecord): PontoMaquina | null {
+  const p = pontoFulltrack(e);
+  if (!p) return null;
+  const ign = Number(e.ras_eve_ignicao), vel = Number(e.ras_eve_velocidade), hor = Number(e.ras_eve_horimetro);
+  return {
+    t: p.t, lat: p.lat, lng: p.lng, km: p.km,
+    ignicao: Number.isFinite(ign) ? ign === 1 : null,
+    velocidade: Number.isFinite(vel) && vel > 0 ? vel : 0,
+    horimetroH: Number.isFinite(hor) && hor > 0 && hor < 99999 * 3600 ? hor / 3600 : null,
+  };
+}
+
+/** Intervalo máximo entre dois pontos que conta como tempo contínuo; acima disso, o tempo vira "sem sinal". */
+export const CONSOLIDADO_INTERVALO_MAX_MIN = 20;
+/** Acima disso (km/h), a máquina está andando; abaixo, com a ignição ligada, está ociosa (motor ligado parada). */
+export const CONSOLIDADO_ANDANDO_KMH = 3;
+
+/**
+ * TEMPORÁRIO (2026-12-16): eventos consolidados por dia (Brasília) de uma máquina, a partir dos pontos em ordem: horas
+ * com a ignição ligada (andando e ociosa), km (pelo hodômetro do rastreador; sem ele, pela distância entre os pontos),
+ * horímetro do primeiro e do último ponto do dia e o lugar onde ficou mais tempo (arredondado a ~100 m). Cada trecho
+ * entre dois pontos vale o estado do primeiro, até 20 min; o que passa disso conta como sem sinal.
+ */
+export function consolidarPorDia(pontos: PontoMaquina[]) {
+  type Dia = { dia: string; ligadaMin: number; andandoMin: number; ociosaMin: number; desligadaMin: number; semSinalMin: number;
+    kmGps: number; kmIni: number | null; kmFim: number | null; horIni: number | null; horFim: number | null; pontos: number; lugares: Map<string, number> };
+  const dias = new Map<string, Dia>();
+  const dia = (t: number) => {
+    const k = diaBrasilia(t);
+    if (!dias.has(k)) dias.set(k, { dia: k, ligadaMin: 0, andandoMin: 0, ociosaMin: 0, desligadaMin: 0, semSinalMin: 0, kmGps: 0, kmIni: null, kmFim: null, horIni: null, horFim: null, pontos: 0, lugares: new Map() });
+    return dias.get(k)!;
+  };
+  for (let i = 0; i < pontos.length; i++) {
+    const a = pontos[i], d = dia(a.t);
+    d.pontos += 1;
+    if (a.km != null) { d.kmIni ??= a.km; d.kmFim = a.km; }
+    if (a.horimetroH != null) { d.horIni ??= a.horimetroH; d.horFim = a.horimetroH; }
+    const b = pontos[i + 1];
+    if (!b) continue;
+    const min = (b.t - a.t) / 60e3;
+    const conta = Math.min(min, CONSOLIDADO_INTERVALO_MAX_MIN);
+    d.semSinalMin += min - conta;
+    if (a.ignicao) {
+      d.ligadaMin += conta;
+      if (a.velocidade > CONSOLIDADO_ANDANDO_KMH) d.andandoMin += conta; else d.ociosaMin += conta;
+    } else d.desligadaMin += conta;
+    const passo = distancia(a, b);
+    if (passo < 50_000) d.kmGps += passo / 1000;
+    const lugar = `${a.lat.toFixed(3)},${a.lng.toFixed(3)}`;
+    d.lugares.set(lugar, (d.lugares.get(lugar) ?? 0) + conta);
+  }
+  const h = (m: number) => Math.round(m / 6) / 10;
+  return [...dias.values()].sort((x, y) => x.dia.localeCompare(y.dia)).map((d) => {
+    const [lugar, min] = [...d.lugares].sort((x, y) => y[1] - x[1])[0] ?? [null, 0];
+    const kmHod = d.kmIni != null && d.kmFim != null && d.kmFim >= d.kmIni ? d.kmFim - d.kmIni : null;
+    return {
+      dia: d.dia, ligadaH: h(d.ligadaMin), andandoH: h(d.andandoMin), ociosaH: h(d.ociosaMin), desligadaH: h(d.desligadaMin), semSinalH: h(d.semSinalMin),
+      km: Math.round((kmHod ?? d.kmGps) * 10) / 10, kmFonte: kmHod != null ? 'hodometro' : 'gps',
+      horimetroIni: d.horIni == null ? null : Math.round(d.horIni * 10) / 10, horimetroFim: d.horFim == null ? null : Math.round(d.horFim * 10) / 10,
+      pontos: d.pontos,
+      lugar: lugar ? { lat: Number(lugar.split(',')[0]), lng: Number(lugar.split(',')[1]), h: h(min) } : null,
+    };
+  });
+}

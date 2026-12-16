@@ -360,3 +360,16 @@ test('viagem resumida (levantamento temporário das máquinas): só as paradas d
   assert.deepEqual(r.paradas, [{ inicio: T0 + 2 * H, fim: T0 + 5 * H, lat: 5, lng: 6 }]);
   assert.deepEqual(r.chegada, { t: T0 + 10 * H, lat: 1, lng: 2 });
 });
+
+test('eventos consolidados por dia (temporário): ligada = andando + ociosa, buraco vira sem sinal, km pelo hodômetro', () => {
+  const ev = (m, ign, vel, hor, hod, lat = F.lat) => ({ ras_eve_data_gps: (() => { const s = new Date(T0 + m * 60e3).toISOString(); return `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)} ${s.slice(11, 19)}`; })(),
+    ras_eve_latitude: String(lat), ras_eve_longitude: String(F.lng), ras_eve_ignicao: ign, ras_eve_velocidade: vel, ras_eve_horimetro: String(hor * 3600), ras_eve_hodometro: String(hod * 1000) });
+  const pontos = [ev(0, 1, 0, 100, 5000), ev(10, 1, 20, 100.2, 5000), ev(20, 1, 0, 100.3, 5004), ev(30, 0, 0, 100.5, 5004), ev(130, 0, 0, 100.5, 5004)].map(d.pontoMaquina);
+  assert.equal(pontos[0].ignicao, true);
+  assert.equal(pontos[0].horimetroH, 100);
+  const [dia] = d.consolidarPorDia(pontos);
+  assert.equal(dia.dia, '2026-11-10');
+  assert.deepEqual([dia.ligadaH, dia.andandoH, dia.ociosaH, dia.desligadaH, dia.semSinalH], [0.5, 0.2, 0.3, 0.3, 1.3]);
+  assert.deepEqual([dia.km, dia.kmFonte, dia.horimetroIni, dia.horimetroFim, dia.pontos], [4, 'hodometro', 100, 100.5, 5]);
+  assert.equal(d.pontoMaquina({ ...pontos[0], ras_eve_data_gps: 'x' }), null);
+});
