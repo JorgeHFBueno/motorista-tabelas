@@ -9,8 +9,9 @@
 # Uso, na máquina onde o ElevorBkp está restaurado (a mesma do colunas-elevor.ps1), com tabelas-360.json na mesma pasta do script:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File extrair-360.ps1
 #   powershell -NoProfile -ExecutionPolicy Bypass -File extrair-360.ps1 -Modulo financeiro
+#   powershell -NoProfile -ExecutionPolicy Bypass -File extrair-360.ps1 -Modulo comercial
 # Sem -Modulo, extrai as tabelas dos Cadastros base (as sem "modulo" em tabelas-360.json); com -Modulo, só as daquele módulo
-# (2026-12-08: financeiro), na pasta elevor-360-<modulo>.
+# (2026-12-08: financeiro; 2026-12-16: comercial, que inclui Estoques), na pasta elevor-360-<modulo>.
 # Gera a pasta elevor-360 na Área de Trabalho: <tabela>.jsonl e _manifesto.json (data do backup, linhas e colunas de cada tabela).
 param(
   [string]$Servidor = 'lpc:.\SQLEXPRESS',

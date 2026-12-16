@@ -1,5 +1,5 @@
 {
- "_leia": "Tabelas do Elevor da puxada bruta (360-*): sem modulo, as dos Cadastros base; modulo financeiro, as do Financeiro (2026-12-08; o extrair-360.ps1 escolhe com -Modulo). cifrar: colunas gravadas cifradas; claras: todas as outras colunas vão cifradas. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md.",
+ "_leia": "Tabelas do Elevor da puxada bruta (360-*): sem modulo, as dos Cadastros base; modulo financeiro, as do Financeiro (2026-12-08); modulo comercial, as do Comercial e Estoques (2026-12-16); o extrair-360.ps1 escolhe com -Modulo. cifrar: colunas gravadas cifradas; claras: todas as outras colunas vão cifradas. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md.",
  "tabelas": [
   {
    "tabela": "TAB_Bancos",
@@ -480,6 +480,431 @@
   {
    "tabela": "TAB_ContabilidadeSaldoInicial",
    "modulo": "financeiro"
+  },
+  {
+   "tabela": "TAB_Notas",
+   "modulo": "comercial",
+   "cifrar": [
+    "CNPJCPFCliente",
+    "CNPJCPFTransportador",
+    "CpfTecnicoResponsavelReceituario",
+    "NomePaciente",
+    "Receita",
+    "ArquivoAnexoEmailBytes"
+   ]
+  },
+  {
+   "tabela": "TAB_NotasItens",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_NotasItensImpostosEntrada",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_NotasFormasPagamento",
+   "modulo": "comercial",
+   "cifrar": [
+    "TEFComprovanteCartaoCliente",
+    "TEFComprovanteCartaoEstabelecimento"
+   ]
+  },
+  {
+   "tabela": "TAB_NotasCentrosCusto",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_NotasDestinadas",
+   "modulo": "comercial",
+   "cifrar": [
+    "XMLNFe"
+   ]
+  },
+  {
+   "tabela": "TAB_NotasManifestacaoDestinatario",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_NotasReferenciadas",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_NotasCartaCorrecao",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_NotasInutilizadas",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_NotasArquivos",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ProdutosVendaCompraFutura",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ProdutosVendaCompraFuturaMovimentacao",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ConhecimentosTransporte",
+   "modulo": "comercial",
+   "cifrar": [
+    "CPFMotoristaTransportador"
+   ]
+  },
+  {
+   "tabela": "TAB_ConhecimentosTransporteNFes",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ConhecimentosTransporteDestinados",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ConhecimentosTransporteComponentesValorPrestacaoServico",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_MDFe",
+   "modulo": "comercial",
+   "cifrar": [
+    "CPFCNPJResponsavelPagamentoFrete",
+    "CodigoBanco",
+    "Agencia",
+    "PIX"
+   ]
+  },
+  {
+   "tabela": "TAB_MDFeCarregamentos",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_MDFeDescarregamentos",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_MDFeDocumentos",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_MDFePercurso",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_MDFeSeguroCarga",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_MDFeVeiculos",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_MDFeVeiculosCondutores",
+   "modulo": "comercial",
+   "cifrar": [
+    "CPF"
+   ]
+  },
+  {
+   "tabela": "TAB_Pedidos",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_PedidosItens",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_PedidosItensFasesObra",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_PedidosFormasPagamento",
+   "modulo": "comercial",
+   "cifrar": [
+    "PixCopiaCola"
+   ]
+  },
+  {
+   "tabela": "TAB_PedidosInteracoes",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_PedidosArquivos",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_PedidosItensComponentes",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_PedidosStatus",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_UsuariosPedidosStatus",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_Expedicao",
+   "modulo": "comercial",
+   "cifrar": [
+    "CpfMotoristaTransportador"
+   ]
+  },
+  {
+   "tabela": "TAB_ExpedicaoItens",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ExpedicaoStatus",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_RegrasComissoes",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ProdutosPrecosMovimentacoes",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_Kardex",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_KardexHistoricosCustos",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_Volumes",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_VolumesItens",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ProdutosCustoReposicaoMovimentacao",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ConfiguradorRelatoriosEstoque",
+   "modulo": "comercial"
+  },
+  {
+   "tabela": "TAB_ConfiguradorGeral",
+   "modulo": "comercial",
+   "claras": [
+    "Cod",
+    "AtualizaEstoquePelaOrdemServico",
+    "BloquearEstoqueNegativo",
+    "ControlarEstoqueMinimoMaximo",
+    "ObrigarInformacaoCentrosCusto",
+    "ControlarPedidosDataEntrega",
+    "NaoPermiteAlterarCentrosCustoNota",
+    "MostrarValorTotalCustoCotacaoLiquido",
+    "DataUltimaConferenciaEstoque",
+    "ImprimirNumeroPedidoDanfe",
+    "DescricaoPedidos",
+    "MensagemPedidos",
+    "UsarStatusPedidos",
+    "UsarControleEstoqueLocal",
+    "ViasPedido",
+    "BloquearEstoqueDisponivel",
+    "NaoImprimirPedidoAoGravar",
+    "FormulaEstoqueDisponivel",
+    "BloquearEstoqueNegativoPedidos",
+    "BloquearEstoqueDisponivelPedidos",
+    "ImprimirPesoProdutoPedido",
+    "EspecieVolumesPadrao",
+    "QuantidadeVolumesIgualQuantidadeItens",
+    "SolicitarItemPedidoCliente",
+    "CodEmpresasIntegracaoEstoquePedidosMobile",
+    "EmpresasEstoqueDisponivel",
+    "UsarContagemProdutosManual",
+    "PermitirGerarProducaoPedidos",
+    "UsarControleFluxoPedidos",
+    "BloquearInclusaoProdutosRepetidosPedidos",
+    "DiasDemandaMediaMensalEstoque",
+    "LayoutImpressaoPedidos",
+    "ImprimirCodigoAssociacaoFornecedorPedidos",
+    "UsarControleSeparacaoPedido",
+    "UsarStatusLogisticaPedidos",
+    "UsarControlePermissaoStatusPedidos",
+    "TestaLiberacaoVendaPedidos",
+    "ConsiderarPedidosLimiteCredito",
+    "UtilizarCentrosCustoGrupos",
+    "OrigemDadosRelatorioAcertoExpedicaoPedidos",
+    "ObrigarFormasPagamentoPedidos",
+    "ObrigarNumeroOrigemLancamentoPedidos",
+    "ObrigarExpedicaoFaturamentoPedidos",
+    "IntegracaoContabilCentrosCusto",
+    "ImprimirAssinaturaPedidos",
+    "UsarControleExpedicao",
+    "NaoConsiderarPedidosComprasDisponivel",
+    "DiminuirICMSProprioNotaFiscalEntradaCustoProdutos",
+    "DiminuirPisCofinsNotaFiscalEntradaCustoProdutos",
+    "MostrarPedidosGrupoEconomicoFaturamento",
+    "SolicitarItemParaCompraPedidos",
+    "CampoConversorEmbalagemExpedicao",
+    "SolicitarDescontoFinanceiroPedidos",
+    "ValorPedidoMinimoMobile",
+    "SolicitarLotesProdutosPedidos",
+    "PermiteFaturarPedidosClientesDiferentes",
+    "PermiteInativarProdutosComEstoque",
+    "ImprimirCodigoBarraProdutosRelatorioItensExpedicao",
+    "MostrarDataEntregaGlobalConsultaPedidos",
+    "BloquearAcertoEstoque",
+    "MostrarSituacaoFinanceiraClientesConsultaPedidos",
+    "SolicitarValorTotalItemPedidos",
+    "SolicitarDescontoComissao",
+    "MostrarEstoqueDisponivelItensPedido",
+    "CodCentrosCustoProducao",
+    "BloquearContagemEstoqueLoteInexistenteCadastro",
+    "ValorFretePadraoPedidos",
+    "ObrigarEnderecoEntregaClientePedidos",
+    "PermitirApenasUmaTabelaPrecoPedidoMobile",
+    "CodPedidosStatusConfirmacaoSeparacao",
+    "ImprimirNomeFantasiaClientePedido",
+    "SolicitarGradeProdutosPedidos",
+    "CodPedidosStatusMobile",
+    "ObrigarDataEntregaGlobalPedidos",
+    "DiasMinimosPrazoEntregaPedidos",
+    "CarregarNaturezaOperacaoNotaFiscalPesquisaPedidos",
+    "PercentualCorrecaoPrecoVendaCustoBaseAVista",
+    "MostrarTodasGradesProdutoPedidoVenda",
+    "CodPedidosStatusPadraoPedidoCompra",
+    "IntegraFixacaoCompraCustoGraoTabelaDeposito",
+    "ImprimirNomeFantasiaRelatorioEntregaExpedicao",
+    "ImprimirQuantidadeVolumesRelatorioEntregaExpedicao",
+    "ImprimirRegiaoRelatorioEntregaExpedicao",
+    "ImprimirRotaEntregaRelatorioEntregaExpedicao",
+    "ImprimirHorarioRotaEntregaRelatorioEntregaExpedicao",
+    "OrdemRotaRelatorioEntregaExpedicao",
+    "SolicitarPedidoOrigemPorItem",
+    "MostrarRegiaoClientesConsultaPedidos",
+    "ImprimirObservacaoProdutoPedidoProducao",
+    "SolicitarImpressaoImagemPedido",
+    "SolicitarComponentesProdutosPedidos",
+    "ImprimirLocalEstoquePedido",
+    "CalcularImpostosPedidos",
+    "MostrarAliquotaICMSPedidos",
+    "MostrarValorICMSPedidos",
+    "MostrarValorICMSSTPedidos",
+    "MostrarHorariosRotaEntregaConsultaPedidos",
+    "MostrarPesoTotalProdutosConsultaPedidos",
+    "UtilizarControleDataHoraContagemProdutos",
+    "HabilitarRateioCentroCusto",
+    "ImprimirDescricaoNaturezaOperacaoPedidoOrdemProducao",
+    "CodStatusPadraoProducaoPedidos",
+    "CopiarObservacaoPedidoParaProducaoPedidos",
+    "MostrarNCMPedidos",
+    "ExibirSaldoFlexPedidoMobile",
+    "ImprimirResumoGruposProdutosPedidos",
+    "ImprimirTabelaPrecoPedido",
+    "SolicitarDescontoPontualidadeItensPedidos",
+    "SolicitarPercentualComissaoVendedorProdutoNF",
+    "SolicitarPercentualComissaoGerenteProdutoNF",
+    "SolicitarPercentualComissaoVendedorAuxiliarProdutoNF",
+    "ExibirCubagemExpedicao",
+    "OrdemRelatorioAcertosExpedicao",
+    "ObrigaCentroCustoPedido",
+    "BloquearLancamentoNFValorDivergentePedidoCompra",
+    "MostrarCubagemProdutosConsultaPedidos",
+    "HabilitarFaturamentoPedidosVendaBonificacaoMesmaNotaFiscal",
+    "MostrarValorICMSFCPSTPedidos",
+    "MostrarCalculoDifalPedidos",
+    "MargemLucroBrutoPedido",
+    "UsarControleCustoLote",
+    "MostrarCidadeIEConsultaPedidoExpedicao",
+    "UsarControleSafrasPedidos",
+    "ExibirDataUltimoPedido",
+    "ReprocessarKardexProdutosDatasRetroativas",
+    "BloquearFaturamentoPedidoNaturezaOperacaoDiferente",
+    "MostrarEstoqueProprioMobile",
+    "BloquearEstoqueDisponivelMobile",
+    "BloquearEstoqueNegativoMobile",
+    "ConsiderarAdiantamentoPedidosComissao",
+    "MostrarPrecoTabelaItensPedido",
+    "OrdemRelatorioCanhotosExpedicao",
+    "ExibirEstoqueDisponivelExpedicao",
+    "CodPedidosStatusPadraoCancelamentoExclusaoNF",
+    "OrdemRelatorioPedidosExpedicao",
+    "SolicitarCanalPedidos",
+    "SolicitarNumeroControleVolumes",
+    "SolicitarClienteVolumes",
+    "SolicitarConferenciaVolumes",
+    "MostrarInteracoesPreVendaNoPedido",
+    "LayoutPedidosOrdemCompra",
+    "UnificarFaturamentoExpedicao",
+    "UsarControleSeparacaoExpedicao",
+    "NaoImprimirPedidoAoGravarMobile",
+    "MostrarObservacaoAdicionalConsultaPedidos",
+    "HabilitarControleChequeComissao",
+    "CodTabelaPrecosPadraoNovoPedidoPDVMobile",
+    "UsarControleLoteSeparacaoPedidos",
+    "MostrarNomeFantasiaClientesConsultaPedidos",
+    "FaturarPedidosPeloValorLiquido",
+    "UsarStatusLogisticaExpedicao",
+    "MostarCodigosBarrasPedidoMobile",
+    "SolicitarObservacaoFinanceiraPedido",
+    "FormulaCustoReposicao",
+    "ConsiderarCustoMedioAtualInventarioCustoRetroativoZero",
+    "SolicitarDescontoFinanceiroPedidosMobile",
+    "ObrigaFinanceiroFaturamentoPedidoVenda",
+    "ObrigaFinanceiroFaturamentoPedidoCompra",
+    "ImprimirPedidosPeloValorLiquido",
+    "CalcularImpostosPedidosMobile",
+    "ImprimirUsuarioCriacaoPedidos",
+    "RealizarAcertoEstoqueQtdContadaIgualQtdEstoque",
+    "MostrarCustoEfetivoGeradorPrecoFormacaoPrecoVenda",
+    "CodCentroCustoFrete",
+    "UtilizarRegrasPromocoesPedidosPreVendaOSAPP",
+    "ConverterUnidadesProdutosImpressaoPedidoCompra",
+    "MostrarQuantidadeTotalItensConsultaPedidos",
+    "MostrarQuantidadeTotalItensConsultaPedidosMobile",
+    "DataVigenciaRenegociacoesComissoesRPI",
+    "ConsiderarParcelasIntegraisPedidoFluxoCaixa",
+    "PermiteTrocarProdutoFaturamentoPedidos",
+    "ValidacaoCondicionalDisponivelPedidos",
+    "ImprimirCentroCustoPedido",
+    "GravarNumeroPedidoOrigemTitulos",
+    "OrdenacaoImpressaoUnificadaExpedicao",
+    "CodPedidosStatusPadraoConfirmacaoPagamentoPix",
+    "MostrarCentroDeCustoPainelPedidos",
+    "MostrarIndicadorCreditoAdiantamentoConsultaPedidos",
+    "ImprimirObservacoesAdicionaisPedidoExpedicao",
+    "MostrarObservacaoAdicionalPedidoSeparacao",
+    "MostrarICMSDesoneradoPedido",
+    "MostrarObservacoesAdicionaisPedidoExpedicao",
+    "SolicitarDataVencimentoPedidosMobile",
+    "NaoConsiderarDescontoFinanceiroCalculoComissao",
+    "UtilizarRegrasPromocoesPedidos",
+    "ImprimirObservacoesAdicionaisPedido",
+    "UtilizarRegrasPromocoesPedidosMobile",
+    "ConsiderarFreteCotacaoValorTotalPedido",
+    "PermiteItensValorZeroPedidos",
+    "EmpresaNotaFiscalExpedicao",
+    "ImprimirQuantidadeEmbalagemPedidos",
+    "ImprimirDetalhamentoLotesContagem",
+    "SolicitarDataVencimentoPedidos",
+    "ManterProdutoSelecionadoAposAdicionarContagem",
+    "MostrarNomeFantasiaPainelPedidos",
+    "MostrarValorTotalPedidoPainelPedidos",
+    "MostrarFormaPagamentoPainelPedidos",
+    "QuantidadeCaracteresObservacaoPainelPedidos",
+    "HabilitarRegrasFretePedidos",
+    "MostrarCustoProducaoComponentesPedidos",
+    "UtilizarNovaRotinaFaturamentoExpedicao",
+    "CopiarGradesAoDuplicarPedidos",
+    "StatusPedidosAdicionadosLoteSeparacaoPedidos",
+    "CodStatusPadraoAdicionadosLoteSeparacaoPedidos",
+    "StatusPedidosAdicionadosExpedicao",
+    "CodStatusPadraoAdicionadosExpedicao"
+   ]
   }
  ]
 }
