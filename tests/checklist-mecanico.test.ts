@@ -20,6 +20,7 @@ import {
 } from '../src/features/checklist-mecanico/domain/foto';
 import { EnviadorChecklist, esperaApos } from '../src/features/checklist-mecanico/domain/enviador';
 import { normalizarChecklist } from '../src/services/checklist-normalizer';
+import { assinaturaDepois, podeAssinarDepois, prazoAssinaturaDepois } from '../src/features/checklist-mecanico/domain/assinaturaDepois';
 
 const caminhao: ChecklistVeiculo = { id: 'vv1', categoria: 'PLACA', identificador: 'ABC1D23', nome: 'Caminhão 1', medidorUltimo: 125000 };
 const carregadeira: ChecklistVeiculo = { id: 'vm1', categoria: 'EXTRA', identificador: 'CARREGADEIRA', nome: 'Carregadeira', medidorUltimo: 8700 };
@@ -537,3 +538,53 @@ test('histórico: o documento montado é lido pela tela de detalhe, com a assina
   assert.equal(ausente.assinaturaPath, null);
   assert.equal(ausente.assinatura, 'Ausente — Em viagem');
 });
+
+// ------------------------------------------------------------------ assinatura depois (2026-12-16)
+test('assinatura depois: só "motorista ausente" e até 48 h da conclusão', () => {
+  const concluidoEm = new Date('2026-12-16T10:00:00Z');
+  assert.deepEqual(prazoAssinaturaDepois(concluidoEm), new Date('2026-12-18T10:00:00Z'));
+  const ausente = { assinaturaStatus: 'ausente', concluidoEm };
+  assert.equal(podeAssinarDepois(ausente, new Date('2026-12-18T09:59:59Z')), true);
+  assert.equal(podeAssinarDepois(ausente, new Date('2026-12-18T10:00:00Z')), false);
+  assert.equal(podeAssinarDepois({ assinaturaStatus: 'assinada', concluidoEm }, new Date('2026-12-16T11:00:00Z')), false);
+  assert.equal(podeAssinarDepois({ assinaturaStatus: 'ausente', concluidoEm: null }, new Date('2026-12-16T11:00:00Z')), false);
+});
+
+test('assinatura depois: vira assinada, com o arquivo do checklist, a hora do servidor, quem colheu e a ausência como estava', () => {
+  const SERVIDOR = Symbol('serverTimestamp');
+  const emOriginal = { seconds: 1, nanoseconds: 123456789 };
+  const a = assinaturaDepois({
+    checklistId: 'Ck1', ausencia: { motivo: 'Em viagem', em: emOriginal }, desenho: { bytes: 30000, largura: 1200, altura: 560 },
+    colhidaPor: { uid: 'uid-mec', nome: 'Mecânico' }, servidor: SERVIDOR,
+  });
+  assert.deepEqual(a, {
+    status: 'assinada', path: 'checklists-v2/Ck1/assinatura_1.jpg', em: SERVIDOR, bytes: 30000, largura: 1200, altura: 560,
+    ausencia: { motivo: 'Em viagem', em: emOriginal }, colhidaPor: { uid: 'uid-mec', nome: 'Mecânico' },
+  });
+  assert.equal(a.ausencia && (a.ausencia as { em: unknown }).em, emOriginal);
+});
+
+test('assinatura depois: a leitura mostra quando, quem colheu e o motivo; a ausente e a assinada na hora seguem iguais', () => {
+  const depois = normalizarChecklist({
+    tipo: 'saida', concluidoEm: new Date('2026-12-16T10:00:00Z'),
+    assinatura: {
+      status: 'assinada', path: 'checklists-v2/c1/assinatura_1.jpg', em: new Date('2026-12-17T12:30:00Z'),
+      ausencia: { motivo: 'Em viagem', em: new Date('2026-12-16T10:00:00Z') }, colhidaPor: { uid: 'u', nome: 'Mecânico' },
+    },
+  }, 'c1');
+  assert.equal(depois.assinaturaStatus, 'assinada');
+  assert.equal(depois.assinaturaMotivo, 'Em viagem');
+  assert.deepEqual(depois.assinadaDepoisEm, new Date('2026-12-17T12:30:00Z'));
+  assert.equal(depois.assinaturaPath, 'checklists-v2/c1/assinatura_1.jpg');
+  assert.match(depois.assinatura, /^Assinada depois em .*, colhida por Mecânico — ausente na conclusão: Em viagem$/);
+  const ausente = normalizarChecklist({ assinatura: { status: 'ausente', motivo: 'Em viagem', em: new Date() } }, 'c2');
+  assert.equal(ausente.assinatura, 'Ausente — Em viagem');
+  assert.equal(ausente.assinaturaStatus, 'ausente');
+  assert.equal(ausente.assinaturaMotivo, 'Em viagem');
+  assert.equal(ausente.assinadaDepoisEm, null);
+  const naHora = normalizarChecklist({ assinatura: { status: 'assinada', path: 'p', em: new Date() } }, 'c3');
+  assert.equal(naHora.assinatura, 'Assinada');
+  assert.equal(naHora.assinadaDepoisEm, null);
+  assert.equal(naHora.assinaturaMotivo, '');
+});
+

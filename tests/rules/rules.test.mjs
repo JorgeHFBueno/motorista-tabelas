@@ -1585,6 +1585,47 @@ test('[firestore] checklists-v2: mechanic corrects the meter downwards in the sa
   await assertFails(updateDoc(doc(db, 'veiculos-v2', 'vv-correcao'), { 'operacional.quilometragemUltima': 40000, 'identificacao.nome': 'Outro' }));
   await assertSucceeds(updateDoc(doc(db, 'veiculos-v2', 'vv-correcao'), { 'operacional.quilometragemUltima': 40000 }));
 });
+test('[firestore] checklists-v2: late signature within 48 h of a "motorista ausente" checklist, keeping the absence; nothing else changes', async () => {
+  const agora = Date.now();
+  const ausente = { status: 'ausente', motivo: 'Motorista em viagem', em: Timestamp.fromMillis(agora - 3600000) };
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const adb = ctx.firestore();
+    for (const [id, horas] of [['tardia-ok', 1], ['tardia-adm2', 2], ['tardia-vencida', 49], ['tardia-ruins', 1]]) {
+      await setDoc(doc(adb, 'checklists-v2', id), checklistV2({ assinatura: ausente, concluidoEm: Timestamp.fromMillis(agora - horas * 3600000) }));
+    }
+    await setDoc(doc(adb, 'checklists-v2', 'tardia-ja-assinada'), checklistV2({
+      assinatura: { status: 'assinada', path: 'checklists-v2/tardia-ja-assinada/assinatura_1.jpg', em: Timestamp.fromMillis(agora), bytes: 1, largura: 1, altura: 1 },
+      concluidoEm: Timestamp.fromMillis(agora - 3600000),
+    }));
+  });
+  const assinada = (id, uid, extra = {}) => ({
+    status: 'assinada', path: `checklists-v2/${id}/assinatura_1.jpg`, em: serverTimestamp(), bytes: 30000, largura: 1200, altura: 560,
+    ausencia: { motivo: ausente.motivo, em: ausente.em }, colhidaPor: { uid, nome: 'Quem colheu' }, ...extra,
+  });
+  const mec = dbAs('mecanico');
+  const ruins = {
+    'outro-mecanico': [dbAs('mecanico2'), { assinatura: assinada('tardia-ruins', 'uid-mecanico2') }],
+    'nao-mecanico': [dbAs('canonicalUser'), { assinatura: assinada('tardia-ruins', identities.canonicalUser.uid) }],
+    'motivo-trocado': [mec, { assinatura: assinada('tardia-ruins', 'uid-mecanico', { ausencia: { motivo: 'Outro', em: ausente.em } }) }],
+    'sem-ausencia': [mec, { assinatura: { ...assinada('tardia-ruins', 'uid-mecanico'), ausencia: null } }],
+    'outro-path': [mec, { assinatura: assinada('tardia-ruins', 'uid-mecanico', { path: 'checklists-v2/outro/assinatura_1.jpg' }) }],
+    'hora-do-aparelho': [mec, { assinatura: assinada('tardia-ruins', 'uid-mecanico', { em: Timestamp.fromMillis(agora) }) }],
+    'colhida-por-outro': [mec, { assinatura: assinada('tardia-ruins', 'uid-mecanico2') }],
+    'campo-a-mais': [mec, { assinatura: assinada('tardia-ruins', 'uid-mecanico', { extra: 1 }) }],
+    'outro-campo': [mec, { assinatura: assinada('tardia-ruins', 'uid-mecanico'), guincho: true }],
+  };
+  for (const [nome, [db, mudanca]] of Object.entries(ruins)) {
+    await assertFails(updateDoc(doc(db, 'checklists-v2', 'tardia-ruins'), mudanca), nome);
+  }
+  await assertFails(updateDoc(doc(mec, 'checklists-v2', 'tardia-vencida'), { assinatura: assinada('tardia-vencida', 'uid-mecanico') }));
+  await assertFails(updateDoc(doc(mec, 'checklists-v2', 'tardia-ja-assinada'), { assinatura: assinada('tardia-ja-assinada', 'uid-mecanico') }));
+  await assertSucceeds(updateDoc(doc(mec, 'checklists-v2', 'tardia-ok'), { assinatura: assinada('tardia-ok', 'uid-mecanico') }));
+  // Signed once: it cannot be signed again.
+  await assertFails(updateDoc(doc(mec, 'checklists-v2', 'tardia-ok'), { assinatura: assinada('tardia-ok', 'uid-mecanico') }));
+  await assertSucceeds(updateDoc(doc(dbAs('canonicalAdm2'), 'checklists-v2', 'tardia-adm2'), { assinatura: assinada('tardia-adm2', identities.canonicalAdm2.uid) }));
+  await assertFails(deleteDoc(doc(mec, 'checklists-v2', 'tardia-ok')));
+});
+
 test('[firestore] checklists-v2: driver/operator and signature are validated on create', async () => {
   const db = dbAs('mecanico');
   const bad = {

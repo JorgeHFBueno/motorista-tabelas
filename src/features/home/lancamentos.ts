@@ -25,6 +25,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'checklist-assinatura-depois',
+    data: '2026-12-16',
+    titulo: 'Assinatura do motorista depois',
+    resumo: 'O checklist concluído com o motorista ausente pode receber a assinatura dele até 48 horas depois, pelo histórico.',
+    areas: [],
+    rota: '/motorista/checklist/historico',
+    commit: 'Assinatura depois',
+    passos: [
+      { titulo: 'Achar o checklist', texto: 'No app Motorista, em Checklist › Histórico, os checklists concluídos com Motorista ausente mostram o motivo e, por 48 horas depois da conclusão, o botão Colher assinatura com o prazo.' },
+      { titulo: 'Colher a assinatura', texto: 'Toque em Colher assinatura, gire o celular e peça para o motorista assinar no quadro branco. Toque em Concluir. Precisa de internet.' },
+      { titulo: 'O motivo continua', texto: 'O checklist passa a ter a assinatura, mas guarda o motivo da ausência e quando foi assinado, para se saber por que demorou. Depois de assinado, não muda mais.' },
+    ],
+  },
+  {
     id: 'checklist-obra-saida',
     data: '2026-12-16',
     titulo: 'Obra no checklist de Saída',

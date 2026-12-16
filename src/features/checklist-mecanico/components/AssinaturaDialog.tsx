@@ -5,12 +5,11 @@ import {
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import ScreenRotationRoundedIcon from '@mui/icons-material/ScreenRotationRounded';
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import { chaveArquivo, salvarArquivo } from '../data/armazenamentoLocal';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { desenharAssinatura } from '../data/fotoProcessamento';
 import { COMPRIMENTO_MINIMO_ASSINATURA, comprimentoDosTracos, type Ponto } from '../domain/foto';
-import type { ChecklistAssinatura, ChecklistRascunho } from '../domain/rascunho';
-import { totais } from '../domain/regras';
+
+export type DesenhoAssinatura = { jpeg: Blob; largura: number; altura: number };
 
 /** O iPhone não deixa o site travar a orientação: na vertical, a tela pede para girar o celular. */
 function useVertical(): boolean {
@@ -26,13 +25,18 @@ function useVertical(): boolean {
 }
 
 /**
- * Último passo do checklist: o motorista assina num quadro branco, com o celular na horizontal. Devolve a assinatura,
- * ou "motorista ausente" com o motivo; "Voltar ao checklist" fecha sem concluir.
+ * O motorista assina num quadro branco, com o celular na horizontal: no último passo do checklist (com "Motorista
+ * ausente" e o motivo) e, até 48 h depois, pelo histórico (assinatura depois). `onAssinada` recebe o JPEG; se falhar,
+ * o quadro continua aberto. `rotuloVoltar` fecha sem assinar.
  */
-export default function AssinaturaDialog({ rascunho, onFechar, onConcluir }: {
-  rascunho: ChecklistRascunho;
+export default function AssinaturaDialog({ motorista, resumo, rodape, rotuloVoltar, onFechar, onAssinada, onAusente }: {
+  motorista: string;
+  resumo: ReactNode;
+  rodape: string;
+  rotuloVoltar: string;
   onFechar: () => void;
-  onConcluir: (assinatura: ChecklistAssinatura) => void;
+  onAssinada: (desenho: DesenhoAssinatura) => Promise<void>;
+  onAusente?: (motivo: string) => void;
 }) {
   const vertical = useVertical();
   const caixa = useRef<HTMLDivElement>(null);
@@ -44,7 +48,6 @@ export default function AssinaturaDialog({ rascunho, onFechar, onConcluir }: {
   const [aviso, setAviso] = useState<string | null>(null);
   const [motivoAberto, setMotivoAberto] = useState(false);
   const [motivo, setMotivo] = useState('');
-  const t = totais(rascunho);
 
   const redesenhar = useCallback(() => {
     const c = canvas.current;
@@ -116,14 +119,11 @@ export default function AssinaturaDialog({ rascunho, onFechar, onConcluir }: {
     }
     setGravando(true);
     try {
-      const desenho = await desenharAssinatura(tracos.current, area());
-      const chave = chaveArquivo(rascunho.id, 'assinatura.jpg');
-      await salvarArquivo(chave, desenho.jpeg);
-      onConcluir({ ausente: false, arquivo: chave, em: new Date(), bytes: desenho.jpeg.size, largura: desenho.largura, altura: desenho.altura });
+      await onAssinada(await desenharAssinatura(tracos.current, area()));
     } catch (error) {
       console.error('Checklist: falha ao gravar a assinatura', error);
       setGravando(false);
-      setAviso('Não foi possível gravar a assinatura. Tente de novo.');
+      setAviso(error instanceof Error && error.message ? error.message : 'Não foi possível gravar a assinatura. Tente de novo.');
     }
   };
 
@@ -135,8 +135,8 @@ export default function AssinaturaDialog({ rascunho, onFechar, onConcluir }: {
 
   const botoesSecundarios = (
     <>
-      <Button disabled={gravando} onClick={() => setMotivoAberto(true)} sx={{ minHeight: 44 }}>Motorista ausente</Button>
-      <Button disabled={gravando} onClick={onFechar} sx={{ minHeight: 44 }}>Voltar ao checklist</Button>
+      {onAusente && <Button disabled={gravando} onClick={() => setMotivoAberto(true)} sx={{ minHeight: 44 }}>Motorista ausente</Button>}
+      <Button disabled={gravando} onClick={onFechar} sx={{ minHeight: 44 }}>{rotuloVoltar}</Button>
     </>
   );
 
@@ -144,7 +144,7 @@ export default function AssinaturaDialog({ rascunho, onFechar, onConcluir }: {
     <Dialog open fullScreen onClose={gravando ? undefined : onFechar}>
       <Box sx={{ display: 'flex', height: '100%', gap: 1.5, p: 1.5, pl: 'max(12px, env(safe-area-inset-left))', pr: 'max(12px, env(safe-area-inset-right))', bgcolor: 'background.default' }}>
         <Stack sx={{ flex: 1, minWidth: 0 }} spacing={1}>
-          <Typography fontWeight={700}>Assinatura de {rascunho.motorista?.nome || 'motorista'}</Typography>
+          <Typography fontWeight={700}>Assinatura de {motorista}</Typography>
           <Box ref={caixa} sx={{ flex: 1, position: 'relative', borderRadius: 2, overflow: 'hidden', bgcolor: '#fff', border: 1, borderColor: 'divider' }}>
             <canvas
               ref={canvas}
@@ -170,9 +170,8 @@ export default function AssinaturaDialog({ rascunho, onFechar, onConcluir }: {
         </Stack>
         {!vertical && (
           <Stack sx={{ width: 220, flex: '0 0 220px', overflowY: 'auto' }} spacing={1}>
-            <Typography fontWeight={700}>{rascunho.veiculo.identificador} · {rascunho.tipo === 'saida' ? 'Saída' : 'Chegada'}</Typography>
-            <Typography variant="body2">OK: {t.ok} · Avaria: {t.avaria} · N/A: {t.nao_se_aplica}</Typography>
-            <Typography variant="caption" color="text.secondary">Depois de concluído, o checklist não pode ser alterado.</Typography>
+            {resumo}
+            <Typography variant="caption" color="text.secondary">{rodape}</Typography>
             <Button variant="contained" size="large" disabled={gravando} onClick={() => void concluir()} startIcon={gravando ? <CircularProgress size={18} color="inherit" /> : <CheckRoundedIcon />} sx={{ minHeight: 48, fontWeight: 700 }}>
               Concluir
             </Button>
@@ -196,7 +195,7 @@ export default function AssinaturaDialog({ rascunho, onFechar, onConcluir }: {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setMotivoAberto(false)}>Cancelar</Button>
-          <Button variant="contained" disabled={motivo.trim() === ''} onClick={() => onConcluir({ ausente: true, motivo: motivo.trim(), em: new Date() })}>
+          <Button variant="contained" disabled={motivo.trim() === ''} onClick={() => onAusente?.(motivo.trim())}>
             Concluir sem assinatura
           </Button>
         </DialogActions>

@@ -1,9 +1,12 @@
-import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardActionArea, CardContent, Chip, Snackbar, Stack, Typography } from '@mui/material';
+import DrawRoundedIcon from '@mui/icons-material/DrawRounded';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import type { Checklist } from '../../services/checklist-normalizer';
-import { listarChecklistsDoAutor } from './data/checklistFirestore';
+import { assinarDepois, listarChecklistsDoAutor } from './data/checklistFirestore';
+import { podeAssinarDepois, prazoAssinaturaDepois } from './domain/assinaturaDepois';
+import AssinaturaDialog from './components/AssinaturaDialog';
 import { enviador, useFilaEnvio } from './data/filaEnvio';
 import type { ChecklistPendente } from './domain/rascunho';
 import { totais } from './domain/regras';
@@ -13,14 +16,19 @@ import LoadingFallback from '../../components/LoadingFallback';
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const avarias = (n: number) => (n === 1 ? '1 avaria' : `${n} avarias`);
 
-/** /motorista/checklist/historico: os checklists que o mecânico fez, com os ainda não enviados deste aparelho no topo. */
+/**
+ * /motorista/checklist/historico: os checklists que o mecânico fez, com os ainda não enviados deste aparelho no topo. Os
+ * concluídos com "motorista ausente" podem receber a assinatura até 48 h depois (Colher assinatura); o motivo continua.
+ */
 export default function ChecklistHistoricoPage() {
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
+  const { currentUser, authorizationProfile } = useAuth();
   const fila = useFilaEnvio();
   const [pendentes, setPendentes] = useState<ChecklistPendente[]>([]);
   const [lista, setLista] = useState<Checklist[] | null>(null);
   const [erro, setErro] = useState(false);
+  const [assinando, setAssinando] = useState<Checklist | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   const uid = currentUser?.uid;
 
   const carregar = useCallback(async () => {
@@ -44,6 +52,16 @@ export default function ChecklistHistoricoPage() {
     anterior.current = fila.pendentes;
   }, [fila.pendentes, carregar]);
 
+  const colherAssinatura = async (c: Checklist, desenho: { jpeg: Blob; largura: number; altura: number }) => {
+    if (!currentUser) throw new Error('Entre de novo para colher a assinatura.');
+    const nome = authorizationProfile?.nome || currentUser.displayName || currentUser.email || '';
+    await assinarDepois(c.id, desenho, { uid: currentUser.uid, nome });
+    setAssinando(null);
+    setAviso('Assinatura registrada. O motivo da ausência continua no checklist.');
+    void carregar();
+  };
+
+  const agora = new Date();
   const enviados = new Set(lista?.map((c) => c.id));
   return (
     <PaginaMotorista>
@@ -86,9 +104,42 @@ export default function ChecklistHistoricoPage() {
                 </Stack>
               </CardContent>
             </CardActionArea>
+            {c.assinaturaStatus === 'ausente' && (
+              <Box sx={{ px: 2, pb: 2 }}>
+                <Typography variant="body2" color="warning.dark">Sem assinatura do motorista: {c.assinaturaMotivo || 'sem motivo'}</Typography>
+                {podeAssinarDepois(c, agora) && c.concluidoEm && (
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
+                    <Button variant="contained" size="small" startIcon={<DrawRoundedIcon />} onClick={() => setAssinando(c)}>Colher assinatura</Button>
+                    <Typography variant="caption" color="text.secondary">até {dataHora.format(prazoAssinaturaDepois(c.concluidoEm))}</Typography>
+                  </Stack>
+                )}
+              </Box>
+            )}
+            {c.assinadaDepoisEm && (
+              <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 2 }}>
+                Assinada depois, em {dataHora.format(c.assinadaDepoisEm)} (ausente na conclusão: {c.assinaturaMotivo})
+              </Typography>
+            )}
           </Card>
         ))}
       </Stack>
+      {assinando && (
+        <AssinaturaDialog
+          motorista={assinando.motorista || 'motorista'}
+          resumo={(
+            <>
+              <Typography fontWeight={700}>{assinando.placa || '—'} · {assinando.tipo === 'chegada' ? 'Chegada' : 'Saída'}</Typography>
+              <Typography variant="body2">{assinando.concluidoEm ? `Concluído em ${dataHora.format(assinando.concluidoEm)}` : ''}</Typography>
+              <Typography variant="body2">Ausente na conclusão: {assinando.assinaturaMotivo || 'sem motivo'}</Typography>
+            </>
+          )}
+          rodape="O motivo da ausência continua registrado. Precisa de internet."
+          rotuloVoltar="Voltar ao histórico"
+          onFechar={() => setAssinando(null)}
+          onAssinada={(desenho) => colherAssinatura(assinando, desenho)}
+        />
+      )}
+      <Snackbar open={aviso != null} autoHideDuration={5000} onClose={() => setAviso(null)} message={aviso} anchorOrigin={{ vertical: 'top', horizontal: 'center' }} />
     </PaginaMotorista>
   );
 }

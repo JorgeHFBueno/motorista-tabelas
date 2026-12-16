@@ -16,7 +16,7 @@ import {
 import { dataOriginalDaFoto, textoCarimbo } from './domain/foto';
 import {
   comMedidor, itensAtivos, itensNaoSeAplica, paginaDaPrimeiraPendencia, partesDoRascunho, pendencias, progresso,
-  reativarItem, validarMedidor,
+  reativarItem, totais, validarMedidor,
 } from './domain/regras';
 import {
   apagarArquivos, carregarRascunho, chaveArquivo, descartarRascunho, salvarArquivo, salvarPendente, salvarRascunho,
@@ -284,7 +284,26 @@ export default function ChecklistItensPage() {
       </Box>
 
       <Snackbar open={aviso != null} autoHideDuration={4000} onClose={() => setAviso(null)} message={aviso} anchorOrigin={{ vertical: 'top', horizontal: 'center' }} />
-      {assinando && <AssinaturaDialog rascunho={rascunho} onFechar={() => setAssinando(false)} onConcluir={(a) => void assinou(a)} />}
+      {assinando && (
+        <AssinaturaDialog
+          motorista={rascunho.motorista?.nome || 'motorista'}
+          resumo={(
+            <>
+              <Typography fontWeight={700}>{rascunho.veiculo.identificador} · {rascunho.tipo === 'saida' ? 'Saída' : 'Chegada'}</Typography>
+              <Typography variant="body2">OK: {totais(rascunho).ok} · Avaria: {totais(rascunho).avaria} · N/A: {totais(rascunho).nao_se_aplica}</Typography>
+            </>
+          )}
+          rodape="Depois de concluído, o checklist não pode ser alterado."
+          rotuloVoltar="Voltar ao checklist"
+          onFechar={() => setAssinando(false)}
+          onAssinada={async (d) => {
+            const chave = chaveArquivo(rascunho.id, 'assinatura.jpg');
+            await salvarArquivo(chave, d.jpeg);
+            void assinou({ ausente: false, arquivo: chave, em: new Date(), bytes: d.jpeg.size, largura: d.largura, altura: d.altura });
+          }}
+          onAusente={(motivo) => void assinou({ ausente: true, motivo, em: new Date() })}
+        />
+      )}
     </Box>
   );
 }

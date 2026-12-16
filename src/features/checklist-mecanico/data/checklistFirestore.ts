@@ -1,6 +1,8 @@
 // Leituras do Firestore para começar um checklist, iguais às do app (data/checklist_repository.dart).
-import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
-import { db } from '../../../firebase';
+import { collection, doc, getDocs, limit, orderBy, query, runTransaction, serverTimestamp, where } from 'firebase/firestore';
+import { getMetadata, ref, uploadBytes } from 'firebase/storage';
+import { db, storage } from '../../../firebase';
+import { assinaturaDepois, caminhoAssinaturaDepois } from '../domain/assinaturaDepois';
 import { listVeiculosAtivos } from '../../../services/veiculos.service';
 import type { ItemFrotaV2 } from '../../../utils/cadastrosV2';
 import { normalizarChecklist, type Checklist } from '../../../services/checklist-normalizer';
@@ -53,4 +55,33 @@ export async function listarChecklistsDoAutor(uid: string): Promise<Checklist[]>
 export async function listarChecklistsRecentes(quantos: number): Promise<Checklist[]> {
   const snapshot = await getDocs(query(collection(db, 'checklists-v2'), orderBy('concluidoEm', 'desc'), limit(quantos)));
   return snapshot.docs.map((d) => normalizarChecklist(d.data(), d.id));
+}
+
+/**
+ * Assinatura depois (até 48 h): envia a imagem (se ainda não estiver no Storage) e, numa transação, troca a assinatura
+ * "ausente" pela assinada, guardando o motivo e a hora da ausência como estão no documento. Precisa de internet.
+ */
+export async function assinarDepois(checklistId: string, desenho: { jpeg: Blob; largura: number; altura: number }, colhidaPor: { uid: string; nome: string }) {
+  if (!navigator.onLine) throw new Error('Sem internet: a assinatura depois precisa de conexão.');
+  const arquivo = ref(storage, caminhoAssinaturaDepois(checklistId));
+  try {
+    await getMetadata(arquivo);
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'storage/object-not-found') throw error;
+    await uploadBytes(arquivo, desenho.jpeg, { contentType: 'image/jpeg' });
+  }
+  const documento = doc(db, 'checklists-v2', checklistId);
+  await runTransaction(db, async (tx) => {
+    const atual = (await tx.get(documento)).data()?.assinatura as { status?: unknown; motivo?: unknown; em?: unknown } | undefined;
+    if (atual?.status !== 'ausente') throw new Error('Este checklist já tem assinatura.');
+    tx.update(documento, {
+      assinatura: assinaturaDepois({
+        checklistId,
+        ausencia: { motivo: atual.motivo, em: atual.em },
+        desenho: { bytes: desenho.jpeg.size, largura: desenho.largura, altura: desenho.altura },
+        colhidaPor,
+        servidor: serverTimestamp(),
+      }),
+    });
+  });
 }

@@ -16,6 +16,12 @@ export type Checklist = {
   obra: string;
   mecanico: string;
   assinatura: string;
+  /** `assinatura.status`; uma assinada depois é 'assinada' e guarda o motivo da ausência. */
+  assinaturaStatus: 'assinada' | 'ausente' | null;
+  /** Motivo de não ter assinado na conclusão (ausente, ou assinada depois); vazio sem ausência. */
+  assinaturaMotivo: string;
+  /** Quando foi assinada depois (hora do servidor); null se assinada na conclusão ou não assinada. */
+  assinadaDepoisEm: Date | null;
   /** Storage path of the signature image (`assinatura.status == 'assinada'`), or null. */
   assinaturaPath: string | null;
   concluidoEm: Date | null;
@@ -36,6 +42,19 @@ const toDate = (v: unknown): Date | null => {
 };
 const STATUS: ChecklistStatus[] = ['ok', 'avaria', 'nao_se_aplica'];
 
+const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** "Assinada", "Ausente — motivo" ou, assinada depois (até 48 h), quando, quem colheu e o motivo da demora. */
+function textoAssinatura(a: Record<string, unknown>): string {
+  if (a.status === 'ausente') return `Ausente${text(a.motivo) ? ` — ${text(a.motivo)}` : ''}`;
+  if (a.status !== 'assinada') return '—';
+  const motivo = text(map(a.ausencia).motivo);
+  if (!motivo) return 'Assinada';
+  const em = toDate(a.em);
+  const por = text(map(a.colhidaPor).nome);
+  return `Assinada depois${em ? ` em ${dataHora.format(em)}` : ''}${por ? `, colhida por ${por}` : ''} — ausente na conclusão: ${motivo}`;
+}
+
 export function normalizarChecklist(raw: Record<string, unknown>, id: string): Checklist {
   const item = map(raw.item_frota_snapshot);
   const medidor = map(raw.medidor);
@@ -54,7 +73,10 @@ export function normalizarChecklist(raw: Record<string, unknown>, id: string): C
     motorista: text(map(raw.motoristaOperador).nome),
     obra: [text(map(raw.id_obra_snap).siglaObra), text(map(raw.id_obra_snap).nomeObra)].filter(Boolean).join(' — '),
     mecanico: text(map(raw.criadoPor).nome),
-    assinatura: assinatura.status === 'assinada' ? 'Assinada' : assinatura.status === 'ausente' ? `Ausente${text(assinatura.motivo) ? ` — ${text(assinatura.motivo)}` : ''}` : '—',
+    assinatura: textoAssinatura(assinatura),
+    assinaturaStatus: assinatura.status === 'assinada' || assinatura.status === 'ausente' ? assinatura.status : null,
+    assinaturaMotivo: assinatura.status === 'ausente' ? text(assinatura.motivo) : text(map(assinatura.ausencia).motivo),
+    assinadaDepoisEm: assinatura.status === 'assinada' && text(map(assinatura.ausencia).motivo) ? toDate(assinatura.em) : null,
     assinaturaPath: assinatura.status === 'assinada' ? text(assinatura.path) || null : null,
     concluidoEm: toDate(raw.concluidoEm),
     totais: { ok: num(totais.ok), avaria: num(totais.avaria), naoSeAplica: num(totais.naoSeAplica) },

@@ -1243,6 +1243,29 @@ service cloud.firestore {
         );
     }
 
+    // Late signature (2026-12-16): within 48 h of concluidoEm, the author (or adm2) adds the driver's signature to a
+    // checklist concluded with "motorista ausente". Only assinatura changes; it becomes 'assinada' with the file of this
+    // checklist, signed at the server time, and keeps the absence (reason and time) so the delay can be explained.
+    function validChecklistV2AssinaturaDepois(checklistId) {
+      let antes = resource.data.get('assinatura', {});
+      let depois = request.resource.data.get('assinatura', {});
+      let concluido = resource.data.get('concluidoEm', null);
+      return (resource.data.get('criadoPorUid', '') == request.auth.uid || isAdm2())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assinatura'])
+        && antes is map
+        && antes.get('status', '') == 'ausente'
+        && depois is map
+        && depois.keys().hasOnly(['status', 'path', 'em', 'bytes', 'largura', 'altura', 'ausencia', 'colhidaPor'])
+        && depois.get('status', '') == 'assinada'
+        && depois.get('path', '') == 'checklists-v2/' + checklistId + '/assinatura_1.jpg'
+        && depois.get('em', null) == request.time
+        && depois.get('ausencia', null) == { 'motivo': antes.get('motivo', ''), 'em': antes.get('em', null) }
+        && depois.get('colhidaPor', {}) is map
+        && depois.get('colhidaPor', {}).get('uid', '') == request.auth.uid
+        && concluido is timestamp
+        && request.time < concluido + duration.value(48, 'h');
+    }
+
     match /checklists-v2/{checklistId} {
       // The checklist (app and WEB /motorista/checklist, credential mecanico) reads before creating, lists the author's
       // history and the vehicle's last checklist; the WEB Mecânica area reads them all; the driver reads the ones made for
@@ -1250,7 +1273,9 @@ service cloud.firestore {
       allow read: if isMecanico() || veArea('mecanica')
         || (isAuthorized() && resource.data.get('motoristaOperador', {}).get('uid', '') == request.auth.uid);
       allow create: if (isMecanico() || isAdm2()) && validChecklistV2Create() && validChecklistV2Pessoas(checklistId);
-      allow update, delete: if false;
+      // Otherwise immutable: only the late signature of a "motorista ausente" checklist.
+      allow update: if (isMecanico() || isAdm2()) && validChecklistV2AssinaturaDepois(checklistId);
+      allow delete: if false;
     }
 
     // Mechanic maintenance record (app, Manuscript manutencoes-v2.md): one document per visit, rewritten on each Save
