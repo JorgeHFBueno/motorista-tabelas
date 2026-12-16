@@ -2550,12 +2550,14 @@ service cloud.firestore {
     // telefone, alimentação ou outro), com obra (obras-v2) e mestre (monday-mestres) guardados por ID e nome. Nada é
     // obrigatório ('' = não informado; valor null). A série (repetição por mês ou semana) nasce na criação e não muda.
     // Área escritorio: 'ver' lê, 'editar' cria, corrige, marca como pago e apaga, assinando com o próprio uid.
+    // `pagoNo` (2026-12-16, opcional: os lançamentos de antes não têm): 'caixa' ou 'banco'; '' quando não informado e
+    // sempre '' quando a pagar.
     function escritorioDataOuVazia(t) {
       return t is string && t.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$');
     }
     function escritorioLancamento(d) {
       return d.keys().hasOnly(['schemaVersion', 'tipo', 'obraId', 'obraNome', 'mestreId', 'mestreNome', 'descricao', 'valor',
-          'vencimento', 'pagoEm', 'serieId', 'serieOrdem', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+          'vencimento', 'pagoEm', 'pagoNo', 'serieId', 'serieOrdem', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
         && d.keys().hasAll(['schemaVersion', 'tipo', 'obraId', 'obraNome', 'mestreId', 'mestreNome', 'descricao', 'valor',
           'vencimento', 'pagoEm', 'serieId', 'serieOrdem', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
         && d.schemaVersion == 1
@@ -2565,6 +2567,7 @@ service cloud.firestore {
         && d.descricao is string && d.descricao.size() <= 500
         && (d.valor == null || (d.valor is number && d.valor >= 0))
         && escritorioDataOuVazia(d.vencimento) && escritorioDataOuVazia(d.pagoEm)
+        && d.get('pagoNo', '') in ['', 'caixa', 'banco'] && (d.pagoEm != '' || d.get('pagoNo', '') == '')
         && d.serieId is string && d.serieId.size() <= 100
         && d.serieOrdem is int && d.serieOrdem >= 0 && d.serieOrdem <= 60
         && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;

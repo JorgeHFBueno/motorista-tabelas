@@ -6,8 +6,8 @@ import {
 import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import { criarLancamentos, editarLancamento, excluirLancamentos, type Opcao } from './controleDados';
 import {
-  LIMITES, TIPOS, dataBr, esteEOsSeguintes, formVazio, hojeIso, lancamentoParaForm, tipoInfo, validarLancamento, vencimentosDaSerie,
-  type Lancamento, type LancamentoForm, type Repetir, type Tipo,
+  LIMITES, PAGO_NO, TIPOS, dataBr, esteEOsSeguintes, formVazio, hojeIso, lancamentoParaForm, tipoInfo, validarLancamento, vencimentosDaSerie,
+  type Lancamento, type LancamentoForm, type PagoNo, type Repetir, type Tipo,
 } from './controleDominio';
 
 type Props = {
@@ -104,12 +104,19 @@ export default function LancamentoDialog({ lancamento, vencimento = '', lista, o
             <TextField label={vencimentos.length ? 'Vencimento do primeiro' : 'Vencimento'} type="date" value={form.vencimento}
               onChange={(e) => set('vencimento', e.target.value)} disabled={!podeEditar} sx={{ flex: 1 }} slotProps={{ inputLabel: { shrink: true } }} />
           </Stack>
-          <Stack direction="row" spacing={2} alignItems="center">
+          <Stack direction="row" spacing={2} alignItems="center" useFlexGap flexWrap="wrap">
             <FormControlLabel disabled={!podeEditar} label={vencimentos.length ? 'O primeiro já foi pago' : 'Pago'}
-              control={<Checkbox checked={Boolean(form.pagoEm)} onChange={(e) => set('pagoEm', e.target.checked ? hojeIso() : '')} />} />
+              control={<Checkbox checked={Boolean(form.pagoEm)}
+                onChange={(e) => setForm((f) => ({ ...f, pagoEm: e.target.checked ? hojeIso() : '', pagoNo: e.target.checked ? f.pagoNo : '' }))} />} />
             {form.pagoEm && (
-              <TextField label="Pago em" type="date" size="small" value={form.pagoEm} disabled={!podeEditar}
-                onChange={(e) => set('pagoEm', e.target.value || hojeIso())} slotProps={{ inputLabel: { shrink: true } }} />
+              <>
+                <TextField label="Pago em" type="date" size="small" value={form.pagoEm} disabled={!podeEditar}
+                  onChange={(e) => set('pagoEm', e.target.value || hojeIso())} slotProps={{ inputLabel: { shrink: true } }} />
+                <ToggleButtonGroup size="small" exclusive value={form.pagoNo || null} disabled={!podeEditar} aria-label="Tipo do pagamento"
+                  onChange={(_, p: PagoNo | null) => set('pagoNo', p ?? '')}>
+                  {(Object.keys(PAGO_NO) as PagoNo[]).map((p) => <ToggleButton key={p} value={p}>{PAGO_NO[p]}</ToggleButton>)}
+                </ToggleButtonGroup>
+              </>
             )}
           </Stack>
 

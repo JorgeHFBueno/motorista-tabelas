@@ -106,6 +106,18 @@ test('[firestore] escritorio-controle: editar corrects and pays; author, creatio
   await assertFails(updateDoc(doc(dbAs('ver'), 'escritorio-controle', 'c-1'), { pagoEm: '2026-12-14', ...assina('ver') }));
 });
 
+test('[firestore] escritorio-controle: paid in the caixa or the banco; old records without pagoNo still update', async () => {
+  const col = collection(dbAs('editar'), 'escritorio-controle');
+  await assertSucceeds(addDoc(col, completo('editar', { pagoEm: '2026-12-16', pagoNo: 'caixa' })));
+  await assertSucceeds(addDoc(col, completo('editar', { pagoNo: '' })));
+  await assertFails(addDoc(col, completo('editar', { pagoEm: '2026-12-16', pagoNo: 'pix' })), 'unknown place');
+  await assertFails(addDoc(col, completo('editar', { pagoNo: 'banco' })), 'pagoNo while unpaid');
+  const ref = doc(dbAs('editar'), 'escritorio-controle', 'c-1');
+  await assertSucceeds(updateDoc(ref, { pagoEm: '2026-12-16', pagoNo: 'banco', ...assina('editar') }));
+  await assertFails(updateDoc(ref, { pagoEm: '', ...assina('editar') }), 'unpaid keeps the banco');
+  await assertSucceeds(updateDoc(ref, { pagoEm: '', pagoNo: '', ...assina('editar') }));
+});
+
 test('[firestore] escritorio-controle: editar deletes; ver and other areas do not', async () => {
   await assertFails(deleteDoc(doc(dbAs('ver'), 'escritorio-controle', 'c-2')));
   await assertFails(deleteDoc(doc(dbAs('almox'), 'escritorio-controle', 'c-2')));

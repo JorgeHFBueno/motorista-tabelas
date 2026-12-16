@@ -1,12 +1,13 @@
-import { useMemo } from 'react';
-import { Box, Button, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { Box, Button, IconButton, ListItemText, Menu, MenuItem, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import {
-  diasDoMes, porDia, reais, rotuloPeriodo, situacao, somarMesesAoMes, tipoInfo, titulo, type Lancamento,
+  PAGO_NO, dataBr, diasDoMes, doDiaFiltrado, porDia, reais, rotuloPeriodo, situacao, somarMesesAoMes, tipoInfo, titulo,
+  type FiltroPago, type Lancamento, type PagoNo,
 } from './controleDominio';
 
 // O calendário do Controle (layout pedido pelo responsável em 2026-12-14): a grade do mês com os lançamentos em pílulas
@@ -39,6 +40,35 @@ export function Pilula({ l, hoje, onClick, compacta = false }: { l: Lancamento; 
   );
 }
 
+/** pagoNo '' = volta a "a pagar". */
+export type AoPagar = (l: Lancamento, pagoNo: PagoNo | '') => void;
+
+/** O botão de pago: a pagar → pergunta se foi no Caixa ou no Banco (pago hoje); pago → volta a "a pagar". */
+export function BotaoPago({ l, podeEditar, onPago }: { l: Lancamento; podeEditar: boolean; onPago: AoPagar }) {
+  const [ancora, setAncora] = useState<HTMLElement | null>(null);
+  const pago = Boolean(l.pagoEm);
+  const onde = l.pagoNo ? ` no ${PAGO_NO[l.pagoNo]}` : '';
+  return (
+    <>
+      <Tooltip title={pago ? `Pago em ${dataBr(l.pagoEm)}${onde} — clique para voltar a "a pagar"` : 'Marcar como pago'}>
+        <span>
+          <IconButton size="small" disabled={!podeEditar} color={pago ? 'success' : 'default'} aria-label={pago ? 'Desmarcar pago' : 'Marcar como pago'}
+            onClick={(e) => { e.stopPropagation(); if (pago) onPago(l, ''); else setAncora(e.currentTarget); }}>
+            {pago ? <CheckCircleIcon /> : <CheckCircleOutlineIcon />}
+          </IconButton>
+        </span>
+      </Tooltip>
+      <Menu anchorEl={ancora} open={Boolean(ancora)} onClose={() => setAncora(null)} onClick={(e) => e.stopPropagation()}>
+        {(Object.keys(PAGO_NO) as PagoNo[]).map((p) => (
+          <MenuItem key={p} onClick={() => { setAncora(null); onPago(l, p); }}>
+            <ListItemText primary={`Pago no ${PAGO_NO[p]}`} secondary="hoje" />
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
+
 type Props = {
   lista: readonly Lancamento[];
   hoje: string;
@@ -49,7 +79,7 @@ type Props = {
   onDia: (dia: string) => void;
   onAbrir: (l: Lancamento) => void;
   onNovo: (dia: string) => void;
-  onPago: (l: Lancamento) => void;
+  onPago: AoPagar;
 };
 
 export default function CalendarioControle({ lista, hoje, mes, dia, podeEditar, onMes, onDia, onAbrir, onNovo, onPago }: Props) {
@@ -58,8 +88,9 @@ export default function CalendarioControle({ lista, hoje, mes, dia, podeEditar, 
   const doMes = useMemo(() => lista.filter((l) => l.vencimento.startsWith(`${mes}-`)), [lista, mes]);
   const total = doMes.reduce((s, l) => s + (l.valor ?? 0), 0);
   const pago = doMes.reduce((s, l) => s + (l.pagoEm ? l.valor ?? 0 : 0), 0);
-  const doDia = mapa.get(dia) ?? [];
-  const totalDia = doDia.reduce((s, l) => s + (l.valor ?? 0), 0);
+  const [filtroDia, setFiltroDia] = useState<FiltroPago>('todos');
+  const todosDoDia = mapa.get(dia) ?? [];
+  const { itens: doDia, total: totalDia } = doDiaFiltrado(todosDoDia, filtroDia);
   const nomeDia = new Date(`${dia}T12:00:00`).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '');
 
   return (
@@ -127,13 +158,28 @@ export default function CalendarioControle({ lista, hoje, mes, dia, podeEditar, 
             </Tooltip>
           )}
         </Stack>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
+          <ToggleButtonGroup size="small" exclusive value={filtroDia} aria-label="Gastos do dia"
+            onChange={(_, f: FiltroPago | null) => { if (f) setFiltroDia(f); }}>
+            <ToggleButton value="todos">Todos</ToggleButton>
+            {(Object.keys(PAGO_NO) as PagoNo[]).map((p) => <ToggleButton key={p} value={p}>{PAGO_NO[p]}</ToggleButton>)}
+          </ToggleButtonGroup>
+          <Box sx={{ flex: 1, textAlign: 'right' }}>
+            <Typography variant="caption" color="text.secondary" component="div">
+              {filtroDia === 'todos' ? 'Total do dia' : `Pago no ${PAGO_NO[filtroDia]}`}
+            </Typography>
+            <Typography variant="h6" component="div" sx={{ lineHeight: 1.2 }}>{reais(totalDia)}</Typography>
+          </Box>
+        </Stack>
         {doDia.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>Nada vence neste dia.</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+            {todosDoDia.length === 0 ? 'Nada vence neste dia.' : `Nada pago no ${PAGO_NO[filtroDia as PagoNo]} neste dia.`}
+          </Typography>
         ) : (
           <Stack divider={<Box sx={{ borderTop: 1, borderColor: 'divider' }} />}>
             {doDia.map((l) => {
               const pago = Boolean(l.pagoEm);
-              const detalhe = [l.obraNome, l.mestreNome].filter(Boolean).join(' · ');
+              const detalhe = [l.obraNome, l.mestreNome, l.pagoNo && `Pago no ${PAGO_NO[l.pagoNo]}`].filter(Boolean).join(' · ');
               return (
                 <Stack key={l.id} direction="row" alignItems="center" spacing={1} sx={{ py: 0.75 }}>
                   <Box sx={{ flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => onAbrir(l)}>
@@ -148,21 +194,11 @@ export default function CalendarioControle({ lista, hoje, mes, dia, podeEditar, 
                       {reais(l.valor)}
                     </Typography>
                   )}
-                  <Tooltip title={pago ? 'Pago — clique para voltar a "a pagar"' : 'Marcar como pago'}>
-                    <span>
-                      <IconButton size="small" disabled={!podeEditar} onClick={() => onPago(l)} aria-label={pago ? 'Desmarcar pago' : 'Marcar como pago'}
-                        color={pago ? 'success' : 'default'}>
-                        {pago ? <CheckCircleIcon /> : <CheckCircleOutlineIcon />}
-                      </IconButton>
-                    </span>
-                  </Tooltip>
+                  <BotaoPago l={l} podeEditar={podeEditar} onPago={onPago} />
                 </Stack>
               );
             })}
           </Stack>
-        )}
-        {doDia.length > 1 && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1, textAlign: 'right' }}>Total do dia: {reais(totalDia)}</Typography>
         )}
       </Paper>
     </Stack>

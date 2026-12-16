@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  SEM_FILTROS, agrupar, camposDoForm, diasDoMes, esteEOsSeguintes, filtrar, formVazio, lancamentoDoDocumento, lancamentoParaForm, noPeriodo,
+  SEM_FILTROS, agrupar, camposDoForm, diasDoMes, doDiaFiltrado, esteEOsSeguintes, filtrar, formVazio, lancamentoDoDocumento, lancamentoParaForm, noPeriodo,
   ordenar, pertoDeVencer, porDia, prazo, situacao, somarMeses, titulo, validarLancamento, valorDoCampo, vencimentosDaSerie, type Lancamento,
 } from '../src/features/escritorio/controleDominio';
 
@@ -9,13 +9,13 @@ import {
 const hoje = '2026-12-14';
 const l = (id: string, extra: Partial<Lancamento> = {}): Lancamento => ({
   id, tipo: 'aluguel', obraId: 'o1', obraNome: 'SINIMBU', mestreId: 'dine', mestreNome: 'DINE', descricao: '', valor: 1000,
-  vencimento: '2026-12-10', pagoEm: '', serieId: '', serieOrdem: 0, criadoPor: null, atualizadoPor: null, ...extra,
+  vencimento: '2026-12-10', pagoEm: '', pagoNo: '', serieId: '', serieOrdem: 0, criadoPor: null, atualizadoPor: null, ...extra,
 });
 
 test('controle: nothing is required — an empty form is valid', () => {
   assert.equal(validarLancamento(formVazio()), '');
   assert.deepEqual(camposDoForm(formVazio()), {
-    tipo: '', obraId: '', obraNome: '', mestreId: '', mestreNome: '', descricao: '', valor: null, vencimento: '', pagoEm: '',
+    tipo: '', obraId: '', obraNome: '', mestreId: '', mestreNome: '', descricao: '', valor: null, vencimento: '', pagoEm: '', pagoNo: '',
   });
 });
 
@@ -126,4 +126,29 @@ test('controle: the pill shows the description, or the type and the obra', () =>
   assert.equal(titulo(l('a', { descricao: 'Casa da Rua X' })), 'Casa da Rua X');
   assert.equal(titulo(l('a', { tipo: '', obraNome: '' })), 'Sem tipo');
   assert.equal(titulo(l('a', { tipo: 'luz', obraNome: 'SIN — SINIMBU 50M' })), 'Luz · SIN');
+});
+
+test('controle: paid in the caixa or the banco; unpaid never keeps it; old documents have none', () => {
+  assert.equal(camposDoForm({ ...formVazio(), pagoEm: '2026-12-16', pagoNo: 'caixa' }).pagoNo, 'caixa');
+  assert.equal(camposDoForm({ ...formVazio(), pagoEm: '', pagoNo: 'banco' }).pagoNo, '');
+  assert.equal(lancamentoDoDocumento('a', { pagoEm: '2026-12-16', pagoNo: 'banco' }).pagoNo, 'banco');
+  assert.equal(lancamentoDoDocumento('a', { pagoEm: '2026-12-16', pagoNo: 'pix' }).pagoNo, '');
+  assert.equal(lancamentoDoDocumento('a', { pagoEm: '', pagoNo: 'caixa' }).pagoNo, '');
+  assert.equal(lancamentoDoDocumento('a', { pagoEm: '2026-12-16' }).pagoNo, '');
+  assert.equal(lancamentoParaForm(l('b', { pagoEm: '2026-12-16', pagoNo: 'caixa' })).pagoNo, 'caixa');
+});
+
+test('controle: the day sums everything, or only what was paid in the caixa / the banco', () => {
+  const dia = [
+    l('a', { valor: 100, pagoEm: '2026-12-10', pagoNo: 'caixa' }),
+    l('b', { valor: 250.5, pagoEm: '2026-12-10', pagoNo: 'banco' }),
+    l('c', { valor: 40, pagoEm: '2026-12-10', pagoNo: 'caixa' }),
+    l('d', { valor: 999 }),
+    l('e', { valor: null, pagoEm: '2026-12-10', pagoNo: 'caixa' }),
+  ];
+  assert.deepEqual(doDiaFiltrado(dia, 'todos').total, 1389.5);
+  assert.equal(doDiaFiltrado(dia, 'todos').itens.length, 5);
+  assert.deepEqual(doDiaFiltrado(dia, 'caixa'), { itens: [dia[0], dia[2], dia[4]], total: 140 });
+  assert.deepEqual(doDiaFiltrado(dia, 'banco'), { itens: [dia[1]], total: 250.5 });
+  assert.deepEqual(doDiaFiltrado([], 'caixa'), { itens: [], total: 0 });
 });

@@ -48,7 +48,7 @@ export const LANCAMENTOS: Lancamento[] = [
     passos: [
       { titulo: 'Lançar', texto: 'Em Escritório › Controle, toque em Novo lançamento (ou no + do dia escolhido). Escolha o tipo, a obra e o mestre, e preencha valor e vencimento. Nada é obrigatório.' },
       { titulo: 'Repetir', texto: 'Em Repetir por, escolha Mês ou Semana e quantas vezes (0 = um só). Cada repetição vira um lançamento próprio: dá para ajustar o valor da luz de um mês sem mexer nos outros.' },
-      { titulo: 'Pagar', texto: 'No calendário, toque no dia: a lista abre ao lado. O círculo marca como pago e o lançamento fica riscado. Tocou errado? Toque de novo.' },
+      { titulo: 'Pagar', texto: 'No calendário, toque no dia: a lista abre ao lado. O círculo pergunta se foi pago no Caixa ou no Banco, e o lançamento fica riscado. Tocou errado? Toque de novo. Em cima da lista, Todos | Caixa | Banco mostra a soma do dia.' },
       { titulo: 'Acompanhar', texto: 'Perto de vencer mostra os vencidos e os próximos. Por obra, Por mestre e Por tipo somam o mês, o ano ou tudo; toque numa linha para ver os lançamentos.' },
     ],
   },

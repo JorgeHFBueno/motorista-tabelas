@@ -3,7 +3,7 @@ import { db } from '../../firebase';
 import { listObrasAtivas } from '../../services/obras.service';
 import { obraLabel } from '../../utils/cadastrosV2';
 import { FirestoreMestresDataSource } from '../cronograma-obras/data/mestresFirestore';
-import { camposDoForm, lancamentoDoDocumento, ordenar, vencimentosDaSerie, type Lancamento, type LancamentoForm, type PessoaRef } from './controleDominio';
+import { camposDoForm, lancamentoDoDocumento, ordenar, vencimentosDaSerie, type Lancamento, type LancamentoForm, type PagoNo, type PessoaRef } from './controleDominio';
 
 // escritorio-controle: um documento por lançamento (The Manuscript, 01_FIRESTORE/COLECOES/escritorio-controle.md).
 // A tela lê a coleção inteira em tempo real (algumas dezenas de lançamentos por mês).
@@ -25,7 +25,7 @@ export async function criarLancamentos(form: LancamentoForm, autor: PessoaRef) {
   const campos = camposDoForm(form);
   const lote = writeBatch(db);
   vencimentos.forEach((vencimento, i) => lote.set(refs[i], {
-    schemaVersion: 1, ...campos, vencimento, pagoEm: i === 0 ? campos.pagoEm : '', serieId, serieOrdem: i,
+    schemaVersion: 1, ...campos, vencimento, pagoEm: i === 0 ? campos.pagoEm : '', pagoNo: i === 0 ? campos.pagoNo : '', serieId, serieOrdem: i,
     criadoPor: autor, registradoEm: serverTimestamp(), ...assinatura(autor),
   }));
   await lote.commit();
@@ -35,8 +35,9 @@ export async function criarLancamentos(form: LancamentoForm, autor: PessoaRef) {
 export const editarLancamento = (id: string, form: LancamentoForm, autor: PessoaRef) =>
   updateDoc(doc(db, COLECAO, id), { ...camposDoForm(form), ...assinatura(autor) });
 
-export const marcarPago = (id: string, pagoEm: string, autor: PessoaRef) =>
-  updateDoc(doc(db, COLECAO, id), { pagoEm, ...assinatura(autor) });
+/** Paga hoje no caixa ou no banco; pagoNo '' = volta a "a pagar". */
+export const marcarPago = (id: string, pagoNo: PagoNo | '', hoje: string, autor: PessoaRef) =>
+  updateDoc(doc(db, COLECAO, id), { pagoEm: pagoNo ? hoje : '', pagoNo, ...assinatura(autor) });
 
 export async function excluirLancamentos(ids: readonly string[]) {
   const lote = writeBatch(db);

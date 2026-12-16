@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert, Box, Button, Chip, Container, IconButton, InputAdornment, MenuItem, Paper, Snackbar, Stack, Tab, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, Tabs, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  TableContainer, TableHead, TableRow, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SearchIcon from '@mui/icons-material/Search';
@@ -13,11 +11,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import LoadingFallback from '../../components/LoadingFallback';
-import CalendarioControle, { Pilula } from './CalendarioControle';
+import CalendarioControle, { BotaoPago, Pilula, type AoPagar } from './CalendarioControle';
 import LancamentoDialog from './LancamentoDialog';
 import { carregarMestres, carregarObras, marcarPago, ouvirLancamentos, type Opcao } from './controleDados';
 import {
-  SEM_FILTROS, SITUACOES, TIPOS, agrupar, dataBr, filtrar, hojeIso, moverPeriodo, noPeriodo, pertoDeVencer, prazo, reais, rotuloPeriodo,
+  PAGO_NO, SEM_FILTROS, SITUACOES, TIPOS, agrupar, dataBr, filtrar, hojeIso, moverPeriodo, noPeriodo, pertoDeVencer, prazo, reais, rotuloPeriodo,
   situacao, tipoInfo, type Filtros, type Lancamento, type Periodo, type Situacao, type Tipo,
 } from './controleDominio';
 
@@ -60,10 +58,10 @@ export default function ControlePage() {
 
   const todos = useMemo(() => lista ?? [], [lista]);
 
-  const alternarPago = (l: Lancamento) => {
+  const alternarPago: AoPagar = (l, pagoNo) => {
     if (!autor) return;
-    marcarPago(l.id, l.pagoEm ? '' : hoje, autor)
-      .then(() => setAviso(l.pagoEm ? 'Voltou para a pagar.' : 'Marcado como pago.'))
+    marcarPago(l.id, pagoNo, hoje, autor)
+      .then(() => setAviso(pagoNo ? `Pago no ${PAGO_NO[pagoNo]}.` : 'Voltou para a pagar.'))
       .catch((err) => { console.error('Erro ao marcar o pagamento', err); setAviso('Não foi possível gravar. Tente novamente.'); });
   };
 
@@ -142,27 +140,14 @@ function SeletorPeriodo({ periodo, onPeriodo, hoje }: { periodo: Periodo; onPeri
   );
 }
 
-function ChipSituacao({ s }: { s: Situacao }) {
+function ChipSituacao({ s, l }: { s: Situacao; l: Lancamento }) {
   const cor = s === 'pago' ? 'success' : s === 'vencido' ? 'error' : 'default';
-  return <Chip size="small" label={SITUACOES[s]} color={cor} variant={s === 'aPagar' ? 'outlined' : 'filled'} />;
-}
-
-function BotaoPago({ l, podeEditar, onPago }: { l: Lancamento; podeEditar: boolean; onPago: (l: Lancamento) => void }) {
-  const pago = Boolean(l.pagoEm);
-  return (
-    <Tooltip title={pago ? `Pago em ${dataBr(l.pagoEm)} — clique para voltar a "a pagar"` : 'Marcar como pago'}>
-      <span>
-        <IconButton size="small" disabled={!podeEditar} color={pago ? 'success' : 'default'} aria-label={pago ? 'Desmarcar pago' : 'Marcar como pago'}
-          onClick={(e) => { e.stopPropagation(); onPago(l); }}>
-          {pago ? <CheckCircleIcon /> : <CheckCircleOutlineIcon />}
-        </IconButton>
-      </span>
-    </Tooltip>
-  );
+  const rotulo = s === 'pago' && l.pagoNo ? `Pago no ${PAGO_NO[l.pagoNo]}` : SITUACOES[s];
+  return <Chip size="small" label={rotulo} color={cor} variant={s === 'aPagar' ? 'outlined' : 'filled'} />;
 }
 
 function PertoDeVencer({ lista, hoje, podeEditar, onAbrir, onPago }: {
-  lista: readonly Lancamento[]; hoje: string; podeEditar: boolean; onAbrir: (l: Lancamento) => void; onPago: (l: Lancamento) => void;
+  lista: readonly Lancamento[]; hoje: string; podeEditar: boolean; onAbrir: (l: Lancamento) => void; onPago: AoPagar;
 }) {
   const [dias, setDias] = useState(7);
   const { vencidos, proximos } = useMemo(() => pertoDeVencer(lista, hoje, dias), [lista, hoje, dias]);
@@ -272,7 +257,7 @@ function Agrupado({ por, lista, hoje, periodo, onPeriodo, onAbrir }: {
 
 function Lista({ lista, hoje, periodo, onPeriodo, filtros, onFiltros, podeEditar, onAbrir, onPago }: {
   lista: readonly Lancamento[]; hoje: string; periodo: Periodo; onPeriodo: (p: Periodo) => void; filtros: Filtros; onFiltros: (f: Filtros) => void;
-  podeEditar: boolean; onAbrir: (l: Lancamento) => void; onPago: (l: Lancamento) => void;
+  podeEditar: boolean; onAbrir: (l: Lancamento) => void; onPago: AoPagar;
 }) {
   const visiveis = useMemo(() => filtrar(lista.filter((l) => noPeriodo(l, periodo)), filtros, hoje), [lista, periodo, filtros, hoje]);
   // As obras e mestres do filtro vêm dos próprios lançamentos (inclui as obras finalizadas).
@@ -334,7 +319,7 @@ function Lista({ lista, hoje, periodo, onPeriodo, filtros, onFiltros, podeEditar
                 <TableCell>{l.obraNome || '—'}</TableCell>
                 <TableCell>{l.mestreNome || '—'}</TableCell>
                 <TableCell sx={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{l.valor != null ? reais(l.valor) : '—'}</TableCell>
-                <TableCell><ChipSituacao s={situacao(l, hoje)} /></TableCell>
+                <TableCell><ChipSituacao s={situacao(l, hoje)} l={l} /></TableCell>
                 <TableCell padding="checkbox"><BotaoPago l={l} podeEditar={podeEditar} onPago={onPago} /></TableCell>
               </TableRow>
             ))}

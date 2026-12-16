@@ -20,6 +20,10 @@ export type Tipo = keyof typeof TIPOS;
 export const SEM_TIPO = { rotulo: 'Sem tipo', cor: '#9AA5B1' } as const;
 export const tipoInfo = (t: Tipo | '') => (t ? TIPOS[t] : SEM_TIPO);
 
+/** Onde foi pago (2026-12-16): pelo caixa ou pelo banco. '' = não informado (ou a pagar). */
+export const PAGO_NO = { caixa: 'Caixa', banco: 'Banco' } as const;
+export type PagoNo = keyof typeof PAGO_NO;
+
 export type Lancamento = {
   id: string;
   tipo: Tipo | '';
@@ -36,6 +40,8 @@ export type Lancamento = {
   vencimento: string;
   /** AAAA-MM-DD de quando foi pago; '' = a pagar. */
   pagoEm: string;
+  /** Pago no caixa ou no banco; '' = não informado (sempre '' quando a pagar). */
+  pagoNo: PagoNo | '';
   /** '' = lançamento único; senão, o ID do primeiro lançamento da série, e a posição nela (0 = o primeiro). */
   serieId: string;
   serieOrdem: number;
@@ -56,6 +62,7 @@ export type LancamentoForm = {
   valor: string;
   vencimento: string;
   pagoEm: string;
+  pagoNo: PagoNo | '';
   repetir: Repetir;
   /** Quantas vezes se repete depois do primeiro (0 = único). Só ao criar. */
   vezes: number;
@@ -78,14 +85,14 @@ export function hojeIso(agora = new Date()): string {
 }
 
 export const formVazio = (vencimento = ''): LancamentoForm => ({
-  tipo: '', obraId: '', obraNome: '', mestreId: '', mestreNome: '', descricao: '', valor: '', vencimento, pagoEm: '', repetir: 'mes', vezes: 0,
+  tipo: '', obraId: '', obraNome: '', mestreId: '', mestreNome: '', descricao: '', valor: '', vencimento, pagoEm: '', pagoNo: '', repetir: 'mes', vezes: 0,
 });
 
 const valorParaCampo = (v: number | null) => (v == null ? '' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 export const lancamentoParaForm = (l: Lancamento): LancamentoForm => ({
   tipo: l.tipo, obraId: l.obraId, obraNome: l.obraNome, mestreId: l.mestreId, mestreNome: l.mestreNome, descricao: l.descricao,
-  valor: valorParaCampo(l.valor), vencimento: l.vencimento, pagoEm: l.pagoEm, repetir: 'mes', vezes: 0,
+  valor: valorParaCampo(l.valor), vencimento: l.vencimento, pagoEm: l.pagoEm, pagoNo: l.pagoNo, repetir: 'mes', vezes: 0,
 });
 
 export function lancamentoDoDocumento(id: string, d: Record<string, unknown>): Lancamento {
@@ -99,6 +106,7 @@ export function lancamentoDoDocumento(id: string, d: Record<string, unknown>): L
     valor: typeof d.valor === 'number' && Number.isFinite(d.valor) ? d.valor : null,
     vencimento: data(d.vencimento),
     pagoEm: data(d.pagoEm),
+    pagoNo: data(d.pagoEm) && Object.keys(PAGO_NO).includes(texto(d.pagoNo)) ? d.pagoNo as PagoNo : '',
     serieId: texto(d.serieId),
     serieOrdem: typeof ordem === 'number' && Number.isInteger(ordem) && ordem >= 0 ? ordem : 0,
     criadoPor: pessoa(d.criadoPor),
@@ -133,6 +141,7 @@ export function camposDoForm(f: LancamentoForm) {
     valor: valorDoCampo(f.valor),
     vencimento: f.vencimento,
     pagoEm: f.pagoEm,
+    pagoNo: f.pagoEm ? f.pagoNo : '',
   };
 }
 
@@ -198,6 +207,14 @@ export const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency
 export const dataBr = (v: string) => (v ? `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}` : '—');
 
 // ---------------------------------------------------------------- calendário
+
+export type FiltroPago = 'todos' | PagoNo;
+
+/** O dia no painel ao lado do calendário: todos os lançamentos (pagos ou não) ou só os pagos no caixa / no banco, e a soma. */
+export function doDiaFiltrado(itens: readonly Lancamento[], filtro: FiltroPago): { itens: Lancamento[]; total: number } {
+  const vistos = filtro === 'todos' ? [...itens] : itens.filter((l) => l.pagoEm && l.pagoNo === filtro);
+  return { itens: vistos, total: vistos.reduce((s, l) => s + (l.valor ?? 0), 0) };
+}
 
 /** Os 42 dias (6 semanas, de segunda a domingo) que mostram o mês AAAA-MM. */
 export function diasDoMes(mes: string): string[] {
