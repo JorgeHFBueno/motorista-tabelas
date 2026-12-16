@@ -31,6 +31,7 @@ import PrecisionManufacturingOutlinedIcon from '@mui/icons-material/PrecisionMan
 import SmartToyOutlinedIcon from '@mui/icons-material/SmartToyOutlined';
 import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
+import RequestQuoteOutlinedIcon from '@mui/icons-material/RequestQuoteOutlined';
 import QueryStatsIcon from '@mui/icons-material/QueryStats';
 import SpaceDashboardOutlinedIcon from '@mui/icons-material/SpaceDashboardOutlined';
 import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined';
@@ -140,7 +141,6 @@ export const menuPrincipal: MenuPrincipalItem[] = [
   },
   {
     // Almoxarifado (2026-12-02; The Manuscript, 19_ALMOXARIFADO.md): as Manutenções dos itens, a Movimentação (2026-12-11) e as Máquinas (2026-12-11, esqueleto).
-    // Compras (21_COMPRAS.md) veio da Gestão em 2026-12-15; no mesmo dia a área compras foi fundida na almoxarifado.
     label: 'Almoxarifado',
     icon: <Inventory2OutlinedIcon fontSize="large" />,
     color: '#F4F1EA',
@@ -150,7 +150,20 @@ export const menuPrincipal: MenuPrincipalItem[] = [
       { label: 'Manutenções', to: '/almoxarifado/manutencoes', icon: <HandymanOutlinedIcon />, descricao: 'O que foi feito em cada item do almoxarifado, e quando' },
       { label: 'Movimentação', to: '/almoxarifado/movimentacao', icon: <TransferWithinAStationOutlinedIcon />, descricao: 'Quem entrou no almoxarifado, quando saiu e por quê' },
       { label: 'Máquinas', to: '/almoxarifado/maquinas', icon: <PrecisionManufacturingOutlinedIcon />, descricao: 'Retiradas, devoluções e manutenções de cada máquina (em demonstração)' },
-      { label: 'Compras', to: '/almoxarifado/compras', icon: <ShoppingCartOutlinedIcon />, descricao: 'Gasto com material por empresa, categoria, produto e fornecedor, e o aumento de preços' },
+    ],
+  },
+  {
+    // Compras (2026-12-16; The Manuscript, 21_COMPRAS.md): área própria com acesso diferente das outras. 'editar' vê tudo; 'ver'
+    // só os Pedidos (a aba Meus pedidos), para controlar quem pode pedir. Cotações e Pedidos ainda com dados de teste.
+    label: 'Compras',
+    icon: <ShoppingCartOutlinedIcon fontSize="large" />,
+    color: '#F2F6EC',
+    accent: '#5E7A2E',
+    acesso: ['compras'],
+    children: [
+      { label: 'Painel', to: '/compras/painel', icon: <InsightsOutlinedIcon />, descricao: 'Gasto com material por empresa, categoria, produto e fornecedor, e o aumento de preços', acesso: { editar: ['compras'] } },
+      { label: 'Cotações', to: '/compras/cotacoes', icon: <RequestQuoteOutlinedIcon />, descricao: 'Propostas dos fornecedores comparadas com a última compra (dados de teste)', acesso: { editar: ['compras'] } },
+      { label: 'Pedidos', to: '/compras/pedidos', icon: <ListAltIcon />, descricao: 'Pedidos de material: os seus e, para o Compras, todos (dados de teste)' },
     ],
   },
   {

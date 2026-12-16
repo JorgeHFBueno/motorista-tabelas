@@ -32,9 +32,9 @@ test('chave de Compras: cmpr_ + 40 letras e números; o banco guarda o SHA-256',
 
 test('a chave vale pela pessoa ativa que vê a área Compras (ou adm2), enquanto não é revogada', () => {
   const registro = { uid: 'u1', nome: 'Robô', revogada_em: null };
-  assert.deepEqual(pessoaDaChaveCompras(registro, { ativo: true, nome: 'Samuel', perfis: {}, areas: { almoxarifado: 'editar' } }), { uid: 'u1', nome: 'Samuel', adm2: false });
+  assert.deepEqual(pessoaDaChaveCompras(registro, { ativo: true, nome: 'Samuel', perfis: {}, areas: { compras: 'editar' } }), { uid: 'u1', nome: 'Samuel', adm2: false });
   assert.equal(pessoaDaChaveCompras(registro, { ativo: true, perfis: {}, areas: { faturamento: 'editar' } }), null);
-  assert.equal(pessoaDaChaveCompras(registro, { ativo: false, perfis: {}, areas: { almoxarifado: 'editar' } }), null);
+  assert.equal(pessoaDaChaveCompras(registro, { ativo: false, perfis: {}, areas: { compras: 'editar' } }), null);
   assert.equal(pessoaDaChaveCompras({ ...registro, revogada_em: '2026-12-03 10:00:00' }, { ativo: true, perfis: { adm2: true } }), null);
   assert.equal(pessoaDaChaveCompras(registro, { ativo: true, perfis: { adm2: true } }).adm2, true);
 });
@@ -78,9 +78,10 @@ test('retrato fora do contrato é recusado com o motivo, e nada é gravado', () 
   for (const [r, motivo] of ruins) assert.throws(() => conferirRetrato(r), (e) => e instanceof RetratoInvalido && motivo.test(e.message), String(motivo));
 });
 
-test('a tela: só quem vê a área Compras recebe o retrato; sem retrato, not-found', async () => {
+test('a tela: só quem edita a área Compras recebe o retrato (2026-12-16: ver é só Meus pedidos); sem retrato, not-found', async () => {
   const pessoas = {
-    ver: { ativo: true, perfis: {}, areas: { almoxarifado: 'ver' } },
+    ver: { ativo: true, perfis: {}, areas: { compras: 'editar' } },
+    soVer: { ativo: true, perfis: {}, areas: { compras: 'ver' } },
     adm2: { ativo: true, perfis: { adm2: true } },
     faturamento: { ativo: true, perfis: {}, areas: { faturamento: 'editar' } },
   };
@@ -93,6 +94,7 @@ test('a tela: só quem vê a área Compras recebe o retrato; sem retrato, not-fo
   await assert.rejects(retratoParaTela(undefined, deps(guardado)), { code: 'unauthenticated' });
   await assert.rejects(retratoParaTela('faturamento', deps(guardado)), { code: 'permission-denied' });
   await assert.rejects(retratoParaTela('ninguem', deps(guardado)), { code: 'permission-denied' });
+  await assert.rejects(retratoParaTela('soVer', deps(guardado)), { code: 'permission-denied' });
   assert.equal(leituras, 0, 'sem a área, o Storage não é lido');
   assert.equal((await retratoParaTela('ver', deps(guardado))).versao, 2);
   assert.equal((await retratoParaTela('adm2', deps(guardado))).fornecedores[0].documento, '12345678000199');

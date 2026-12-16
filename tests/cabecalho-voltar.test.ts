@@ -207,12 +207,16 @@ test('Nova entrada de diesel fica no card da bomba, abaixo do seletor', () => {
   assert.ok(seletor > 0 && seletor < botao && botao < fimDoCard);
 });
 
-test('Compras foi da Gestão para o Almoxarifado e a área compras foi fundida na almoxarifado (2026-12-15)', () => {
+test('grupo Compras (2026-12-16): editar vê Painel, Cotações e Pedidos; ver só os Pedidos', () => {
   const app = readFileSync('src/App.tsx', 'utf8');
-  assert.match(app, /permite=\{\(p\) => veArea\(p, 'almoxarifado'\)\} \/>\}>\s*<Route path="almoxarifado\/compras" element=\{<ComprasPage \/>\} \/>/);
-  assert.doesNotMatch(app, /gestao\/compras|veArea\(p, 'compras'\)/);
-  // Quem vê o Almoxarifado vê Compras; a antiga área compras sozinha não abre mais nada.
-  assert.ok(grupo(perfil({ areas: { almoxarifado: 'ver' } }), 'Almoxarifado')?.includes('Compras'));
-  assert.equal(grupo(perfil({ areas: { compras: 'ver' } as never }), 'Almoxarifado'), undefined);
-  assert.equal(rotaAnterior('/almoxarifado/compras'), '/');
+  assert.match(app, /permite=\{\(p\) => editaArea\(p, 'compras'\)\} \/>\}>\s*<Route path="compras\/painel" element=\{<ComprasPage \/>\} \/>\s*<Route path="compras\/cotacoes" element=\{<TesteCotacoesPage \/>\} \/>/);
+  assert.match(app, /permite=\{\(p\) => veArea\(p, 'compras'\)\} \/>\}>\s*<Route path="compras\/pedidos" element=\{<TestePedidosCompraPage \/>\} \/>/);
+  assert.doesNotMatch(app, /path="(gestao\/compras|almoxarifado\/compras|testes\/cotacoes|testes\/pedidos-compra)"/);
+  assert.deepEqual(grupo(perfil({ areas: { compras: 'editar' } }), 'Compras'), ['Painel', 'Cotações', 'Pedidos']);
+  assert.deepEqual(grupo(perfil({ areas: { compras: 'ver' } }), 'Compras'), ['Pedidos']);
+  assert.equal(grupo(perfil({ areas: { almoxarifado: 'editar' } }), 'Compras'), undefined);
+  assert.equal(grupo(perfil({ areas: { almoxarifado: 'editar' } }), 'Almoxarifado')?.includes('Compras'), false);
+  // Nos Pedidos, só quem edita vê a aba do Compras.
+  assert.match(readFileSync('src/features/testes/pedidos-compra/TestePedidosCompraPage.tsx', 'utf8'), /const veCompras = editaArea\(authorizationProfile, 'compras'\)/);
+  assert.equal(rotaAnterior('/compras/pedidos'), '/');
 });

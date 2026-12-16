@@ -227,10 +227,16 @@ export default function App() {
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'faturamento')} />}>
               <Route path="gestao/faturamento" element={<FaturamentoPage />} />
             </Route>
-            {/* Gestão › Compras (2026-12-03): o retrato das compras de material que o robô do Financeiro envia (comprasApi), lido pela
-                Function comprasRetrato, com área própria; veio do /MKI do ledur-dashboard-financeiro. The Manuscript, 21_COMPRAS.md. */}
-            <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>
-              <Route path="almoxarifado/compras" element={<ComprasPage />} />
+            {/* Compras (2026-12-16; The Manuscript, 21_COMPRAS.md): grupo e área próprios, com acesso diferente das outras áreas.
+                'editar' vê e mexe em tudo: o Painel (o retrato que o robô do Financeiro envia pela comprasApi, lido pela comprasRetrato),
+                as Cotações e todos os Pedidos. 'ver' só abre /compras/pedidos, na aba Meus pedidos. Cotações e Pedidos seguem com dados
+                de teste (vieram de /testes). Até 2026-12-15, o Painel era /gestao/compras e depois /almoxarifado/compras. */}
+            <Route element={<PrivateRoute permite={(p) => editaArea(p, 'compras')} />}>
+              <Route path="compras/painel" element={<ComprasPage />} />
+              <Route path="compras/cotacoes" element={<TesteCotacoesPage />} />
+            </Route>
+            <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
+              <Route path="compras/pedidos" element={<TestePedidosCompraPage />} />
             </Route>
             {/* Gestão › Resultado por obra (2026-12-03): receita, custo e margem de cada obra lidos do ERP360 (Functions resultadoObras e
                 resultadoObrasNotas), com área própria; veio do Painel de Obras do ledur-dashboard-financeiro. The Manuscript, 22_RESULTADO_POR_OBRA.md. */}
@@ -266,15 +272,6 @@ export default function App() {
                 (2026-11-19), aberto a quem vê a Engenharia. O MKII foi para a Gestão em 2026-12-02 (hoje, a aba Edição de /gestao/projetos). */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'engenharia')} />}>
               <Route path="testes/mki" element={<TesteMkiPage />} />
-            </Route>
-            {/* Cotações (2026-12-09): protótipo para a diretoria, entre o quadro de Compras do Friday e /almoxarifado/compras; quem vê Compras. */}
-            <Route element={<PrivateRoute permite={(p) => veArea(p, 'almoxarifado')} />}>
-              <Route path="testes/cotacoes" element={<TesteCotacoesPage />} />
-            </Route>
-            {/* Pedidos de compra (2026-12-10): protótipo da evolução do quadro de Compras do Friday. Todo login entra (Meus pedidos é
-                de todos); a parte do Compras aparece só para quem vê a área Almoxarifado. */}
-            <Route element={<PrivateRoute permite={() => true} />}>
-              <Route path="testes/pedidos-compra" element={<TestePedidosCompraPage />} />
             </Route>
             {/* Área DEV: só a credencial retr0, nem o adm2 entra sem ela. */}
             <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'retr0')} />}>

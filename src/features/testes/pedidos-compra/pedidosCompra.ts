@@ -1,4 +1,4 @@
-// /testes/pedidos-compra (2026-12-10): regras e dados fictícios dos pedidos de compra (em memória; nada lê nem grava no
+// /compras/pedidos (2026-12-10): regras e dados fictícios dos pedidos de compra (em memória; nada lê nem grava no
 // Firestore). Pessoas, itens e obras são inventados. As datas do exemplo andam com o dia de hoje, para o teste não envelhecer.
 
 export type Status = 'aberto' | 'em_analise' | 'aprovado' | 'pedido' | 'entregue' | 'negado';
@@ -55,7 +55,7 @@ export type Pedido = {
   status: Status;
   /** Por que foi negado (obrigatório no Negado). */
   motivo?: string;
-  /** A cotação do item em /testes/cotacoes (COT-…), quando o Compras já abriu uma. */
+  /** A cotação do item em /compras/cotacoes (COT-…), quando o Compras já abriu uma. */
   cotacao?: string;
   historico: Evento[];
 };
@@ -162,7 +162,7 @@ export const mostraCotacao = (p: Pedido) => p.status === 'aprovado' || p.status 
 
 /** O endereço da cotação no protótipo de Cotações; `conversas` abre a aba Conversas já filtrada por ela. */
 export const linkCotacao = (cotacao: string, conversas = false) =>
-  `/testes/cotacoes?cotacao=${encodeURIComponent(cotacao)}${conversas ? '&aba=conversas' : ''}`;
+  `/compras/cotacoes?cotacao=${encodeURIComponent(cotacao)}${conversas ? '&aba=conversas' : ''}`;
 
 /** O solicitante só cancela enquanto o Compras não começou a análise. */
 export const podeCancelar = (p: Pedido, pessoa: string) => p.solicitante.id === pessoa && p.status === 'aberto';
@@ -270,7 +270,7 @@ export function pedidosDeExemplo(hoje: string, eu: Pessoa): Pedido[] {
       historico: [{ em: h(-3, '14:30'), quem: P.helena.nome, texto: 'Abriu o pedido' }, { em: h(-2, '08:50'), quem: COMPRAS, texto: 'Status: Em análise' },
         { em: h(-2, '08:52'), quem: COMPRAS, texto: 'Prioridade: Normal' }, { em: h(-2, '08:52'), quem: COMPRAS, texto: `Prazo previsto: ${dataBr(d(15))}` }],
     }),
-    // Os três ligados a cotações de /testes/cotacoes (dadosCotacoes.ts): pronta, com a IA cotando e já decidida.
+    // Os três ligados a cotações de /compras/cotacoes (dadosCotacoes.ts): pronta, com a IA cotando e já decidida.
     pedido({
       item: 'Cimento CP-II-F-32 (saco 50 kg)', quantidade: 400, unidade: 'sc', detalhes: 'Para as fundações', destino: OBRAS[0],
       solicitante: P.carla, criadoEm: h(-3, '08:05'), prioridadeSugerida: 'alta', precisaAte: d(5),

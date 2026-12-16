@@ -51,7 +51,7 @@ export const API_CRONOLOG: ApiDeArea = {
 };
 
 export const API_COMPRAS: ApiDeArea = {
-  id: 'compras', titulo: 'Compras (retrato do Financeiro)', area: 'almoxarifado', colecao: 'compras-chaves-api', prefixo: 'cmpr_',
+  id: 'compras', titulo: 'Compras (retrato do Financeiro)', area: 'compras', colecao: 'compras-chaves-api', prefixo: 'cmpr_',
   cabecalho: 'X-Compras-Chave', endereco: `${BASE}/comprasApi`, escrita: false,
 };
 

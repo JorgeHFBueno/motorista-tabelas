@@ -57,10 +57,10 @@ async function seed() {
       nome: uid, email: `${uid}@example.com`, ativo, perfis: { frentista: false, adm2: false, motorista: false, ...perfis }, areas,
     });
     await funcionario(identities.adm2, { adm2: true });
-    await funcionario(identities.editar, {}, { almoxarifado: 'editar' });
-    await funcionario(identities.ver, {}, { almoxarifado: 'ver' });
+    await funcionario(identities.editar, {}, { compras: 'editar' });
+    await funcionario(identities.ver, {}, { compras: 'ver' });
     await funcionario(identities.logistica, {}, { logistica: 'editar' });
-    await funcionario(identities.inativo, {}, { almoxarifado: 'editar' }, false);
+    await funcionario(identities.inativo, {}, { compras: 'editar' }, false);
     const chave = { uid: identities.editar, nome: 'Ponte WhatsApp', sufixo: 'abcd', criado_por: identities.adm2, criado_em: '2026-12-09 10:00:00' };
     await setDoc(doc(db, 'compras-chaves-api', HASH), { ...chave, revogada_em: null });
     await setDoc(doc(db, 'compras-chaves-api', HASH_REVOGADA), { ...chave, revogada_em: '2026-12-09 11:00:00', revogada_por: identities.adm2 });
@@ -79,14 +79,14 @@ before(async () => {
 
 after(async () => env?.cleanup());
 
-test('[firestore] WhatsApp: a área Compras lê conversas, mensagens, estado e fila; outras áreas e inativos não', async () => {
-  for (const name of ['ver', 'editar', 'adm2']) {
+test('[firestore] WhatsApp: quem edita a área Compras lê conversas, mensagens, estado e fila; quem só vê (2026-12-16), outras áreas e inativos não', async () => {
+  for (const name of ['editar', 'adm2']) {
     await assertSucceeds(getDocs(collection(dbAs(name), 'whatsapp-conversas')));
     await assertSucceeds(getDocs(collection(dbAs(name), 'whatsapp-conversas', LID, 'mensagens')));
     await assertSucceeds(getDocs(collection(dbAs(name), 'whatsapp-sessao')));
     await assertSucceeds(getDocs(collection(dbAs(name), 'whatsapp-saida')));
   }
-  for (const name of ['logistica', 'inativo']) {
+  for (const name of ['ver', 'logistica', 'inativo']) {
     await assertFails(getDocs(collection(dbAs(name), 'whatsapp-conversas')));
     await assertFails(getDocs(collection(dbAs(name), 'whatsapp-saida')));
   }
@@ -188,6 +188,7 @@ storageTest('[storage] WhatsApp: a ponte grava (e regrava) o arquivo da conversa
   await assertFails(uploadBytes(ref(storage, `whatsapp/${CHAT}/grande.pdf`), new Uint8Array(32 * 1024 * 1024 + 1), { contentType: 'application/pdf' }));
   await assertFails(uploadBytes(ref(ponte(HASH_REVOGADA).storage(), `whatsapp/${CHAT}/r.jpg`), jpg, { contentType: 'image/jpeg' }));
   await assertFails(uploadBytes(ref(storageAs('editar'), `whatsapp/${CHAT}/e.jpg`), jpg, { contentType: 'image/jpeg' }));
-  await assertSucceeds(getBytes(ref(storageAs('ver'), caminho)));
+  await assertSucceeds(getBytes(ref(storageAs('editar'), caminho)));
+  await assertFails(getBytes(ref(storageAs('ver'), caminho)));
   await assertFails(getBytes(ref(storageAs('logistica'), caminho)));
 });

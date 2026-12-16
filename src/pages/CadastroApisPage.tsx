@@ -59,7 +59,7 @@ const DESCRICAO: Record<ApiDeArea['id'], string> = {
     + 'motivo nas Observações marcando o ADMINISTRATIVO.',
   automacoes: 'Central dos robôs (/automacoes), área Central dos robôs: o vigia do Samuel envia, no fim de cada volta, o estado de '
     + 'cada robô, as rodadas e os problemas, e quando mudam, o cadastro dos robôs e o caderno de casos.',
-  compras: 'Retrato das compras de material da tela Compras (/almoxarifado/compras), área Almoxarifado: o robô do Financeiro envia todo dia o '
+  compras: 'Retrato das compras de material da tela Compras (/compras/painel), área Compras (editar): o robô do Financeiro envia todo dia o '
     + 'retrato já somado (notas recebidas no SIEG, cruzadas com o ERP), que é conferido antes de substituir o anterior.',
 };
 
@@ -145,7 +145,7 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
           <li><Codigo>{e}/retrato</Codigo>: o que está guardado (quando foi enviado, por quem, gerado em, dados até e tamanho), sem os dados.</li>
         </Box>
         <Typography color="text.secondary">
-          Envio, só com chave de quem edita a área Almoxarifado: PUT <Codigo>{e}/retrato</Codigo>, com o retrato em JSON no corpo (formato 2, até 20 MB).
+          Envio, só com chave de quem edita a área Compras: PUT <Codigo>{e}/retrato</Codigo>, com o retrato em JSON no corpo (formato 2, até 20 MB).
           Ex.: <Codigo>curl -X PUT --data-binary @retrato.json -H "Content-Type: application/json" …</Codigo>. O retrato é conferido inteiro antes
           de gravar: com algum problema, volta 400 com o motivo e a tela continua com o anterior. O anterior fica guardado como cópia.
         </Typography>

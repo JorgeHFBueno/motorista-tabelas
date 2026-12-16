@@ -36,7 +36,7 @@ const ESCOPOS: Record<string, { areas: Area[]; etiqueta: string } | null> = {
   comercial: { areas: ['comercial'], etiqueta: 'Comercial' },
   gestao: { areas: ['gestao'], etiqueta: 'Gestão' },
   faturamento: { areas: ['faturamento'], etiqueta: 'Faturamento' },
-  compras: { areas: ['almoxarifado'], etiqueta: 'Compras' },
+  compras: { areas: ['compras'], etiqueta: 'Compras' },
   resultado: { areas: ['resultado'], etiqueta: 'Resultado por obra' },
   dashboard: { areas: ['dashboard'], etiqueta: 'Dashboard financeiro' },
   almoxarifado: { areas: ['almoxarifado'], etiqueta: 'Almoxarifado' },

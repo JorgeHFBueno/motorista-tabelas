@@ -93,11 +93,13 @@ test('areas: Faturamento (/gestao/faturamento) has ver and editar, apart from Ge
   assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'faturamento'), true);
 });
 
-test('areas: Compras merged into Almoxarifado (2026-12-15): compras is no longer an area; almoxarifado opens /almoxarifado/compras', () => {
-  assert.deepEqual(areasValidas({ compras: 'ver' }), {});
-  assert.deepEqual(areasValidas({ compras: 'editar', almoxarifado: 'ver' }), { almoxarifado: 'ver' });
-  assert.equal(AREAS.some((a) => (a.chave as string) === 'compras'), false);
-  assert.match(AREAS.find((a) => a.chave === 'almoxarifado')!.ver, /Compras/);
+test('areas: Compras is its own area again (2026-12-16), apart from Almoxarifado; adm2 always has it', () => {
+  assert.deepEqual(areasValidas({ compras: 'ver', almoxarifado: 'editar' }), { compras: 'ver', almoxarifado: 'editar' });
+  assert.equal(veArea(perfil({ perfis: {}, areas: { compras: 'ver' } }), 'compras'), true);
+  assert.equal(editaArea(perfil({ perfis: {}, areas: { compras: 'ver' } }), 'compras'), false);
+  assert.equal(veArea(perfil({ perfis: {}, areas: { almoxarifado: 'editar' } }), 'compras'), false);
+  assert.equal(editaArea(perfil({ perfis: { adm2: true }, areas: {} }), 'compras'), true);
+  assert.doesNotMatch(AREAS.find((a) => a.chave === 'almoxarifado')!.ver, /Compras/);
 });
 
 test('areas: Resultado por obra (/gestao/resultado-obras) has ver and editar, apart from the other Gestão areas; adm2 always has it (2026-12-03)', () => {

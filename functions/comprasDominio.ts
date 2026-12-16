@@ -1,4 +1,4 @@
-// Compras do Almoxarifado (/almoxarifado/compras, até 2026-12-15 na Gestão; Manuscript 03_APLICACAO_WEB/21_COMPRAS.md): regras sem Firebase, para serem testadas.
+// Compras (/compras/painel desde 2026-12-16; antes /almoxarifado/compras e /gestao/compras; Manuscript 03_APLICACAO_WEB/21_COMPRAS.md): regras sem Firebase, para serem testadas.
 // O robô do Financeiro monta todo dia o "retrato" das compras de material (NF-e e NFS-e recebidas no SIEG, cruzadas com o ERP e
 // com o regime de cada fornecedor), já agregado e sem nota a nota, e o envia pela comprasApi. Antes de gravar, a Function confere
 // o retrato inteiro (formato 2 do docs/COMPRAS.md do ledur-dashboard-financeiro, onde a aba nasceu): um retrato com defeito é
@@ -18,17 +18,17 @@ export const formatoChaveCompras = (chave: unknown): chave is string => typeof c
 export const hashChaveCompras = (chave: string) => createHash('sha256').update(chave).digest('hex');
 
 /**
- * Ponte do WhatsApp das Cotações (tools/waha/ponte, no PC de automações): com a chave de quem edita o Almoxarifado, a comprasApi
+ * Ponte do WhatsApp das Cotações (tools/waha/ponte, no PC de automações): com a chave de quem edita Compras, a comprasApi
  * (POST /whatsapp/entrar) devolve um token deste uid com estas marcas. As Rules conferem, a cada pedido, que a chave do hash
  * não foi revogada em compras-chaves-api.
  */
 export const UID_PONTE_WHATSAPP = 'whatsapp-ponte';
 export const marcasPonteWhatsapp = (hash: string) => ({ whatsappPonte: true as const, chave: hash });
 
-/** Quem a chave representa: chave não revogada de um funcionário ativo que vê a área Almoxarifado (ou adm2). */
+/** Quem a chave representa: chave não revogada de um funcionário ativo que vê a área Compras (ou adm2). */
 export function pessoaDaChaveCompras(registro: AnyRecord | undefined, funcionario: AnyRecord | undefined): { uid: string; nome: string; adm2: boolean } | null {
   if (!registro || registro.revogada_em || typeof registro.uid !== 'string' || !registro.uid) return null;
-  if (!veArea(funcionario, 'almoxarifado')) return null;
+  if (!veArea(funcionario, 'compras')) return null;
   return { uid: registro.uid, nome: String(funcionario.nome ?? registro.nome ?? ''), adm2: (funcionario.perfis as AnyRecord | undefined)?.adm2 === true };
 }
 

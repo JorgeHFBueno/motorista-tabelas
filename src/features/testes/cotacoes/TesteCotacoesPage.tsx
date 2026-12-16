@@ -19,7 +19,7 @@ import {
 import './cotacoes.css';
 
 /**
- * /testes/cotacoes (2026-12-09, protótipo para a diretoria): a etapa entre o quadro de Compras do Friday (a demanda) e /almoxarifado/compras
+ * /compras/cotacoes (2026-12-09, protótipo para a diretoria): a etapa entre o quadro de Compras do Friday (a demanda) e /compras/painel
  * (o histórico). O robô do outro DEV manda e-mail a centenas de fornecedores, quem se interessa chama no WhatsApp, uma IA cota e o
  * resultado chega aqui: as propostas lado a lado, comparadas entre si e com a última compra. A aba Conversas mostra como as mensagens
  * chegariam em cada opção de API do WhatsApp. Tudo fictício e em memória (dadosCotacoes.ts): nada lê nem grava no Firestore.
@@ -30,7 +30,7 @@ const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 type Aba = 'cotacoes' | 'conversas' | 'robo';
 
 export default function TesteCotacoesPage() {
-  // ?cotacao=COT-… (vindo de um pedido aprovado em /testes/pedidos-compra) abre nela; com &aba=conversas, nas conversas dela.
+  // ?cotacao=COT-… (vindo de um pedido aprovado em /compras/pedidos) abre nela; com &aba=conversas, nas conversas dela.
   const [params] = useSearchParams();
   const inicial = COTACOES.find((c) => c.id === params.get('cotacao'))?.id ?? null;
   const [aba, setAba] = useState<Aba>(inicial && params.get('aba') === 'conversas' ? 'conversas' : 'cotacoes');

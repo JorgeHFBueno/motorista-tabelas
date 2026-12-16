@@ -16,7 +16,7 @@ import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import ScienceRounded from '@mui/icons-material/ScienceRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import { useAuth } from '../../../contexts/AuthContext';
-import { veArea } from '../../../services/credenciais';
+import { editaArea, veArea } from '../../../services/credenciais';
 import { COTACOES, SITUACOES as SITUACOES_COTACAO } from '../cotacoes/dadosCotacoes';
 import {
   DESTINOS, EU_ID, FLUXO, LIMITE_EM_ANDAMENTO, LISTA_PRIORIDADES, ORDEM_GRUPOS, PRIORIDADES, STATUS, UNIDADES, agoraBrasilia, agruparPorStatus,
@@ -26,7 +26,7 @@ import {
 import './pedidos-compra.css';
 
 /**
- * /testes/pedidos-compra (2026-12-10, protótipo): a evolução do quadro de Compras do Friday. Duas partes: "Meus pedidos", de
+ * /compras/pedidos (2026-12-10, protótipo): a evolução do quadro de Compras do Friday. Duas partes: "Meus pedidos", de
  * todo mundo (pede o item, sugere a prioridade e diz até quando precisa; no máximo 3 em andamento), e "Compras", de quem vê a
  * área Almoxarifado (vê todos, define prioridade e prazo, aprova, nega e muda o status). As duas abas mexem nos mesmos pedidos, em
  * memória (pedidosCompra.ts): nada lê nem grava no Firestore, e recarregar volta ao início.
@@ -42,7 +42,8 @@ const cotacaoDe = (p: Pedido) => (p.cotacao && mostraCotacao(p) ? COTACOES.find(
 
 export default function TestePedidosCompraPage() {
   const { authorizationProfile } = useAuth();
-  const veCompras = veArea(authorizationProfile, 'almoxarifado');
+  // 'editar' na área Compras vê a parte do Compras; 'ver' só Meus pedidos (2026-12-16).
+  const veCompras = editaArea(authorizationProfile, 'compras');
   const veFriday = veArea(authorizationProfile, 'friday');
   const hoje = hojeBrasilia();
   const eu = useMemo<Pessoa>(() => ({ id: EU_ID, nome: authorizationProfile?.nome?.trim() || 'Você', setor: 'Você' }), [authorizationProfile?.nome]);
@@ -94,11 +95,7 @@ export default function TestePedidosCompraPage() {
             <Tab value="meus" label="Meus pedidos" />
             <Tab value="compras" label={`Compras · todos os pedidos (${pedidos.filter(emAndamento).length})`} />
           </Tabs>
-        ) : (
-          <Alert severity="info" variant="outlined" sx={{ mb: 2 }}>
-            A parte do Compras (todos os pedidos, prioridade, prazo, aprovar e negar) aparece para quem vê a área Almoxarifado.
-          </Alert>
-        )}
+        ) : null}
 
         {(aba === 'meus' || !veCompras) && <MeusPedidos pedidos={pedidos} eu={eu} hoje={hoje} criar={criar} cancelar={cancelar} />}
         {aba === 'compras' && veCompras && <ParteCompras pedidos={pedidos} hoje={hoje} mudar={mudar} />}

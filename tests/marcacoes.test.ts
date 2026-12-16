@@ -125,8 +125,8 @@ test('números por canal: criadas, aberturas, mensagens e pessoas de cada um; co
 test('área da página: o prefixo da rota; páginas sem área (Início, Projetos, só adm2) ficam sem', () => {
   assert.equal(areaDaPagina('/logistica/cronograma'), 'logistica');
   assert.equal(areaDaPagina('/erp/produtos/70068'), 'erp');
-  assert.equal(areaDaPagina('/almoxarifado/compras'), 'almoxarifado');
-  assert.equal(areaDaPagina('/testes/cotacoes'), 'almoxarifado');
+  assert.equal(areaDaPagina('/compras/painel'), 'compras');
+  assert.equal(areaDaPagina('/compras/pedidos'), 'compras');
   assert.equal(areaDaPagina('/friday/quadros/12'), 'friday');
   assert.equal(areaDaPagina('/cadastros/editar/usuarios'), 'cadastros');
   assert.equal(areaDaPagina('/cadastros/uso'), null);

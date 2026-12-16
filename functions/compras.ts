@@ -1,10 +1,10 @@
-// Compras do Almoxarifado (/almoxarifado/compras, até 2026-12-15 na Gestão; Manuscript 03_APLICACAO_WEB/21_COMPRAS.md e 02_APIS_FUNCTIONS/10_APIS_POR_AREA.md#api-de-compras).
+// Compras (/compras/painel desde 2026-12-16; antes /almoxarifado/compras e /gestao/compras; Manuscript 03_APLICACAO_WEB/21_COMPRAS.md e 02_APIS_FUNCTIONS/10_APIS_POR_AREA.md#api-de-compras).
 // O retrato das compras de material fica num arquivo só no Cloud Storage, compras/retrato.json (o anterior em
 // compras/retrato-anterior.json), que só as Functions leem e gravam (storage.rules nega tudo fora das regras próprias):
-// - comprasApi (HTTP, robôs): a chave `X-Compras-Chave: cmpr_...` de uma pessoa da área Almoxarifado; GET /eu, GET /retrato (o que está
+// - comprasApi (HTTP, robôs): a chave `X-Compras-Chave: cmpr_...` de uma pessoa da área Compras; GET /eu, GET /retrato (o que está
 //   guardado, sem os dados) e PUT /retrato (troca o retrato, só chave de quem edita a área; conferido antes de gravar).
 //   POST /whatsapp/entrar (2026-12-09): o token da ponte do WhatsApp das Cotações (tools/waha/ponte), só com chave de quem edita.
-// - comprasRetrato (callable, a tela): devolve o retrato a quem vê a área Almoxarifado.
+// - comprasRetrato (callable, a tela): devolve o retrato a quem edita a área Compras.
 // O Admin SDK não passa pelas Rules: a área é conferida aqui.
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -51,7 +51,7 @@ async function pessoaDoPedido(chave: unknown): Promise<{ pessoa: Pessoa; hash: s
   if (!pessoa) throw new Recusa(401, 'Não autorizado.');
   const agora = dataLocal();
   if (String(registro!.ultimo_uso ?? '').slice(0, 13) !== agora.slice(0, 13)) await ref.update({ ultimo_uso: agora }).catch(() => undefined);
-  return { pessoa, hash, chaveId: hash.slice(0, 12), edita: editaArea(funcionario, 'almoxarifado') };
+  return { pessoa, hash, chaveId: hash.slice(0, 12), edita: editaArea(funcionario, 'compras') };
 }
 
 /** O corpo do PUT: o JSON já lido pelo Express ou o texto cru (robô que não manda Content-Type: application/json). */
@@ -85,14 +85,14 @@ export const comprasApi = onRequest({ region: REGIAO, timeoutSeconds: 120, memor
     if (req.method !== 'GET' && !ehPut && !ehPonte) throw new Recusa(405, 'Use GET (consulta); só PUT /retrato e POST /whatsapp/entrar gravam.');
     const { pessoa, hash, chaveId, edita } = await pessoaDoPedido(req.get('x-compras-chave'));
     if (ehPonte) {
-      if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Almoxarifado.');
+      if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Compras.');
       const token = await getAuth().createCustomToken(UID_PONTE_WHATSAPP, marcasPonteWhatsapp(hash));
       logger.info('compras-api: ponte do WhatsApp entrou', { uid: pessoa.uid, chave: chaveId });
       res.status(200).json({ ok: true, token });
       return;
     }
     if (ehPut) {
-      if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Almoxarifado.');
+      if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Compras.');
       const resultado = await trocarRetrato(corpoDoRetrato(req.body, req.rawBody), pessoa);
       logger.info('compras-api: retrato trocado', { uid: pessoa.uid, chave: chaveId, ...resultado.retrato, tamanho: resultado.tamanho });
       res.status(200).json(resultado);
@@ -110,10 +110,10 @@ export const comprasApi = onRequest({ region: REGIAO, timeoutSeconds: 120, memor
   }
 });
 
-/** A tela: o retrato inteiro a quem vê a área Almoxarifado; sem retrato guardado, not-found. */
+/** A tela: o retrato inteiro a quem edita a área Compras; sem retrato guardado, not-found. */
 export async function retratoParaTela(uid: string | undefined, deps: { funcionario(uid: string): Promise<Record<string, unknown> | undefined>; ler(): Promise<Buffer | null> }) {
   if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-  if (!veArea(await deps.funcionario(uid), 'almoxarifado')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+  if (!editaArea(await deps.funcionario(uid), 'compras')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
   const conteudo = await deps.ler();
   if (!conteudo) throw new HttpsError('not-found', 'Ainda não há retrato de compras: o robô do Financeiro ainda não enviou.');
   return JSON.parse(conteudo.toString('utf8')) as unknown;
