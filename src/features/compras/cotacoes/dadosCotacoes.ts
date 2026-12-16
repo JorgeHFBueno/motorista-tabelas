@@ -1,6 +1,6 @@
-// /compras/cotacoes: dados fictícios das cotações (em memória; nada vem do Firestore, das Functions nem do WhatsApp). Fornecedores,
-// preços e conversas são inventados. A "última compra" imita o que viria do retrato de /compras/painel (preço médio do último mês
-// comprado), sem lê-lo.
+// /compras/cotacoes, aba Propostas: dados fictícios das cotações (em memória; nada vem do Firestore, das Functions nem do
+// WhatsApp), até o robô de cotação entregar as propostas de verdade. Fornecedores, preços e conversas são inventados. A "última
+// compra" imita o que viria do retrato de /compras/painel (preço médio do último mês comprado), sem lê-lo.
 
 export type Situacao = 'emails' | 'whatsapp' | 'negociando' | 'pronta' | 'decidida';
 
@@ -161,8 +161,8 @@ export function economia(c: Cotacao): number | null {
 
 // ---- Conversas (montadas a partir da oferta; o texto do fornecedor varia para parecer gente de verdade) ----
 
-export type Autor = 'ia' | 'fornecedor' | 'comprador' | 'sistema';
-export type Mensagem = { autor: Autor; hora: string; texto: string; anexo?: string; /** Enviada pelo celular (coexistência), não pela API. */ celular?: boolean };
+export type Autor = 'ia' | 'fornecedor' | 'sistema';
+export type Mensagem = { autor: Autor; hora: string; texto: string; anexo?: string };
 
 const r2 = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -190,65 +190,4 @@ export function conversaDaOferta(c: Cotacao, o: Oferta, indice: number): Mensage
   m.push({ autor: 'ia', hora: h(15), texto: 'Perfeito, obrigado! Vamos comparar as propostas e o setor de Compras retorna por aqui.' });
   if (!o.conferida) m.push({ autor: 'sistema', hora: h(15), texto: 'Leitura com confiança baixa: aguardando a conferência de uma pessoa.' });
   return m;
-}
-
-// ---- Opções de API do WhatsApp (o que muda em cada uma, para os mocks da aba Conversas) ----
-
-export type OpcaoApi = 'cloud' | 'coexistencia' | 'provedor' | 'naoOficial';
-
-export const OPCOES_API: Record<OpcaoApi, {
-  titulo: string; selo: string; seloCor: 'success' | 'info' | 'warning' | 'error';
-  comoFunciona: string; enxerga: string; custo: string; riscos: string; interno: string;
-}> = {
-  cloud: {
-    titulo: 'API oficial (Cloud API da Meta)', selo: 'Recomendada', seloCor: 'success',
-    comoFunciona: 'Um número dedicado a Compras, ligado à Cloud API. Cada mensagem chega numa Function nossa (webhook) e vai para o Firestore; a IA do robô responde pela API.',
-    enxerga: 'Só as conversas desse número, a partir do dia em que foi ligado. O número deixa de funcionar no celular.',
-    custo: 'Como o fornecedor chama primeiro (pelo link do e-mail), as respostas dentro de 24 h são grátis. Só a mensagem que reabre a conversa depois de 24 h é cobrada (modelo aprovado).',
-    riscos: 'Baixo. Exige a conta Business verificada na Meta e modelos aprovados para retomar conversas.',
-    interno: 'A caixa de conversas e os filtros são nossos, dentro da cotação.',
-  },
-  coexistencia: {
-    titulo: 'Coexistência (WhatsApp Business + API)', selo: 'Se o número já é WA Business', seloCor: 'info',
-    comoFunciona: 'O mesmo número continua no app WhatsApp Business do celular e também ligado à Cloud API. O que a pessoa digita no celular também chega ao webhook.',
-    enxerga: 'As conversas individuais desse número; ao ligar, dá para trazer até 6 meses de histórico (sem grupos).',
-    custo: 'O app continua grátis; o que sai pela API segue a tabela da Cloud API (as mesmas regras das 24 h).',
-    riscos: 'Médio. Limite de 20 mensagens por segundo; o app precisa ficar instalado (desinstalar desliga a API). IA e pessoa podem responder ao mesmo tempo.',
-    interno: 'Igual à oficial, mas cada mensagem mostra se saiu da IA (API) ou do celular.',
-  },
-  provedor: {
-    titulo: 'Provedor sobre a API oficial (BSP)', selo: 'Alternativa', seloCor: 'warning',
-    comoFunciona: 'Um provedor homologado pela Meta (Twilio, 360dialog, Zenvia, Wati…) hospeda o número e entrega uma caixa de entrada pronta; ele repassa as mensagens ao nosso webhook.',
-    enxerga: 'O mesmo que a oficial (ou a coexistência, se o provedor oferecer).',
-    custo: 'Tarifa da Meta + mensalidade do provedor (por usuário ou por número).',
-    riscos: 'Baixo na Meta; as conversas ficam também no provedor e dependemos dele.',
-    interno: 'A cotação lê o que o provedor repassa; a conversa completa fica na tela dele.',
-  },
-  naoOficial: {
-    titulo: 'Não oficial (WhatsApp Web emulado)', selo: 'Não recomendada', seloCor: 'error',
-    comoFunciona: 'Bibliotecas como Evolution API, Z-API ou WPPConnect imitam o WhatsApp Web lendo o QR Code de um celular.',
-    enxerga: 'Tudo do número: todas as conversas, grupos e histórico, inclusive o que não é de Compras.',
-    custo: 'Barato (servidor próprio ou mensalidade baixa).',
-    riscos: 'Alto. Viola os termos do WhatsApp: o número pode ser bloqueado sem aviso, e lemos conversas pessoais.',
-    interno: 'Precisaria filtrar o que é cotação no meio de todas as conversas.',
-  },
-};
-
-/** Conversas que não são de Compras: só aparecem na opção não oficial, que lê tudo do número. */
-export const CONVERSAS_ALHEIAS = [
-  { nome: 'Grupo Obra Alegria', ultima: 'Mestre: chegou a betoneira' },
-  { nome: 'Contabilidade', ultima: 'Segue a guia do mês' },
-  { nome: 'Pessoal – Família', ultima: 'Domingo almoço aí?' },
-];
-
-// ---- Custo do WhatsApp (simulação; tarifas da Meta para o Brasil, em US$, a conferir na tabela oficial) ----
-
-export const TARIFA_UTILIDADE = 0.0068;
-export const TARIFA_MARKETING = 0.0625;
-
-/** Custo mensal: só as retomadas fora da janela de 24 h pagam (o fornecedor que chama primeiro abre a janela grátis). */
-export function custoMensal(cotacoesMes: number, fornecedoresPorCotacao: number, retomadasPct: number, marketing: boolean) {
-  const conversas = cotacoesMes * fornecedoresPorCotacao;
-  const retomadas = Math.round(conversas * retomadasPct);
-  return { conversas, retomadas, dolares: retomadas * (marketing ? TARIFA_MARKETING : TARIFA_UTILIDADE) };
 }

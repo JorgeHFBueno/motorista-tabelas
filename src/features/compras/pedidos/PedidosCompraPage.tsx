@@ -18,7 +18,7 @@ import SearchRounded from '@mui/icons-material/SearchRounded';
 import LoadingFallback from '../../../components/LoadingFallback';
 import { useAuth } from '../../../contexts/AuthContext';
 import { editaArea, veArea } from '../../../services/credenciais';
-import { COTACOES, SITUACOES as SITUACOES_COTACAO } from '../../testes/cotacoes/dadosCotacoes';
+import { COTACOES, SITUACOES as SITUACOES_COTACAO } from '../cotacoes/dadosCotacoes';
 import {
   FLUXO, LIMITE_EM_ANDAMENTO, LISTA_PRIORIDADES, ORDEM_GRUPOS, PRIORIDADES, STATUS, UNIDADES, agoraBrasilia, agruparPorStatus, aplicarMudanca,
   codigo, dataBr, dataHoraBr, diasEntre, emAndamento, emAndamentoDe, filtrarPedidos, hojeBrasilia, linkCotacao, mostraCotacao, novoPedido,

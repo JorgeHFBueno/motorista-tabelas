@@ -162,7 +162,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     acesso: ['compras'],
     children: [
       { label: 'Painel', to: '/compras/painel', icon: <InsightsOutlinedIcon />, descricao: 'Gasto com material por empresa, categoria, produto e fornecedor, e o aumento de preços', acesso: { editar: ['compras'] } },
-      { label: 'Cotações', to: '/compras/cotacoes', icon: <RequestQuoteOutlinedIcon />, descricao: 'Propostas dos fornecedores comparadas com a última compra (dados de teste)', acesso: { editar: ['compras'] } },
+      { label: 'Cotações', to: '/compras/cotacoes', icon: <RequestQuoteOutlinedIcon />, descricao: 'Conversas do WhatsApp com os fornecedores e as propostas comparadas com a última compra (propostas em teste)', acesso: { editar: ['compras'] } },
       { label: 'Pedidos', to: '/compras/pedidos', icon: <ListAltIcon />, descricao: 'Pedidos de material: os seus e, para o Compras, todos (dados de teste)' },
     ],
   },

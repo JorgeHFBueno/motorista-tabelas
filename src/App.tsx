@@ -134,7 +134,7 @@ const MeuPerfilPage = lazy(() => import('./pages/MeuPerfilPage'));
 const FridayApp = lazy(() => import('./features/friday-gestao-interna/App'));
 const DevToysPage = lazy(() => import('./features/dev-toys/DevToysPage'));
 const TesteMkiPage = lazy(() => import('./features/testes/mki/TesteMkiPage'));
-const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCotacoesPage'));
+const CotacoesPage = lazy(() => import('./features/compras/cotacoes/CotacoesPage'));
 const PedidosCompraPage = lazy(() => import('./features/compras/pedidos/PedidosCompraPage'));
 const AutomacoesPage = lazy(() => import('./features/automacoes/AutomacoesPage'));
 const AutomacaoDetalhePage = lazy(() => import('./features/automacoes/AutomacaoDetalhePage'));
@@ -233,7 +233,7 @@ export default function App() {
                 (desde 2026-12-16, com o quadro de Compras do Friday importado); as Cotações seguem com dados de teste (vieram de /testes). Até 2026-12-15, o Painel era /gestao/compras e depois /almoxarifado/compras. */}
             <Route element={<PrivateRoute permite={(p) => editaArea(p, 'compras')} />}>
               <Route path="compras/painel" element={<ComprasPage />} />
-              <Route path="compras/cotacoes" element={<TesteCotacoesPage />} />
+              <Route path="compras/cotacoes" element={<CotacoesPage />} />
             </Route>
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
               <Route path="compras/pedidos" element={<PedidosCompraPage />} />

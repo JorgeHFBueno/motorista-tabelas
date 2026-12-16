@@ -209,7 +209,7 @@ test('Nova entrada de diesel fica no card da bomba, abaixo do seletor', () => {
 
 test('grupo Compras (2026-12-16): editar vê Painel, Cotações e Pedidos; ver só os Pedidos', () => {
   const app = readFileSync('src/App.tsx', 'utf8');
-  assert.match(app, /permite=\{\(p\) => editaArea\(p, 'compras'\)\} \/>\}>\s*<Route path="compras\/painel" element=\{<ComprasPage \/>\} \/>\s*<Route path="compras\/cotacoes" element=\{<TesteCotacoesPage \/>\} \/>/);
+  assert.match(app, /permite=\{\(p\) => editaArea\(p, 'compras'\)\} \/>\}>\s*<Route path="compras\/painel" element=\{<ComprasPage \/>\} \/>\s*<Route path="compras\/cotacoes" element=\{<CotacoesPage \/>\} \/>/);
   assert.match(app, /permite=\{\(p\) => veArea\(p, 'compras'\)\} \/>\}>\s*<Route path="compras\/pedidos" element=\{<PedidosCompraPage \/>\} \/>/);
   assert.doesNotMatch(app, /path="(gestao\/compras|almoxarifado\/compras|testes\/cotacoes|testes\/pedidos-compra)"/);
   assert.deepEqual(grupo(perfil({ areas: { compras: 'editar' } }), 'Compras'), ['Painel', 'Cotações', 'Pedidos']);

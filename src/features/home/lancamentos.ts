@@ -25,6 +25,21 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'cotacoes-whatsapp',
+    data: '2026-12-16',
+    titulo: 'WhatsApp das Cotações',
+    resumo: 'As conversas do número de WhatsApp das Cotações com os fornecedores chegam à WEB, e dá para responder por ela.',
+    areas: ['compras'],
+    rota: '/compras/cotacoes',
+    commit: 'WhatsApp das Cotações',
+    passos: [
+      { titulo: 'Abrir as conversas', texto: 'Em Compras › Cotações, a aba Conversas lista quem chamou o número das Cotações, da mais recente para a mais antiga. Busque pelo nome, número, cotação (COT-…) ou texto.' },
+      { titulo: 'Estado do número', texto: 'O selo no topo diz se o número está Conectado. Sem sinal do PC quer dizer que o PC de automações parou: avise o responsável, porque nada chega nem sai.' },
+      { titulo: 'Responder', texto: 'Escreva embaixo da conversa e tecle Enter (Shift+Enter quebra a linha). A mensagem aparece Na fila e sai pelo número das Cotações em instantes. Se não sair, a bolha fica vermelha com o motivo.' },
+      { titulo: 'Fotos e arquivos', texto: 'Fotos, áudios e PDFs que o fornecedor manda aparecem na conversa; clique para abrir. A aba Propostas ainda é de teste.' },
+    ],
+  },
+  {
     id: 'checklist-assinatura-depois',
     data: '2026-12-16',
     titulo: 'Assinatura do motorista depois',

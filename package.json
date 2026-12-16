@@ -49,6 +49,7 @@
     "test:compras": "esbuild tests/compras.test.ts --bundle --platform=node --format=esm --outfile=.tmp-compras.test.mjs && node --test .tmp-compras.test.mjs",
     "test:automacoes": "esbuild tests/automacoes.test.ts --bundle --platform=node --format=esm --outfile=.tmp-automacoes.test.mjs && node --test .tmp-automacoes.test.mjs",
     "test:pedidos-compra": "esbuild tests/pedidos-compra.test.ts --bundle --platform=node --format=esm --outfile=.tmp-pedidos-compra.test.mjs && node --test .tmp-pedidos-compra.test.mjs",
+    "test:cotacoes": "esbuild tests/cotacoes-whatsapp.test.ts --bundle --platform=node --format=esm --outfile=.tmp-cotacoes-whatsapp.test.mjs && node --test .tmp-cotacoes-whatsapp.test.mjs",
     "test:resultado-obras": "esbuild tests/resultado-obras.test.ts --bundle --platform=node --format=esm --outfile=.tmp-resultado-obras.test.mjs && node --test .tmp-resultado-obras.test.mjs",
     "test:dashboard-financeiro": "esbuild tests/dashboard-financeiro.test.ts --bundle --platform=node --format=esm --outfile=.tmp-dashboard-financeiro.test.mjs && node --test .tmp-dashboard-financeiro.test.mjs",
     "test:almoxarifado": "esbuild tests/almoxarifado.test.ts --bundle --platform=node --format=esm --outfile=.tmp-almoxarifado.test.mjs && node --test .tmp-almoxarifado.test.mjs",
