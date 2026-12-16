@@ -1,5 +1,6 @@
-// /compras/pedidos (2026-12-10): regras e dados fictícios dos pedidos de compra (em memória; nada lê nem grava no
-// Firestore). Pessoas, itens e obras são inventados. As datas do exemplo andam com o dia de hoje, para o teste não envelhecer.
+// Compras › Pedidos de compra (/compras/pedidos; The Manuscript, 01_FIRESTORE/COLECOES/compras-pedidos.md): as regras do
+// pedido, sem Firestore (pedidosDados.ts lê e grava). Nasceu como protótipo em /testes/pedidos-compra (2026-12-10); desde
+// 2026-12-16 grava em compras-pedidos, com os itens do quadro de Compras do Friday importados (tools/importar-pedidos-compra).
 
 export type Status = 'aberto' | 'em_analise' | 'aprovado' | 'pedido' | 'entregue' | 'negado';
 export type Prioridade = 'baixa' | 'normal' | 'alta' | 'urgente';
@@ -13,6 +14,7 @@ export const STATUS: Record<Status, { rotulo: string; cor: Cor; descricao: strin
   entregue: { rotulo: 'Entregue', cor: 'success', descricao: 'O item chegou.' },
   negado: { rotulo: 'Negado', cor: 'error', descricao: 'O Compras não vai comprar este item.' },
 };
+export const LISTA_STATUS = Object.keys(STATUS) as Status[];
 
 /** O caminho de um pedido que dá certo (o Negado sai dele em qualquer ponto antes do Pedido). */
 export const FLUXO: readonly Status[] = ['aberto', 'em_analise', 'aprovado', 'pedido', 'entregue'];
@@ -27,56 +29,64 @@ export const PRIORIDADES: Record<Prioridade, { rotulo: string; cor: Cor; dica: s
 };
 export const LISTA_PRIORIDADES = Object.keys(PRIORIDADES) as Prioridade[];
 
-/** Quantos pedidos uma pessoa pode ter em andamento (de Aberto a Pedido) ao mesmo tempo. */
+/** Quantos pedidos uma pessoa pode ter em andamento (de Aberto a Pedido) ao mesmo tempo (conferido na tela). */
 export const LIMITE_EM_ANDAMENTO = 3;
 
 export const UNIDADES = ['un', 'pç', 'cx', 'pct', 'par', 'm', 'm²', 'kg', 'l', 'rolo', 'sc', 'gl'] as const;
 
-export type Pessoa = { id: string; nome: string; setor: string };
+/** id: o documento em funcionarios (com ou sem login); null quando só se sabe o nome. */
+export type Pessoa = { id: string | null; nome: string };
 export type Evento = { em: string; quem: string; texto: string };
 
 export type Pedido = {
+  /** O id do documento: o número, como texto. */
   id: string;
+  numero: number;
   item: string;
-  quantidade: number;
+  /** null = não informado (pedidos vindos do Friday). */
+  quantidade: number | null;
   unidade: string;
   /** Marca, medida, modelo, link de referência: o que ajuda o Compras a achar o item certo. */
   detalhes: string;
-  /** Onde vai ser usado (obra, setor, veículo). */
+  /** Onde vai ser usado (obra, setor, veículo); '' = não informado. */
   destino: string;
-  solicitante: Pessoa;
+  /** Onde o Compras comprou ou vai comprar; '' = ainda não. */
+  fornecedor: string;
+  /** null = não se sabe quem pediu (pedidos vindos do Friday). */
+  solicitante: Pessoa | null;
+  /** Quando foi aberto, em Brasília (AAAA-MM-DDTHH:MM). */
   criadoEm: string;
-  /** O que o solicitante sugeriu e a data de que precisa (AAAA-MM-DD). */
+  criadoPor: string | null;
+  /** O que o solicitante sugeriu e a data de que precisa (AAAA-MM-DD; null = não informada). */
   prioridadeSugerida: Prioridade;
-  precisaAte: string;
+  precisaAte: string | null;
   /** O que o Compras definiu (null = ainda não revisou). */
   prioridade: Prioridade | null;
   prazoPrevisto: string | null;
   status: Status;
   /** Por que foi negado (obrigatório no Negado). */
-  motivo?: string;
+  motivo: string | null;
   /** A cotação do item em /compras/cotacoes (COT-…), quando o Compras já abriu uma. */
-  cotacao?: string;
+  cotacao: string | null;
   historico: Evento[];
+  /** O item do quadro de Compras do Friday de onde veio (importação de 2026-12-16). */
+  origem: { fridayItem: number; fridayGrupo: string; fridayStatus: string; arquivado: boolean } | null;
 };
+
+/** O número como o pedido é chamado: PC-0001. */
+export const codigo = (p: Pick<Pedido, 'numero'>) => `PC-${String(p.numero).padStart(4, '0')}`;
 
 // ---------------------------------------------------------------- datas
 
 /** Hoje em Brasília (AAAA-MM-DD). */
 export const hojeBrasilia = (agora = new Date()) => agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
-export function somarDias(iso: string, dias: number): string {
-  const [a, m, d] = iso.split('-').map(Number);
-  const data = new Date(Date.UTC(a, m - 1, d + dias));
-  return data.toISOString().slice(0, 10);
-}
-
 export const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
 
 export const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-export const dataHoraBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)} ${iso.slice(11, 16)}`;
+export const dataHoraBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)} ${iso.slice(11, 16)}`;
 
-/** Agora em Brasília, como AAAA-MM-DDTHH:MM (o histórico do teste). */
+/** Agora em Brasília, como AAAA-MM-DDTHH:MM (o histórico). */
 export const agoraBrasilia = (agora = new Date()) =>
   `${hojeBrasilia(agora)}T${agora.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false })}`;
 
@@ -85,52 +95,77 @@ export const agoraBrasilia = (agora = new Date()) =>
 export const emAndamento = (p: Pedido) => p.status !== 'entregue' && p.status !== 'negado';
 
 export const emAndamentoDe = (pedidos: readonly Pedido[], pessoa: string) =>
-  pedidos.filter((p) => p.solicitante.id === pessoa && emAndamento(p)).length;
+  pedidos.filter((p) => p.solicitante?.id === pessoa && emAndamento(p)).length;
 
 export const podeAbrirPedido = (pedidos: readonly Pedido[], pessoa: string) => emAndamentoDe(pedidos, pessoa) < LIMITE_EM_ANDAMENTO;
 
+/** O que falta no pedido (os vindos do Friday não tinham estes campos); o Compras completa no detalhe. */
+export function pendencias(p: Pedido): string[] {
+  return [
+    !p.solicitante && 'quem pediu',
+    p.quantidade === null && 'quantidade',
+    !p.destino.trim() && 'onde vai usar',
+    !p.precisaAte && 'data de que precisa',
+  ].filter((x): x is string => Boolean(x));
+}
+
 /** A prioridade que vale: a do Compras ou, sem ela, a sugerida. */
 export const prioridadeEfetiva = (p: Pedido) => p.prioridade ?? p.prioridadeSugerida;
-/** A data que vale: o prazo previsto pelo Compras ou, sem ele, a data de que o solicitante precisa. */
+/** A data que vale: o prazo previsto pelo Compras ou, sem ele, a data de que o solicitante precisa (null = nenhuma). */
 export const dataEfetiva = (p: Pedido) => p.prazoPrevisto ?? p.precisaAte;
 
 export type SituacaoPrazo = 'atrasado' | 'depois' | 'apertado' | null;
 
 /**
  * Alerta de prazo de um pedido em andamento: 'atrasado' (a data que vale já passou), 'depois' (o Compras previu entregar
- * depois da data de que o solicitante precisa), 'apertado' (faltam 3 dias ou menos). Concluídos não têm alerta.
+ * depois da data de que o solicitante precisa), 'apertado' (faltam 3 dias ou menos). Concluídos e sem data não têm alerta.
  */
 export function situacaoPrazo(p: Pedido, hoje: string): SituacaoPrazo {
-  if (!emAndamento(p)) return null;
-  if (diasEntre(hoje, dataEfetiva(p)) < 0) return 'atrasado';
-  if (p.prazoPrevisto && p.prazoPrevisto > p.precisaAte) return 'depois';
-  if (diasEntre(hoje, dataEfetiva(p)) <= 3) return 'apertado';
+  const data = dataEfetiva(p);
+  if (!emAndamento(p) || !data) return null;
+  if (diasEntre(hoje, data) < 0) return 'atrasado';
+  if (p.prazoPrevisto && p.precisaAte && p.prazoPrevisto > p.precisaAte) return 'depois';
+  if (diasEntre(hoje, data) <= 3) return 'apertado';
   return null;
 }
 
-/** Ordem dentro de um grupo: prioridade que vale (maior primeiro), depois a data que vale, depois o mais antigo. */
+/** Ordem dentro de um grupo: prioridade que vale (maior primeiro), depois a data que vale (sem data no fim), depois o mais antigo. */
 export function ordenarPedidos(pedidos: readonly Pedido[]): Pedido[] {
   return [...pedidos].sort((a, b) => PRIORIDADES[prioridadeEfetiva(b)].peso - PRIORIDADES[prioridadeEfetiva(a)].peso
-    || dataEfetiva(a).localeCompare(dataEfetiva(b))
+    || (dataEfetiva(a) ?? '9999').localeCompare(dataEfetiva(b) ?? '9999')
     || a.criadoEm.localeCompare(b.criadoEm));
 }
 
+/** Concluídos (Entregue e Negado): os mais recentes primeiro, porque o histórico do Friday é longo. */
+export const ordenarConcluidos = (pedidos: readonly Pedido[]) =>
+  [...pedidos].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || b.numero - a.numero);
+
 export function agruparPorStatus(pedidos: readonly Pedido[]): { status: Status; pedidos: Pedido[] }[] {
-  return ORDEM_GRUPOS.map((status) => ({ status, pedidos: ordenarPedidos(pedidos.filter((p) => p.status === status)) }));
+  return ORDEM_GRUPOS.map((status) => {
+    const doGrupo = pedidos.filter((p) => p.status === status);
+    return { status, pedidos: status === 'entregue' || status === 'negado' ? ordenarConcluidos(doGrupo) : ordenarPedidos(doGrupo) };
+  });
 }
 
 export function filtrarPedidos(pedidos: readonly Pedido[], busca: string): Pedido[] {
   const termos = normalizar(busca).split(/\s+/).filter(Boolean);
   if (!termos.length) return [...pedidos];
   return pedidos.filter((p) => {
-    const texto = normalizar([p.id, p.item, p.detalhes, p.destino, p.solicitante.nome, p.solicitante.setor].join(' '));
+    const texto = normalizar([codigo(p), p.item, p.detalhes, p.destino, p.fornecedor, p.solicitante?.nome ?? ''].join(' '));
     return termos.every((t) => texto.includes(t));
   });
 }
 
 const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export type NovoPedido = Pick<Pedido, 'item' | 'quantidade' | 'unidade' | 'detalhes' | 'destino' | 'prioridadeSugerida' | 'precisaAte'>;
+/** Onde costuma ir: os destinos já usados, sem repetir, do mais usado para o menos. */
+export function sugestoesDestino(pedidos: readonly Pedido[]): string[] {
+  const conta = new Map<string, number>();
+  for (const p of pedidos) { const d = p.destino.trim(); if (d) conta.set(d, (conta.get(d) ?? 0) + 1); }
+  return [...conta].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR')).map(([d]) => d);
+}
+
+export type NovoPedido = { item: string; quantidade: number; unidade: string; detalhes: string; destino: string; prioridadeSugerida: Prioridade; precisaAte: string };
 
 /** O que falta no formulário do pedido (null = pode enviar). */
 export function validarNovoPedido(n: NovoPedido, hoje: string): string | null {
@@ -142,17 +177,16 @@ export function validarNovoPedido(n: NovoPedido, hoje: string): string | null {
   return null;
 }
 
-/** Cria o pedido, conferindo o formulário e o limite de pedidos em andamento da pessoa. */
-export function criarPedido(pedidos: readonly Pedido[], n: NovoPedido, quem: Pessoa, agora: string): Pedido | { erro: string } {
+/** Os campos do pedido novo (o número vem do contador, na gravação), conferindo o formulário e o limite da pessoa. */
+export function novoPedido(meus: readonly Pedido[], n: NovoPedido, quem: { id: string; nome: string }, agora: string): Omit<Pedido, 'id' | 'numero'> | { erro: string } {
   const erro = validarNovoPedido(n, agora.slice(0, 10));
   if (erro) return { erro };
-  if (!podeAbrirPedido(pedidos, quem.id)) return { erro: `Você já tem ${LIMITE_EM_ANDAMENTO} pedidos em andamento. Espere um terminar ou cancele um que ainda está Aberto.` };
-  const maior = pedidos.reduce((m, p) => Math.max(m, Number(p.id.replace(/\D/g, '')) || 0), 0);
+  if (!podeAbrirPedido(meus, quem.id)) return { erro: `Você já tem ${LIMITE_EM_ANDAMENTO} pedidos em andamento. Espere um terminar ou cancele um que ainda está Aberto.` };
   return {
-    id: `PC-${String(maior + 1).padStart(4, '0')}`,
-    item: n.item.trim(), quantidade: n.quantidade, unidade: n.unidade, detalhes: n.detalhes.trim(), destino: n.destino.trim(),
-    solicitante: quem, criadoEm: agora, prioridadeSugerida: n.prioridadeSugerida, precisaAte: n.precisaAte,
-    prioridade: null, prazoPrevisto: null, status: 'aberto',
+    item: n.item.trim(), quantidade: n.quantidade, unidade: n.unidade, detalhes: n.detalhes.trim(), destino: n.destino.trim(), fornecedor: '',
+    solicitante: { id: quem.id, nome: quem.nome }, criadoEm: agora, criadoPor: quem.id,
+    prioridadeSugerida: n.prioridadeSugerida, precisaAte: n.precisaAte, prioridade: null, prazoPrevisto: null, status: 'aberto',
+    motivo: null, cotacao: null, origem: null,
     historico: [{ em: agora, quem: quem.nome, texto: 'Abriu o pedido' }],
   };
 }
@@ -160,23 +194,33 @@ export function criarPedido(pedidos: readonly Pedido[], n: NovoPedido, quem: Pes
 /** A cotação aparece para o Compras a partir do Aprovado (antes disso, ainda não se decidiu comprar). */
 export const mostraCotacao = (p: Pedido) => p.status === 'aprovado' || p.status === 'pedido' || p.status === 'entregue';
 
-/** O endereço da cotação no protótipo de Cotações; `conversas` abre a aba Conversas já filtrada por ela. */
+/** O endereço da cotação em Cotações; `conversas` abre a aba Conversas já filtrada por ela. */
 export const linkCotacao = (cotacao: string, conversas = false) =>
   `/compras/cotacoes?cotacao=${encodeURIComponent(cotacao)}${conversas ? '&aba=conversas' : ''}`;
 
 /** O solicitante só cancela enquanto o Compras não começou a análise. */
-export const podeCancelar = (p: Pedido, pessoa: string) => p.solicitante.id === pessoa && p.status === 'aberto';
+export const podeCancelar = (p: Pedido, pessoa: string) => p.solicitante?.id === pessoa && p.status === 'aberto';
+
+/** O que o Compras completa ou corrige no detalhe. */
+export type Dados = Partial<Pick<Pedido, 'item' | 'quantidade' | 'unidade' | 'detalhes' | 'destino' | 'fornecedor' | 'precisaAte'>> & { solicitanteNome?: string };
+
+const ROTULO_DADO: Record<keyof Dados, string> = {
+  item: 'item', quantidade: 'quantidade', unidade: 'unidade', detalhes: 'detalhes', destino: 'onde vai usar', fornecedor: 'fornecedor',
+  precisaAte: 'data de que precisa', solicitanteNome: 'quem pediu',
+};
 
 export type Mudanca =
   | { tipo: 'status'; status: Status; motivo?: string }
   | { tipo: 'prioridade'; prioridade: Prioridade }
   | { tipo: 'prazo'; prazo: string | null }
   | { tipo: 'aprovar' }
-  | { tipo: 'negar'; motivo: string };
+  | { tipo: 'negar'; motivo: string }
+  | { tipo: 'dados'; dados: Dados };
 
 /**
  * Aplica uma mudança do Compras e registra no histórico. Aprovar sem prioridade ou prazo definidos assume a sugestão do
- * solicitante (fica registrado). Negar exige motivo. Voltar de Negado limpa o motivo.
+ * solicitante (fica registrado). Negar exige motivo. Voltar de Negado limpa o motivo. Dados: só o que mudou entra no histórico;
+ * o nome de quem pediu só se troca quando o pedido não está ligado a uma pessoa.
  */
 export function aplicarMudanca(p: Pedido, m: Mudanca, quem: string, agora: string): Pedido | { erro: string } {
   const evento = (texto: string): Evento => ({ em: agora, quem, texto });
@@ -190,9 +234,9 @@ export function aplicarMudanca(p: Pedido, m: Mudanca, quem: string, agora: strin
     case 'aprovar': {
       const prioridade = p.prioridade ?? p.prioridadeSugerida;
       const prazoPrevisto = p.prazoPrevisto ?? p.precisaAte;
-      const assumidos = [!p.prioridade && `prioridade ${PRIORIDADES[prioridade].rotulo.toLowerCase()}`, !p.prazoPrevisto && `prazo ${dataBr(prazoPrevisto)}`].filter(Boolean);
+      const assumidos = [!p.prioridade && `prioridade ${PRIORIDADES[prioridade].rotulo.toLowerCase()}`, !p.prazoPrevisto && prazoPrevisto && `prazo ${dataBr(prazoPrevisto)}`].filter(Boolean);
       const texto = assumidos.length ? `Aprovou (assumiu a sugestão: ${assumidos.join(' e ')})` : 'Aprovou';
-      return { ...p, status: 'aprovado', prioridade, prazoPrevisto, motivo: undefined, historico: [...p.historico, evento(texto)] };
+      return { ...p, status: 'aprovado', prioridade, prazoPrevisto, motivo: null, historico: [...p.historico, evento(texto)] };
     }
     case 'negar':
       return aplicarMudanca(p, { tipo: 'status', status: 'negado', motivo: m.motivo }, quem, agora);
@@ -203,147 +247,84 @@ export function aplicarMudanca(p: Pedido, m: Mudanca, quem: string, agora: strin
         if (!motivo) return { erro: 'Diga o motivo para negar: o solicitante vê.' };
         return { ...p, status: 'negado', motivo, historico: [...p.historico, evento(`Negou: ${motivo}`)] };
       }
-      return { ...p, status: m.status, motivo: undefined, historico: [...p.historico, evento(`Status: ${STATUS[m.status].rotulo}`)] };
+      return { ...p, status: m.status, motivo: null, historico: [...p.historico, evento(`Status: ${STATUS[m.status].rotulo}`)] };
+    }
+    case 'dados': {
+      const d = m.dados;
+      const novo: Pedido = { ...p };
+      const mudou: string[] = [];
+      const texto = (k: 'item' | 'unidade' | 'detalhes' | 'destino' | 'fornecedor') => {
+        const v = d[k];
+        if (v === undefined || v.trim() === p[k]) return;
+        novo[k] = v.trim();
+        mudou.push(ROTULO_DADO[k]);
+      };
+      (['item', 'unidade', 'detalhes', 'destino', 'fornecedor'] as const).forEach(texto);
+      if (!novo.item) return { erro: 'O item não pode ficar em branco.' };
+      if (d.quantidade !== undefined && d.quantidade !== p.quantidade) {
+        if (d.quantidade !== null && !(d.quantidade > 0)) return { erro: 'A quantidade precisa ser maior que zero.' };
+        novo.quantidade = d.quantidade;
+        mudou.push(ROTULO_DADO.quantidade);
+      }
+      if (d.precisaAte !== undefined && d.precisaAte !== p.precisaAte) {
+        if (d.precisaAte !== null && !/^\d{4}-\d{2}-\d{2}$/.test(d.precisaAte)) return { erro: 'Data inválida.' };
+        novo.precisaAte = d.precisaAte;
+        mudou.push(ROTULO_DADO.precisaAte);
+      }
+      if (d.solicitanteNome !== undefined && !p.solicitante?.id) {
+        const nome = d.solicitanteNome.trim();
+        if (nome !== (p.solicitante?.nome ?? '')) {
+          novo.solicitante = nome ? { id: null, nome } : null;
+          mudou.push(ROTULO_DADO.solicitanteNome);
+        }
+      }
+      if (!mudou.length) return p;
+      return { ...novo, historico: [...p.historico, evento(`Completou ou corrigiu: ${mudou.join(', ')}`)] };
     }
   }
 }
 
-// ---------------------------------------------------------------- dados fictícios
+// ---------------------------------------------------------------- documento
 
-/** Quem está "logado" no teste (o nome vem do perfil, quando há). */
-export const EU_ID = 'voce';
+const texto = (v: unknown) => (typeof v === 'string' ? v : '');
+const dataOuNulo = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+const prioridadeOuNulo = (v: unknown) => (typeof v === 'string' && v in PRIORIDADES ? (v as Prioridade) : null);
 
-const OBRAS = ['ARROIO DO TIGRE 112/2026', 'PM ALEGRIA 141/2026', 'ESCOLA VENÂNCIO 098/2026', 'GINÁSIO ESTRELA 120/2026'];
-export const DESTINOS = [...OBRAS, 'Fábrica de pré-moldados', 'Oficina mecânica', 'Almoxarifado', 'Escritório (sede)', 'Logística (caminhões)'];
+/** O pedido de um documento de compras-pedidos, com o que faltar no lugar certo (nunca quebra a tela). */
+export function pedidoDoDocumento(id: string, d: Record<string, unknown>): Pedido {
+  const s = d.solicitante as { id?: unknown; nome?: unknown } | null | undefined;
+  const o = d.origem as Pedido['origem'] | null | undefined;
+  return {
+    id,
+    numero: typeof d.numero === 'number' ? d.numero : Number(id) || 0,
+    item: texto(d.item) || '(sem nome)',
+    quantidade: typeof d.quantidade === 'number' ? d.quantidade : null,
+    unidade: texto(d.unidade),
+    detalhes: texto(d.detalhes),
+    destino: texto(d.destino),
+    fornecedor: texto(d.fornecedor),
+    solicitante: s && typeof s.nome === 'string' && s.nome ? { id: typeof s.id === 'string' ? s.id : null, nome: s.nome } : null,
+    criadoEm: texto(d.criadoEm),
+    criadoPor: typeof d.criadoPor === 'string' ? d.criadoPor : null,
+    prioridadeSugerida: prioridadeOuNulo(d.prioridadeSugerida) ?? 'normal',
+    precisaAte: dataOuNulo(d.precisaAte),
+    prioridade: prioridadeOuNulo(d.prioridade),
+    prazoPrevisto: dataOuNulo(d.prazoPrevisto),
+    status: typeof d.status === 'string' && d.status in STATUS ? (d.status as Status) : 'aberto',
+    motivo: typeof d.motivo === 'string' && d.motivo ? d.motivo : null,
+    cotacao: typeof d.cotacao === 'string' && d.cotacao ? d.cotacao : null,
+    historico: Array.isArray(d.historico)
+      ? d.historico.filter((e): e is Evento => Boolean(e) && typeof e === 'object').map((e) => ({ em: texto(e.em), quem: texto(e.quem), texto: texto(e.texto) }))
+      : [],
+    origem: o && typeof o === 'object' && typeof o.fridayItem === 'number' ? o : null,
+  };
+}
 
-const P = {
-  carla: { id: 'p-carla', nome: 'Carla Menezes', setor: 'Engenharia' },
-  diego: { id: 'p-diego', nome: 'Diego Ramos', setor: 'Mecânica' },
-  elias: { id: 'p-elias', nome: 'Elias Becker', setor: 'Fábrica' },
-  fabi: { id: 'p-fabi', nome: 'Fabiana Lopes', setor: 'Administrativo' },
-  gui: { id: 'p-gui', nome: 'Guilherme Souza', setor: 'Logística' },
-  helena: { id: 'p-helena', nome: 'Helena Krause', setor: 'Engenharia' },
-  ivo: { id: 'p-ivo', nome: 'Ivo Schmitt', setor: 'Almoxarifado' },
-} satisfies Record<string, Pessoa>;
-
-const COMPRAS = 'Compras (Rafaela)';
-
-/** Os pedidos do exemplo, com datas relativas a `hoje`; os de `eu` são os do "Meus pedidos". */
-export function pedidosDeExemplo(hoje: string, eu: Pessoa): Pedido[] {
-  const d = (dias: number) => somarDias(hoje, dias);
-  const h = (dias: number, hora: string) => `${d(dias)}T${hora}`;
-  let n = 230;
-  const pedido = (x: Omit<Pedido, 'id'>): Pedido => ({ id: `PC-${String(++n).padStart(4, '0')}`, ...x });
-  return [
-    pedido({
-      item: 'Disco de corte 7" para concreto', quantidade: 10, unidade: 'un', detalhes: 'Diamantado, furo 22,23 mm', destino: OBRAS[0],
-      solicitante: P.carla, criadoEm: h(-9, '08:12'), prioridadeSugerida: 'alta', precisaAte: d(-3),
-      prioridade: 'alta', prazoPrevisto: d(-2), status: 'entregue',
-      historico: [{ em: h(-9, '08:12'), quem: P.carla.nome, texto: 'Abriu o pedido' }, { em: h(-8, '10:40'), quem: COMPRAS, texto: 'Aprovou' },
-        { em: h(-7, '15:05'), quem: COMPRAS, texto: 'Status: Pedido' }, { em: h(-2, '09:30'), quem: COMPRAS, texto: 'Status: Entregue' }],
-    }),
-    pedido({
-      item: 'Filtro de ar da escavadeira', quantidade: 2, unidade: 'un', detalhes: 'Primário e secundário; a referência está no manual da máquina', destino: 'Oficina mecânica',
-      solicitante: P.diego, criadoEm: h(-6, '07:45'), prioridadeSugerida: 'urgente', precisaAte: d(-1),
-      prioridade: 'urgente', prazoPrevisto: d(1), status: 'pedido',
-      historico: [{ em: h(-6, '07:45'), quem: P.diego.nome, texto: 'Abriu o pedido' }, { em: h(-6, '09:02'), quem: COMPRAS, texto: 'Aprovou' },
-        { em: h(-5, '11:20'), quem: COMPRAS, texto: 'Status: Pedido' }, { em: h(-5, '11:21'), quem: COMPRAS, texto: `Prazo previsto: ${dataBr(d(1))}` }],
-    }),
-    pedido({
-      item: 'Luva de raspa (cano curto)', quantidade: 24, unidade: 'par', detalhes: '', destino: 'Almoxarifado',
-      solicitante: P.ivo, criadoEm: h(-5, '13:10'), prioridadeSugerida: 'normal', precisaAte: d(6),
-      prioridade: 'normal', prazoPrevisto: d(5), status: 'pedido',
-      historico: [{ em: h(-5, '13:10'), quem: P.ivo.nome, texto: 'Abriu o pedido' }, { em: h(-4, '08:15'), quem: COMPRAS, texto: 'Aprovou' },
-        { em: h(-3, '16:40'), quem: COMPRAS, texto: 'Status: Pedido' }],
-    }),
-    pedido({
-      item: 'Óleo hidráulico ISO 68', quantidade: 2, unidade: 'gl', detalhes: 'Galão de 20 l', destino: 'Logística (caminhões)',
-      solicitante: P.gui, criadoEm: h(-4, '10:00'), prioridadeSugerida: 'urgente', precisaAte: d(2),
-      prioridade: 'alta', prazoPrevisto: d(4), status: 'aprovado',
-      historico: [{ em: h(-4, '10:00'), quem: P.gui.nome, texto: 'Abriu o pedido' }, { em: h(-3, '09:12'), quem: COMPRAS, texto: 'Prioridade: Alta' },
-        { em: h(-3, '09:13'), quem: COMPRAS, texto: `Prazo previsto: ${dataBr(d(4))}` }, { em: h(-3, '09:13'), quem: COMPRAS, texto: 'Aprovou' }],
-    }),
-    pedido({
-      item: 'Nível a laser de linhas', quantidade: 1, unidade: 'un', detalhes: 'Verde, 3 linhas 360°, com tripé', destino: OBRAS[1],
-      solicitante: P.helena, criadoEm: h(-3, '14:30'), prioridadeSugerida: 'alta', precisaAte: d(12),
-      prioridade: 'normal', prazoPrevisto: d(15), status: 'em_analise',
-      historico: [{ em: h(-3, '14:30'), quem: P.helena.nome, texto: 'Abriu o pedido' }, { em: h(-2, '08:50'), quem: COMPRAS, texto: 'Status: Em análise' },
-        { em: h(-2, '08:52'), quem: COMPRAS, texto: 'Prioridade: Normal' }, { em: h(-2, '08:52'), quem: COMPRAS, texto: `Prazo previsto: ${dataBr(d(15))}` }],
-    }),
-    // Os três ligados a cotações de /compras/cotacoes (dadosCotacoes.ts): pronta, com a IA cotando e já decidida.
-    pedido({
-      item: 'Cimento CP-II-F-32 (saco 50 kg)', quantidade: 400, unidade: 'sc', detalhes: 'Para as fundações', destino: OBRAS[0],
-      solicitante: P.carla, criadoEm: h(-3, '08:05'), prioridadeSugerida: 'alta', precisaAte: d(5),
-      prioridade: 'alta', prazoPrevisto: d(5), status: 'aprovado', cotacao: 'COT-0418',
-      historico: [{ em: h(-3, '08:05'), quem: P.carla.nome, texto: 'Abriu o pedido' }, { em: h(-3, '08:40'), quem: COMPRAS, texto: 'Aprovou' },
-        { em: h(-3, '08:45'), quem: COMPRAS, texto: 'Abriu a cotação COT-0418' }],
-    }),
-    pedido({
-      item: 'Vergalhão CA-50 10,0 mm (barra 12 m)', quantidade: 250, unidade: 'br', detalhes: 'Para as vigas', destino: OBRAS[1],
-      solicitante: P.helena, criadoEm: h(-3, '13:50'), prioridadeSugerida: 'normal', precisaAte: d(10),
-      prioridade: 'normal', prazoPrevisto: d(9), status: 'aprovado', cotacao: 'COT-0417',
-      historico: [{ em: h(-3, '13:50'), quem: P.helena.nome, texto: 'Abriu o pedido' }, { em: h(-3, '14:20'), quem: COMPRAS, texto: 'Aprovou' },
-        { em: h(-3, '14:30'), quem: COMPRAS, texto: 'Abriu a cotação COT-0417' }],
-    }),
-    pedido({
-      item: 'Disco de corte 7" (180 mm) para aço', quantidade: 200, unidade: 'un', detalhes: 'Reposição do estoque', destino: 'Almoxarifado',
-      solicitante: P.ivo, criadoEm: h(-10, '09:30'), prioridadeSugerida: 'normal', precisaAte: d(3),
-      prioridade: 'normal', prazoPrevisto: d(2), status: 'pedido', cotacao: 'COT-0414',
-      historico: [{ em: h(-10, '09:30'), quem: P.ivo.nome, texto: 'Abriu o pedido' }, { em: h(-9, '10:00'), quem: COMPRAS, texto: 'Aprovou' },
-        { em: h(-9, '10:20'), quem: COMPRAS, texto: 'Abriu a cotação COT-0414' }, { em: h(-4, '15:10'), quem: COMPRAS, texto: 'Status: Pedido' }],
-    }),
-    pedido({
-      item: 'Cadeira de escritório', quantidade: 1, unidade: 'un', detalhes: 'A minha quebrou o pistão', destino: 'Escritório (sede)',
-      solicitante: P.fabi, criadoEm: h(-8, '09:00'), prioridadeSugerida: 'urgente', precisaAte: d(-5),
-      prioridade: 'baixa', prazoPrevisto: null, status: 'negado', motivo: 'Tem cadeira sobrando no almoxarifado; o Ivo separa para você.',
-      historico: [{ em: h(-8, '09:00'), quem: P.fabi.nome, texto: 'Abriu o pedido' }, { em: h(-7, '10:30'), quem: COMPRAS, texto: 'Prioridade: Baixa' },
-        { em: h(-7, '10:31'), quem: COMPRAS, texto: 'Negou: Tem cadeira sobrando no almoxarifado; o Ivo separa para você.' }],
-    }),
-    pedido({
-      item: 'Broca SDS Plus 12 mm', quantidade: 6, unidade: 'un', detalhes: 'Comprimento 310 mm', destino: OBRAS[2],
-      solicitante: P.elias, criadoEm: h(-1, '16:20'), prioridadeSugerida: 'normal', precisaAte: d(7),
-      prioridade: null, prazoPrevisto: null, status: 'aberto',
-      historico: [{ em: h(-1, '16:20'), quem: P.elias.nome, texto: 'Abriu o pedido' }],
-    }),
-    pedido({
-      item: 'Lona preta 4 x 50 m', quantidade: 3, unidade: 'rolo', detalhes: '150 micras', destino: OBRAS[3],
-      solicitante: P.carla, criadoEm: h(0, '07:35'), prioridadeSugerida: 'alta', precisaAte: d(3),
-      prioridade: null, prazoPrevisto: null, status: 'aberto',
-      historico: [{ em: h(0, '07:35'), quem: P.carla.nome, texto: 'Abriu o pedido' }],
-    }),
-    pedido({
-      item: 'Toner da impressora do RH', quantidade: 2, unidade: 'un', detalhes: 'Brother TN-3472', destino: 'Escritório (sede)',
-      solicitante: P.fabi, criadoEm: h(0, '08:05'), prioridadeSugerida: 'baixa', precisaAte: d(20),
-      prioridade: null, prazoPrevisto: null, status: 'aberto',
-      historico: [{ em: h(0, '08:05'), quem: P.fabi.nome, texto: 'Abriu o pedido' }],
-    }),
-    // Os do "Meus pedidos": dois em andamento (sobra 1 vaga), um entregue e um negado.
-    pedido({
-      item: 'Trena de aço 8 m', quantidade: 2, unidade: 'un', detalhes: 'Com trava e ímã na ponta', destino: OBRAS[0],
-      solicitante: eu, criadoEm: h(-12, '10:10'), prioridadeSugerida: 'normal', precisaAte: d(-6),
-      prioridade: 'normal', prazoPrevisto: d(-6), status: 'entregue',
-      historico: [{ em: h(-12, '10:10'), quem: eu.nome, texto: 'Abriu o pedido' }, { em: h(-11, '08:30'), quem: COMPRAS, texto: 'Aprovou' },
-        { em: h(-10, '14:00'), quem: COMPRAS, texto: 'Status: Pedido' }, { em: h(-6, '11:15'), quem: COMPRAS, texto: 'Status: Entregue' }],
-    }),
-    pedido({
-      item: 'Notebook novo', quantidade: 1, unidade: 'un', detalhes: 'O atual está lento', destino: 'Escritório (sede)',
-      solicitante: eu, criadoEm: h(-10, '15:40'), prioridadeSugerida: 'alta', precisaAte: d(-2),
-      prioridade: 'baixa', prazoPrevisto: null, status: 'negado', motivo: 'Fora do orçamento deste mês. A TI vai ver se troca a memória do atual.',
-      historico: [{ em: h(-10, '15:40'), quem: eu.nome, texto: 'Abriu o pedido' }, { em: h(-9, '09:00'), quem: COMPRAS, texto: 'Prioridade: Baixa' },
-        { em: h(-9, '09:01'), quem: COMPRAS, texto: 'Negou: Fora do orçamento deste mês. A TI vai ver se troca a memória do atual.' }],
-    }),
-    pedido({
-      item: 'Capacete de segurança com jugular', quantidade: 5, unidade: 'un', detalhes: 'Branco, classe B', destino: OBRAS[1],
-      solicitante: eu, criadoEm: h(-2, '09:25'), prioridadeSugerida: 'urgente', precisaAte: d(4),
-      prioridade: 'alta', prazoPrevisto: d(6), status: 'aprovado',
-      historico: [{ em: h(-2, '09:25'), quem: eu.nome, texto: 'Abriu o pedido' }, { em: h(-1, '10:05'), quem: COMPRAS, texto: 'Prioridade: Alta' },
-        { em: h(-1, '10:06'), quem: COMPRAS, texto: `Prazo previsto: ${dataBr(d(6))}` }, { em: h(-1, '10:06'), quem: COMPRAS, texto: 'Aprovou' }],
-    }),
-    pedido({
-      item: 'Cabo PP 3 x 2,5 mm', quantidade: 50, unidade: 'm', detalhes: 'Para a extensão da betoneira', destino: 'Fábrica de pré-moldados',
-      solicitante: eu, criadoEm: h(-1, '13:50'), prioridadeSugerida: 'normal', precisaAte: d(9),
-      prioridade: null, prazoPrevisto: null, status: 'aberto',
-      historico: [{ em: h(-1, '13:50'), quem: eu.nome, texto: 'Abriu o pedido' }],
-    }),
-  ];
+/** Os campos que o Compras muda (a gravação inteira passa pelas Rules; número, criação e origem não mudam). */
+export function camposEditaveis(p: Pedido) {
+  return {
+    item: p.item, quantidade: p.quantidade, unidade: p.unidade, detalhes: p.detalhes, destino: p.destino, fornecedor: p.fornecedor,
+    solicitante: p.solicitante, prioridadeSugerida: p.prioridadeSugerida, precisaAte: p.precisaAte, prioridade: p.prioridade,
+    prazoPrevisto: p.prazoPrevisto, status: p.status, motivo: p.motivo, cotacao: p.cotacao, historico: p.historico,
+  };
 }

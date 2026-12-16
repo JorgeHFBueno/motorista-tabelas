@@ -135,7 +135,7 @@ const FridayApp = lazy(() => import('./features/friday-gestao-interna/App'));
 const DevToysPage = lazy(() => import('./features/dev-toys/DevToysPage'));
 const TesteMkiPage = lazy(() => import('./features/testes/mki/TesteMkiPage'));
 const TesteCotacoesPage = lazy(() => import('./features/testes/cotacoes/TesteCotacoesPage'));
-const TestePedidosCompraPage = lazy(() => import('./features/testes/pedidos-compra/TestePedidosCompraPage'));
+const PedidosCompraPage = lazy(() => import('./features/compras/pedidos/PedidosCompraPage'));
 const AutomacoesPage = lazy(() => import('./features/automacoes/AutomacoesPage'));
 const AutomacaoDetalhePage = lazy(() => import('./features/automacoes/AutomacaoDetalhePage'));
 const SaidaChegadaPage = lazy(() => import('./features/saida-chegada/SaidaChegadaPage'));
@@ -229,14 +229,14 @@ export default function App() {
             </Route>
             {/* Compras (2026-12-16; The Manuscript, 21_COMPRAS.md): grupo e área próprios, com acesso diferente das outras áreas.
                 'editar' vê e mexe em tudo: o Painel (o retrato que o robô do Financeiro envia pela comprasApi, lido pela comprasRetrato),
-                as Cotações e todos os Pedidos. 'ver' só abre /compras/pedidos, na aba Meus pedidos. Cotações e Pedidos seguem com dados
-                de teste (vieram de /testes). Até 2026-12-15, o Painel era /gestao/compras e depois /almoxarifado/compras. */}
+                as Cotações e todos os Pedidos. 'ver' só abre /compras/pedidos, na aba Meus pedidos. Os Pedidos gravam em compras-pedidos
+                (desde 2026-12-16, com o quadro de Compras do Friday importado); as Cotações seguem com dados de teste (vieram de /testes). Até 2026-12-15, o Painel era /gestao/compras e depois /almoxarifado/compras. */}
             <Route element={<PrivateRoute permite={(p) => editaArea(p, 'compras')} />}>
               <Route path="compras/painel" element={<ComprasPage />} />
               <Route path="compras/cotacoes" element={<TesteCotacoesPage />} />
             </Route>
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'compras')} />}>
-              <Route path="compras/pedidos" element={<TestePedidosCompraPage />} />
+              <Route path="compras/pedidos" element={<PedidosCompraPage />} />
             </Route>
             {/* Gestão › Resultado por obra (2026-12-03): receita, custo e margem de cada obra lidos do ERP360 (Functions resultadoObras e
                 resultadoObrasNotas), com área própria; veio do Painel de Obras do ledur-dashboard-financeiro. The Manuscript, 22_RESULTADO_POR_OBRA.md. */}

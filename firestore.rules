@@ -1773,6 +1773,71 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Pedidos de compra (/compras/pedidos; Manuscript 01_FIRESTORE/COLECOES/compras-pedidos.md, 2026-12-16): um documento por
+    // pedido, com o número como id. Quem vê a área Compras abre o próprio pedido (solicitante = ele, Aberto, sem decisão do
+    // Compras, com quantidade, onde vai usar e data), somando o contador na mesma gravação; lê os próprios e cancela (apaga)
+    // o próprio enquanto está Aberto. Quem edita a área lê todos e muda o que o Compras decide e completa; número, criação e
+    // origem (o item do Friday importado) não mudam. O limite de 3 em andamento por pessoa é conferido na tela.
+    function comprasPrioridade(v) {
+      return v in ['baixa', 'normal', 'alta', 'urgente'];
+    }
+    function comprasDataOuNulo(v) {
+      return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+    function comprasSolicitante(v) {
+      return v == null || (v is map && v.keys().hasOnly(['id', 'nome']) && v.keys().hasAll(['id', 'nome'])
+        && textoOuNulo(v.id, 128) && v.nome is string && v.nome.size() > 0 && v.nome.size() <= 120);
+    }
+    function comprasPedido(d) {
+      return d.keys().hasOnly(['numero', 'item', 'quantidade', 'unidade', 'detalhes', 'destino', 'fornecedor', 'solicitante', 'criadoEm',
+          'criadoPor', 'prioridadeSugerida', 'precisaAte', 'prioridade', 'prazoPrevisto', 'status', 'motivo', 'cotacao', 'historico', 'origem',
+          'registradoEm', 'atualizadoEm'])
+        && d.numero is int && d.numero > 0
+        && d.item is string && d.item.size() > 0 && d.item.size() <= 200
+        && (d.quantidade == null || (d.quantidade is number && d.quantidade > 0))
+        && textoAte(d.unidade, 20) && textoAte(d.detalhes, 2000) && textoAte(d.destino, 200) && textoAte(d.fornecedor, 120)
+        && comprasSolicitante(d.solicitante)
+        && d.criadoEm is string && d.criadoEm.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$')
+        && textoOuNulo(d.criadoPor, 128)
+        && comprasPrioridade(d.prioridadeSugerida) && comprasDataOuNulo(d.precisaAte)
+        && (d.prioridade == null || comprasPrioridade(d.prioridade)) && comprasDataOuNulo(d.prazoPrevisto)
+        && d.status in ['aberto', 'em_analise', 'aprovado', 'pedido', 'entregue', 'negado']
+        && textoOuNulo(d.motivo, 1000) && (d.status != 'negado' || (d.motivo is string && d.motivo.size() > 0))
+        && (d.cotacao == null || (d.cotacao is string && d.cotacao.matches('^COT-[0-9]{3,6}$')))
+        && d.historico is list && d.historico.size() > 0 && d.historico.size() <= 400
+        && (d.origem == null || d.origem is map)
+        && d.registradoEm is timestamp
+        && d.atualizadoEm == request.time;
+    }
+
+    match /compras-contadores/{contador} {
+      allow read: if veArea('compras');
+      allow update: if contador == 'pedidos' && veArea('compras')
+        && request.resource.data.keys().hasOnly(['ultimo'])
+        && request.resource.data.ultimo == resource.data.ultimo + 1
+        && existsAfter(/databases/$(database)/documents/compras-pedidos/$(string(request.resource.data.ultimo)));
+      allow create, delete: if false;
+    }
+
+    match /compras-pedidos/{pedidoId} {
+      allow read: if editaArea('compras') || (veArea('compras') && resource.data.solicitante.id == request.auth.uid);
+      allow create: if veArea('compras') && comprasPedido(request.resource.data)
+        && pedidoId == string(request.resource.data.numero)
+        && get(/databases/$(database)/documents/compras-contadores/pedidos).data.ultimo == request.resource.data.numero - 1
+        && getAfter(/databases/$(database)/documents/compras-contadores/pedidos).data.ultimo == request.resource.data.numero
+        && request.resource.data.solicitante.id == request.auth.uid
+        && request.resource.data.criadoPor == request.auth.uid
+        && request.resource.data.status == 'aberto'
+        && request.resource.data.prioridade == null && request.resource.data.prazoPrevisto == null
+        && request.resource.data.motivo == null && request.resource.data.cotacao == null && request.resource.data.origem == null
+        && request.resource.data.quantidade != null && request.resource.data.destino.size() > 0 && request.resource.data.precisaAte != null
+        && request.resource.data.historico.size() == 1
+        && request.resource.data.registradoEm == request.time;
+      allow update: if editaArea('compras') && comprasPedido(request.resource.data)
+        && didNotChange(['numero', 'criadoEm', 'criadoPor', 'registradoEm', 'origem']);
+      allow delete: if veArea('compras') && resource.data.solicitante.id == request.auth.uid && resource.data.status == 'aberto';
+    }
+
     // Central dos robôs (Manuscript 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md, 2026-12-11): o vigia do Samuel envia pela
     // Function automacoesApi, que grava tudo. Quem vê a área automacoes lê; a única escrita da tela é "Marcar como
     // resolvido" (quem edita a área fecha um problema aberto, assinando com o próprio uid, na hora do servidor).

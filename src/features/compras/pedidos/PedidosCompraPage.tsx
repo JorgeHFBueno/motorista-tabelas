@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert, Autocomplete, Box, Button, ButtonBase, Chip, Collapse, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Drawer,
@@ -10,26 +10,28 @@ import BlockRounded from '@mui/icons-material/BlockRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import ChatOutlined from '@mui/icons-material/ChatOutlined';
+import EditNoteRounded from '@mui/icons-material/EditNoteRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import RequestQuoteRounded from '@mui/icons-material/RequestQuoteRounded';
 import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
-import ScienceRounded from '@mui/icons-material/ScienceRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
+import LoadingFallback from '../../../components/LoadingFallback';
 import { useAuth } from '../../../contexts/AuthContext';
 import { editaArea, veArea } from '../../../services/credenciais';
-import { COTACOES, SITUACOES as SITUACOES_COTACAO } from '../cotacoes/dadosCotacoes';
+import { COTACOES, SITUACOES as SITUACOES_COTACAO } from '../../testes/cotacoes/dadosCotacoes';
 import {
-  DESTINOS, EU_ID, FLUXO, LIMITE_EM_ANDAMENTO, LISTA_PRIORIDADES, ORDEM_GRUPOS, PRIORIDADES, STATUS, UNIDADES, agoraBrasilia, agruparPorStatus,
-  aplicarMudanca, criarPedido, linkCotacao, mostraCotacao, dataBr, dataHoraBr, diasEntre, emAndamento, emAndamentoDe, filtrarPedidos, hojeBrasilia, pedidosDeExemplo,
-  podeCancelar, situacaoPrazo, type Mudanca, type NovoPedido, type Pedido, type Pessoa, type Prioridade, type SituacaoPrazo, type Status,
+  FLUXO, LIMITE_EM_ANDAMENTO, LISTA_PRIORIDADES, ORDEM_GRUPOS, PRIORIDADES, STATUS, UNIDADES, agoraBrasilia, agruparPorStatus, aplicarMudanca,
+  codigo, dataBr, dataHoraBr, diasEntre, emAndamento, emAndamentoDe, filtrarPedidos, hojeBrasilia, linkCotacao, mostraCotacao, novoPedido,
+  pendencias, podeCancelar, situacaoPrazo, sugestoesDestino, type Dados, type Mudanca, type NovoPedido, type Pedido, type Prioridade,
+  type SituacaoPrazo, type Status,
 } from './pedidosCompra';
-import './pedidos-compra.css';
+import { cancelarPedido, criarPedido, ouvirMeusPedidos, ouvirTodosPedidos, salvarPedido } from './pedidosDados';
 
 /**
- * /compras/pedidos (2026-12-10, protótipo): a evolução do quadro de Compras do Friday. Duas partes: "Meus pedidos", de
- * todo mundo (pede o item, sugere a prioridade e diz até quando precisa; no máximo 3 em andamento), e "Compras", de quem vê a
- * área Almoxarifado (vê todos, define prioridade e prazo, aprova, nega e muda o status). As duas abas mexem nos mesmos pedidos, em
- * memória (pedidosCompra.ts): nada lê nem grava no Firestore, e recarregar volta ao início.
+ * Compras › Pedidos de compra (/compras/pedidos; The Manuscript, 21_COMPRAS.md e compras-pedidos.md): a evolução do quadro de
+ * Compras do Friday, cujos itens foram importados em 2026-12-16 (os campos que o quadro não tinha ficam "a completar").
+ * "Meus pedidos" é de quem vê a área Compras (pede o item, sugere a prioridade e diz até quando precisa; no máximo 3 em
+ * andamento); "Compras", de quem edita a área (vê todos, completa, define prioridade e prazo, aprova, nega e muda o status).
  */
 const QUADRO_COMPRAS_FRIDAY = '/friday/quadros/1793804120703975';
 
@@ -37,57 +39,82 @@ type Aba = 'meus' | 'compras';
 type CorChip = 'default' | 'secondary' | 'warning' | 'success' | 'error' | 'info';
 const corFundo = (cor: CorChip) => (cor === 'default' ? 'grey.500' : `${cor}.main`);
 const corTexto = (cor: CorChip) => (cor === 'default' ? 'common.white' : `${cor}.contrastText`);
-/** A cotação do pedido no protótipo de Cotações (abre em outra aba, para os pedidos daqui não voltarem ao início). */
+/** A cotação do pedido em Cotações (abre em outra aba). */
 const cotacaoDe = (p: Pedido) => (p.cotacao && mostraCotacao(p) ? COTACOES.find((c) => c.id === p.cotacao) ?? null : null);
+/** "10 un · " antes do item; nada quando a quantidade não foi informada. */
+const qtd = (p: Pedido) => (p.quantidade === null ? '' : `${p.quantidade.toLocaleString('pt-BR')} ${p.unidade} · `.replace('  ', ' '));
 
-export default function TestePedidosCompraPage() {
+export default function PedidosCompraPage() {
   const { authorizationProfile } = useAuth();
   // 'editar' na área Compras vê a parte do Compras; 'ver' só Meus pedidos (2026-12-16).
   const veCompras = editaArea(authorizationProfile, 'compras');
   const veFriday = veArea(authorizationProfile, 'friday');
+  const uid = authorizationProfile?.id ?? '';
+  const nome = authorizationProfile?.nome?.trim() || 'Sem nome';
   const hoje = hojeBrasilia();
-  const eu = useMemo<Pessoa>(() => ({ id: EU_ID, nome: authorizationProfile?.nome?.trim() || 'Você', setor: 'Você' }), [authorizationProfile?.nome]);
-  const [pedidos, setPedidos] = useState<Pedido[]>(() => pedidosDeExemplo(hoje, eu));
+  const [pedidos, setPedidos] = useState<Pedido[] | null>(null);
+  const [erro, setErro] = useState('');
   // Quem edita (e o adm2) abre direto em todos os pedidos; quem só vê fica em Meus pedidos (2026-12-16).
   const [aba, setAba] = useState<Aba>(() => (veCompras ? 'compras' : 'meus'));
   const [aviso, setAviso] = useState('');
 
-  const criar = (n: NovoPedido): string | null => {
-    const r = criarPedido(pedidos, n, eu, agoraBrasilia());
+  useEffect(() => {
+    if (!uid) return undefined;
+    const falhou = (e: unknown) => { console.error('Erro ao carregar os pedidos de compra', e); setErro('Não foi possível carregar os pedidos.'); };
+    return veCompras ? ouvirTodosPedidos(setPedidos, falhou) : ouvirMeusPedidos(uid, setPedidos, falhou);
+  }, [uid, veCompras]);
+
+  if (erro) return <Container maxWidth="xl" sx={{ py: 4 }}><Alert severity="error">{erro}</Alert></Container>;
+  if (!pedidos) return <LoadingFallback />;
+
+  const meus = pedidos.filter((p) => p.solicitante?.id === uid);
+
+  const criar = async (n: NovoPedido): Promise<string | null> => {
+    const r = novoPedido(meus, n, { id: uid, nome }, agoraBrasilia());
     if ('erro' in r) return r.erro;
-    setPedidos((ps) => [...ps, r]);
-    setAviso(`${r.id} enviado ao Compras. Na produção, quem cuida de Compras receberia um aviso no sino.`);
-    return null;
+    try {
+      const numero = await criarPedido(r);
+      setAviso(`${codigo({ numero })} enviado ao Compras.`);
+      return null;
+    } catch (e) {
+      console.error('Erro ao criar o pedido de compra', e);
+      return 'Não foi possível enviar o pedido. Tente de novo.';
+    }
   };
-  const cancelar = (id: string) => {
-    setPedidos((ps) => ps.filter((p) => p.id !== id));
-    setAviso(`${id} cancelado; a vaga voltou.`);
+  const cancelar = async (p: Pedido) => {
+    try {
+      await cancelarPedido(p.id);
+      setAviso(`${codigo(p)} cancelado; a vaga voltou.`);
+    } catch (e) {
+      console.error('Erro ao cancelar o pedido de compra', e);
+      setAviso('Não foi possível cancelar. Se o Compras já começou a análise, o pedido não pode mais ser cancelado.');
+    }
   };
-  const mudar = (id: string, m: Mudanca): boolean => {
+  const mudar = async (id: string, m: Mudanca): Promise<boolean> => {
     const atual = pedidos.find((p) => p.id === id);
     if (!atual) return false;
-    const r = aplicarMudanca(atual, m, `Compras (${eu.nome})`, agoraBrasilia());
+    const r = aplicarMudanca(atual, m, nome, agoraBrasilia());
     if ('erro' in r) { setAviso(r.erro); return false; }
     if (r === atual) return true;
-    setPedidos((ps) => ps.map((p) => (p.id === id ? r : p)));
-    if (r.status !== atual.status) setAviso(`${id}: ${STATUS[r.status].rotulo}. Na produção, ${r.solicitante.nome} receberia um aviso no sino.`);
-    return true;
+    try {
+      await salvarPedido(r);
+      if (r.status !== atual.status) setAviso(`${codigo(r)}: ${STATUS[r.status].rotulo}.`);
+      return true;
+    } catch (e) {
+      console.error('Erro ao salvar o pedido de compra', e);
+      setAviso('Não foi possível salvar. Tente de novo.');
+      return false;
+    }
   };
 
   return (
     <>
-      <div className="pcp-aviso" role="note">
-        <ScienceRounded fontSize="small" />
-        <strong>Teste de interface · Pedidos de compra</strong>
-        <span>Protótipo para avaliação. Pessoas, itens e obras são fictícios, em memória: nada é salvo, ninguém é avisado, e recarregar volta ao início.</span>
-      </div>
-
       <Container maxWidth="xl" sx={{ py: 4 }}>
         <Stack spacing={0.5} sx={{ mb: 2 }}>
           <Typography variant="h5">Pedidos de compra</Typography>
           <Typography color="text.secondary">
             Quem precisa de um material ou item de trabalho pede aqui; o Compras revisa a prioridade e o prazo, aprova ou nega e acompanha até a entrega.
-            {veFriday && <> Hoje isso é o <Link component={RouterLink} to={QUADRO_COMPRAS_FRIDAY}>quadro de Compras do Friday</Link>.</>}
+            {veFriday && veCompras && <> Os pedidos até 16/12/2026 vieram do <Link component={RouterLink} to={QUADRO_COMPRAS_FRIDAY}>quadro de Compras do Friday</Link>.</>}
           </Typography>
         </Stack>
 
@@ -98,7 +125,7 @@ export default function TestePedidosCompraPage() {
           </Tabs>
         ) : null}
 
-        {(aba === 'meus' || !veCompras) && <MeusPedidos pedidos={pedidos} eu={eu} hoje={hoje} criar={criar} cancelar={cancelar} />}
+        {(aba === 'meus' || !veCompras) && <MeusPedidos meus={meus} uid={uid} hoje={hoje} destinos={sugestoesDestino(pedidos)} criar={criar} cancelar={cancelar} />}
         {aba === 'compras' && veCompras && <ParteCompras pedidos={pedidos} hoje={hoje} mudar={mudar} />}
       </Container>
 
@@ -117,6 +144,17 @@ function ChipStatus({ status, size = 'small' }: { status: Status; size?: 'small'
 function ChipPrioridade({ prioridade, variant = 'filled', onClick }: { prioridade: Prioridade; variant?: 'filled' | 'outlined'; onClick?: (e: MouseEvent<HTMLElement>) => void }) {
   const p = PRIORIDADES[prioridade];
   return <Chip size="small" label={p.rotulo} color={p.cor} variant={variant} onClick={onClick} />;
+}
+
+/** "A completar": o que o pedido não tem (os vindos do Friday); a lista vai na dica. */
+function ChipPendencias({ pedido }: { pedido: Pedido }) {
+  const faltam = pendencias(pedido);
+  if (!faltam.length) return null;
+  return (
+    <Tooltip title={`Falta: ${faltam.join(', ')}`}>
+      <Chip size="small" icon={<EditNoteRounded />} label="A completar" color="warning" variant="outlined" sx={{ height: 20, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }} />
+    </Tooltip>
+  );
 }
 
 const TEXTO_PRAZO: Record<Exclude<SituacaoPrazo, null>, { texto: string; cor: string }> = {
@@ -141,7 +179,7 @@ function Historico({ pedido }: { pedido: Pedido }) {
     <Stack spacing={0.75}>
       {[...pedido.historico].reverse().map((e, i) => (
         <Box key={i} sx={{ borderLeft: 2, borderColor: i === 0 ? 'secondary.main' : 'divider', pl: 1.25 }}>
-          <Typography variant="body2">{e.texto}</Typography>
+          <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>{e.texto}</Typography>
           <Typography variant="caption" color="text.secondary">{e.quem} · {dataHoraBr(e.em)}</Typography>
         </Box>
       ))}
@@ -151,14 +189,14 @@ function Historico({ pedido }: { pedido: Pedido }) {
 
 // ---------------------------------------------------------------- Meus pedidos
 
-function MeusPedidos({ pedidos, eu, hoje, criar, cancelar }: {
-  pedidos: Pedido[]; eu: Pessoa; hoje: string; criar: (n: NovoPedido) => string | null; cancelar: (id: string) => void;
+function MeusPedidos({ meus, uid, hoje, destinos, criar, cancelar }: {
+  meus: Pedido[]; uid: string; hoje: string; destinos: string[]; criar: (n: NovoPedido) => Promise<string | null>; cancelar: (p: Pedido) => void;
 }) {
   const [novo, setNovo] = useState(false);
-  const meus = pedidos.filter((p) => p.solicitante.id === eu.id).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
-  const andamento = meus.filter(emAndamento);
-  const concluidos = meus.filter((p) => !emAndamento(p));
-  const usados = emAndamentoDe(pedidos, eu.id);
+  const ordenados = [...meus].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  const andamento = ordenados.filter(emAndamento);
+  const concluidos = ordenados.filter((p) => !emAndamento(p));
+  const usados = emAndamentoDe(meus, uid);
   const cheio = usados >= LIMITE_EM_ANDAMENTO;
 
   return (
@@ -191,7 +229,7 @@ function MeusPedidos({ pedidos, eu, hoje, criar, cancelar }: {
           <Typography color="text.secondary">Nenhum pedido em andamento.</Typography>
         </Paper>
       )}
-      {andamento.map((p) => <CartaoPedido key={p.id} pedido={p} hoje={hoje} podeCancelar={podeCancelar(p, eu.id)} cancelar={() => cancelar(p.id)} />)}
+      {andamento.map((p) => <CartaoPedido key={p.id} pedido={p} hoje={hoje} podeCancelar={podeCancelar(p, uid)} cancelar={() => cancelar(p)} />)}
 
       {concluidos.length > 0 && (
         <Box>
@@ -202,7 +240,7 @@ function MeusPedidos({ pedidos, eu, hoje, criar, cancelar }: {
         </Box>
       )}
 
-      {novo && <NovoPedidoDialog hoje={hoje} fechar={() => setNovo(false)} criar={criar} />}
+      {novo && <NovoPedidoDialog hoje={hoje} destinos={destinos} fechar={() => setNovo(false)} criar={criar} />}
     </Stack>
   );
 }
@@ -215,9 +253,9 @@ function CartaoPedido({ pedido: p, hoje, podeCancelar, cancelar }: { pedido: Ped
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="caption" color="text.secondary" fontWeight={700}>{p.id} · aberto em {dataBr(p.criadoEm)}</Typography>
-          <Typography fontWeight={700} sx={{ fontSize: 17 }}>{p.quantidade} {p.unidade} · {p.item}</Typography>
-          <Typography variant="body2" color="text.secondary">{p.destino}{p.detalhes && ` · ${p.detalhes}`}</Typography>
+          <Typography variant="caption" color="text.secondary" fontWeight={700}>{codigo(p)} · aberto em {dataBr(p.criadoEm)}</Typography>
+          <Typography fontWeight={700} sx={{ fontSize: 17 }}>{qtd(p)}{p.item}</Typography>
+          <Typography variant="body2" color="text.secondary">{[p.destino, p.detalhes].filter(Boolean).join(' · ')}</Typography>
         </Box>
         <ChipStatus status={p.status} size="medium" />
       </Stack>
@@ -241,7 +279,9 @@ function CartaoPedido({ pedido: p, hoje, podeCancelar, cancelar }: { pedido: Ped
         </Paper>
         <Paper variant="outlined" sx={{ p: 1.5, flex: 1 }}>
           <Typography variant="caption" color="text.secondary" fontWeight={700}>PRAZO</Typography>
-          <Typography variant="body2" sx={{ mt: 0.5 }}>Você precisa até <strong>{dataBr(p.precisaAte)}</strong></Typography>
+          <Typography variant="body2" sx={{ mt: 0.5 }}>
+            Você precisa até {p.precisaAte ? <strong>{dataBr(p.precisaAte)}</strong> : <Box component="span" color="text.secondary">não informado</Box>}
+          </Typography>
           <Typography variant="body2" sx={{ mt: 0.75 }}>
             Previsão do Compras: {p.prazoPrevisto ? <strong>{dataBr(p.prazoPrevisto)}</strong> : <Box component="span" color="text.secondary">ainda sem previsão</Box>}
           </Typography>
@@ -250,7 +290,7 @@ function CartaoPedido({ pedido: p, hoje, podeCancelar, cancelar }: { pedido: Ped
       </Stack>
 
       <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1} sx={{ mt: 1.5 }} flexWrap="wrap" useFlexGap>
-        <Typography variant="body2" color="text.secondary">Último movimento: {ultimo.texto} · {ultimo.quem}, {dataHoraBr(ultimo.em)}</Typography>
+        {ultimo && <Typography variant="body2" color="text.secondary">Último movimento: {ultimo.texto} · {ultimo.quem}, {dataHoraBr(ultimo.em)}</Typography>}
         <Stack direction="row" spacing={1}>
           <Button size="small" onClick={() => setHistorico((h) => !h)} endIcon={<ExpandMoreRounded sx={{ transform: historico ? 'rotate(180deg)' : 'none' }} />}>Histórico</Button>
           {podeCancelar && <Button size="small" color="error" onClick={cancelar}>Cancelar pedido</Button>}
@@ -267,8 +307,10 @@ function LinhaConcluido({ pedido: p, ultimo }: { pedido: Pedido; ultimo: boolean
     <Box sx={{ px: 2, py: 1.25, borderBottom: ultimo ? 0 : 1, borderColor: 'divider' }}>
       <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
         <Box sx={{ minWidth: 0 }}>
-          <Typography fontWeight={600}>{p.quantidade} {p.unidade} · {p.item}</Typography>
-          <Typography variant="caption" color="text.secondary">{p.id} · {p.destino} · {STATUS[p.status].rotulo.toLowerCase()} em {dataBr(fim.em)}</Typography>
+          <Typography fontWeight={600}>{qtd(p)}{p.item}</Typography>
+          <Typography variant="caption" color="text.secondary">
+            {[codigo(p), p.destino, fim && `${STATUS[p.status].rotulo.toLowerCase()} em ${dataBr(fim.em)}`].filter(Boolean).join(' · ')}
+          </Typography>
         </Box>
         <ChipStatus status={p.status} />
       </Stack>
@@ -277,12 +319,15 @@ function LinhaConcluido({ pedido: p, ultimo }: { pedido: Pedido; ultimo: boolean
   );
 }
 
-function NovoPedidoDialog({ hoje, fechar, criar }: { hoje: string; fechar: () => void; criar: (n: NovoPedido) => string | null }) {
+function NovoPedidoDialog({ hoje, destinos, fechar, criar }: { hoje: string; destinos: string[]; fechar: () => void; criar: (n: NovoPedido) => Promise<string | null> }) {
   const [f, setF] = useState<NovoPedido>({ item: '', quantidade: 1, unidade: 'un', detalhes: '', destino: '', prioridadeSugerida: 'normal', precisaAte: '' });
   const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
   const set = <K extends keyof NovoPedido>(k: K, v: NovoPedido[K]) => setF((x) => ({ ...x, [k]: v }));
-  const enviar = () => {
-    const e = criar(f);
+  const enviar = async () => {
+    setEnviando(true);
+    const e = await criar(f);
+    setEnviando(false);
     if (e) setErro(e); else fechar();
   };
   const dias = /^\d{4}-\d{2}-\d{2}$/.test(f.precisaAte) ? diasEntre(hoje, f.precisaAte) : null;
@@ -298,7 +343,7 @@ function NovoPedidoDialog({ hoje, fechar, criar }: { hoje: string; fechar: () =>
               {UNIDADES.map((u) => <MenuItem key={u} value={u}>{u}</MenuItem>)}
             </TextField>
           </Stack>
-          <Autocomplete freeSolo options={DESTINOS} inputValue={f.destino} onInputChange={(_, v) => set('destino', v)}
+          <Autocomplete freeSolo options={destinos} inputValue={f.destino} onInputChange={(_, v) => set('destino', v)}
             renderInput={(params) => <TextField {...params} label="Onde vai ser usado?" required helperText="Obra, setor ou veículo" />} />
           <TextField label="Detalhes (opcional)" value={f.detalhes} onChange={(e) => set('detalhes', e.target.value)} multiline minRows={2}
             helperText="Marca, medida, modelo, link de referência: o que ajuda o Compras a achar o item certo" />
@@ -320,7 +365,7 @@ function NovoPedidoDialog({ hoje, fechar, criar }: { hoje: string; fechar: () =>
       </DialogContent>
       <DialogActions>
         <Button onClick={fechar}>Cancelar</Button>
-        <Button variant="contained" onClick={enviar}>Enviar ao Compras</Button>
+        <Button variant="contained" onClick={enviar} disabled={enviando}>Enviar ao Compras</Button>
       </DialogActions>
     </Dialog>
   );
@@ -329,19 +374,23 @@ function NovoPedidoDialog({ hoje, fechar, criar }: { hoje: string; fechar: () =>
 // ---------------------------------------------------------------- Compras
 
 type Filtro = 'andamento' | 'todos';
+type Mudar = (id: string, m: Mudanca) => Promise<boolean>;
 
-function ParteCompras({ pedidos, hoje, mudar }: { pedidos: Pedido[]; hoje: string; mudar: (id: string, m: Mudanca) => boolean }) {
+function ParteCompras({ pedidos, hoje, mudar }: { pedidos: Pedido[]; hoje: string; mudar: Mudar }) {
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('andamento');
+  const [soACompletar, setSoACompletar] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
   const [negando, setNegando] = useState<string | null>(null);
 
-  const visiveis = filtrarPedidos(pedidos, busca);
+  const visiveis = filtrarPedidos(pedidos, busca).filter((p) => !soACompletar || pendencias(p).length > 0);
   const grupos = agruparPorStatus(visiveis).filter((g) => filtro === 'todos' || (g.status !== 'entregue' && g.status !== 'negado'));
   const emRisco = pedidos.filter((p) => { const s = situacaoPrazo(p, hoje); return s === 'atrasado' || s === 'depois'; }).length;
   const conta = (s: Status) => pedidos.filter((p) => p.status === s).length;
+  const aCompletar = pedidos.filter((p) => emAndamento(p) && pendencias(p).length > 0).length;
   const pedidoAberto = pedidos.find((p) => p.id === aberto) ?? null;
   const pedidoNegando = pedidos.find((p) => p.id === negando) ?? null;
+  const destinos = useMemo(() => sugestoesDestino(pedidos), [pedidos]);
 
   const acoes = { hoje, mudar, abrir: setAberto, negar: setNegando };
 
@@ -353,11 +402,13 @@ function ParteCompras({ pedidos, hoje, mudar }: { pedidos: Pedido[]; hoje: strin
         <Indicador valor={conta('aprovado')} rotulo="aprovados, a comprar" />
         <Indicador valor={conta('pedido')} rotulo="comprados, a caminho" />
         <Indicador valor={emRisco} rotulo="atrasados ou previstos depois do que precisam" destaque={emRisco > 0} />
+        <Indicador valor={aCompletar} rotulo="em andamento com dados a completar" destaque={aCompletar > 0} />
       </Stack>
 
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
-        <TextField size="small" placeholder="Buscar item, pedido, pessoa, setor ou obra" value={busca} onChange={(e) => setBusca(e.target.value)} sx={{ flex: 1 }}
+        <TextField size="small" placeholder="Buscar item, pedido, pessoa, fornecedor ou onde vai usar" value={busca} onChange={(e) => setBusca(e.target.value)} sx={{ flex: 1 }}
           slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded fontSize="small" /></InputAdornment> } }} />
+        <ToggleButton size="small" value="completar" selected={soACompletar} onChange={() => setSoACompletar((v) => !v)}>Só a completar</ToggleButton>
         <ToggleButtonGroup exclusive size="small" value={filtro} onChange={(_, v: Filtro | null) => v && setFiltro(v)}>
           <ToggleButton value="andamento">Em andamento</ToggleButton>
           <ToggleButton value="todos">Com os concluídos</ToggleButton>
@@ -367,11 +418,11 @@ function ParteCompras({ pedidos, hoje, mudar }: { pedidos: Pedido[]; hoje: strin
       {grupos.map((g) => <GrupoStatus key={g.status} status={g.status} pedidos={g.pedidos} {...acoes} />)}
 
       <Typography variant="caption" color="text.secondary">
-        Em cada grupo, a ordem é a prioridade que vale (a do Compras ou, sem ela, a sugerida), depois a data que vale (a previsão do Compras ou, sem ela, a de que a pessoa precisa).
+        Em cada grupo em andamento, a ordem é a prioridade que vale (a do Compras ou, sem ela, a sugerida), depois a data que vale (a previsão do Compras ou, sem ela, a de que a pessoa precisa). Entregues e negados: os mais recentes primeiro.
       </Typography>
 
-      <Drawer anchor="right" open={Boolean(pedidoAberto)} onClose={() => setAberto(null)} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 460 } } } }}>
-        {pedidoAberto && <DetalheCompras pedido={pedidoAberto} fechar={() => setAberto(null)} {...acoes} />}
+      <Drawer anchor="right" open={Boolean(pedidoAberto)} onClose={() => setAberto(null)} slotProps={{ paper: { sx: { width: { xs: '100%', sm: 480 } } } }}>
+        {pedidoAberto && <DetalheCompras key={pedidoAberto.id} pedido={pedidoAberto} destinos={destinos} fechar={() => setAberto(null)} {...acoes} />}
       </Drawer>
       {pedidoNegando && <NegarDialog pedido={pedidoNegando} fechar={() => setNegando(null)} negar={(motivo) => mudar(pedidoNegando.id, { tipo: 'negar', motivo })} />}
     </Stack>
@@ -387,7 +438,7 @@ function Indicador({ valor, rotulo, destaque }: { valor: number; rotulo: string;
   );
 }
 
-type Acoes = { hoje: string; mudar: (id: string, m: Mudanca) => boolean; abrir: (id: string) => void; negar: (id: string) => void };
+type Acoes = { hoje: string; mudar: Mudar; abrir: (id: string) => void; negar: (id: string) => void };
 
 function GrupoStatus({ status, pedidos, hoje, mudar, abrir, negar }: { status: Status; pedidos: Pedido[] } & Acoes) {
   const [fechado, setFechado] = useState(status === 'entregue' || status === 'negado');
@@ -428,27 +479,34 @@ function GrupoStatus({ status, pedidos, hoje, mudar, abrir, negar }: { status: S
   );
 }
 
+const SemInfo = ({ texto = 'não informado' }: { texto?: string }) => <Typography variant="body2" color="text.disabled">{texto}</Typography>;
+
 function LinhaCompras({ pedido: p, hoje, mudar, abrir, negar }: { pedido: Pedido } & Acoes) {
   const situacao = situacaoPrazo(p, hoje);
   const decide = p.status === 'aberto' || p.status === 'em_analise';
   const cotacao = cotacaoDe(p);
+  const movimentos = p.historico.length - 1;
   return (
     <TableRow hover>
       <TableCell>
         <Link component="button" underline="hover" color="inherit" onClick={() => abrir(p.id)} sx={{ textAlign: 'left', fontWeight: 700 }}>
-          {p.quantidade} {p.unidade} · {p.item}
+          {qtd(p)}{p.item}
         </Link>
-        <Typography variant="caption" color="text.secondary" display="block">{p.id} · aberto em {dataHoraBr(p.criadoEm)}{p.historico.length > 1 && ` · ${p.historico.length - 1} ${p.historico.length === 2 ? 'movimento' : 'movimentos'}`}</Typography>
+        <Typography variant="caption" color="text.secondary" display="block">
+          {[codigo(p), `aberto em ${dataHoraBr(p.criadoEm)}`, p.fornecedor, movimentos > 0 && `${movimentos} ${movimentos === 1 ? 'movimento' : 'movimentos'}`].filter(Boolean).join(' · ')}
+        </Typography>
+        <ChipPendencias pedido={p} />
       </TableCell>
-      <TableCell>
-        <Typography variant="body2">{p.solicitante.nome}</Typography>
-        <Typography variant="caption" color="text.secondary">{p.solicitante.setor}</Typography>
-      </TableCell>
-      <TableCell><Typography variant="body2">{p.destino}</Typography></TableCell>
+      <TableCell>{p.solicitante ? <Typography variant="body2">{p.solicitante.nome}</Typography> : <SemInfo />}</TableCell>
+      <TableCell>{p.destino ? <Typography variant="body2">{p.destino}</Typography> : <SemInfo />}</TableCell>
       <TableCell><CampoPrioridade pedido={p} mudar={mudar} /></TableCell>
       <TableCell>
-        <Typography variant="body2">{dataBr(p.precisaAte)}</Typography>
-        {p.status !== 'entregue' && p.status !== 'negado' && <Typography variant="caption" color="text.secondary">{falta(hoje, p.precisaAte)}</Typography>}
+        {p.precisaAte ? (
+          <>
+            <Typography variant="body2">{dataBr(p.precisaAte)}</Typography>
+            {emAndamento(p) && <Typography variant="caption" color="text.secondary">{falta(hoje, p.precisaAte)}</Typography>}
+          </>
+        ) : <SemInfo />}
       </TableCell>
       <TableCell>
         <CampoPrazo pedido={p} mudar={mudar} />
@@ -483,7 +541,7 @@ function falta(hoje: string, data: string) {
 }
 
 /** Prioridade: a sugerida (contorno) e a definida (cheia); clicar abre a lista para definir. */
-function CampoPrioridade({ pedido: p, mudar }: { pedido: Pedido; mudar: Acoes['mudar'] }) {
+function CampoPrioridade({ pedido: p, mudar }: { pedido: Pedido; mudar: Mudar }) {
   const [ancora, setAncora] = useState<HTMLElement | null>(null);
   return (
     <>
@@ -497,7 +555,7 @@ function CampoPrioridade({ pedido: p, mudar }: { pedido: Pedido; mudar: Acoes['m
       </Stack>
       <Menu anchorEl={ancora} open={Boolean(ancora)} onClose={() => setAncora(null)}>
         {LISTA_PRIORIDADES.map((x) => (
-          <MenuItem key={x} selected={x === p.prioridade} onClick={() => { mudar(p.id, { tipo: 'prioridade', prioridade: x }); setAncora(null); }}>
+          <MenuItem key={x} selected={x === p.prioridade} onClick={() => { void mudar(p.id, { tipo: 'prioridade', prioridade: x }); setAncora(null); }}>
             <ListItemText primary={<>{PRIORIDADES[x].rotulo}{x === p.prioridadeSugerida && ' · sugerida'}</>} secondary={PRIORIDADES[x].dica} />
           </MenuItem>
         ))}
@@ -506,26 +564,26 @@ function CampoPrioridade({ pedido: p, mudar }: { pedido: Pedido; mudar: Acoes['m
   );
 }
 
-function CampoPrazo({ pedido: p, mudar }: { pedido: Pedido; mudar: Acoes['mudar'] }) {
+function CampoPrazo({ pedido: p, mudar }: { pedido: Pedido; mudar: Mudar }) {
   return (
-    <TextField type="date" size="small" variant="standard" value={p.prazoPrevisto ?? ''} onChange={(e) => mudar(p.id, { tipo: 'prazo', prazo: e.target.value || null })}
-      sx={{ width: 140 }} slotProps={{ htmlInput: { 'aria-label': `Prazo previsto de ${p.id}` } }} />
+    <TextField type="date" size="small" variant="standard" value={p.prazoPrevisto ?? ''} onChange={(e) => void mudar(p.id, { tipo: 'prazo', prazo: e.target.value || null })}
+      sx={{ width: 140 }} slotProps={{ htmlInput: { 'aria-label': `Prazo previsto de ${codigo(p)}` } }} />
   );
 }
 
 /** Status como célula colorida do Friday: clicar abre a lista; Negado pede o motivo. */
-function CampoStatus({ pedido: p, mudar, negar }: { pedido: Pedido; mudar: Acoes['mudar']; negar: (id: string) => void }) {
+function CampoStatus({ pedido: p, mudar, negar }: { pedido: Pedido; mudar: Mudar; negar: (id: string) => void }) {
   const [ancora, setAncora] = useState<HTMLElement | null>(null);
   const s = STATUS[p.status];
   const escolher = (status: Status) => {
     setAncora(null);
     if (status === 'negado') negar(p.id);
-    else if (status === 'aprovado') mudar(p.id, { tipo: 'aprovar' });
-    else mudar(p.id, { tipo: 'status', status });
+    else if (status === 'aprovado') void mudar(p.id, { tipo: 'aprovar' });
+    else void mudar(p.id, { tipo: 'status', status });
   };
   return (
     <>
-      <ButtonBase onClick={(e) => setAncora(e.currentTarget)} aria-label={`Status de ${p.id}: ${s.rotulo}`}
+      <ButtonBase onClick={(e) => setAncora(e.currentTarget)} aria-label={`Status de ${codigo(p)}: ${s.rotulo}`}
         sx={{ width: '100%', minHeight: 36, borderRadius: 1, bgcolor: corFundo(s.cor), color: corTexto(s.cor), fontWeight: 700, fontSize: 13 }}>
         {s.rotulo}
       </ButtonBase>
@@ -541,23 +599,31 @@ function CampoStatus({ pedido: p, mudar, negar }: { pedido: Pedido; mudar: Acoes
   );
 }
 
-function DetalheCompras({ pedido: p, fechar, hoje, mudar, negar }: { pedido: Pedido; fechar: () => void } & Acoes) {
+function DetalheCompras({ pedido: p, destinos, fechar, hoje, mudar, negar }: { pedido: Pedido; destinos: string[]; fechar: () => void } & Acoes) {
   const decide = p.status === 'aberto' || p.status === 'em_analise';
+  const faltam = pendencias(p);
   return (
     <Stack sx={{ height: '100%' }}>
       <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, py: 1.5 }}>
-        <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ flex: 1 }}>{p.id}</Typography>
+        <Typography variant="caption" color="text.secondary" fontWeight={700} sx={{ flex: 1 }}>{codigo(p)}</Typography>
         <IconButton onClick={fechar} aria-label="Fechar"><CloseRounded /></IconButton>
       </Stack>
       <Divider />
       <Stack spacing={2} sx={{ p: 2, overflowY: 'auto' }}>
         <Box>
-          <Typography variant="h6" lineHeight={1.25}>{p.quantidade} {p.unidade} · {p.item}</Typography>
+          <Typography variant="h6" lineHeight={1.25}>{qtd(p)}{p.item}</Typography>
           {p.detalhes && <Typography color="text.secondary" sx={{ mt: 0.5 }}>{p.detalhes}</Typography>}
         </Box>
-        <Campo rotulo="Solicitante">{p.solicitante.nome} · {p.solicitante.setor}</Campo>
-        <Campo rotulo="Onde vai ser usado">{p.destino}</Campo>
+        {faltam.length > 0 && <Alert severity="warning" variant="outlined">A completar: {faltam.join(', ')}. Preencha em Dados do pedido, abaixo.</Alert>}
+        <Campo rotulo="Solicitante">{p.solicitante?.nome ?? 'não informado'}</Campo>
+        <Campo rotulo="Onde vai ser usado">{p.destino || 'não informado'}</Campo>
+        {p.fornecedor && <Campo rotulo="Fornecedor">{p.fornecedor}</Campo>}
         <Campo rotulo="Aberto em">{dataHoraBr(p.criadoEm)}</Campo>
+        {p.origem && (
+          <Campo rotulo="Veio do Friday">
+            Quadro de Compras, grupo {p.origem.fridayGrupo}{p.origem.fridayStatus && `, status ${p.origem.fridayStatus}`}{p.origem.arquivado && ' (arquivado)'}
+          </Campo>
+        )}
 
         <Divider />
         <Stack direction="row" spacing={2}>
@@ -567,7 +633,9 @@ function DetalheCompras({ pedido: p, fechar, hoje, mudar, negar }: { pedido: Ped
           </Box>
           <Box sx={{ flex: 1 }}>
             <Typography variant="caption" color="text.secondary" fontWeight={700}>PRAZO</Typography>
-            <Typography variant="body2" sx={{ mt: 0.5 }}>Precisa até <strong>{dataBr(p.precisaAte)}</strong> ({falta(hoje, p.precisaAte)})</Typography>
+            <Typography variant="body2" sx={{ mt: 0.5 }}>
+              Precisa até {p.precisaAte ? <><strong>{dataBr(p.precisaAte)}</strong> ({falta(hoje, p.precisaAte)})</> : 'não informado'}
+            </Typography>
             <Stack direction="row" alignItems="center" spacing={1}><Typography variant="body2">Previsto</Typography><CampoPrazo pedido={p} mudar={mudar} /></Stack>
             <AlertaPrazo situacao={situacaoPrazo(p, hoje)} />
           </Box>
@@ -589,9 +657,52 @@ function DetalheCompras({ pedido: p, fechar, hoje, mudar, negar }: { pedido: Ped
         {mostraCotacao(p) && <SecaoCotacao pedido={p} />}
 
         <Divider />
+        <DadosDoPedido pedido={p} destinos={destinos} salvar={(dados) => mudar(p.id, { tipo: 'dados', dados })} />
+
+        <Divider />
         <Typography variant="caption" color="text.secondary" fontWeight={700}>HISTÓRICO</Typography>
         <Historico pedido={p} />
       </Stack>
+    </Stack>
+  );
+}
+
+/** Completar ou corrigir o pedido (os do Friday chegaram sem quantidade, sem onde vai usar e sem data). */
+function DadosDoPedido({ pedido: p, destinos, salvar }: { pedido: Pedido; destinos: string[]; salvar: (d: Dados) => Promise<boolean> }) {
+  const inicial = () => ({
+    item: p.item, quantidade: p.quantidade === null ? '' : String(p.quantidade), unidade: p.unidade, destino: p.destino, fornecedor: p.fornecedor,
+    detalhes: p.detalhes, precisaAte: p.precisaAte ?? '', solicitanteNome: p.solicitante?.nome ?? '',
+  });
+  const [f, setF] = useState(inicial);
+  const [salvando, setSalvando] = useState(false);
+  const set = (k: keyof ReturnType<typeof inicial>, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const enviar = async () => {
+    setSalvando(true);
+    const ok = await salvar({
+      item: f.item, quantidade: f.quantidade.trim() === '' ? null : Number(f.quantidade.replace(',', '.')), unidade: f.unidade, destino: f.destino,
+      fornecedor: f.fornecedor, detalhes: f.detalhes, precisaAte: f.precisaAte || null, ...(p.solicitante?.id ? {} : { solicitanteNome: f.solicitanteNome }),
+    });
+    setSalvando(false);
+    if (!ok) setF(inicial());
+  };
+  return (
+    <Stack spacing={1.5}>
+      <Typography variant="caption" color="text.secondary" fontWeight={700}>DADOS DO PEDIDO</Typography>
+      <TextField size="small" label="Item" value={f.item} onChange={(e) => set('item', e.target.value)} />
+      <Stack direction="row" spacing={1}>
+        <TextField size="small" label="Quantidade" value={f.quantidade} onChange={(e) => set('quantidade', e.target.value)} sx={{ flex: 1 }} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
+        <Autocomplete freeSolo size="small" options={[...UNIDADES]} inputValue={f.unidade} onInputChange={(_, v) => set('unidade', v)} sx={{ width: 120 }}
+          renderInput={(params) => <TextField {...params} label="Unidade" />} />
+      </Stack>
+      <Autocomplete freeSolo size="small" options={destinos} inputValue={f.destino} onInputChange={(_, v) => set('destino', v)}
+        renderInput={(params) => <TextField {...params} label="Onde vai ser usado" />} />
+      <TextField size="small" label="Precisa até" type="date" value={f.precisaAte} onChange={(e) => set('precisaAte', e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+      {p.solicitante?.id
+        ? null
+        : <TextField size="small" label="Quem pediu" value={f.solicitanteNome} onChange={(e) => set('solicitanteNome', e.target.value)} helperText="Só o nome: o pedido não aparece em Meus pedidos da pessoa." />}
+      <TextField size="small" label="Fornecedor" value={f.fornecedor} onChange={(e) => set('fornecedor', e.target.value)} />
+      <TextField size="small" label="Detalhes" value={f.detalhes} onChange={(e) => set('detalhes', e.target.value)} multiline minRows={2} />
+      <Box><Button variant="outlined" onClick={enviar} disabled={salvando}>Salvar dados</Button></Box>
     </Stack>
   );
 }
@@ -632,19 +743,20 @@ function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   );
 }
 
-function NegarDialog({ pedido, fechar, negar }: { pedido: Pedido; fechar: () => void; negar: (motivo: string) => boolean }) {
+function NegarDialog({ pedido, fechar, negar }: { pedido: Pedido; fechar: () => void; negar: (motivo: string) => Promise<boolean> }) {
   const [motivo, setMotivo] = useState('');
+  const quem = pedido.solicitante?.nome.split(' ')[0];
   return (
     <Dialog open onClose={fechar} fullWidth maxWidth="xs">
-      <DialogTitle>Negar {pedido.id}</DialogTitle>
+      <DialogTitle>Negar {codigo(pedido)}</DialogTitle>
       <DialogContent>
-        <Typography variant="body2" sx={{ mb: 1.5 }}>{pedido.quantidade} {pedido.unidade} · {pedido.item}, de {pedido.solicitante.nome}.</Typography>
+        <Typography variant="body2" sx={{ mb: 1.5 }}>{qtd(pedido)}{pedido.item}{pedido.solicitante && `, de ${pedido.solicitante.nome}`}.</Typography>
         <TextField label="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} multiline minRows={3} fullWidth autoFocus required
-          helperText={`${pedido.solicitante.nome.split(' ')[0]} vê o motivo em Meus pedidos.`} />
+          helperText={quem ? `${quem} vê o motivo em Meus pedidos.` : 'Fica no histórico do pedido.'} />
       </DialogContent>
       <DialogActions>
         <Button onClick={fechar}>Voltar</Button>
-        <Button variant="contained" color="error" disabled={!motivo.trim()} onClick={() => { if (negar(motivo)) fechar(); }}>Negar</Button>
+        <Button variant="contained" color="error" disabled={!motivo.trim()} onClick={async () => { if (await negar(motivo)) fechar(); }}>Negar</Button>
       </DialogActions>
     </Dialog>
   );
