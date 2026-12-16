@@ -791,12 +791,31 @@ export function avisoDoProblema(problemaId: string, problema: AnyRecord, nomeDoR
 }
 
 /**
+ * O título e o texto curtos do sino e do push (pedido do Jorge, 2026-12-16): com o processo, o título é
+ * "Município-UF · número", e "(+n)" quando vêm mais mensagens; o texto é a mensagem mais nova, sem data e hora (o
+ * celular já mostra) e com o autor só quando não é o "Sistema". Sem processo ou sem mensagem com texto, valem o título e
+ * o texto do robô.
+ */
+export function textosDoAviso(a: AvisoDoRobo): { titulo: string; mensagem: string } {
+  const p = a.processo;
+  const lugar = p?.municipio ? [p.municipio, p.uf].filter(Boolean).join('-') : null;
+  const nome = lugar && p?.numero ? `${lugar} · ${p.numero}` : lugar ?? (p?.numero ? `Licitação ${p.numero}` : null);
+  const nova = mesclarMensagens([], a.mensagens).find((m) => m.texto);
+  const mais = a.mensagens.length - 1;
+  const autor = nova?.autor && nova.autor.trim().toLowerCase() !== 'sistema' ? `${nova.autor.trim()}: ` : '';
+  return {
+    titulo: (nome ? `${nome}${mais > 0 ? ` (+${mais})` : ''}` : a.titulo).slice(0, 120),
+    mensagem: (nova ? `${autor}${nova.texto}` : a.texto ?? '').slice(0, 300),
+  };
+}
+
+/**
  * O aviso do robô no sino, sem o criadoEm. Abre a página do robô na Central, onde fica o link externo: o sino só abre
  * caminhos da WEB (avisos.md).
  */
 export function avisoDoRobo(a: AvisoDoRobo) {
   return {
-    area: 'automacoes', tipo: 'automacoes_aviso', titulo: a.titulo.slice(0, 120), mensagem: (a.texto ?? '').slice(0, 300),
+    area: 'automacoes', tipo: 'automacoes_aviso', ...textosDoAviso(a),
     rota: `/automacoes/${a.robo}`, local: 'Central dos robôs', origem: { colecao: 'automacoes-avisos', id: a.id }, lida: false,
   };
 }

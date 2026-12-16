@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import {
-  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoDoVigia, avisoSemTextos, conferirAviso, conferirProcessos, destinatariosDoRobo, idAvisoDoRobo,
+  EntradaInvalida, avisoDoGerente, avisoDoProblema, avisoDoRobo, avisoDoVigia, avisoSemTextos, textosDoAviso, conferirAviso, conferirProcessos, destinatariosDoRobo, idAvisoDoRobo,
   idDoProcesso, marcaDoProcesso, mesclarMensagens, processoDoAviso, processoSemTextos, avulsaPodeGravar, cadastroComOsQueSairam, conferirCadastro, conferirCasos, conferirCorrecao,
   conferirDiagnostico, conferirRevisao, conferirRodadaAvulsa, conferirVolta, destinatariosDoAviso, quemEditaDoAviso, estadoComAvulsa, estadoDosRobos, expiraEm,
   formatoChaveAutomacoes, gerenteNoEstado, hashChaveAutomacoes, idAvisoDoProblema,
@@ -309,7 +309,8 @@ test('robot notice (PUT /avisos/{id}, 2026-12-15): Samuel\'s body, id from the p
   const sino = avisoDoRobo(aviso);
   assert.equal(sino.rota, '/automacoes/portal_compras', 'o sino só abre caminhos da WEB; o link do portal fica na página do robô');
   assert.equal(sino.tipo, 'automacoes_aviso');
-  assert.equal(sino.mensagem, aviso.texto);
+  assert.equal(sino.titulo, 'Humaitá-RS · 118/2026 (+1)', 'título curto: o processo primeiro e quantas mensagens a mais');
+  assert.equal(sino.mensagem, 'Agente de Contratação: Segue a conferência…', 'a mensagem mais nova, sem data e hora, com o autor');
   assert.match(idAvisoDoRobo(id, 'u1'), /^ava_[0-9a-f]{28}$/);
   assert.equal(idAvisoDoRobo(id, 'u1'), idAvisoDoRobo(id, 'u1'));
   assert.notEqual(idAvisoDoRobo(id, 'u1'), idAvisoDoRobo(id, 'u2'));
@@ -318,6 +319,22 @@ test('robot notice (PUT /avisos/{id}, 2026-12-15): Samuel\'s body, id from the p
   assert.equal(sensivel.texto, null);
   assert.equal(sensivel.titulo, aviso.titulo);
   assert.ok(sensivel.mensagens.every((m) => m.texto === null && m.autor === null));
+});
+
+test('notice texts for the bell and push (2026-12-16): short title from the process, newest message without date, "Sistema" hidden', () => {
+  const base = { id: 'x', robo: 'portal_compras', tipo: 'licitacao_chat', em: new Date(), titulo: 'Chat novo na licitação 006/2026 Boqueirão do Leão-RS',
+    texto: '16/12/2026 09:53:18 - Sistema - O lote 0001 foi encerrado.', link: null,
+    processo: { numero: '006/2026', municipio: 'Boqueirão do Leão', uf: 'RS', chavePortal: '528056' } };
+  const m = (id, hora, autor, texto) => ({ id, em: new Date(`2026-12-16T${hora}-03:00`), autor, texto });
+  assert.deepEqual(textosDoAviso({ ...base, mensagens: [m('3797643', '09:53:18', 'Sistema', 'O lote 0001 teve como arrematante X.')] }),
+    { titulo: 'Boqueirão do Leão-RS · 006/2026', mensagem: 'O lote 0001 teve como arrematante X.' });
+  assert.equal(textosDoAviso({ ...base, mensagens: [m('3797644', '10:10:15', 'Agente de Contratação', 'Em análise jurídica.')] }).mensagem,
+    'Agente de Contratação: Em análise jurídica.');
+  const varias = textosDoAviso({ ...base, mensagens: [m('3797639', '09:03:11', 'Sistema', 'velha'), m('3797641', '09:03:16', 'Sistema', 'nova'), m('3797640', '09:03:16', 'Sistema', 'meio')] });
+  assert.deepEqual(varias, { titulo: 'Boqueirão do Leão-RS · 006/2026 (+2)', mensagem: 'nova' }, 'a mais nova pela hora e, na mesma hora, pelo id');
+  assert.deepEqual(textosDoAviso({ ...base, processo: null, mensagens: [] }), { titulo: base.titulo, mensagem: base.texto }, 'sem processo, vale o texto do robô');
+  assert.deepEqual(textosDoAviso(avisoSemTextos({ ...base, mensagens: [m('1', '09:00:00', 'Sistema', 'segredo')] })),
+    { titulo: 'Boqueirão do Leão-RS · 006/2026', mensagem: '' }, 'robô sensível: nada do texto');
 });
 
 test('trecho (2026-12-15): robots without a fixed time send one round per run of the same state, with the count in the volta item', () => {
