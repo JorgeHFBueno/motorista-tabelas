@@ -17,6 +17,7 @@ const sistema = (nome: string) => nota('03 Recursos/Sistemas', nome);
 const PLANNIX = [projeto('Integração Plannix-ERP'), sistema('Plannix')];
 /** id do robô (robos.json) → as notas dele, a principal primeiro. */
 const NOTAS: Record<string, NotaDoAcervo[]> = {
+  banrisul_recursos: [projeto('Pregão Online Banrisul')],
   cno: [projeto('Solicitação de CNO das obras'), projeto('Solicitação de CND das obras')],
   compras: [projeto('Preços de insumos')],
   conciliacao: [projeto('Conciliação automática')],

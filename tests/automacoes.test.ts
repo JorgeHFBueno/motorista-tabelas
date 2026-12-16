@@ -295,6 +295,7 @@ test('acervo: links to the note of each robot and to the case file; Obsidian lin
   const caminhos = (id: string) => notasDoRobo(id).map((n) => decodeURIComponent(n.link.slice(base.length)));
   assert.deepEqual(caminhos('cno'), ['01 Projetos/Solicitação de CNO das obras.md', '01 Projetos/Solicitação de CND das obras.md']);
   assert.deepEqual(caminhos('portal_compras'), ['01 Projetos/Portal de Compras Públicas.md']);
+  assert.deepEqual(caminhos('banrisul_recursos'), ['01 Projetos/Pregão Online Banrisul.md']);
   assert.deepEqual(notasDoRobo('robo_novo'), []);
   assert.equal(linkDaFicha('ERP não abriu a tempo'), `${base}03%20Recursos/Casos%20dos%20rob%C3%B4s/ERP%20n%C3%A3o%20abriu%20a%20tempo.md`);
   assert.equal(semLinksDoObsidian('ver [[SIEG]] e [[Robô de OFX|o robô]]'), 'ver SIEG e o robô');

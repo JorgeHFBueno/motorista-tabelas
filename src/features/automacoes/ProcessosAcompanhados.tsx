@@ -8,8 +8,8 @@ import { marcarVisto, pessoasDaCentral, salvarDestinos } from './dados';
 type Pessoa = { uid: string; nome: string };
 
 /**
- * O que o robô acompanha (o primeiro: as licitações do portal_compras, pedido do Jorge em 2026-12-15), como bloco principal da
- * página do robô: cada processo com o último registro do chat, sempre; o que mudou e esta pessoa não viu fica em destaque, até
+ * O que o robô acompanha (as licitações do portal_compras, pedido do Jorge em 2026-12-15, e os recursos do banrisul_recursos, em
+ * 2026-12-16), como bloco principal da página do robô: cada processo com o último registro (do chat ou do quadro), sempre; o que mudou e esta pessoa não viu fica em destaque, até
  * "Marcar como visto" ou "Abrir no portal". Quem edita a área escolhe quem recebe o aviso no sino.
  * Contrato: The Manuscript, 02_APIS_FUNCTIONS/12_CENTRAL_DOS_ROBOS.md.
  */
@@ -42,8 +42,8 @@ function CartaoProcesso({ p, uid }: { p: ProcessoAcompanhado; uid: string | null
   const ver = () => { if (uid && p.naoVisto) marcarVisto(p.id, uid).catch(() => undefined); };
   const situacao = p.naoVisto && p.avisadoEm ? { rotulo: `Mudou ${dataHoraBr(p.avisadoEm)} · não visto`, cor: 'warning' as const }
     : p.situacao === 'erro' ? { rotulo: 'Não lido na última rodada', cor: 'error' as const }
-      : !ultima ? { rotulo: 'Chat ainda vazio', cor: 'default' as const }
-        : { rotulo: ultima.em ? `Última mensagem ${dataHoraBr(ultima.em)}` : 'Lido', cor: 'default' as const };
+      : !ultima ? { rotulo: 'Ainda sem registro', cor: 'default' as const }
+        : { rotulo: ultima.em ? `Último registro ${dataHoraBr(ultima.em)}` : 'Lido', cor: 'default' as const };
   return (
     <Box sx={{ border: p.naoVisto ? 2 : 1, borderColor: p.naoVisto ? 'warning.main' : 'divider', borderRadius: 2, p: 1.5, minWidth: 0 }}>
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
@@ -53,7 +53,7 @@ function CartaoProcesso({ p, uid }: { p: ProcessoAcompanhado; uid: string | null
       </Stack>
       {ultima ? <Mensagem m={ultima} /> : (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          {p.situacao === 'erro' ? 'O robô ainda não conseguiu ler este chat.' : 'A sessão pública ainda não tem mensagem.'}
+          {p.situacao === 'erro' ? 'O robô ainda não conseguiu ler este processo.' : 'Ainda não há registro neste processo.'}
         </Typography>
       )}
       {anterioresAbertas && anteriores.map((m) => <Mensagem key={m.id} m={m} anterior />)}
