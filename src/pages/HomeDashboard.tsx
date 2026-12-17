@@ -1,10 +1,9 @@
-import { Box, Button, Card, CardActionArea, CardContent, Collapse, InputAdornment, Stack, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
+import { Box, Button, Card, CardActionArea, CardContent, Collapse, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
 import { buscarPaginas, filtrarMenuPrincipal, type MenuPrincipalItem } from '../components/menuPrincipal';
 import { useOrdemMenu } from '../components/ordemMenu';
@@ -37,8 +36,8 @@ export default function HomeDashboard() {
   // Ferramenta Corvo (Ferramentas, no cabeçalho): o corvo 3D no canto da Home.
   const mascote = useMascoteLigado();
   // Busca de páginas (2026-12-17): título ou descrição; enquanto há texto, os resultados ocupam o lugar das áreas.
-  const [busca, setBusca] = useState('');
-  const navigate = useNavigate();
+  // O campo fica no cabeçalho (BuscaPaginasCabecalho) e o texto, no endereço (?busca=).
+  const busca = useSearchParams()[0].get('busca') ?? '';
 
   if (authorizationLoading || !profile) {
     return null;
@@ -74,25 +73,10 @@ export default function HomeDashboard() {
         <Box sx={{ order: { xs: 1, sm: 0 }, mt: { xs: 3, sm: 0 }, mb: { xs: 0, sm: 3 } }}>
           <PainelInicio />
         </Box>
-        <TextField
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && encontradas[0]) navigate(encontradas[0].to);
-            if (e.key === 'Escape') setBusca('');
-          }}
-          placeholder="Buscar página pelo nome ou pelo que ela faz"
-          size="small"
-          fullWidth
-          slotProps={{
-            htmlInput: { 'aria-label': 'Buscar página' },
-            input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> },
-          }}
-          sx={{ mb: 3, bgcolor: 'background.paper', borderRadius: 1 }}
-        />
+        {/* Resultados da busca no topo (order -1), acima do destaque e do painel, para não ficarem fora da tela. */}
         {busca.trim() && (
           encontradas.length ? (
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
+            <Box sx={{ order: -1, mb: 3, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
               {encontradas.map((pagina) => (
                 <Card key={pagina.to} variant="outlined" sx={{ borderColor: coresDoCard(pagina.area).borda, borderRadius: 2, bgcolor: pagina.area.crt ? undefined : coresDoCard(pagina.area).fundo }}>
                   <CardActionArea
@@ -113,7 +97,7 @@ export default function HomeDashboard() {
               ))}
             </Box>
           ) : (
-            <Typography color="text.secondary" textAlign="center" sx={{ py: 3 }}>
+            <Typography color="text.secondary" textAlign="center" sx={{ order: -1, mb: 3, py: 3 }}>
               Nenhuma página com “{busca.trim()}”.
             </Typography>
           )

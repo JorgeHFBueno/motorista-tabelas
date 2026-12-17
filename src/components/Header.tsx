@@ -11,6 +11,7 @@ import { lazy, Suspense, useState } from 'react';
 import MenuLateral from './MenuLateral';
 import BotaoAvisos from './BotaoAvisos';
 import BotaoFerramentas from './BotaoFerramentas';
+import BuscaPaginasCabecalho from './BuscaPaginasCabecalho';
 import { useAuth } from '../contexts/AuthContext';
 import { veArea } from '../services/credenciais';
 import { rotaAnterior, useCabecalhoPagina } from './cabecalhoPagina';
@@ -47,6 +48,8 @@ export default function Header() {
   const comVoltar = Boolean(currentUser) && anterior !== null && location.pathname !== '/login'
     && (!appMotorista || ehRotaMotorista(anterior));
   const nome = authorizationProfile?.nome || currentUser?.displayName || currentUser?.email || '';
+  // Home (2026-12-17): a busca de páginas à esquerda e as boas-vindas no centro do cabeçalho.
+  const naHome = Boolean(currentUser) && !appMotorista && location.pathname === '/';
   const naErp = location.pathname === '/erp' || location.pathname.startsWith('/erp/');
 
   return (
@@ -72,7 +75,14 @@ export default function Header() {
             </Tooltip>
           )}
 
-          <Box sx={{ minWidth: 0, flex: 1 }}>
+          {naHome && (
+            <Box sx={{ flex: 1, minWidth: 0, display: 'flex' }}>
+              <BuscaPaginasCabecalho />
+            </Box>
+          )}
+
+          {/* Na Home, as laterais têm o mesmo flex: as boas-vindas ficam no centro (e somem no celular, onde falta espaço). */}
+          <Box sx={naHome ? { flex: 'none', textAlign: 'center', display: { xs: 'none', md: 'block' } } : { minWidth: 0, flex: 1 }}>
             {pagina ? (
               <>
                 <Typography component="h1" noWrap sx={{ fontSize: { xs: 17, md: 20 }, fontWeight: 600, lineHeight: 1.3 }}>
@@ -94,7 +104,7 @@ export default function Header() {
           </Box>
 
           {currentUser ? (
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, ...(naHome && { flex: 1, justifyContent: 'flex-end' }) }}>
               {/* Aprovar página (2026-11-26): nas telas do ERP, quem edita o ERP aprova ou não cada página (erp-aprovacoes). */}
               {naErp && veArea(authorizationProfile, 'erp') && (
                 <Suspense fallback={null}><AprovarPagina titulo={pagina?.titulo ?? ''} botaoSx={botaoClaroSx} /></Suspense>

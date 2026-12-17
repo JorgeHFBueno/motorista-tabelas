@@ -93,10 +93,15 @@ test('busca de páginas (2026-12-17): título ou descrição, sem acento, todas 
   assert.deepEqual(buscarPaginas(soVer, 'compras').map((p) => p.to), ['/compras/pedidos']);
 });
 
-test('busca de páginas na Home e no menu lateral', () => {
+test('busca de páginas no cabeçalho da Home e no menu lateral', () => {
   const home = source('src/pages/HomeDashboard.tsx');
   assert.match(home, /buscarPaginas\(ordenar\(filtrarMenuPrincipal\(profile\)\), busca\)/);
-  assert.match(home, /'aria-label': 'Buscar página'/);
+  // Na Home, o campo fica à esquerda do cabeçalho (2026-12-17) e o texto vai no endereço (?busca=).
+  assert.match(home, /useSearchParams\(\)\[0\]\.get\('busca'\)/);
+  assert.match(source('src/components/BuscaPaginasCabecalho.tsx'), /'aria-label': 'Buscar página'/);
+  const header = source('src/components/Header.tsx');
+  assert.match(header, /\{naHome && \(\s*<Box sx=\{\{ flex: 1, minWidth: 0, display: 'flex' \}\}>\s*<BuscaPaginasCabecalho \/>/);
+  assert.match(header, /naHome \? \{ flex: 'none', textAlign: 'center'/);
   const menu = source('src/components/MenuLateral.tsx');
   assert.match(menu, /buscarPaginas\(actions, busca\)/);
   assert.match(menu, /'aria-label': 'Buscar página'/);

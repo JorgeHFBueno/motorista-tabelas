@@ -34,7 +34,7 @@ export const LANCAMENTOS: Lancamento[] = [
     areas: [],
     commit: 'Busca de páginas',
     passos: [
-      { titulo: 'Na Home', texto: 'Escreva na barra acima das áreas o nome da tela ou o que ela faz, como "diesel" ou "fornecedor". Acentos e maiúsculas não importam, e só aparecem as telas que você pode abrir.' },
+      { titulo: 'Na Home', texto: 'Escreva no campo à esquerda do cabeçalho o nome da tela ou o que ela faz, como "diesel" ou "fornecedor". Acentos e maiúsculas não importam, e só aparecem as telas que você pode abrir.' },
       { titulo: 'Abrir', texto: 'Clique no resultado, ou tecle Enter para abrir o primeiro. Esc limpa a busca.' },
       { titulo: 'Nas outras telas', texto: 'O menu lateral (o botão de menu no canto do cabeçalho) tem a mesma busca, no topo.' },
     ],
