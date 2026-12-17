@@ -87,6 +87,13 @@ test('lançamentos (2026-12-08): por área, destaque só do não visto até 30 d
   const lista = [l('novo', '2026-12-08', ['erp']), l('geral', '2026-12-01', [], 'Marcação')];
   assert.deepEqual(lancamentosPara(lista, () => false).map((x: { id: string }) => x.id), ['geral']);
   assert.deepEqual(lancamentosPara(lista, (a) => a === 'erp').map((x: { id: string }) => x.id), ['novo', 'geral']);
+  // soQuemEdita (2026-12-17): quem só vê a área não recebe; quem edita, sim. O WhatsApp das Cotações é só de quem edita Compras.
+  const soEdita = [{ ...lista[0], id: 'edita', soQuemEdita: true as const }];
+  assert.deepEqual(lancamentosPara(soEdita, (a) => a === 'erp', () => false), []);
+  assert.deepEqual(lancamentosPara(soEdita, (a) => a === 'erp', (a) => a === 'erp').map((x: { id: string }) => x.id), ['edita']);
+  const verCompras = lancamentosPara(LANCAMENTOS, (a) => a === 'compras', () => false).map((x: { id: string }) => x.id);
+  assert.ok(!verCompras.includes('cotacoes-whatsapp'));
+  assert.ok(lancamentosPara(LANCAMENTOS, (a) => a === 'compras', (a) => a === 'compras').some((x: { id: string }) => x.id === 'cotacoes-whatsapp'));
   const hoje = new Date('2026-12-10T12:00:00');
   assert.equal(lancamentoEmDestaque(lista, [], hoje)?.id, 'novo');
   assert.equal(lancamentoEmDestaque(lista, ['novo'], hoje)?.id, 'geral');

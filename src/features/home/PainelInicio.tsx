@@ -10,7 +10,7 @@ import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import KeyboardArrowUpRoundedIcon from '@mui/icons-material/KeyboardArrowUpRounded';
 import novidades from 'virtual:novidades';
 import { useAuth } from '../../contexts/AuthContext';
-import { veArea } from '../../services/credenciais';
+import { editaArea, veArea } from '../../services/credenciais';
 import { marcarAvisoComoLido, observarAvisos } from '../../services/avisos';
 import { tempoRelativo, type Aviso } from '../../services/avisosCore';
 import { entraNoFriday } from '../friday-gestao-interna/acesso';
@@ -225,7 +225,7 @@ export default function PainelInicio() {
   const { currentUser, authorizationProfile } = useAuth();
   const uid = currentUser?.uid;
   const friday = entraNoFriday(authorizationProfile);
-  const meusLancamentos = useMemo(() => lancamentosPara(LANCAMENTOS, (area) => veArea(authorizationProfile, area)), [authorizationProfile]);
+  const meusLancamentos = useMemo(() => lancamentosPara(LANCAMENTOS, (area) => veArea(authorizationProfile, area), (area) => editaArea(authorizationProfile, area)), [authorizationProfile]);
   const minhas = useMemo(() => semCommitsDeLancamentos(novidadesPara(novidades, (area) => veArea(authorizationProfile, area)), LANCAMENTOS), [authorizationProfile]);
   const [tutorial, setTutorial] = useState<Lancamento | null>(null);
   const comoUsar = (l: Lancamento) => { marcarVisto(l.id); setTutorial(l); };

@@ -3,7 +3,7 @@ import { Box, Button, Card, IconButton, Stack, Typography } from '@mui/material'
 import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { useAuth } from '../../contexts/AuthContext';
-import { veArea } from '../../services/credenciais';
+import { editaArea, veArea } from '../../services/credenciais';
 import { fundoSuave, TEXTO_MARINHO } from '../../theme/cores';
 import { COR_LANCAMENTO, EVENTO_VISTOS, LANCAMENTOS, lancamentoEmDestaque, lancamentosPara, lerVistos, marcarVisto, type Lancamento } from './lancamentos';
 import TutorialLancamento from './TutorialLancamento';
@@ -20,7 +20,7 @@ export default function DestaqueLancamento() {
     return () => window.removeEventListener(EVENTO_VISTOS, recarregar);
   }, []);
   const destaque = useMemo(
-    () => lancamentoEmDestaque(lancamentosPara(LANCAMENTOS, (a) => veArea(authorizationProfile, a)), vistos),
+    () => lancamentoEmDestaque(lancamentosPara(LANCAMENTOS, (a) => veArea(authorizationProfile, a), (a) => editaArea(authorizationProfile, a)), vistos),
     [authorizationProfile, vistos],
   );
   const ver = (l: Lancamento) => setVistos(marcarVisto(l.id));

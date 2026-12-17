@@ -16,6 +16,8 @@ export type Lancamento = {
   titulo: string;
   resumo: string; // uma frase, para a lista e o destaque
   areas: Area[]; // vazio = todos que usam a WEB
+  // Só para quem edita uma das áreas (2026-12-17): na Compras, o "ver" só abre os Pedidos e não pode usar as Cotações.
+  soQuemEdita?: true;
   rota?: string; // tela que o botão do fim do tutorial abre
   passos: PassoTutorial[]; // 2 a 4 passos curtos
   // Começo do resumo do commit da funcionalidade nas Novidades automáticas: ele sai da lista, para não aparecer duas vezes.
@@ -55,14 +57,15 @@ export const LANCAMENTOS: Lancamento[] = [
     id: 'mecanica-menu-cronograma',
     data: '2026-12-17',
     titulo: 'Cronograma Mecânica',
-    resumo: 'A Mecânica ganha o Cronograma, com as idas ao mecânico dia a dia; as saídas e chegadas viram Viagens, e os checklists e as manutenções ficam juntos em Registros, em abas.',
+    resumo: 'A Mecânica ganha o Cronograma, com as tarefas da oficina (as do quadro TAREFAS do Friday vieram junto) e as manutenções do app; as saídas e chegadas viram Viagens, e Registros junta Checklists e Manutenções.',
     areas: ['mecanica'],
     rota: '/mecanica/cronograma',
     commit: 'Cronograma Mecânica',
     passos: [
       { titulo: 'Menu novo', texto: 'Em Mecânica, as saídas e chegadas agora ficam em Viagens (a mesma tela de antes). Registros junta os Checklists e as Manutenções (antes Revisões): troque entre eles pelas abas no topo.' },
-      { titulo: 'Cronograma Mecânica', texto: 'Cada linha é um veículo ou máquina; cada barra, uma ida ao mecânico, da data em que foi até a que voltou. Verde é preventiva, laranja é corretiva; com borda tracejada, ainda está no mecânico.' },
-      { titulo: 'Navegar', texto: 'Use as setas para trocar de mês e Hoje para voltar ao mês atual. Passe o mouse na barra para ver o motivo e clique para abrir a manutenção.' },
+      { titulo: 'Tarefas', texto: 'Em Nova tarefa, escolha o veículo, diga o que fazer e marque categoria, prioridade, status e mecânico nos botões; a data é opcional. As tarefas do Friday já estão aqui.' },
+      { titulo: 'No app', texto: 'A tarefa com veículo aparece para o mecânico em Revisão › Programadas; ao tocar Começar, a revisão abre com o veículo e o motivo, e a tarefa fica Em manutenção até ele fechar. A manutenção aberta direto no app entra como não programada.' },
+      { titulo: 'Abas', texto: 'Lista (com filtros), Em aberto (das críticas e mais antigas primeiro), Por veículo, Por status e Calendário; as setas trocam o mês.' },
     ],
   },
   {
@@ -71,6 +74,7 @@ export const LANCAMENTOS: Lancamento[] = [
     titulo: 'WhatsApp das Cotações',
     resumo: 'As conversas do número de WhatsApp das Cotações com os fornecedores chegam à WEB, e dá para responder por ela.',
     areas: ['compras'],
+    soQuemEdita: true,
     rota: '/compras/cotacoes',
     commit: 'WhatsApp das Cotações',
     passos: [
@@ -223,9 +227,9 @@ export const LANCAMENTOS: Lancamento[] = [
   },
 ];
 
-// Os lançamentos que a pessoa vê: os de todos e os de alguma área que ela vê.
-export const lancamentosPara = (lista: Lancamento[], ve: (area: Area) => boolean) =>
-  lista.filter((l) => !l.areas.length || l.areas.some(ve));
+// Os lançamentos que a pessoa vê: os de todos e os de alguma área que ela vê (ou edita, nos soQuemEdita).
+export const lancamentosPara = (lista: Lancamento[], ve: (area: Area) => boolean, edita: (area: Area) => boolean = ve) =>
+  lista.filter((l) => !l.areas.length || l.areas.some(l.soQuemEdita ? edita : ve));
 
 // Tira das Novidades automáticas o commit de cada lançamento (o lançamento já aparece no topo).
 export const semCommitsDeLancamentos = <T extends { texto: string }>(novidades: T[], lancamentos: Lancamento[]) =>
