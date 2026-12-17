@@ -25,6 +25,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'mecanica-menu-cronograma',
+    data: '2026-12-17',
+    titulo: 'Cronograma Mecânica',
+    resumo: 'A Mecânica ganha o Cronograma, com as idas ao mecânico dia a dia; Registros vira Viagens e Checklists e Revisões ficam juntos, em abas.',
+    areas: ['mecanica'],
+    rota: '/mecanica/cronograma',
+    commit: 'Cronograma Mecânica',
+    passos: [
+      { titulo: 'Menu novo', texto: 'Em Mecânica, Registros agora se chama Viagens (a mesma tela). Checklists e Revisões viraram um item só: troque entre eles pelas abas no topo.' },
+      { titulo: 'Cronograma Mecânica', texto: 'Cada linha é um veículo ou máquina; cada barra, uma ida ao mecânico, da data em que foi até a que voltou. Verde é preventiva, laranja é corretiva; com borda tracejada, ainda está no mecânico.' },
+      { titulo: 'Navegar', texto: 'Use as setas para trocar de mês e Hoje para voltar ao mês atual. Passe o mouse na barra para ver o motivo e clique para abrir a revisão.' },
+    ],
+  },
+  {
     id: 'cotacoes-whatsapp',
     data: '2026-12-16',
     titulo: 'WhatsApp das Cotações',

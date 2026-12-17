@@ -3,6 +3,7 @@ import { Alert, Chip, Container, MenuItem, Stack, TextField, Typography } from '
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { ptBR } from '@mui/x-data-grid/locales';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import AbasChecklistsRevisoes from '../components/AbasChecklistsRevisoes';
 import { listarChecklists, type Checklist } from '../services/checklists.service';
 import { abreEmNovaGuia } from '../utils/novaGuia';
 
@@ -47,6 +48,7 @@ export default function ChecklistsPage() {
 
   return (
     <Container sx={{ py: 3 }}>
+      <AbasChecklistsRevisoes />
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Os checklists antigos (anteriores ao app novo) aparecem como “Checklist antigo”.
       </Typography>

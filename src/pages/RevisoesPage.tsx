@@ -3,6 +3,7 @@ import { Alert, Chip, Container, MenuItem, Stack, TextField, Typography } from '
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { ptBR } from '@mui/x-data-grid/locales';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import AbasChecklistsRevisoes from '../components/AbasChecklistsRevisoes';
 import { listarTodasRevisoes } from '../features/revisao/data/revisaoFirestore';
 import type { RevisaoLida } from '../features/revisao/domain/documento';
 import { TIPOS, tituloDe } from '../features/revisao/domain/listas';
@@ -96,6 +97,7 @@ export default function RevisoesPage() {
 
   return (
     <Container sx={{ py: 3 }}>
+      <AbasChecklistsRevisoes />
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Cada ida do veículo ou da máquina ao mecânico, registrada no app ou na Revisão do celular. Em manutenção até informarem a data que voltou.
       </Typography>

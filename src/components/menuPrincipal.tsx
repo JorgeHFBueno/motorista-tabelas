@@ -238,12 +238,13 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     color: '#EEF5F1',
     accent: '#2E9D6F',
     acesso: ['mecanica'],
-    // Ordem em grade de duas colunas: Veículos | Registros, Checklists | Revisões (2026-11-22).
+    // Ordem em grade de duas colunas: Veículos | Viagens, Checklists e Revisões | Cronograma Mecânica (2026-12-17). Viagens era
+    // "Registros" (a rota continua /mecanica/registros); Checklists e Revisões é uma tela com duas abas, uma em cada rota.
     children: [
       { label: 'Veículos', to: '/mecanica/veiculos', icon: <LocalShippingOutlinedIcon />, descricao: 'Frota, manutenções e custos de cada veículo' },
-      { label: 'Registros', to: '/mecanica/registros', icon: <ListAltIcon />, descricao: 'Saídas e chegadas registradas no app' },
-      { label: 'Checklists', to: '/mecanica/checklists', icon: <FactCheckOutlinedIcon />, descricao: 'Checklists de veículos e máquinas' },
-      { label: 'Revisões', to: '/mecanica/revisoes', icon: <BuildOutlinedIcon />, descricao: 'Idas ao mecânico: o que foi trocado, consertado ou revisado' },
+      { label: 'Viagens', to: '/mecanica/registros', icon: <ListAltIcon />, descricao: 'Saídas e chegadas registradas no app' },
+      { label: 'Checklists e Revisões', to: '/mecanica/checklists', icon: <FactCheckOutlinedIcon />, descricao: 'Checklists de veículos e máquinas e as idas ao mecânico' },
+      { label: 'Cronograma Mecânica', to: '/mecanica/cronograma', icon: <BuildOutlinedIcon />, descricao: 'Que veículo esteve ou está no mecânico, dia a dia' },
     ],
   },
   {
