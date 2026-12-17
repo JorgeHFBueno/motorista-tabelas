@@ -56,7 +56,7 @@ function Item({ item, onAbrir }: { item: RevisaoItem; onAbrir: (aberta: FotoAber
   );
 }
 
-/** /mecanica/manutencoes/:id (até 2026-12-17, /mecanica/revisoes/:id): uma revisão (manutencoes-v2), só consulta: cabeçalho, itens e fotos. Continuar é no celular. */
+/** /mecanica/manutencoes/:id (até 2026-12-17, /mecanica/revisoes/:id): uma manutenção (manutencoes-v2), só consulta: cabeçalho, itens e fotos. Continuar é no celular. */
 export default function RevisaoDetalheMecanicaPage() {
   const { id = '' } = useParams();
   const [lida, setLida] = useState<RevisaoLida | null>(null);

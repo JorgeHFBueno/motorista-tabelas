@@ -133,3 +133,17 @@ test('[firestore] mecanica-tarefas: editar deletes a task that did not start', a
   await assertFails(deleteDoc(doc(dbAs('mecanico'), 'mecanica-tarefas', 't-apagar')));
   await assertSucceeds(deleteDoc(doc(dbAs('editar'), 'mecanica-tarefas', 't-apagar')));
 });
+
+test('[firestore] mecanica-tarefas: a task opened from a checklist damage keeps the link (2026-12-17)', async () => {
+  const col = collection(dbAs('editar'), 'mecanica-tarefas');
+  const checklist = { id: 'chk-1', itemId: 'pneus', item: 'Pneus' };
+  await assertFails(addDoc(col, nova('editar', { checklist: { ...checklist, fotos: [] } })));
+  await assertFails(addDoc(col, nova('editar', { checklist: { id: 'chk-1', itemId: 'pneus' } })));
+  await assertFails(addDoc(col, nova('editar', { checklist: { ...checklist, item: '' } })));
+  await assertFails(addDoc(collection(dbAs('mecanico'), 'mecanica-tarefas'), nova('mecanico', { checklist })), 'still only editar creates');
+  const ref = await assertSucceeds(addDoc(col, nova('editar', { checklist })));
+  await assertSucceeds(getDocs(query(collection(dbAs('mecanico'), 'mecanica-tarefas'), where('checklist.id', '==', 'chk-1'))));
+  await assertSucceeds(updateDoc(doc(dbAs('editar'), 'mecanica-tarefas', ref.id), { status: 'andamento', ...assina('editar') }));
+  await assertFails(updateDoc(doc(dbAs('editar'), 'mecanica-tarefas', ref.id), { checklist: { ...checklist, item: 'Outro' }, ...assina('editar') }));
+  await assertFails(updateDoc(doc(dbAs('editar'), 'mecanica-tarefas', 't-1'), { checklist, ...assina('editar') }));
+});

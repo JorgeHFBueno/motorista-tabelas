@@ -1,4 +1,4 @@
-// Envio das revisões ao Firebase, igual ao ManutencaoDestinoFirebase do app: fotos no Storage (sem sobrescrever) e o
+// Envio das manutenções ao Firebase, igual ao ManutencaoDestinoFirebase do app: fotos no Storage (sem sobrescrever) e o
 // documento numa transação que também atualiza o medidor do veículo. Uma fila só por aba, com reenvio ao abrir a tela,
 // ao voltar a internet e ao voltar para o app; o envio só acontece com o app aberto (limite do iPhone).
 import { doc, runTransaction, serverTimestamp, type DocumentData, type UpdateData } from 'firebase/firestore';
@@ -70,7 +70,7 @@ export const enviador = new EnviadorRevisao({
   uidAtual: () => getAuth(app).currentUser?.uid ?? uidDaSessaoEmUso(),
 });
 
-/** "Salvar": guarda a revisão na fila e dispara o envio. */
+/** "Salvar": guarda a manutenção na fila e dispara o envio. */
 export async function enfileirar(registro: RevisaoRegistro, autor: ChecklistAutor): Promise<void> {
   await salvarPendente(novaPendente(registro, autor, new Date()));
   void enviador.enviarPendentes({ forcar: true });

@@ -28,8 +28,9 @@ export function temCredencial(funcionario: Funcionario, ...aceitas: Credencial[]
 // non-adm2 people, who must not make themselves adm2 nor take over an adm2 account by setting its password).
 export const CREDENCIAIS_SO_ADM2: readonly Credencial[] = ['adm2', ...CREDENCIAIS_EXCLUSIVAS];
 
-// Credentials a non-adm2 person of Cadastros (editar) may give or take: the app ones.
-export const CREDENCIAIS_DO_CADASTRO: readonly Credencial[] = ['motorista', 'frentista', 'mecanico'];
+// Credentials a non-adm2 person of Cadastros (editar) may give or take: the app ones. `mecanico` is not marked anymore
+// (owner's decision, 2026-12-17): it follows the Mecânica area (comMecanicoDaArea, below).
+export const CREDENCIAIS_DO_CADASTRO: readonly Credencial[] = ['motorista', 'frentista'];
 
 /** A non-adm2 change that touches a credential outside CREDENCIAIS_DO_CADASTRO (adm2 or retr0). */
 export function mudaCredencialProibida(antes: Credenciais, depois: Credenciais): boolean {
@@ -121,3 +122,11 @@ export function mesclarCredenciais(atuais: unknown, entrada: unknown): Credencia
   return Object.fromEntries(CREDENCIAIS.map((c) => [c, c in enviadas ? lidas[c] : antes[c]])) as Credenciais;
 }
 
+/**
+ * Mechanic = Mecânica area, 'ver' or 'editar' (owner's decision, 2026-12-17; Manuscript funcionarios.md, "Mecânico pela
+ * área"). The `mecanico` credential is no longer marked: it is written from the area, because the Flutter app and the
+ * Rules still read it. When the owner confirms the new app is distributed, the credential is cleaned up.
+ */
+export function comMecanicoDaArea(perfis: Credenciais, areas: Areas): Credenciais {
+  return { ...perfis, mecanico: areas.mecanica === 'ver' || areas.mecanica === 'editar' };
+}

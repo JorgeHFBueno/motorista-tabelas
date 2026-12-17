@@ -1,4 +1,4 @@
-// Regras da Revisão, iguais às da Manutenção do app Flutter (manutencao/manutencao_regras.dart), sem depender de telas.
+// Regras da Manutenção, iguais às da Manutenção do app Flutter (manutencao/manutencao_regras.dart), sem depender de telas.
 import { validarMedidor, type ChecklistPendencia } from '../../checklist-mecanico/domain/regras';
 import { ACOES, CATEGORIAS, EIXOS, LADOS, UNIDADES, tituloDe, type CategoriaId } from './listas';
 import { ehRascunho, estaAberta, exibirDia, horimetroDe, type Dia, type RevisaoItem, type RevisaoRegistro } from './registro';
@@ -31,7 +31,7 @@ export function pendenciasDoItem(item: RevisaoItem): string[] {
   ].filter((p): p is string => typeof p === 'string');
 }
 
-const FECHAR_SEM_ITEM = 'Inclua ao menos um item para fechar a revisão.';
+const FECHAR_SEM_ITEM = 'Inclua ao menos um item para fechar a manutenção.';
 
 /** O que impede salvar; com a data que voltou, salvar fecha o registro e exige ao menos um item. */
 export function pendenciasAoSalvar(r: RevisaoRegistro, hoje: Dia): ChecklistPendencia[] {
@@ -116,7 +116,7 @@ export function abertosDoVeiculo(registros: Iterable<RevisaoRegistro>, veiculoId
     .sort((a, b) => (a.dataEntrada ?? '').localeCompare(b.dataEntrada ?? '') || a.abertaEm.getTime() - b.abertaEm.getTime());
 }
 
-/** Versão a editar de um registro aberto: a do aparelho quando é da mesma revisão ou mais nova; senão, a do servidor. */
+/** Versão a editar de um registro aberto: a do aparelho quando é da mesma manutenção ou mais nova; senão, a do servidor. */
 export const versaoParaEditar = (local: RevisaoRegistro | null, servidor: RevisaoRegistro): RevisaoRegistro =>
   local != null && local.revisao >= servidor.revisao ? local : servidor;
 

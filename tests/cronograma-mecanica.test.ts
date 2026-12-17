@@ -11,7 +11,7 @@ import { lerRevisao } from '../src/features/revisao/domain/documento';
 
 const HOJE = '2026-12-17';
 
-// Revisão como lida do Firestore (manutencoes-v2), só com o que o cronograma usa.
+// Manutenção como lida do Firestore (manutencoes-v2), só com o que o cronograma usa.
 const revisao = (id: string, veiculo: string, datas: { parada?: string; entrada?: string; retorno?: string }, extra: Record<string, unknown> = {}) =>
   lerRevisao(id, {
     item_frota_id: `v-${veiculo}`,
@@ -44,7 +44,7 @@ test('período: entrada, senão parada, senão o dia em que abriu; aberta vai at
   assert.equal(periodoDaRevisao(revisao('e', 'AAA', { entrada: '2026-12-20' }), HOJE).fim, '2026-12-20');
 });
 
-test('no mecânico hoje: veículos com revisão aberta que já começou, sem repetir', () => {
+test('no mecânico hoje: veículos com manutenção aberta que já começou, sem repetir', () => {
   const revisoes = [
     revisao('a', 'AAA', { entrada: '2026-12-10' }),
     revisao('b', 'AAA', { entrada: '2026-12-12' }),

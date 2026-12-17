@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  CREDENCIAIS_SO_ADM2, areasDe, areasValidas, credenciaisDe, editaArea, lerAreas, lerCredenciais,
+  CREDENCIAIS_SO_ADM2, areasDe, comMecanicoDaArea, areasValidas, credenciaisDe, editaArea, lerAreas, lerCredenciais,
   mesclarCredenciais, mudaCredencialProibida, semCredenciais, temAlgumaCredencial, temCredencial, temCredencialSoAdm2, veArea,
 } from '../lib/credenciais.js';
 
@@ -101,9 +101,10 @@ test('areas sent by the WEB: whole map of known areas at ver or editar; Friday o
   assert.equal(lerAreas(null), null);
 });
 
-test('non-adm2 Cadastros changes only motorista, frentista and mecanico', () => {
+test('non-adm2 Cadastros changes only motorista and frentista (mecanico follows the Mecânica area)', () => {
   const antes = credenciaisDe({ motorista: true, retr0: true });
-  assert.equal(mudaCredencialProibida(antes, credenciaisDe({ motorista: false, frentista: true, mecanico: true, retr0: true })), false);
+  assert.equal(mudaCredencialProibida(antes, credenciaisDe({ motorista: false, frentista: true, retr0: true })), false);
+  assert.equal(mudaCredencialProibida(antes, credenciaisDe({ motorista: true, mecanico: true, retr0: true })), true, 'mecanico is not marked anymore');
   assert.equal(mudaCredencialProibida(antes, credenciaisDe({ motorista: true })), true, 'took retr0 away');
   assert.equal(mudaCredencialProibida(antes, credenciaisDe({ motorista: true, retr0: true, escritorio: true })), false, 'old keys are ignored');
   assert.equal(mudaCredencialProibida(semCredenciais(), credenciaisDe({ adm2: true })), true);
@@ -161,4 +162,13 @@ test('Resultado area (2026-12-03): ver and editar are kept', () => {
 test('Dashboard area (2026-12-03): ver and editar are kept', () => {
   assert.deepEqual(areasValidas({ dashboard: 'ver' }), { dashboard: 'ver' });
   assert.deepEqual(lerAreas({ dashboard: 'editar' }), { dashboard: 'editar' });
+});
+
+test('mecanico follows the Mecânica area: ver or editar turns it on, no area turns it off (2026-12-17)', () => {
+  const base = credenciaisDe({ motorista: true });
+  assert.equal(comMecanicoDaArea(base, { mecanica: 'ver' }).mecanico, true);
+  assert.equal(comMecanicoDaArea(base, { mecanica: 'editar', compras: 'ver' }).mecanico, true);
+  assert.equal(comMecanicoDaArea(credenciaisDe({ mecanico: true }), {}).mecanico, false, 'the credential alone does not hold');
+  assert.equal(comMecanicoDaArea(credenciaisDe({ mecanico: true }), { logistica: 'editar' }).mecanico, false);
+  assert.deepEqual(comMecanicoDaArea(base, { mecanica: 'ver' }), { ...base, mecanico: true }, 'the other credentials stay');
 });

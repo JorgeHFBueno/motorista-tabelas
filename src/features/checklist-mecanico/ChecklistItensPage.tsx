@@ -211,7 +211,9 @@ export default function ChecklistItensPage() {
       concluido.current = true;
       await descartarRascunho({ apagarArquivos: false });
       void enviador.enviarPendentes({ forcar: true });
-      navigate('/motorista/checklist', { replace: true, state: { aviso: 'Checklist concluído. O envio continua em seguida.' } });
+      // Com avaria, "O que fazer com as avarias?" (pedido de compra e tarefa, 2026-12-17) antes de voltar ao início.
+      if (totais(final).avaria > 0) navigate(`/motorista/checklist/avarias/${encodeURIComponent(final.id)}`, { replace: true });
+      else navigate('/motorista/checklist', { replace: true, state: { aviso: 'Checklist concluído. O envio continua em seguida.' } });
     } catch (error) {
       console.error('Checklist: falha ao concluir', error);
       setRascunho(final);

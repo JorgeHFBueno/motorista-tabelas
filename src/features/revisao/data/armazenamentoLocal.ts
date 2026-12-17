@@ -1,6 +1,6 @@
-// Dados da Revisão guardados no aparelho (IndexedDB), como o ManutencaoLocalStore do app: a revisão nova ainda não
+// Dados da Manutenção guardados no aparelho (IndexedDB), como o ManutencaoLocalStore do app: a manutenção nova ainda não
 // salva (uma por vez), a cópia de trabalho de cada registro salvo, as fotos por chave `{registroId}/...` e a fila de
-// envio, uma entrada por revisão (`{registroId}_{revisao}`), para um "Salvar" durante o envio da anterior não ser
+// envio, uma entrada por manutenção (`{registroId}_{revisao}`), para um "Salvar" durante o envio da anterior não ser
 // sobrescrito por ele. Datas e Blobs passam direto (structured clone).
 import type { RevisaoPendente, RevisaoRegistro } from '../domain/registro';
 
@@ -44,7 +44,7 @@ async function executar<T>(loja: string, modo: IDBTransactionMode, acao: (s: IDB
 
 const faixaDoRegistro = (id: string) => IDBKeyRange.bound(`${id}/`, `${id}/${String.fromCharCode(0xffff)}`);
 
-// ------------------------------------------------------------------ rascunho: revisão nova, antes do primeiro "Salvar"
+// ------------------------------------------------------------------ rascunho: manutenção nova, antes do primeiro "Salvar"
 
 export async function carregarRascunho(): Promise<RevisaoRegistro | null> {
   return (await executar<RevisaoRegistro | undefined>(RASCUNHO, 'readonly', (s) => s.get(CHAVE_RASCUNHO))) ?? null;
@@ -110,7 +110,7 @@ export async function apagarArquivosDoRegistro(id: string): Promise<void> {
 
 // ------------------------------------------------------------------ fila de envio
 
-/** Revisões aguardando envio (e as recusadas), pela hora do "Salvar". */
+/** Manutenções aguardando envio (e as recusadas), pela hora do "Salvar". */
 export async function listarPendentes(): Promise<RevisaoPendente[]> {
   const lista = await executar<RevisaoPendente[]>(PENDENTES, 'readonly', (s) => s.getAll());
   return lista.sort((a, b) => a.salvoEm.getTime() - b.salvoEm.getTime());

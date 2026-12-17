@@ -1,5 +1,5 @@
 import {
-  collection, deleteDoc, doc, onSnapshot, query, runTransaction, serverTimestamp, updateDoc, where, type FirestoreError,
+  collection, deleteDoc, doc, getDocs, onSnapshot, query, runTransaction, serverTimestamp, updateDoc, where, type FirestoreError,
 } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { camposEditaveis, pedidoDoDocumento, type Pedido } from './pedidosCompra';
@@ -20,13 +20,20 @@ export const ouvirMeusPedidos = (uid: string, onNext: Ouvinte, onError: Erro) =>
   onSnapshot(query(collection(db, COLECAO), where('solicitante.id', '==', uid)),
     (snap) => onNext(snap.docs.map((d) => pedidoDoDocumento(d.id, d.data()))), onError);
 
-/** Grava o pedido novo com o próximo número; devolve o número. */
+/** Os pedidos que a pessoa abriu pelas avarias de um checklist (histórico do mecânico). */
+export async function pedidosDoChecklist(uid: string, checklistId: string): Promise<Pedido[]> {
+  const snap = await getDocs(query(collection(db, COLECAO), where('solicitante.id', '==', uid), where('checklist.id', '==', checklistId)));
+  return snap.docs.map((d) => pedidoDoDocumento(d.id, d.data()));
+}
+
+/** Grava o pedido novo com o próximo número; devolve o número. `checklist` só é gravado no pedido de uma avaria. */
 export function criarPedido(dados: Omit<Pedido, 'id' | 'numero'>): Promise<number> {
+  const { checklist, ...resto } = dados;
   return runTransaction(db, async (tx) => {
     const contador = await tx.get(CONTADOR);
     const numero = (contador.data()?.ultimo as number | undefined ?? 0) + 1;
     tx.update(CONTADOR, { ultimo: numero });
-    tx.set(doc(db, COLECAO, String(numero)), { ...dados, numero, registradoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
+    tx.set(doc(db, COLECAO, String(numero)), { ...resto, ...(checklist ? { checklist } : {}), numero, registradoEm: serverTimestamp(), atualizadoEm: serverTimestamp() });
     return numero;
   });
 }

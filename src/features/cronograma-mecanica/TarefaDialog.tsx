@@ -15,7 +15,7 @@ import {
 
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-/** Uma escolha em botões, como no Item da revisão (clicar de novo no escolhido limpa, quando `limpa`). */
+/** Uma escolha em botões, como no Item da manutenção (clicar de novo no escolhido limpa, quando `limpa`). */
 function Escolha<T extends string>({ titulo, opcoes, valor, onEscolher, desabilitado, limpa = true, cor }: {
   titulo: string; opcoes: readonly { id: T; rotulo: string }[]; valor: T | null; onEscolher: (v: T | null) => void;
   desabilitado: boolean; limpa?: boolean; cor?: (id: T) => string;
@@ -155,6 +155,12 @@ export default function TarefaDialog({ tarefa, manutencao, veiculos, mecanicos, 
             {sessoes.length ? `; tempo registrado: ${horas(tempo)} em ${sessoes.length} ${sessoes.length === 1 ? 'sessão' : 'sessões'}` : ''}.
           </Typography>
         )}
+        {tarefa?.checklist && (
+          <Typography variant="body2" color="text.secondary">
+            Aberta pela avaria do checklist ({tarefa.checklist.item}).{' '}
+            <Link to={`/mecanica/checklists/${encodeURIComponent(tarefa.checklist.id)}`}>Ver o checklist</Link>
+          </Typography>
+        )}
         {tarefa?.criadoPor && (
           <Typography variant="caption" color="text.secondary">
             Criada por {tarefa.criadoPor.nome}{tarefa.criadoEm ? ` em ${dataHora.format(tarefa.criadoEm)}` : ''}
@@ -187,7 +193,7 @@ export default function TarefaDialog({ tarefa, manutencao, veiculos, mecanicos, 
         )}
         {!tarefa && podeEditar && (
           <Typography variant="caption" color="text.secondary">
-            Com veículo, a tarefa aparece em Programadas na Revisão do mecânico (/motorista/revisao), que pode começá-la.
+            Com veículo, a tarefa aparece em Programadas na Manutenção do mecânico (/motorista/manutencao), que pode começá-la.
             {form.status === 'feito' ? ` Feita hoje (${exibirDia(hoje)}).` : ''}
           </Typography>
         )}

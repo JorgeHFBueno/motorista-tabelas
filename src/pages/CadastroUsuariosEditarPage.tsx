@@ -23,7 +23,7 @@ import KioskCredenciaisDialog from '../components/kiosk/KioskCredenciaisDialog';
 import ImportarFuncionariosFridayDialog from '../components/ImportarFuncionariosFridayDialog';
 import useAdminUsers from '../hooks/useAdminUsers';
 import { loginDoUsuario, nomeDoUsuario, type AdminUser } from '../services/adminUsersApi';
-import { CREDENCIAIS, editaArea } from '../services/credenciais';
+import { CREDENCIAIS_MARCAVEIS, editaArea } from '../services/credenciais';
 import { AREAS } from '../services/areasWeb';
 import { useAuth } from '../contexts/AuthContext';
 import { useTituloPagina } from '../components/cabecalhoPagina';
@@ -94,7 +94,7 @@ export default function CadastroUsuariosEditarPage() {
       if (apenasAtivos && user.funcionario?.ativo !== true) return false;
       if (!term) return true;
       const credenciais = [
-        ...CREDENCIAIS.filter((c) => user.funcionario?.credenciais[c.chave]).map((c) => c.rotulo),
+        ...CREDENCIAIS_MARCAVEIS.filter((c) => user.funcionario?.credenciais[c.chave]).map((c) => c.rotulo),
         ...AREAS.filter((a) => user.funcionario?.areas?.[a.chave]).map((a) => a.rotulo),
       ].join(' ');
       return [nomeDoUsuario(user), loginDoUsuario(user), user.email ?? '', credenciais].some((t) => t.toLowerCase().includes(term));

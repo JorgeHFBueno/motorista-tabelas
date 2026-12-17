@@ -1339,7 +1339,8 @@ service cloud.firestore {
     function mecanicaTarefa(d) {
       return d.keys().hasOnly(['schemaVersion', 'nome', 'veiculo', 'categoria', 'prioridade', 'status', 'aberta', 'mecanicos',
           'data', 'observacao', 'manutencaoId', 'comecadaEm', 'comecadaPor', 'concluidaEm', 'origem', 'friday', 'criadoEm',
-          'criadoPor', 'atualizadoEm', 'atualizadoPor'])
+          'criadoPor', 'atualizadoEm', 'atualizadoPor', 'checklist'])
+        && (!('checklist' in d) || mecanicaTarefaChecklist(d.checklist))
         && d.keys().hasAll(['schemaVersion', 'nome', 'veiculo', 'categoria', 'prioridade', 'status', 'aberta', 'mecanicos',
           'data', 'observacao', 'manutencaoId', 'comecadaEm', 'comecadaPor', 'concluidaEm', 'origem', 'friday', 'criadoEm',
           'criadoPor', 'atualizadoEm', 'atualizadoPor'])
@@ -1358,6 +1359,13 @@ service cloud.firestore {
         && (d.manutencaoId == null || (d.manutencaoId is string && d.manutencaoId.size() > 0 && d.manutencaoId.size() <= 40))
         && d.origem in ['web', 'friday']
         && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
+    }
+    // A avaria do checklist de onde a tarefa foi aberta (2026-12-17): opcional, só na criação; nunca muda depois.
+    function mecanicaTarefaChecklist(v) {
+      return v is map && v.keys().hasOnly(['id', 'itemId', 'item']) && v.keys().hasAll(['id', 'itemId', 'item'])
+        && v.id is string && v.id.size() > 0 && v.id.size() <= 60
+        && v.itemId is string && v.itemId.size() > 0 && v.itemId.size() <= 100
+        && v.item is string && v.item.size() > 0 && v.item.size() <= 200;
     }
     // O mecânico liga a tarefa aberta e sem manutenção à que começou, ou desfaz a ligação que ele mesmo fez.
     function mecanicaTarefaComecar() {
@@ -1383,7 +1391,7 @@ service cloud.firestore {
         && request.resource.data.comecadaPor == null
         && comercialPessoa(request.resource.data.criadoPor) && request.resource.data.criadoEm == request.time;
       allow update: if (editaArea('mecanica') && mecanicaTarefa(request.resource.data)
-          && didNotChange(['criadoPor', 'criadoEm', 'origem', 'friday'])
+          && didNotChange(['criadoPor', 'criadoEm', 'origem', 'friday', 'checklist'])
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['manutencaoId', 'comecadaEm', 'comecadaPor'])
             || (request.resource.data.manutencaoId == null && request.resource.data.comecadaEm == null
               && request.resource.data.comecadaPor == null)))
@@ -1851,10 +1859,20 @@ service cloud.firestore {
       return v == null || (v is map && v.keys().hasOnly(['id', 'nome']) && v.keys().hasAll(['id', 'nome'])
         && textoOuNulo(v.id, 128) && v.nome is string && v.nome.size() > 0 && v.nome.size() <= 120);
     }
+    // A avaria do checklist de onde o mecânico abriu o pedido (2026-12-17): só na criação, opcional; nunca muda depois.
+    // Não confere o checklist, que pode ainda estar na fila do aparelho.
+    function comprasChecklist(v) {
+      return v is map && v.keys().hasOnly(['id', 'itemId', 'item', 'fotos']) && v.keys().hasAll(['id', 'itemId', 'item', 'fotos'])
+        && v.id is string && v.id.size() > 0 && v.id.size() <= 60
+        && v.itemId is string && v.itemId.size() > 0 && v.itemId.size() <= 100
+        && v.item is string && v.item.size() > 0 && v.item.size() <= 200
+        && v.fotos is list && v.fotos.size() <= 20;
+    }
     function comprasPedido(d) {
       return d.keys().hasOnly(['numero', 'item', 'quantidade', 'unidade', 'detalhes', 'destino', 'fornecedor', 'solicitante', 'criadoEm',
           'criadoPor', 'prioridadeSugerida', 'precisaAte', 'prioridade', 'prazoPrevisto', 'status', 'motivo', 'cotacao', 'historico', 'origem',
-          'registradoEm', 'atualizadoEm'])
+          'registradoEm', 'atualizadoEm', 'checklist'])
+        && (!('checklist' in d) || comprasChecklist(d.checklist))
         && d.numero is int && d.numero > 0
         && d.item is string && d.item.size() > 0 && d.item.size() <= 200
         && (d.quantidade == null || (d.quantidade is number && d.quantidade > 0))
@@ -1897,7 +1915,7 @@ service cloud.firestore {
         && request.resource.data.historico.size() == 1
         && request.resource.data.registradoEm == request.time;
       allow update: if editaArea('compras') && comprasPedido(request.resource.data)
-        && didNotChange(['numero', 'criadoEm', 'criadoPor', 'registradoEm', 'origem']);
+        && didNotChange(['numero', 'criadoEm', 'criadoPor', 'registradoEm', 'origem', 'checklist']);
       allow delete: if veArea('compras') && resource.data.solicitante.id == request.auth.uid && resource.data.status == 'aberto';
     }
 

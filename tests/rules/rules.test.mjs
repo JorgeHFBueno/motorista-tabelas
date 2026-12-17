@@ -74,6 +74,8 @@ const identities = {
   logEditar: { uid: 'uid-log-editar', email: 'log-editar@example.com' },
   frotaEditar: { uid: 'uid-frota-editar', email: 'frota-editar@example.com' },
   mecVer: { uid: 'uid-mec-ver', email: 'mec-ver@example.com' },
+  comprasEditar: { uid: 'uid-compras-editar', email: 'compras-editar@example.com' },
+  comprasVer: { uid: 'uid-compras-ver', email: 'compras-ver@example.com' },
 };
 
 function dbAs(name, tokenOverrides = {}) {
@@ -153,6 +155,8 @@ async function seed() {
     await comAreas('uid-log-editar', 'Log editar', {}, { logistica: 'editar' });
     await comAreas('uid-frota-editar', 'Frota editar', {}, { mecanica: 'editar' });
     await comAreas('uid-mec-ver', 'Mec ver', {}, { mecanica: 'ver' });
+    await comAreas('uid-compras-editar', 'Compras editar', {}, { compras: 'editar' });
+    await comAreas('uid-compras-ver', 'Compras ver', {}, { compras: 'ver' });
     await setDoc(doc(db, '00-autorizados', 'legacy-only@example.com'), { nome: 'Legacy only', ativo: true, adm2: true });
     await setDoc(doc(db, 'veiculos-v2', 'vv-inativo'), {
       schemaVersion: 2, cadastro: { ativo: false }, identificacao: { categoria: 'PLACA', identificador: 'OLD1A23', nome: 'Caminhão parado' },
@@ -1711,6 +1715,16 @@ test('[storage] checklists-v2: mechanic and adm2 upload photos and thumbnails; o
   await assertFails(uploadBytes(ref(storageAs('canonicalUser'), 'checklists-v2/ck3/frente_farolete_1.jpg'), image, { contentType: 'image/jpeg' }));
   await assertFails(uploadBytes(ref(storageAs('canonicalFrentista'), 'checklists-v2/ck3/frente_farolete_1.jpg'), image, { contentType: 'image/jpeg' }));
   await assertFails(uploadBytes(ref(storageAs('legacyOnly'), 'checklists-v2/ck3/frente_farolete_1.jpg'), image, { contentType: 'image/jpeg' }));
+});
+test('[storage] checklists-v2: Compras (editar) reads the damage photos, never the signature (2026-12-17)', async () => {
+  await seedStorageObject('checklists-v2/ckc/pneus_1.jpg');
+  await seedStorageObject('checklists-v2/ckc/miniaturas/pneus_1.jpg');
+  await seedStorageObject('checklists-v2/ckc/assinatura_1.jpg');
+  await assertSucceeds(getBytes(ref(storageAs('comprasEditar'), 'checklists-v2/ckc/pneus_1.jpg')));
+  await assertSucceeds(getBytes(ref(storageAs('comprasEditar'), 'checklists-v2/ckc/miniaturas/pneus_1.jpg')));
+  await assertFails(getBytes(ref(storageAs('comprasEditar'), 'checklists-v2/ckc/assinatura_1.jpg')));
+  await assertFails(getBytes(ref(storageAs('comprasVer'), 'checklists-v2/ckc/pneus_1.jpg')));
+  await assertFails(uploadBytes(ref(storageAs('comprasEditar'), 'checklists-v2/ckc/pneus_2.jpg'), image, { contentType: 'image/jpeg' }));
 });
 test('[storage] checklists-v2: JPEG only, size limits and file name', async () => {
   const st = storageAs('mecanico');

@@ -71,7 +71,11 @@ export type Pedido = {
   historico: Evento[];
   /** O item do quadro de Compras do Friday de onde veio (importação de 2026-12-16). */
   origem: { fridayItem: number; fridayGrupo: string; fridayStatus: string; arquivado: boolean } | null;
+  /** A avaria do checklist de onde o mecânico abriu o pedido (2026-12-17): checklist, item e fotos; não conta no limite. */
+  checklist: PedidoDoChecklist | null;
 };
+
+export type PedidoDoChecklist = { id: string; itemId: string; item: string; fotos: string[] };
 
 /** O número como o pedido é chamado: PC-0001. */
 export const codigo = (p: Pick<Pedido, 'numero'>) => `PC-${String(p.numero).padStart(4, '0')}`;
@@ -94,8 +98,9 @@ export const agoraBrasilia = (agora = new Date()) =>
 
 export const emAndamento = (p: Pedido) => p.status !== 'entregue' && p.status !== 'negado';
 
+/** Os pedidos da pessoa em andamento, sem os abertos de uma avaria de checklist (não contam no limite, 2026-12-17). */
 export const emAndamentoDe = (pedidos: readonly Pedido[], pessoa: string) =>
-  pedidos.filter((p) => p.solicitante?.id === pessoa && emAndamento(p)).length;
+  pedidos.filter((p) => p.solicitante?.id === pessoa && emAndamento(p) && !p.checklist).length;
 
 export const podeAbrirPedido = (pedidos: readonly Pedido[], pessoa: string) => emAndamentoDe(pedidos, pessoa) < LIMITE_EM_ANDAMENTO;
 
@@ -177,17 +182,20 @@ export function validarNovoPedido(n: NovoPedido, hoje: string): string | null {
   return null;
 }
 
-/** Os campos do pedido novo (o número vem do contador, na gravação), conferindo o formulário e o limite da pessoa. */
-export function novoPedido(meus: readonly Pedido[], n: NovoPedido, quem: { id: string; nome: string }, agora: string): Omit<Pedido, 'id' | 'numero'> | { erro: string } {
+/**
+ * Os campos do pedido novo (o número vem do contador, na gravação), conferindo o formulário e o limite da pessoa. O pedido
+ * de uma avaria de checklist (`checklist`) não passa pelo limite.
+ */
+export function novoPedido(meus: readonly Pedido[], n: NovoPedido, quem: { id: string; nome: string }, agora: string, checklist: PedidoDoChecklist | null = null): Omit<Pedido, 'id' | 'numero'> | { erro: string } {
   const erro = validarNovoPedido(n, agora.slice(0, 10));
   if (erro) return { erro };
-  if (!podeAbrirPedido(meus, quem.id)) return { erro: `Você já tem ${LIMITE_EM_ANDAMENTO} pedidos em andamento. Espere um terminar ou cancele um que ainda está Aberto.` };
+  if (!checklist && !podeAbrirPedido(meus, quem.id)) return { erro: `Você já tem ${LIMITE_EM_ANDAMENTO} pedidos em andamento. Espere um terminar ou cancele um que ainda está Aberto.` };
   return {
     item: n.item.trim(), quantidade: n.quantidade, unidade: n.unidade, detalhes: n.detalhes.trim(), destino: n.destino.trim(), fornecedor: '',
     solicitante: { id: quem.id, nome: quem.nome }, criadoEm: agora, criadoPor: quem.id,
     prioridadeSugerida: n.prioridadeSugerida, precisaAte: n.precisaAte, prioridade: null, prazoPrevisto: null, status: 'aberto',
-    motivo: null, cotacao: null, origem: null,
-    historico: [{ em: agora, quem: quem.nome, texto: 'Abriu o pedido' }],
+    motivo: null, cotacao: null, origem: null, checklist,
+    historico: [{ em: agora, quem: quem.nome, texto: checklist ? `Abriu o pedido pela avaria do checklist (${checklist.item})` : 'Abriu o pedido' }],
   };
 }
 
@@ -290,6 +298,12 @@ const texto = (v: unknown) => (typeof v === 'string' ? v : '');
 const dataOuNulo = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 const prioridadeOuNulo = (v: unknown) => (typeof v === 'string' && v in PRIORIDADES ? (v as Prioridade) : null);
 
+function lerChecklist(v: unknown): PedidoDoChecklist | null {
+  const c = v as Record<string, unknown> | null | undefined;
+  if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id) return null;
+  return { id: c.id, itemId: texto(c.itemId), item: texto(c.item), fotos: Array.isArray(c.fotos) ? c.fotos.filter((f): f is string => typeof f === 'string') : [] };
+}
+
 /** O pedido de um documento de compras-pedidos, com o que faltar no lugar certo (nunca quebra a tela). */
 export function pedidoDoDocumento(id: string, d: Record<string, unknown>): Pedido {
   const s = d.solicitante as { id?: unknown; nome?: unknown } | null | undefined;
@@ -317,6 +331,7 @@ export function pedidoDoDocumento(id: string, d: Record<string, unknown>): Pedid
       ? d.historico.filter((e): e is Evento => Boolean(e) && typeof e === 'object').map((e) => ({ em: texto(e.em), quem: texto(e.quem), texto: texto(e.texto) }))
       : [],
     origem: o && typeof o === 'object' && typeof o.fridayItem === 'number' ? o : null,
+    checklist: lerChecklist(d.checklist),
   };
 }
 

@@ -88,7 +88,7 @@ test('salvar: sem itens pode; fechar exige ao menos um item e todos completos', 
   assert.deepEqual(pendenciasAoSalvar(pronto(), HOJE), []);
   const semTipo = pendenciasAoSalvar(pronto({ tipo: null, motivo: ' ' }), HOJE).map((p) => p.mensagem);
   assert.deepEqual(semTipo, ['Escolha Preventiva ou Corretiva.', 'Informe o motivo.']);
-  assert.deepEqual(pendenciasParaFechar(pronto(), HOJE).map((p) => p.mensagem), ['Inclua ao menos um item para fechar a revisão.']);
+  assert.deepEqual(pendenciasParaFechar(pronto(), HOJE).map((p) => p.mensagem), ['Inclua ao menos um item para fechar a manutenção.']);
   const comIncompleto = comItem(pronto(), novoItem('I1'));
   assert.ok(pendenciasParaFechar(comIncompleto, HOJE).every((p) => p.itemId === 'I1'));
   assert.deepEqual(pendenciasParaFechar(comItem(pronto(), itemCompleto('I1')), HOJE), []);
@@ -243,7 +243,7 @@ function montarFila(opcoes: { gravar?: (p: RevisaoPendente) => Promise<void>; ui
   return { e, pendentes, poe, registros, arquivos, subidos, gravados };
 }
 
-test('fila: de cada registro só a revisão mais nova vai; fechada e enviada apaga a cópia do aparelho', async () => {
+test('fila: de cada registro só a manutenção mais nova vai; fechada e enviada apaga a cópia do aparelho', async () => {
   const f = montarFila();
   const r1 = pronto({ revisao: 1 });
   const r2 = { ...comItem(pronto({ revisao: 2 }), itemCompleto('I1')), dataRetorno: HOJE };
@@ -257,7 +257,7 @@ test('fila: de cada registro só a revisão mais nova vai; fechada e enviada apa
   assert.deepEqual(f.e.obterEstado(), { pendentes: 0, naoEnviadas: 0, enviando: false });
 });
 
-test('fila: só as revisões de quem está logado; sem login, nada', async () => {
+test('fila: só as manutenções de quem está logado; sem login, nada', async () => {
   const f = montarFila({ uid: 'outro' });
   f.poe(novaPendente(pronto({ revisao: 1 }), autor, new Date()));
   await f.e.enviarPendentes();
@@ -298,7 +298,7 @@ test('fila: envia as fotos do aparelho antes do documento; foto que sumiu do apa
 });
 
 // ------------------------------------------------------------------ Meu histórico do mecânico
-test('Meu histórico: checklists e revisões de todos, resumidos, com os deste aparelho ainda não enviados', () => {
+test('Meu histórico: checklists e manutenções de todos, resumidos, com os deste aparelho ainda não enviados', () => {
   const checklist = normalizarChecklist({
     tipo: 'chegada', item_frota_snapshot: { identificador: 'ABC1D23' }, motoristaOperador: { nome: 'João' }, criadoPor: { nome: 'Mecânico 2' },
     concluidoEm: new Date('2026-11-19T12:00:00Z'), totais: { ok: 70, avaria: 2, naoSeAplica: 2 },

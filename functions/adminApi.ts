@@ -7,7 +7,7 @@ import { adminAuth, db } from './firebaseAdmin.js';
 import { exigirArea, AdminRequest } from './adminAuth.js';
 import { areaDaRota } from './adminAuthorization.js';
 import {
-  CREDENCIAIS, credenciaisDe, lerAreas, lerCredenciais, mesclarCredenciais,
+  CREDENCIAIS, areasDe, comMecanicoDaArea, credenciaisDe, lerAreas, lerCredenciais, mesclarCredenciais,
   mudaCredencialProibida, semCredenciais, temCredencialSoAdm2, type Areas, type Credenciais,
 } from './credenciais.js';
 import { lerNovoCliente } from './portalClientes.js';
@@ -87,7 +87,9 @@ adminApp.post('/api/admin/users/register', async (req: AdminRequest, res) => {
   const normalizedNome = nomeACorrigir(nomeDigitado) ?? nomeDigitado;
   const normalizedEmail = normalizeAuthorizedEmail(email, celular);
   const passwordValue = typeof password === 'string' ? password.trim() : '';
-  const perfis = lerCredenciais(credenciais);
+  const lidas = lerCredenciais(credenciais);
+  // The mecanico credential follows the Mecânica area (comMecanicoDaArea).
+  const perfis = lidas && comMecanicoDaArea(lidas, areas ?? {});
 
   if (!normalizedNome) { res.status(400).json({ error: 'missing_nome' }); return; }
   if (!normalizedEmail) { res.status(400).json({ error: 'missing_email' }); return; }
@@ -157,7 +159,7 @@ adminApp.post('/api/admin/users/register', async (req: AdminRequest, res) => {
 
 // PATCH /api/admin/users/:uid - credentials, WEB areas (adm2 only; the whole map) and situation of an employee. Name
 // and login are not edited here: each person changes their own in Meu perfil. A non-adm2 caller changes only the app
-// credentials (motorista, frentista, mecanico).
+// credentials (motorista, frentista); mecanico follows the Mecânica area (comMecanicoDaArea).
 adminApp.patch('/api/admin/users/:uid', async (req: AdminRequest, res) => {
   const { uid } = req.params;
   const { ativo, credenciais } = req.body ?? {};
@@ -172,7 +174,7 @@ adminApp.patch('/api/admin/users/:uid', async (req: AdminRequest, res) => {
     const employee = await employeeRef.get();
     if (!employee.exists) { res.status(404).json({ error: 'employee_not_found' }); return; }
     // Credentials left out of the request keep their current value.
-    const perfis = mesclarCredenciais(employee.get('perfis'), credenciais)!;
+    const perfis = comMecanicoDaArea(mesclarCredenciais(employee.get('perfis'), credenciais)!, areas ?? areasDe(employee.data()));
     // Nobody locks themselves out: an adm2 keeps its adm2; a non-adm2 (who cannot change areas) keeps its account on.
     if (uid === req.user?.uid && (!ativo || (ehAdm2(req) && !perfis.adm2))) {
       res.status(400).json({ error: ehAdm2(req) ? 'cannot_remove_own_adm2' : 'cannot_remove_own_access' });

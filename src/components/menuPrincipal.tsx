@@ -81,7 +81,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     color: '#EEF2F6',
     accent: '#12293B',
     to: '/motorista',
-    descricao: 'Saída, chegada, checklist e revisão, como no app Motorista',
+    descricao: 'Saída, chegada, checklist e manutenção, como no app Motorista',
     acesso: { credencial: ['motorista', 'mecanico'] },
     soCelular: true,
   },

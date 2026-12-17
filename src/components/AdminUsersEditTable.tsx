@@ -21,7 +21,7 @@ import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded';
 import { nomeDoUsuario, type AdminUser } from '../services/adminUsersApi';
-import { CREDENCIAIS } from '../services/credenciais';
+import { CREDENCIAIS_MARCAVEIS } from '../services/credenciais';
 import { AREAS } from '../services/areasWeb';
 import { isKioskCredentialEligible } from '../services/kioskCredentialEligibility';
 import type { ModoEdicaoUsuario } from './AdminUserEditModal';
@@ -76,7 +76,7 @@ const Linha = memo(function Linha({ row, onEdit, onSenha, onExcluir, onKiosk, da
   const nome = nomeDoUsuario(row);
   // Credenciais do app e as áreas da WEB, com "(ver)" quando só vê.
   const marcadas = [
-    ...CREDENCIAIS.filter((c) => row.funcionario?.credenciais[c.chave]).map((c) => ({ chave: c.chave, rotulo: c.rotulo, area: false })),
+    ...CREDENCIAIS_MARCAVEIS.filter((c) => row.funcionario?.credenciais[c.chave]).map((c) => ({ chave: c.chave, rotulo: c.rotulo, area: false })),
     ...AREAS.filter((a) => row.funcionario?.areas?.[a.chave]).map((a) => ({ chave: a.chave, rotulo: row.funcionario?.areas?.[a.chave] === 'ver' ? `${a.rotulo} (ver)` : a.rotulo, area: true })),
   ];
   return (

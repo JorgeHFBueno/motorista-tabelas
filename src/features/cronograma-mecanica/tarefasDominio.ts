@@ -1,6 +1,6 @@
 // Cronograma Mecânica: as tarefas da oficina (2026-12-17; The Manuscript, 01_FIRESTORE/COLECOES/mecanica-tarefas.md e
 // 03_APLICACAO_WEB/06_REGISTROS_E_CHECKLISTS.md#cronograma-mecânica). Uma tarefa é algo a fazer num veículo ou máquina;
-// vem do quadro TAREFAS do Friday (importado uma vez) ou é programada na WEB. Ao começar pelo app (/motorista/revisao),
+// vem do quadro TAREFAS do Friday (importado uma vez) ou é programada na WEB. Ao começar pelo app (/motorista/manutencao),
 // a tarefa guarda o id da manutenção (manutencoes-v2); a manutenção não guarda a tarefa, porque o app regrava o documento
 // inteiro. A manutenção aberta sem tarefa entra no cronograma como "não programada". Regras puras (sem Firebase);
 // teste em tests/cronograma-mecanica.test.ts.
@@ -67,6 +67,8 @@ export type Tarefa = {
   /** Dia em que ficou feita. */
   concluidaEm: Dia | null;
   origem: 'web' | 'friday';
+  /** A avaria do checklist de onde o mecânico abriu a tarefa (2026-12-17). */
+  checklist: { id: string; itemId: string; item: string } | null;
   /** Só nas importadas: o item, as pessoas (nomes) e as sessões de tempo do quadro TAREFAS. */
   friday: { itemId: number; pessoas: string[]; sessoes: SessaoFriday[] } | null;
   criadoEm: Date | null;
@@ -109,6 +111,9 @@ export function tarefaDoDocumento(id: string, d: Record<string, unknown>): Taref
     comecadaPor: pessoa(d.comecadaPor),
     concluidaEm: lerDia(d.concluidaEm),
     origem: d.origem === 'friday' ? 'friday' : 'web',
+    checklist: typeof mapa(d.checklist).id === 'string' && mapa(d.checklist).id
+      ? { id: mapa(d.checklist).id as string, itemId: texto(mapa(d.checklist).itemId), item: texto(mapa(d.checklist).item) }
+      : null,
     friday: f && typeof f.itemId === 'number'
       ? {
         itemId: f.itemId,
@@ -405,7 +410,7 @@ export function porDia(linhas: readonly Linha[], mes: Mes): Map<Dia, Linha[]> {
 export const tituloCurto = (l: Linha) => (l.veiculo ? `${l.veiculo.identificador} · ${l.nome}` : l.nome);
 export const tituloCategoria = (c: CategoriaId | null) => (c ? tituloDe(CATEGORIAS, c) ?? '' : '');
 
-// ---------------------------------------------------------------- /motorista/revisao
+// ---------------------------------------------------------------- /motorista/manutencao
 
 /** As programadas que o mecânico pode começar: abertas, sem manutenção e com veículo; a mais urgente primeiro. */
 export function programadasParaComecar(tarefas: readonly Tarefa[]): Tarefa[] {

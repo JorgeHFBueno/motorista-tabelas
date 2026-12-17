@@ -1,6 +1,6 @@
-// Fila de envio das revisões salvas, igual ao ManutencaoEnviador do app (manutencao/data/manutencao_envio.dart): de cada
-// registro só a revisão mais nova vai; envia as fotos pulando as que já existem, grava o documento numa transação e
-// então tira da fila as revisões até ela. Registro já fechado no servidor: recusada, fica no aparelho e não é tentada de
+// Fila de envio das manutenções salvas, igual ao ManutencaoEnviador do app (manutencao/data/manutencao_envio.dart): de cada
+// registro só a manutenção mais nova vai; envia as fotos pulando as que já existem, grava o documento numa transação e
+// então tira da fila as manutenções até ela. Registro já fechado no servidor: recusada, fica no aparelho e não é tentada de
 // novo. Permissão negada: continua tentando, com aviso. O armazenamento e o destino são injetados (falsos nos testes).
 import { esperaApos } from '../../checklist-mecanico/domain/enviador';
 import { arquivosParaEnvio } from './documento';
@@ -9,7 +9,7 @@ import { statusDe, type RevisaoPendente, type RevisaoRegistro } from './registro
 export interface ArmazenamentoRevisao {
   listarPendentes(): Promise<RevisaoPendente[]>;
   salvarPendente(p: RevisaoPendente): Promise<void>;
-  /** Tira da fila as revisões do registro até `revisao`, inclusive. */
+  /** Tira da fila as manutenções do registro até `revisao`, inclusive. */
   removerPendentesAte(id: string, revisao: number): Promise<void>;
   lerArquivo(chave: string): Promise<Blob | null>;
   carregarRegistro(id: string): Promise<RevisaoRegistro | null>;
@@ -20,11 +20,11 @@ export interface ArmazenamentoRevisao {
 export interface DestinoRevisao {
   arquivoExiste(caminho: string): Promise<boolean>;
   enviarArquivo(caminho: string, arquivo: Blob): Promise<void>;
-  /** Grava `manutencoes-v2/{id}` e o medidor numa transação; revisão igual ou mais velha que a do servidor não muda nada. Lança `RevisaoJaFechada`. */
+  /** Grava `manutencoes-v2/{id}` e o medidor numa transação; manutenção igual ou mais velha que a do servidor não muda nada. Lança `RevisaoJaFechada`. */
   gravar(p: RevisaoPendente): Promise<void>;
 }
 
-export const MENSAGEM_JA_FECHADA = 'Não enviada: a revisão já foi fechada.';
+export const MENSAGEM_JA_FECHADA = 'Não enviada: a manutenção já foi fechada.';
 export const MENSAGEM_SEM_PERMISSAO = 'Não enviada: o servidor negou a permissão. Avise o adm2.';
 
 /** O servidor já tem o registro fechado (ex.: fechado em outro aparelho). */
@@ -41,7 +41,7 @@ const permissaoNegada = (erro: unknown) => {
 };
 
 export type EstadoEnvioRevisao = {
-  /** Registros de quem está logado com revisão ainda não enviada (sem as recusadas). */
+  /** Registros de quem está logado com manutenção ainda não enviada (sem as recusadas). */
   pendentes: number;
   /** Recusadas ou tentando com aviso. */
   naoEnviadas: number;
@@ -85,7 +85,7 @@ export class EnviadorRevisao {
     for (const ouvinte of this.ouvintes) ouvinte();
   }
 
-  /** A revisão mais nova de cada registro de quem está logado, pela hora do "Salvar" (as Rules só aceitam a de quem salvou). */
+  /** A manutenção mais nova de cada registro de quem está logado, pela hora do "Salvar" (as Rules só aceitam a de quem salvou). */
   async pendentesDoUsuario(): Promise<RevisaoPendente[]> {
     const uid = this.uidAtual();
     if (!uid) return [];
@@ -121,7 +121,7 @@ export class EnviadorRevisao {
       do {
         this.repetir = false;
         const lista = await this.pendentesDoUsuario();
-        // Revisões mais velhas do mesmo registro ficaram obsoletas.
+        // Manutenções mais velhas do mesmo registro ficaram obsoletas.
         for (const p of lista) if (p.registro.revisao > 1) await this.armazenamento.removerPendentesAte(p.registro.id, p.registro.revisao - 1);
         await this.contar(lista);
         for (const p of lista) {
@@ -153,7 +153,7 @@ export class EnviadorRevisao {
       await this.destino.gravar(p);
       await this.armazenamento.removerPendentesAte(p.registro.id, p.registro.revisao);
       if (statusDe(p.registro) === 'fechada') {
-        // Fechado e enviado: a cópia do aparelho e as fotos não servem mais (salvo uma revisão mais nova, de outro jeito impossível).
+        // Fechado e enviado: a cópia do aparelho e as fotos não servem mais (salvo uma manutenção mais nova, de outro jeito impossível).
         const local = await this.armazenamento.carregarRegistro(p.registro.id);
         if (!local || local.revisao <= p.registro.revisao) await this.armazenamento.removerRegistro(p.registro.id);
       }
@@ -162,7 +162,7 @@ export class EnviadorRevisao {
         await this.armazenamento.salvarPendente({ ...p, recusa: MENSAGEM_JA_FECHADA });
         return;
       }
-      console.warn(`Revisão ${p.registro.id}: envio falhou`, error);
+      console.warn(`Manutenção ${p.registro.id}: envio falhou`, error);
       const tentativas = p.tentativas + 1;
       await this.armazenamento.salvarPendente({
         ...p,

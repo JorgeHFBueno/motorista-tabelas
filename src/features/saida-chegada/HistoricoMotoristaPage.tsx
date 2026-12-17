@@ -37,7 +37,7 @@ const paraHistorico = (p: AtividadePendente): AtividadeHistorico => ({
 /**
  * /motorista/historico: para o motorista, as Saídas e Chegadas dele, só leitura, com os lançamentos deste aparelho que
  * ainda não chegaram ao servidor no topo ("Tentar novamente"). Para o mecânico (2026-11-19), também os checklists e as
- * revisões de todos os mecânicos, resumidos (os detalhes ficam na WEB); as Saídas e Chegadas continuam só as próprias.
+ * manutenções de todos os mecânicos, resumidos (os detalhes ficam na WEB); as Saídas e Chegadas continuam só as próprias.
  */
 export default function HistoricoMotoristaPage() {
   const navigate = useNavigate();
@@ -73,7 +73,7 @@ export default function HistoricoMotoristaPage() {
     try {
       setResumos(await carregarResumosDoMecanico());
     } catch (error) {
-      console.error('Histórico: falha ao carregar checklists e revisões', error);
+      console.error('Histórico: falha ao carregar checklists e manutenções', error);
       setErroResumos(true);
     }
   }, [uid, mecanico]);
@@ -113,7 +113,7 @@ export default function HistoricoMotoristaPage() {
     { id: 'tudo', titulo: 'Tudo' },
     ...(motorista ? [{ id: 'atividades' as const, titulo: 'Saída/Chegada' }] : []),
     { id: 'checklist', titulo: 'Checklist' },
-    { id: 'revisao', titulo: 'Revisão' },
+    { id: 'revisao', titulo: 'Manutenção' },
   ];
   return (
     <PaginaMotorista>
@@ -131,7 +131,7 @@ export default function HistoricoMotoristaPage() {
             </ToggleButtonGroup>
             {filtro !== 'atividades' && (
               <Typography variant="body2" color="text.secondary">
-                Checklists e revisões de todos os mecânicos, resumidos. Itens, fotos e assinatura completos: na WEB, no computador.
+                Checklists e manutenções de todos os mecânicos, resumidos. Itens, fotos e assinatura completos: na WEB, no computador.
               </Typography>
             )}
           </>
@@ -155,7 +155,7 @@ export default function HistoricoMotoristaPage() {
         {verAtividades && pendentes.map((p) => <CardPendente key={p.id} pendente={p} />)}
         {erroResumos && verResumos && (
           <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void carregarResumos()}>Tentar de novo</Button>}>
-            Não foi possível carregar os checklists e as revisões.
+            Não foi possível carregar os checklists e as manutenções.
           </Alert>
         )}
         {erro && verAtividades && (
@@ -166,7 +166,7 @@ export default function HistoricoMotoristaPage() {
         {!erro && !erroResumos && exibidos == null && <LoadingFallback />}
         {exibidos?.length === 0 && (!verAtividades || pendentes.length === 0) && (
           <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>
-            {filtro === 'checklist' ? 'Nenhum checklist registrado.' : filtro === 'revisao' ? 'Nenhuma revisão registrada.' : motorista && !mecanico ? 'Nenhuma saída ou chegada registrada.' : 'Nada registrado.'}
+            {filtro === 'checklist' ? 'Nenhum checklist registrado.' : filtro === 'revisao' ? 'Nenhuma manutenção registrada.' : motorista && !mecanico ? 'Nenhuma saída ou chegada registrada.' : 'Nada registrado.'}
           </Typography>
         )}
         {exibidos?.map(({ chave, atividade: a, resumo }) => (resumo ? <CardResumo key={chave} resumo={resumo} /> : a && (
@@ -225,19 +225,19 @@ function CardPendente({ pendente: p }: { pendente: AtividadePendente }) {
   );
 }
 
-/** Checklist ou revisão resumido, só leitura (os detalhes ficam na WEB). */
+/** Checklist ou manutenção resumido, só leitura (os detalhes ficam na WEB). */
 function CardResumo({ resumo: r }: { resumo: ResumoMecanico }) {
   return (
     <Card variant="outlined" sx={r.envio ? { borderColor: 'warning.main' } : undefined}>
       <CardContent>
         <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
           <Box sx={{ minWidth: 0 }}>
-            <Typography fontWeight={700}>{r.veiculo} · {r.tipo === 'checklist' ? 'Checklist' : 'Revisão'}</Typography>
+            <Typography fontWeight={700}>{r.veiculo} · {r.tipo === 'checklist' ? 'Checklist' : 'Manutenção'}</Typography>
             <Typography variant="body2" color="text.secondary">{r.data ? dataHora.format(r.data) : '—'}</Typography>
             <Typography variant="body2" color="text.secondary">{r.linhas.map((l) => `${l.rotulo}: ${l.valor}`).join(' · ')}</Typography>
             {r.envio && <Typography variant="body2" color="warning.dark">Envio: {r.envio}</Typography>}
           </Box>
-          <Chip size="small" variant="outlined" color={r.tipo === 'checklist' ? 'primary' : 'secondary'} label={r.tipo === 'checklist' ? 'Checklist' : 'Revisão'} />
+          <Chip size="small" variant="outlined" color={r.tipo === 'checklist' ? 'primary' : 'secondary'} label={r.tipo === 'checklist' ? 'Checklist' : 'Manutenção'} />
         </Stack>
       </CardContent>
     </Card>

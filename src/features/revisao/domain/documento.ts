@@ -94,7 +94,7 @@ export function montarDocumento(p: RevisaoPendente, servidor: unknown): Record<s
 /**
  * Na transação: o cadastro do veículo só muda quando o medidor deste registro mudou (documento novo, ou valor ou
  * correção diferentes dos do servidor), o valor é diferente do cadastro e (o cadastro não tem valor, ou o valor é
- * maior, ou o mecânico confirmou a correção). Uma revisão salva dias depois não baixa um KM que outros já subiram.
+ * maior, ou o mecânico confirmou a correção). Uma manutenção salva dias depois não baixa um KM que outros já subiram.
  */
 export function deveAtualizarMedidor(dados: {
   medidorNoServidor: unknown;

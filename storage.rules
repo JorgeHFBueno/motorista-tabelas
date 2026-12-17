@@ -103,14 +103,17 @@ service firebase.storage {
 
     // Mechanic checklist photos <itemId>_<n>.jpg (the app keeps them under 1 MB) and thumbnails. The app checks
     // whether a file already exists before re-sending and downloads photos to the gallery; never overwritten.
+    // Compras (editar) also reads the photos, never the signature: a damage item can become a purchase order with its
+    // photos (2026-12-17, Manuscript compras-pedidos.md).
     match /checklists-v2/{checklistId}/{arquivo} {
-      allow read: if isChecklistV2Reader() || isChecklistV2Driver(checklistId);
+      allow read: if isChecklistV2Reader() || isChecklistV2Driver(checklistId)
+        || (editaArea('compras') && !arquivo.matches('^assinatura_.*'));
       allow create: if isChecklistV2User() && isChecklistV2Jpeg(2 * 1024 * 1024, arquivo);
       allow update, delete: if false;
     }
 
     match /checklists-v2/{checklistId}/miniaturas/{arquivo} {
-      allow read: if isChecklistV2Reader() || isChecklistV2Driver(checklistId);
+      allow read: if isChecklistV2Reader() || isChecklistV2Driver(checklistId) || editaArea('compras');
       allow create: if isChecklistV2User() && isChecklistV2Jpeg(200 * 1024, arquivo);
       allow update, delete: if false;
     }

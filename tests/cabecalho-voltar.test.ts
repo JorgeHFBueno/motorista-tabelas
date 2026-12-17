@@ -84,14 +84,15 @@ test('Cadastros sem Novo usuário e Meu perfil (2026-12-03): ficam no botão de 
 test('Saída e Chegada (2026-11-18) e Checklist (2026-11-19) no WEB: cartão Motorista para motorista, mecânico e adm2, levando a /motorista', () => {
   // O cartão é um link direto para /motorista, onde ficam os botões de cada credencial; só no celular (2026-11-19).
   const motorista = (p: AuthorizationProfile, celular = true) => filtrarMenuPrincipal(p, celular).find((item) => item.label === 'Motorista');
-  for (const quem of [perfil({ motorista: true }), perfil({ mecanico: true }), perfil({ adm2: true })]) {
+  // Mecânico = vê a área Mecânica (2026-12-17); a credencial sozinha não vale mais na WEB.
+  for (const quem of [perfil({ motorista: true }), perfil({ areas: { mecanica: 'ver' } }), perfil({ areas: { mecanica: 'editar' } }), perfil({ adm2: true })]) {
     assert.equal(motorista(quem)?.to, '/motorista');
     assert.equal(motorista(quem)?.children, undefined);
     assert.equal(motorista(quem, false), undefined);
   }
   // No computador, o motorista não vê área (até 2026-12-03, Cadastros só com o Meu perfil, que foi para o menu do usuário).
   assert.deepEqual(filtrarMenuPrincipal(perfil({ motorista: true }), false).map((i) => i.label), []);
-  for (const outro of [{ frentista: true }, { areas: { mecanica: 'editar' as const } }]) {
+  for (const outro of [{ frentista: true }, { mecanico: true }, { areas: { compras: 'ver' as const } }]) {
     assert.equal(motorista(perfil(outro)), undefined, JSON.stringify(outro));
   }
   assert.equal(motorista(perfil({ motorista: true, ativo: false })), undefined);
@@ -102,12 +103,12 @@ test('Saída e Chegada (2026-11-18) e Checklist (2026-11-19) no WEB: cartão Mot
   assert.equal(rotaAnterior('/motorista/checklist/itens'), '/motorista/checklist');
   assert.equal(rotaAnterior('/motorista/checklist/historico/abc'), '/motorista/checklist/historico');
   assert.equal(rotaAnterior('/motorista/checklist'), '/motorista');
-  // Revisão (2026-11-19): o registro e o histórico voltam para /motorista/revisao.
-  assert.equal(rotaAnterior('/motorista/revisao'), '/motorista');
+  // Manutenção (2026-11-19): o registro e o histórico voltam para /motorista/manutencao.
+  assert.equal(rotaAnterior('/motorista/manutencao'), '/motorista');
   assert.equal(rotaAnterior('/motorista/maquina'), '/motorista');
-  assert.equal(rotaAnterior('/motorista/revisao/AbC123'), '/motorista/revisao');
-  assert.equal(rotaAnterior('/motorista/revisao/historico'), '/motorista/revisao');
-  assert.equal(rotaAnterior('/motorista/revisao/historico/AbC123'), '/motorista/revisao/historico');
+  assert.equal(rotaAnterior('/motorista/manutencao/AbC123'), '/motorista/manutencao');
+  assert.equal(rotaAnterior('/motorista/manutencao/historico'), '/motorista/manutencao');
+  assert.equal(rotaAnterior('/motorista/manutencao/historico/AbC123'), '/motorista/manutencao/historico');
 });
 
 test('subitens da Home mostram uma descrição, não o caminho', () => {

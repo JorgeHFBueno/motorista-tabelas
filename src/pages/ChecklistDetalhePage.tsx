@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, Typography } from '@mui/material';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
+import EncaminharAvarias from '../features/checklist-mecanico/components/EncaminharAvarias';
+import { avariasDoChecklist } from '../features/checklist-mecanico/domain/avarias';
 import { useTituloPagina } from '../components/cabecalhoPagina';
 import SalvarFoto from '../components/SalvarFoto';
 import { obterChecklist, urlDaFoto, type Checklist, type ChecklistFoto, type ChecklistItem, type ChecklistStatus } from '../services/checklists.service';
@@ -69,6 +71,8 @@ export default function ChecklistDetalhePage() {
   const [checklist, setChecklist] = useState<Checklist | null>(null);
   const [estado, setEstado] = useState<'carregando' | 'ok' | 'nao-encontrado' | 'erro'>('carregando');
   const [aberta, setAberta] = useState<FotoAberta | null>(null);
+  // No histórico do mecânico (/motorista), as avarias podem virar pedido de compra e tarefa (2026-12-17).
+  const doMecanico = useLocation().pathname.startsWith('/motorista/');
 
   useEffect(() => {
     let active = true;
@@ -120,6 +124,12 @@ export default function ChecklistDetalhePage() {
             <Chip label={`Não se aplica: ${c.totais.naoSeAplica}`} />
           </Stack>
         </CardContent></Card>
+        {doMecanico && c.totais.avaria > 0 && (
+          <Card><CardContent>
+            <Typography variant="h6" gutterBottom>Avarias: pedido de compra e tarefa</Typography>
+            <EncaminharAvarias checklist={avariasDoChecklist(c)} />
+          </CardContent></Card>
+        )}
         {c.assinaturaPath && (
           <Card><CardContent>
             <Typography variant="h6" gutterBottom>Assinatura de {c.motorista || 'motorista'}</Typography>

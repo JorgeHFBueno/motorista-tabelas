@@ -8,7 +8,8 @@ export const CREDENCIAIS = [
   { chave: 'adm2', rotulo: 'Adm2', descricao: 'Administração: entra em tudo, no app e na WEB' },
   { chave: 'motorista', rotulo: 'Motorista', descricao: 'Saída e Chegada no app e na WEB; aparece na lista de motoristas' },
   { chave: 'frentista', rotulo: 'Frentista', descricao: 'Combustível no app e no Kiosk' },
-  { chave: 'mecanico', rotulo: 'Mecânico', descricao: 'Checklist no app e na WEB; no app, registra Saída e Chegada por outra pessoa' },
+  // Desde 2026-12-17 ninguém marca: segue a área Mecânica (Ver ou Editar), gravada pela adminApi (comMecanicoDaArea).
+  { chave: 'mecanico', rotulo: 'Mecânico', descricao: 'Vem da área Mecânica: Checklist e Manutenção no app e na WEB' },
   { chave: 'retr0', rotulo: 'Retr0', descricao: 'Área DEV (/dev), na WEB; nem o adm2 entra sem ela' },
 ] as const;
 
@@ -26,13 +27,21 @@ export const CREDENCIAIS_EXCLUSIVAS: readonly Credencial[] = ['retr0'];
 export const CREDENCIAIS_SO_ADM2: readonly Credencial[] = ['adm2', ...CREDENCIAIS_EXCLUSIVAS];
 
 // Credenciais do app que quem edita Cadastros (sem ser adm2) pode dar ou tirar.
-export const CREDENCIAIS_DO_CADASTRO: readonly Credencial[] = ['motorista', 'frentista', 'mecanico'];
+export const CREDENCIAIS_DO_CADASTRO: readonly Credencial[] = ['motorista', 'frentista'];
 
-/** Funcionário ativo com uma das credenciais aceitas (o adm2 entra, salvo nas exclusivas; sem aceitas, só o adm2). */
+// As que aparecem para marcar e nas listas de usuários: a de mecânico não, porque vem da área Mecânica (2026-12-17).
+export const CREDENCIAIS_MARCAVEIS = CREDENCIAIS.filter((c) => c.chave !== 'mecanico');
+
+/**
+ * Funcionário ativo com uma das credenciais aceitas (o adm2 entra, salvo nas exclusivas; sem aceitas, só o adm2).
+ * Mecânico = vê a área Mecânica (decisão do responsável de 2026-12-17; The Manuscript, funcionarios.md): a WEB confere a
+ * área, e a credencial `mecanico` continua gravada só para o app e as Rules, até o app novo ser distribuído.
+ */
 export function temCredencial(profile: AuthorizationProfile | null, ...aceitas: Credencial[]): boolean {
   if (profile?.ativo !== true) return false;
   if (aceitas.length === 0) return profile.adm2;
-  return aceitas.some((c) => profile[c] || (profile.adm2 && !CREDENCIAIS_EXCLUSIVAS.includes(c)));
+  return aceitas.some((c) => (c === 'mecanico' ? veArea(profile, 'mecanica')
+    : profile[c] || (profile.adm2 && !CREDENCIAIS_EXCLUSIVAS.includes(c))));
 }
 
 /** Funcionário ativo com ao menos uma credencial ou área: entra na WEB (Meu perfil e o que liberar). */

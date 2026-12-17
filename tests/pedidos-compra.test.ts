@@ -16,7 +16,7 @@ const novo = (extra: Partial<NovoPedido> = {}): NovoPedido =>
 const base = (extra: Partial<Pedido> = {}): Pedido => ({
   id: '1', numero: 1, item: 'Luva', quantidade: 1, unidade: 'un', detalhes: '', destino: 'Oficina', fornecedor: '', solicitante: eu,
   criadoEm: `${hoje}T08:00`, criadoPor: eu.id, prioridadeSugerida: 'alta', precisaAte: '2026-12-20', prioridade: null, prazoPrevisto: null,
-  status: 'aberto', motivo: null, cotacao: null, historico: [], origem: null, ...extra,
+  status: 'aberto', motivo: null, cotacao: null, historico: [], origem: null, checklist: null, ...extra,
 });
 
 test('pedidos-compra: the code is PC and four digits', () => {
@@ -205,4 +205,19 @@ test('importação: numbers by creation, skips trash and copies, keeps archived 
     ['Importação do Friday', 'Importado do quadro de Compras: grupo "Aguardando Chegada", status "Aguard. chegada", prioridade "Média"'],
   ]);
   assert.deepEqual(pendencias({ ...oleos, id: '3' }), ['quantidade', 'onde vai usar', 'data de que precisa']);
+});
+
+test('pedidos-compra: a request from a checklist damage skips the limit and does not count in it (2026-12-17)', () => {
+  const ligacao = { id: 'chk-1', itemId: 'pneus', item: 'Pneus', fotos: ['checklists-v2/chk-1/pneus_1.jpg'] };
+  const cheio = [base({ id: '1' }), base({ id: '2' }), base({ id: '3' })];
+  assert.equal(podeAbrirPedido(cheio, eu.id), false);
+  const r = novoPedido(cheio, novo(), eu, agora, ligacao);
+  assert.ok(!('erro' in r));
+  assert.deepEqual(r.checklist, ligacao);
+  assert.match(r.historico[0].texto, /avaria do checklist \(Pneus\)/);
+  const comChecklist = [base({ id: '1' }), base({ id: '2' }), base({ id: '3', checklist: ligacao })];
+  assert.equal(podeAbrirPedido(comChecklist, eu.id), true, 'the checklist one does not count');
+  assert.equal((novoPedido([], novo(), eu, agora) as Pedido).checklist, null);
+  assert.deepEqual(pedidoDoDocumento('9', { numero: 9, checklist: ligacao }).checklist, ligacao);
+  assert.equal(pedidoDoDocumento('9', { numero: 9 }).checklist, null);
 });

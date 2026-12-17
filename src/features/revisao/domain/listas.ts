@@ -1,4 +1,4 @@
-// Listas fixas da Revisão, iguais às da Manutenção do app Flutter (lib/features/checklist/manutencao/models/
+// Listas fixas da Manutenção, iguais às da Manutenção do app Flutter (lib/features/checklist/manutencao/models/
 // manutencao_listas.dart). Os ids são gravados em `manutencoes-v2` (The Manuscript, 01_FIRESTORE/COLECOES/
 // manutencoes-v2.md): não mudar um id existente; o título pode ser corrigido.
 

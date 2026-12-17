@@ -46,7 +46,7 @@ const linhaDe = ({ registro: r, criadoPorNome }: RevisaoLida): Linha => ({
 });
 
 /**
- * /mecanica/manutencoes (até 2026-12-17, /mecanica/revisoes): as revisões do mecânico (a Manutenção do app e a Revisão de /motorista/revisao, coleção
+ * /mecanica/manutencoes (até 2026-12-17, /mecanica/revisoes): as manutenções do mecânico (a Manutenção do app e a Manutenção de /motorista/manutencao, coleção
  * manutencoes-v2), só consulta, como os Checklists. Filtros na URL: situação, tipo e veículo.
  */
 export default function RevisoesPage() {
@@ -63,7 +63,7 @@ export default function RevisoesPage() {
     let active = true;
     listarTodasRevisoes()
       .then((data) => active && setRows(data.map(linhaDe)))
-      .catch(() => active && setErro('Não foi possível carregar as revisões.'))
+      .catch(() => active && setErro('Não foi possível carregar as manutenções.'))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, []);
@@ -99,7 +99,7 @@ export default function RevisoesPage() {
     <Container sx={{ py: 3 }}>
       <AbasRegistrosMecanica />
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Cada ida do veículo ou da máquina ao mecânico, registrada no app ou na Revisão do celular. Em manutenção até informarem a data que voltou.
+        Cada ida do veículo ou da máquina ao mecânico, registrada no app ou na Manutenção do celular. Em manutenção até informarem a data que voltou.
       </Typography>
       {erro && <Alert severity="error" sx={{ mb: 2 }}>{erro}</Alert>}
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
@@ -133,7 +133,7 @@ export default function RevisoesPage() {
             },
           }}
           initialState={{ sorting: { sortModel: [{ field: 'entrada', sort: 'desc' }] } }}
-          localeText={{ ...ptBR.components.MuiDataGrid.defaultProps.localeText, noRowsLabel: 'Nenhuma revisão encontrada.' }}
+          localeText={{ ...ptBR.components.MuiDataGrid.defaultProps.localeText, noRowsLabel: 'Nenhuma manutenção encontrada.' }}
           sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' } }}
         />
       </div>

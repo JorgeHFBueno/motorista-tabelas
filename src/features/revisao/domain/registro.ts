@@ -1,4 +1,4 @@
-// Registro da Revisão no aparelho e a revisão salva aguardando envio, no mesmo formato da Manutenção do app Flutter
+// Registro da Manutenção no aparelho e a manutenção salva aguardando envio, no mesmo formato da Manutenção do app Flutter
 // (manutencao/models/manutencao_registro.dart e manutencao_pendente.dart). Um registro por visita ao mecânico: salvo
 // várias vezes enquanto aberto (cada "Salvar" soma 1 em `revisao`), fechado ao informar a data que voltou.
 import { catalogoParaCategoria, usaHorimetro } from '../../checklist-mecanico/domain/catalogo';
@@ -28,7 +28,7 @@ export function lerDia(texto: unknown): Dia | null {
 /** `DD/MM/AAAA`, para a tela. */
 export const exibirDia = (dia: Dia) => dia.split('-').reverse().join('/');
 
-/** Item da revisão; `motivo` nulo usa o motivo geral do registro. */
+/** Item da manutenção; `motivo` nulo usa o motivo geral do registro. */
 export type RevisaoItem = {
   itemId: string;
   categoria: CategoriaId | null;
@@ -66,13 +66,13 @@ export type RevisaoRegistro = {
   dataRetorno: Dia | null;
   itens: RevisaoItem[];
   /**
-   * Só no aparelho: a tarefa do Cronograma Mecânica (mecanica-tarefas) que esta revisão começou. Não vai para
+   * Só no aparelho: a tarefa do Cronograma Mecânica (mecanica-tarefas) que esta manutenção começou. Não vai para
    * manutencoes-v2 (a ligação fica na tarefa); serve para desfazê-la se o rascunho for descartado.
    */
   tarefaId?: string | null;
 };
 
-/** Uma revisão salva aguardando envio (a fila guarda uma por "Salvar"; só a mais nova de cada registro é enviada). */
+/** Uma manutenção salva aguardando envio (a fila guarda uma por "Salvar"; só a mais nova de cada registro é enviada). */
 export type RevisaoPendente = {
   registro: RevisaoRegistro;
   /** Quem salvou: na criação vira `criadoPor`; ao fechar, `fechadoPor`. */

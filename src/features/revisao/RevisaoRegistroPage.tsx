@@ -35,16 +35,16 @@ async function carregar(id: string, daNavegacao: RevisaoRegistro | null): Promis
   const rascunho = await carregarRascunho();
   if (rascunho?.id === id) return rascunho;
   const local = await carregarRegistro(id);
-  const servidor = await obterRevisao(id).catch((error) => { console.warn('Revisão: sem o registro do servidor', error); return null; });
+  const servidor = await obterRevisao(id).catch((error) => { console.warn('Manutenção: sem o registro do servidor', error); return null; });
   if (servidor && !estaAberta(servidor.registro)) return 'fechada';
   if (local && servidor) return local.revisao >= servidor.registro.revisao ? local : servidor.registro;
   return local ?? servidor?.registro ?? null;
 }
 
 /**
- * /motorista/revisao/:id: um registro de manutenção, como a ManutencaoRegistroPage do app. Cada mudança fica guardada no
- * aparelho (rascunho até o primeiro "Salvar"); "Salvar" manda uma revisão nova para a fila (continua aberto) e "Fechar
- * revisão" salva com a data que voltou, fechando o registro.
+ * /motorista/manutencao/:id: um registro de manutenção, como a ManutencaoRegistroPage do app. Cada mudança fica guardada no
+ * aparelho (rascunho até o primeiro "Salvar"); "Salvar" manda uma manutenção nova para a fila (continua aberto) e "Fechar
+ * manutenção" salva com a data que voltou, fechando o registro.
  */
 export default function RevisaoRegistroPage() {
   const { id = '' } = useParams();
@@ -58,13 +58,13 @@ export default function RevisaoRegistroPage() {
     carregar(id, daNavegacao)
       .then((r) => {
         if (!ativo) return;
-        if (r === 'fechada') navigate(`/motorista/revisao/historico/${encodeURIComponent(id)}`, { replace: true });
+        if (r === 'fechada') navigate(`/motorista/manutencao/historico/${encodeURIComponent(id)}`, { replace: true });
         else if (r) setRegistro(r);
-        else navigate('/motorista/revisao', { replace: true });
+        else navigate('/motorista/manutencao', { replace: true });
       })
       .catch((error) => {
-        console.error('Revisão: falha ao abrir o registro', error);
-        if (ativo) navigate('/motorista/revisao', { replace: true });
+        console.error('Manutenção: falha ao abrir o registro', error);
+        if (ativo) navigate('/motorista/manutencao', { replace: true });
       });
     return () => { ativo = false; };
     // A navegação traz o registro só na abertura; recarregar a página o lê do aparelho.
@@ -94,7 +94,7 @@ function Editor({ inicial }: { inicial: RevisaoRegistro }) {
     window.clearTimeout(timer.current);
     timer.current = undefined;
     const r = atual.current;
-    (ehRascunho(r) ? salvarRascunho(r) : salvarRegistro(r)).catch((error) => console.error('Revisão: falha ao guardar no aparelho', error));
+    (ehRascunho(r) ? salvarRascunho(r) : salvarRegistro(r)).catch((error) => console.error('Manutenção: falha ao guardar no aparelho', error));
   }, []);
 
   // Guarda antes de sair da tela, fechar o app ou ir para outro aplicativo.
@@ -118,7 +118,7 @@ function Editor({ inicial }: { inicial: RevisaoRegistro }) {
     timer.current = window.setTimeout(gravarAgora, ATRASO_GRAVAR_MS);
   }, [gravarAgora]);
 
-  /** Salva uma revisão nova e a põe na fila; false (e destaca o que falta) quando há pendências. */
+  /** Salva uma manutenção nova e a põe na fila; false (e destaca o que falta) quando há pendências. */
   const salvar = async (r: RevisaoRegistro): Promise<boolean> => {
     if (salvando || !currentUser) return false;
     if (pendenciasAoSalvar(r, hoje).length > 0) {
@@ -144,9 +144,9 @@ function Editor({ inicial }: { inicial: RevisaoRegistro }) {
 
   const aoSalvar = async () => {
     try {
-      setAviso(await salvar(registro) ? 'Revisão salva. Continua em manutenção.' : 'Confira o que falta antes de salvar.');
+      setAviso(await salvar(registro) ? 'Manutenção salva. Continua em manutenção.' : 'Confira o que falta antes de salvar.');
     } catch (error) {
-      console.error('Revisão: falha ao salvar', error);
+      console.error('Manutenção: falha ao salvar', error);
       setAviso('Não foi possível salvar. Tente de novo.');
     }
   };
@@ -165,12 +165,12 @@ function Editor({ inicial }: { inicial: RevisaoRegistro }) {
     setFechar(null);
     try {
       if (await salvar({ ...registro, dataRetorno: retorno, alterado: true })) {
-        navigate('/motorista/revisao', { replace: true, state: { aviso: 'Revisão fechada. O envio continua em seguida.' } });
+        navigate('/motorista/manutencao', { replace: true, state: { aviso: 'Manutenção fechada. O envio continua em seguida.' } });
       } else {
         setAviso('Confira o que falta antes de fechar.');
       }
     } catch (error) {
-      console.error('Revisão: falha ao fechar', error);
+      console.error('Manutenção: falha ao fechar', error);
       setAviso('Não foi possível fechar. Tente de novo.');
     }
   };
@@ -190,7 +190,7 @@ function Editor({ inicial }: { inicial: RevisaoRegistro }) {
   const removerItem = (item: RevisaoItem) => {
     setRemover(null);
     alterar((r) => semItem(r, item.itemId));
-    // Só apaga as fotos enquanto nunca foi salvo: depois, uma revisão salva pode estar esperando para enviá-las.
+    // Só apaga as fotos enquanto nunca foi salvo: depois, uma manutenção salva pode estar esperando para enviá-las.
     if (ehRascunho(atual.current)) void apagarArquivos(item.fotos.filter((f) => !fotoRemota(f)).flatMap((f) => [f.arquivo, f.miniatura]));
   };
 
@@ -305,7 +305,7 @@ function Editor({ inicial }: { inicial: RevisaoRegistro }) {
         <Stack direction="row" spacing={1.5} sx={{ maxWidth: 640, mx: 'auto', p: 2 }}>
           <Button fullWidth variant="outlined" size="large" sx={botaoGrande} disabled={salvando} onClick={() => void aoSalvar()}>Salvar</Button>
           <Button fullWidth variant="contained" size="large" sx={botaoGrande} disabled={salvando} onClick={aoFechar}>
-            {salvando ? <CircularProgress size={22} color="inherit" /> : 'Fechar revisão'}
+            {salvando ? <CircularProgress size={22} color="inherit" /> : 'Fechar manutenção'}
           </Button>
         </Stack>
       </Box>
@@ -347,7 +347,7 @@ function Editor({ inicial }: { inicial: RevisaoRegistro }) {
         )}
         {fechar && 'retorno' in fechar && (
           <>
-            <DialogTitle>Fechar a revisão?</DialogTitle>
+            <DialogTitle>Fechar a manutenção?</DialogTitle>
             <DialogContent>
               <Stack spacing={2} sx={{ pt: 1 }}>
                 <CampoData
@@ -359,7 +359,7 @@ function Editor({ inicial }: { inicial: RevisaoRegistro }) {
                   semLimpar
                 />
                 <Typography variant="body2">
-                  {v.identificador} voltou em {exibirDia(fechar.retorno)}. Depois de fechada, a revisão não muda mais.
+                  {v.identificador} voltou em {exibirDia(fechar.retorno)}. Depois de fechada, a manutenção não muda mais.
                 </Typography>
               </Stack>
             </DialogContent>

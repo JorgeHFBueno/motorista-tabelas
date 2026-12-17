@@ -27,6 +27,21 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'checklist-avarias',
+    data: '2026-12-17',
+    titulo: 'Avaria do checklist vira pedido de compra e tarefa',
+    resumo: 'Ao concluir um checklist com avaria, o mecânico abre o pedido da peça e a tarefa de arrumar, já preenchidos.',
+    areas: ['mecanica', 'compras'],
+    rota: '/motorista/checklist/historico',
+    commit: 'Avarias do checklist',
+    passos: [
+      { titulo: 'No fim do checklist', texto: 'Com alguma avaria, o app Motorista pergunta "O que fazer com as avarias?". Para cada uma: Abrir pedido de compra (se precisa de peça) e/ou Abrir tarefa (para arrumar). Dá para fazer depois, no Histórico do checklist.' },
+      { titulo: 'Pedido quase pronto', texto: 'Vem com o veículo, a descrição da avaria e as fotos. Confira o nome da peça e envie. Esses pedidos não contam no limite de 3 em andamento. Precisa da área Compras (ver).' },
+      { titulo: 'Tarefa no Cronograma', texto: 'A tarefa fica com você no Cronograma Mecânica, como Aguardando peças quando já tem pedido. Precisa editar a área Mecânica.' },
+      { titulo: 'Revisão agora é Manutenção', texto: 'No app Motorista, o botão Revisão passou a se chamar Manutenção, como no app do celular.' },
+    ],
+  },
+  {
     id: 'busca-de-paginas',
     data: '2026-12-17',
     titulo: 'Busca de páginas',
@@ -64,7 +79,7 @@ export const LANCAMENTOS: Lancamento[] = [
     passos: [
       { titulo: 'Menu novo', texto: 'Em Mecânica, as saídas e chegadas agora ficam em Viagens (a mesma tela de antes). Registros junta os Checklists e as Manutenções (antes Revisões): troque entre eles pelas abas no topo.' },
       { titulo: 'Tarefas', texto: 'Em Nova tarefa, escolha o veículo, diga o que fazer e marque categoria, prioridade, status e mecânico nos botões; a data é opcional. As tarefas do Friday já estão aqui.' },
-      { titulo: 'No app', texto: 'A tarefa com veículo aparece para o mecânico em Revisão › Programadas; ao tocar Começar, a revisão abre com o veículo e o motivo, e a tarefa fica Em manutenção até ele fechar. A manutenção aberta direto no app entra como não programada.' },
+      { titulo: 'No app', texto: 'A tarefa com veículo aparece para o mecânico em Manutenção › Programadas; ao tocar Começar, a manutenção abre com o veículo e o motivo, e a tarefa fica Em manutenção até ele fechar. A manutenção aberta direto no app entra como não programada.' },
       { titulo: 'Abas', texto: 'A Lista mostra as abertas, das críticas e mais antigas primeiro; marque Feitos para ver as feitas do mês e clique no título de uma coluna para ordenar. Há também Por veículo, Por status e Calendário.' },
     ],
   },

@@ -148,6 +148,7 @@ const MotoristaPage = lazy(() => import('./features/saida-chegada/MotoristaPage'
 const ChecklistInicioPage = lazy(() => import('./features/checklist-mecanico/ChecklistInicioPage'));
 const ChecklistItensPage = lazy(() => import('./features/checklist-mecanico/ChecklistItensPage'));
 const ChecklistHistoricoPage = lazy(() => import('./features/checklist-mecanico/ChecklistHistoricoPage'));
+const ChecklistAvariasPage = lazy(() => import('./features/checklist-mecanico/ChecklistAvariasPage'));
 const RevisaoInicioPage = lazy(() => import('./features/revisao/RevisaoInicioPage'));
 const RevisaoRegistroPage = lazy(() => import('./features/revisao/RevisaoRegistroPage'));
 const RevisaoHistoricoPage = lazy(() => import('./features/revisao/RevisaoHistoricoPage'));
@@ -180,7 +181,7 @@ export default function App() {
               <Route path="*" element={<PaginaNaoEncontradaPage />} />
             </Route>
             {/* /motorista (2026-11-18): Saída e Chegada (src/features/saida-chegada; credencial motorista) e, desde 2026-11-19,
-                o Checklist e a Revisão do mecânico (src/features/checklist-mecanico e src/features/revisao; credencial
+                o Checklist e a Manutenção do mecânico (src/features/checklist-mecanico e src/features/revisao; credencial
                 mecanico), com fila offline no aparelho. O Meu histórico é dos dois.
                 O adm2 entra em tudo. The Manuscript, 03_APLICACAO_WEB/06_REGISTROS_E_CHECKLISTS.md. */}
             {/* Sem login, o próprio /motorista mostra o formulário (o app Motorista instalado não sai de /motorista). */}
@@ -196,12 +197,13 @@ export default function App() {
               <Route element={<PrivateRoute permite={(p) => temCredencial(p, 'mecanico')} />}>
                 <Route path="motorista/checklist" element={<ChecklistInicioPage />} />
                 <Route path="motorista/checklist/itens" element={<ChecklistItensPage />} />
+                <Route path="motorista/checklist/avarias/:id" element={<ChecklistAvariasPage />} />
                 <Route path="motorista/checklist/historico" element={<ChecklistHistoricoPage />} />
                 <Route path="motorista/checklist/historico/:id" element={<ChecklistDetalhePage />} />
-                <Route path="motorista/revisao" element={<RevisaoInicioPage />} />
-                <Route path="motorista/revisao/historico" element={<RevisaoHistoricoPage />} />
-                <Route path="motorista/revisao/historico/:id" element={<RevisaoDetalhePage />} />
-                <Route path="motorista/revisao/:id" element={<RevisaoRegistroPage />} />
+                <Route path="motorista/manutencao" element={<RevisaoInicioPage />} />
+                <Route path="motorista/manutencao/historico" element={<RevisaoHistoricoPage />} />
+                <Route path="motorista/manutencao/historico/:id" element={<RevisaoDetalhePage />} />
+                <Route path="motorista/manutencao/:id" element={<RevisaoRegistroPage />} />
               </Route>
             </Route>
             <Route element={<PrivateRoute permite={entraNoFriday} />}>

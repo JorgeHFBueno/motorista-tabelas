@@ -23,7 +23,7 @@ function useArquivoUrl(chave: string | null): string | null {
         criada = URL.createObjectURL(blob);
         setUrl(criada);
       })
-      .catch((error) => console.warn('Revisão: foto não encontrada no aparelho', error));
+      .catch((error) => console.warn('Manutenção: foto não encontrada no aparelho', error));
     return () => {
       ativa = false;
       if (criada) URL.revokeObjectURL(criada);

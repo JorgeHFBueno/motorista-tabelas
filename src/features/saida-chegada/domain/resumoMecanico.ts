@@ -1,4 +1,4 @@
-// Checklists e revisões no Meu histórico, em versão resumida, como as fontes extras do Histórico geral do app
+// Checklists e manutenções no Meu histórico, em versão resumida, como as fontes extras do Histórico geral do app
 // (checklist_historico_extra.dart e manutencao_historico_extra.dart): o mecânico (e o adm2) vê os de todos os
 // mecânicos. Só o resumo: os detalhes completos ficam na WEB.
 import type { Checklist } from '../../../services/checklist-normalizer';
@@ -83,7 +83,7 @@ export function resumoDeRevisaoPendente(p: RevisaoPendente): ResumoMecanico {
 
 /**
  * Os resumos do mecânico: os deste aparelho ainda não no servidor e os do servidor (de qualquer mecânico), marcando
- * as revisões com alteração aguardando envio. Do mais novo ao mais antigo.
+ * as manutenções com alteração aguardando envio. Do mais novo ao mais antigo.
  */
 export function juntarResumos(dados: {
   checklists: readonly Checklist[];

@@ -26,7 +26,7 @@ const lerQuantidade = (texto: string) => {
 };
 
 /**
- * Um item da revisão, como a ManutencaoItemPage do app, em tela cheia no celular. As mudanças vão direto para o registro;
+ * Um item da manutenção, como a ManutencaoItemPage do app, em tela cheia no celular. As mudanças vão direto para o registro;
  * "Pronto" fecha.
  */
 export default function ItemDialog({ registro, item, anteriores, pendencias, motivoInicial, onAlterar, onAviso, onFechar }: {
@@ -95,7 +95,7 @@ export default function ItemDialog({ registro, item, anteriores, pendencias, mot
       await salvarArquivo(foto.miniatura, processada.miniatura);
       atualizar((i) => ({ ...i, fotos: [...i.fotos, foto] }));
     } catch (error) {
-      console.error('Revisão: falha ao usar a foto', error);
+      console.error('Manutenção: falha ao usar a foto', error);
       onAviso('Não foi possível usar essa foto. Tente de novo.');
     } finally {
       setObtendoFoto(false);
@@ -110,7 +110,7 @@ export default function ItemDialog({ registro, item, anteriores, pendencias, mot
 
   const removerFoto = (foto: ChecklistFoto) => {
     atualizar((i) => ({ ...i, fotos: i.fotos.filter((f) => f.arquivo !== foto.arquivo) }));
-    // Só apaga o arquivo enquanto o registro nunca foi salvo: depois, uma revisão salva pode estar esperando para enviá-lo.
+    // Só apaga o arquivo enquanto o registro nunca foi salvo: depois, uma manutenção salva pode estar esperando para enviá-lo.
     if (ehRascunho(registro) && !fotoRemota(foto)) void apagarArquivos([foto.arquivo, foto.miniatura]);
   };
 
@@ -122,7 +122,7 @@ export default function ItemDialog({ registro, item, anteriores, pendencias, mot
       <AppBar position="sticky" color="primary" elevation={0}>
         <Toolbar>
           <IconButton edge="start" color="inherit" aria-label="Fechar" onClick={onFechar}><CloseRoundedIcon /></IconButton>
-          <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>Item da revisão</Typography>
+          <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>Item da manutenção</Typography>
         </Toolbar>
       </AppBar>
       <Stack spacing={2.5} sx={{ p: 2 }}>

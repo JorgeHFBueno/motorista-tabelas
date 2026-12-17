@@ -4,7 +4,7 @@ import { Link2, RefreshCw, Search, UserRound, UserPlus } from 'lucide-react';
 import { functions } from '../funcoes.ts';
 import { listarPessoas } from '../api.ts';
 import { useNav } from '../nav.tsx';
-import { CREDENCIAIS, semCredenciais, type Credencial } from '../../../services/credenciais';
+import { CREDENCIAIS, CREDENCIAIS_MARCAVEIS, semCredenciais, type Credencial } from '../../../services/credenciais';
 import { AREAS, type Areas } from '../../../services/areasWeb';
 
 // Pessoas do monday → funcionários do sistema (Function fridayMondayPessoas, só adm2). Quem é novo ganha conta sem
@@ -97,7 +97,7 @@ export default function ImportarPessoas() {
       <div className="importar-progresso">
         <strong>Credenciais do app das contas novas</strong>
         <div className="seletor-tipos">
-          {CREDENCIAIS.map(c => (
+          {CREDENCIAIS_MARCAVEIS.map(c => (
             <button key={c.chave} type="button" title={c.descricao} className={`chip-sub${credenciais[c.chave] ? ' on' : ''}`} disabled={rodando}
               onClick={() => setCredenciais(x => ({ ...x, [c.chave]: !x[c.chave as Credencial] }))}>{c.rotulo}</button>
           ))}

@@ -16,9 +16,9 @@ test('telaDaRota maps paths to route patterns', () => {
   assert.equal(telaDaRota('/logistica/kpi'), 'logistica/kpi');
   assert.equal(telaDaRota('/logistica/kpi/'), 'logistica/kpi');
   assert.equal(telaDaRota('/mecanica/veiculos/abc123'), 'mecanica/veiculos/:id');
-  assert.equal(telaDaRota('/motorista/revisao/historico'), 'motorista/revisao/historico');
-  assert.equal(telaDaRota('/motorista/revisao/historico/r1'), 'motorista/revisao/historico/:id');
-  assert.equal(telaDaRota('/motorista/revisao/r1'), 'motorista/revisao/:id');
+  assert.equal(telaDaRota('/motorista/manutencao/historico'), 'motorista/manutencao/historico');
+  assert.equal(telaDaRota('/motorista/manutencao/historico/r1'), 'motorista/manutencao/historico/:id');
+  assert.equal(telaDaRota('/motorista/manutencao/r1'), 'motorista/manutencao/:id');
   assert.equal(telaDaRota('/friday'), 'friday/*');
   assert.equal(telaDaRota('/friday/quadros/q1'), 'friday/*');
   assert.equal(telaDaRota('/the-manuscript/mapa'), 'the-manuscript/mapa');

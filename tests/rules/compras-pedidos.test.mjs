@@ -109,3 +109,19 @@ test('[firestore] compras-pedidos: the requester cancels only its own request wh
   await assertFails(deleteDoc(doc(dbAs('adm2'), 'compras-contadores', 'pedidos')));
   await assertFails(setDoc(doc(dbAs('adm2'), 'compras-contadores', 'outro'), { ultimo: 0 }));
 });
+
+test('[firestore] compras-pedidos: a request opened from a checklist damage keeps the link (2026-12-17)', async () => {
+  const checklist = { id: 'chk-1', itemId: 'pneus', item: 'Pneus', fotos: ['checklists-v2/chk-1/pneus_1.jpg'] };
+  await assertFails(abrir('ver', 6, { checklist: { ...checklist, extra: 1 } }));
+  await assertFails(abrir('ver', 6, { checklist: { ...checklist, id: '' } }));
+  await assertFails(abrir('ver', 6, { checklist: { id: 'chk-1', itemId: 'pneus', item: 'Pneus' } })); // sem fotos
+  await assertFails(abrir('ver', 6, { checklist: { ...checklist, fotos: Array.from({ length: 21 }, (_, i) => `f${i}`) } }));
+  await assertFails(abrir('ver', 6, { checklist: 'chk-1' }));
+  await assertSucceeds(abrir('ver', 6, { checklist }));
+  await assertSucceeds(getDocs(query(collection(dbAs('ver'), 'compras-pedidos'), where('solicitante.id', '==', identities.ver), where('checklist.id', '==', 'chk-1'))));
+  // O Compras decide, mas a ligação não muda nem sai.
+  const db = dbAs('editar');
+  await assertSucceeds(updateDoc(doc(db, 'compras-pedidos', '6'), { status: 'em_analise', atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, 'compras-pedidos', '6'), { checklist: { ...checklist, item: 'Outro' }, atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, 'compras-pedidos', '1'), { checklist, atualizadoEm: serverTimestamp() }));
+});

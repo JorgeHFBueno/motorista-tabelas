@@ -60,12 +60,14 @@ export async function carregarCronograma(mes: Mes): Promise<{ tarefas: Tarefa[];
 
 const assinatura = (autor: PessoaRef) => ({ atualizadoPor: autor, atualizadoEm: serverTimestamp() });
 
-export async function criarTarefa(form: TarefaForm, autor: PessoaRef, hoje: Dia): Promise<string> {
+/** `checklist`: a avaria de onde o mecânico abriu a tarefa (2026-12-17); sem ela, o campo não é gravado. */
+export async function criarTarefa(form: TarefaForm, autor: PessoaRef, hoje: Dia, checklist: Tarefa['checklist'] = null): Promise<string> {
   const ref = await addDoc(collection(db, TAREFAS), {
     schemaVersion: 1,
     ...camposDoForm(form, hoje, null),
     manutencaoId: null, comecadaEm: null, comecadaPor: null,
     origem: 'web', friday: null,
+    ...(checklist ? { checklist } : {}),
     criadoEm: serverTimestamp(), criadoPor: autor,
     ...assinatura(autor),
   });
@@ -89,7 +91,12 @@ export async function concluirPeloApp(lista: readonly { id: string; concluidaEm:
   await lote.commit();
 }
 
-// ---------------------------------------------------------------- /motorista/revisao (mecânico)
+// ---------------------------------------------------------------- /motorista/manutencao (mecânico)
+
+/** As tarefas abertas de uma avaria de checklist (histórico do mecânico). */
+export async function tarefasDoChecklist(checklistId: string): Promise<Tarefa[]> {
+  return [...(await buscar(TAREFAS, tarefaDoDocumento, where('checklist.id', '==', checklistId))).values()];
+}
 
 /** As tarefas abertas (o mecânico escolhe entre as programadas que ainda não começaram). */
 export async function listarTarefasAbertas(): Promise<Tarefa[]> {

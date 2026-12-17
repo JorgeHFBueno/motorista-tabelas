@@ -93,18 +93,18 @@ function ComoUsarChecklist() {
 
 function ComoUsarRevisao() {
   return (
-    <Secao icone={<BuildOutlinedIcon color="primary" />} titulo="Revisão">
+    <Secao icone={<BuildOutlinedIcon color="primary" />} titulo="Manutenção">
       <Typography sx={{ mb: 1 }}>O registro de cada ida do veículo ou da máquina ao mecânico: o que foi trocado, consertado ou revisado.</Typography>
       <Passos itens={[
-        <>Escolha <strong>Veículo</strong> ou <strong>Máquina</strong> e o equipamento e toque em <strong>Começar revisão</strong>.</>,
+        <>Escolha <strong>Veículo</strong> ou <strong>Máquina</strong> e o equipamento e toque em <strong>Começar manutenção</strong>.</>,
         <>Informe o <strong>KM</strong> ou horímetro, <strong>Preventiva</strong> ou <strong>Corretiva</strong>, o motivo e a data que foi ao mecânico.</>,
         <>Em <strong>Adicionar item</strong>, escolha a categoria, a ação e a peça; quantidade, nota e fotos são opcionais.</>,
-        <>Toque em <strong>Salvar</strong> para guardar e continuar depois: a revisão fica <strong>Em manutenção</strong>, e qualquer mecânico pode continuá-la.</>,
-        <>Quando o equipamento voltar, toque em <strong>Fechar revisão</strong> e informe a data que voltou. Fechada, não muda mais.</>,
+        <>Toque em <strong>Salvar</strong> para guardar e continuar depois: a manutenção fica <strong>Em manutenção</strong>, e qualquer mecânico pode continuá-la.</>,
+        <>Quando o equipamento voltar, toque em <strong>Fechar manutenção</strong> e informe a data que voltou. Fechada, não muda mais.</>,
         <>Sem internet, fica guardada no celular e é enviada sozinha quando ela voltar, <strong>com o app aberto</strong>.</>,
       ]} />
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>No <strong>Meu histórico</strong> aparecem, resumidos, os checklists e as revisões de todos os mecânicos.</Typography>
-      <Button sx={{ mt: 1 }} variant="contained" href="/motorista/revisao">Abrir Revisão</Button>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>No <strong>Meu histórico</strong> aparecem, resumidos, os checklists e as manutenções de todos os mecânicos.</Typography>
+      <Button sx={{ mt: 1 }} variant="contained" href="/motorista/manutencao">Abrir Manutenção</Button>
     </Secao>
   );
 }

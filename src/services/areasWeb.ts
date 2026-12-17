@@ -3,7 +3,7 @@
 // só (gravado como 'editar'). Só o adm2 dá áreas. As mesmas listas estão nas Functions (functions/credenciais.ts) e nas Rules.
 export const AREAS = [
   { chave: 'logistica', rotulo: 'Logística', ver: 'KPI, abastecimentos, bombas e Cronograma', editar: 'lançar e corrigir abastecimentos, entrada de diesel e montar o cronograma' },
-  { chave: 'mecanica', rotulo: 'Mecânica', ver: 'Veículos, Registros e Checklists', editar: 'renomear, KM inicial, normalizar KM e manutenções' },
+  { chave: 'mecanica', rotulo: 'Mecânica', ver: 'é mecânico (Checklist e Manutenção no app e no /motorista); Veículos, Registros e Checklists', editar: 'também renomear, KM inicial, normalizar KM, manutenções e as tarefas do Cronograma' },
   { chave: 'engenharia', rotulo: 'Engenharia', ver: 'Cronograma, Prazos e Obras', editar: 'Status do LOTE e medições' },
   { chave: 'comercial', rotulo: 'Comercial', ver: 'Painel, Negócios e Contatos', editar: 'criar e editar negócios e contatos, mover no funil e arquivos' },
   { chave: 'gestao', rotulo: 'Gestão', ver: 'todos os Projetos estratégicos (sem a área, cada um vê os projetos em que é responsável)', editar: 'também a aba Edição: etapas, responsáveis e etiquetas de status' },

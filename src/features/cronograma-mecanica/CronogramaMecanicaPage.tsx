@@ -13,7 +13,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import { editaArea } from '../../services/credenciais';
 import { listFuncionariosAtivos } from '../../services/funcionarios-selecao.service';
 import { listVeiculosAtivos } from '../../services/veiculos.service';
-import { temPerfil } from '../../utils/cadastrosV2';
 import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import type { RevisaoLida } from '../revisao/domain/documento';
 import { CATEGORIAS } from '../revisao/domain/listas';
@@ -40,7 +39,7 @@ type Aberta = { tarefa: Tarefa | null; manutencao: RevisaoLida | null } | null;
 /**
  * Mecânica › Cronograma Mecânica (2026-12-17, segunda versão no mesmo dia): as tarefas da oficina (mecanica-tarefas, vindas
  * do quadro TAREFAS do Friday ou programadas aqui) com as manutenções do app (manutencoes-v2): a programada pode ser
- * começada pelo mecânico em /motorista/revisao; a manutenção aberta sem tarefa entra como não programada. Abas Lista, Por
+ * começada pelo mecânico em /motorista/manutencao; a manutenção aberta sem tarefa entra como não programada. Abas Lista, Por
  * veículo, Por status e Calendário; lê as abertas e as do mês (aba e mês na URL). A Lista (Lista e Em aberto juntas, pedido
  * do responsável): por padrão só as abertas, da mais urgente e antiga, sem mês; "Feitos" mostra as feitas e liga o mês;
  * o título da coluna ordena. Área mecanica: 'editar' cria e corrige.
@@ -86,7 +85,7 @@ export default function CronogramaMecanicaPage() {
       .then((lista) => setVeiculos(lista.map((v) => ({ id: v.id, categoria: v.categoria, identificador: v.identificador.trim(), nome: v.nome.trim() }))))
       .catch((e) => console.warn('Cronograma Mecânica: sem a lista de veículos', e));
     listFuncionariosAtivos()
-      .then((lista) => setMecanicos(lista.filter((p) => temPerfil(p, 'mecanico')).map((p) => ({ uid: p.uid, nome: p.nome.trim() }))
+      .then((lista) => setMecanicos(lista.filter((p) => p.areas?.mecanica != null).map((p) => ({ uid: p.uid, nome: p.nome.trim() }))
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))))
       .catch((e) => console.warn('Cronograma Mecânica: sem a lista de mecânicos', e));
   }, []);
@@ -150,7 +149,7 @@ export default function CronogramaMecanicaPage() {
     <Container maxWidth={false} sx={{ py: 3 }}>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} justifyContent="space-between" alignItems={{ md: 'center' }} sx={{ mb: 1 }}>
         <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 820 }}>
-          As tarefas da oficina e as manutenções do app. A tarefa programada aqui aparece para o mecânico na Revisão, que a começa
+          As tarefas da oficina e as manutenções do app. A tarefa programada aqui aparece para o mecânico na Manutenção, que a começa
           pelo app; a manutenção aberta direto no app entra como não programada.
         </Typography>
         {podeEditar && (

@@ -9,6 +9,8 @@ export type Checklist = {
   veiculoId: string | null;
   placa: string;
   veiculoNome: string;
+  /** `PLACA` ou `EXTRA` (item_frota_snapshot.categoria). */
+  veiculoCategoria: string;
   medidor: { tipo: string; valor: number | null } | null;
   guincho: boolean;
   motorista: string;
@@ -68,6 +70,7 @@ export function normalizarChecklist(raw: Record<string, unknown>, id: string): C
     veiculoId: text(raw.item_frota_id) || null,
     placa: text(item.identificador),
     veiculoNome: text(item.nome),
+    veiculoCategoria: text(item.categoria),
     medidor: raw.medidor ? { tipo: text(medidor.tipo), valor: typeof medidor.valor === 'number' ? medidor.valor : null } : null,
     guincho: raw.guincho === true,
     motorista: text(map(raw.motoristaOperador).nome),

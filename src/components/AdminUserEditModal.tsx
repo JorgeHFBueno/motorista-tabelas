@@ -17,7 +17,7 @@ import {
   Typography,
 } from '@mui/material';
 import { loginDoUsuario, nomeDoUsuario, type AdminUser } from '../services/adminUsersApi';
-import { CREDENCIAIS, CREDENCIAIS_DO_CADASTRO, semCredenciais, type Credencial, type Credenciais } from '../services/credenciais';
+import { CREDENCIAIS, CREDENCIAIS_DO_CADASTRO, CREDENCIAIS_MARCAVEIS, semCredenciais, type Credencial, type Credenciais } from '../services/credenciais';
 import type { Areas } from '../services/areasWeb';
 import AreasWebEditor from './AreasWebEditor';
 import { useAuth } from '../contexts/AuthContext';
@@ -98,7 +98,7 @@ export default function AdminUserEditModal({ open, user, modo, onClose, onSave, 
     <div>
       <FormLabel component="legend">Credenciais do app</FormLabel>
       <FormGroup>
-        {CREDENCIAIS.map((c) => (
+        {CREDENCIAIS_MARCAVEIS.map((c) => (
           <FormControlLabel
             key={c.chave}
             control={<Checkbox checked={credenciais[c.chave] === true} disabled={!souAdm2 && !CREDENCIAIS_DO_CADASTRO.includes(c.chave)} onChange={(e) => setCredenciais((prev) => ({ ...prev, [c.chave as Credencial]: e.target.checked }))} />}

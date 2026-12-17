@@ -21,6 +21,9 @@ import {
 import { EnviadorChecklist, esperaApos } from '../src/features/checklist-mecanico/domain/enviador';
 import { normalizarChecklist } from '../src/services/checklist-normalizer';
 import { assinaturaDepois, podeAssinarDepois, prazoAssinaturaDepois } from '../src/features/checklist-mecanico/domain/assinaturaDepois';
+import {
+  avariasDoChecklist, avariasDoPendente, ligacaoPedido, ligacaoTarefa, pedidoDaAvaria, permissoesDasAvarias, tarefaDaAvaria,
+} from '../src/features/checklist-mecanico/domain/avarias';
 
 const caminhao: ChecklistVeiculo = { id: 'vv1', categoria: 'PLACA', identificador: 'ABC1D23', nome: 'Caminhão 1', medidorUltimo: 125000 };
 const carregadeira: ChecklistVeiculo = { id: 'vm1', categoria: 'EXTRA', identificador: 'CARREGADEIRA', nome: 'Carregadeira', medidorUltimo: 8700 };
@@ -588,3 +591,57 @@ test('assinatura depois: a leitura mostra quando, quem colheu e o motivo; a ause
   assert.equal(naHora.assinaturaMotivo, '');
 });
 
+// ------------------------------------------------------------------ avarias → pedido de compra e tarefa (2026-12-17)
+test('avarias: do aparelho e do servidor, só os itens com avaria, com a descrição e as fotos', () => {
+  const p = pendente();
+  const local = avariasDoPendente(p);
+  assert.equal(local.id, 'AbCdEfGhIjKlMnOpQrSt');
+  assert.deepEqual(local.veiculo, { id: 'vm1', categoria: 'EXTRA', identificador: 'CARREGADEIRA', nome: 'Carregadeira' });
+  assert.deepEqual(local.avarias.map((a) => a.itemId), ['frente_farolete']);
+  assert.equal(local.avarias[0].observacao, 'Lente quebrada');
+  assert.deepEqual(local.avarias[0].fotos, ['checklists-v2/AbCdEfGhIjKlMnOpQrSt/frente_farolete_1.jpg', 'checklists-v2/AbCdEfGhIjKlMnOpQrSt/frente_farolete_2.jpg']);
+  const servidor = avariasDoChecklist(normalizarChecklist(montarDocumento(p, null), p.rascunho.id));
+  assert.deepEqual(servidor.avarias, local.avarias);
+  assert.deepEqual(servidor.veiculo, local.veiculo);
+});
+
+test('avarias: o pedido sai quase pronto (item, 1 un, veículo, descrição, Alta, daqui a 3 dias) e ligado ao checklist', () => {
+  const c = avariasDoPendente(pendente());
+  const a = c.avarias[0];
+  const n = pedidoDaAvaria(c, a, '2026-12-17');
+  assert.equal(n.item, a.titulo);
+  assert.equal(n.quantidade, 1);
+  assert.equal(n.unidade, 'un');
+  assert.equal(n.destino, 'CARREGADEIRA Carregadeira');
+  assert.match(n.detalhes, /^Lente quebrada\nChecklist de Chegada de 02\/11\/2026, item /);
+  assert.equal(n.prioridadeSugerida, 'alta');
+  assert.equal(n.precisaAte, '2026-12-20');
+  assert.deepEqual(ligacaoPedido(c, a), { id: c.id, itemId: 'frente_farolete', item: a.titulo, fotos: a.fotos });
+  assert.deepEqual(ligacaoTarefa(c, a), { id: c.id, itemId: 'frente_farolete', item: a.titulo });
+});
+
+test('avarias: a tarefa fica com o mecânico, Aguardando a vez, ou Aguardando peças quando já tem pedido', () => {
+  const c = avariasDoPendente(pendente());
+  const a = c.avarias[0];
+  const eu = { uid: 'uid-mecanico', nome: 'Mecânico' };
+  const t = tarefaDaAvaria(c, a, eu, []);
+  assert.equal(t.nome, `Arrumar ${a.titulo}: Lente quebrada`);
+  assert.equal(t.status, 'aguardando');
+  assert.equal(t.prioridade, 'alta');
+  assert.deepEqual(t.mecanicos, [eu]);
+  assert.equal(t.veiculo?.id, 'vm1');
+  const comPeca = tarefaDaAvaria(c, a, eu, ['PC-0012']);
+  assert.equal(comPeca.status, 'pecas');
+  assert.match(comPeca.observacao, /Peça pedida: PC-0012\./);
+  assert.ok(tarefaDaAvaria(c, { ...a, observacao: 'x'.repeat(400) }, eu, []).nome.length <= 300);
+});
+
+test('avarias: pedido para quem vê Compras, tarefa para quem edita Mecânica; sem internet, os dois esperam', () => {
+  assert.deepEqual(permissoesDasAvarias({ compras: true, editaMecanica: true, online: true }), { pedido: null, tarefa: null });
+  const sem = permissoesDasAvarias({ compras: false, editaMecanica: false, online: true });
+  assert.match(sem.pedido!, /área Compras/);
+  assert.match(sem.tarefa!, /edita a área Mecânica/);
+  const offline = permissoesDasAvarias({ compras: true, editaMecanica: true, online: false });
+  assert.match(offline.pedido!, /internet/);
+  assert.match(offline.tarefa!, /internet/);
+});

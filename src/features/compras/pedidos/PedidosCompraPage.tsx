@@ -26,6 +26,7 @@ import {
   type SituacaoPrazo, type Status,
 } from './pedidosCompra';
 import { cancelarPedido, criarPedido, ouvirMeusPedidos, ouvirTodosPedidos, salvarPedido } from './pedidosDados';
+import FotosDaAvaria from './FotosDaAvaria';
 
 /**
  * Compras › Pedidos de compra (/compras/pedidos; The Manuscript, 21_COMPRAS.md e compras-pedidos.md): a evolução do quadro de
@@ -619,6 +620,12 @@ function DetalheCompras({ pedido: p, destinos, fechar, hoje, mudar, negar }: { p
         <Campo rotulo="Onde vai ser usado">{p.destino || 'não informado'}</Campo>
         {p.fornecedor && <Campo rotulo="Fornecedor">{p.fornecedor}</Campo>}
         <Campo rotulo="Aberto em">{dataHoraBr(p.criadoEm)}</Campo>
+        {p.checklist && (
+          <Box>
+            <Campo rotulo="Avaria do checklist">{p.checklist.item}</Campo>
+            <FotosDaAvaria fotos={p.checklist.fotos} titulo={p.checklist.item} />
+          </Box>
+        )}
         {p.origem && (
           <Campo rotulo="Veio do Friday">
             Quadro de Compras, grupo {p.origem.fridayGrupo}{p.origem.fridayStatus && `, status ${p.origem.fridayStatus}`}{p.origem.arquivado && ' (arquivado)'}

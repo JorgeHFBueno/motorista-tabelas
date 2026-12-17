@@ -13,7 +13,7 @@ import { FotoItem } from './components/Fotos';
 import ChipStatus from './components/ChipStatus';
 
 import LoadingFallback from '../../components/LoadingFallback';
-/** /motorista/revisao/historico/:id: um registro enviado, com os itens e as fotos; aberto, pode ser continuado aqui. */
+/** /motorista/manutencao/historico/:id: um registro enviado, com os itens e as fotos; aberto, pode ser continuado aqui. */
 export default function RevisaoDetalhePage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -25,7 +25,7 @@ export default function RevisaoDetalhePage() {
     obterRevisao(id)
       .then((l) => ativo && setLida(l))
       .catch((error) => {
-        console.error('Revisão: falha ao carregar', error);
+        console.error('Manutenção: falha ao carregar', error);
         if (ativo) setErro(true);
       });
     return () => { ativo = false; };
@@ -33,12 +33,12 @@ export default function RevisaoDetalhePage() {
 
   const continuar = async (l: RevisaoLida) => {
     const local = await carregarRegistro(l.registro.id).catch(() => null);
-    navigate(`/motorista/revisao/${encodeURIComponent(l.registro.id)}`, { state: { registro: versaoParaEditar(local, l.registro) } });
+    navigate(`/motorista/manutencao/${encodeURIComponent(l.registro.id)}`, { state: { registro: versaoParaEditar(local, l.registro) } });
   };
 
-  if (erro) return <PaginaMotorista><Alert severity="error">Não foi possível carregar a revisão.</Alert></PaginaMotorista>;
+  if (erro) return <PaginaMotorista><Alert severity="error">Não foi possível carregar a manutenção.</Alert></PaginaMotorista>;
   if (lida === undefined) return <PaginaMotorista><LoadingFallback /></PaginaMotorista>;
-  if (lida === null) return <PaginaMotorista><Alert severity="warning">Revisão não encontrada.</Alert></PaginaMotorista>;
+  if (lida === null) return <PaginaMotorista><Alert severity="warning">Manutenção não encontrada.</Alert></PaginaMotorista>;
 
   const r = lida.registro;
   const medidor = `${horimetroDe(r.veiculo) ? 'Horímetro' : 'KM'} ${r.medidor?.toLocaleString('pt-BR') ?? '-'}${r.medidorCorrigido ? ' (corrigido pelo mecânico)' : ''}`;
@@ -64,7 +64,7 @@ export default function RevisaoDetalhePage() {
         </Card>
         {estaAberta(r) && (
           <Button variant="contained" size="large" startIcon={<EditOutlinedIcon />} onClick={() => void continuar(lida)} sx={{ minHeight: 52, fontWeight: 700 }}>
-            Continuar esta revisão
+            Continuar esta manutenção
           </Button>
         )}
         <Typography variant="h6" sx={{ pt: 1 }}>Itens ({r.itens.length})</Typography>

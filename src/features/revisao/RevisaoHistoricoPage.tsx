@@ -28,8 +28,8 @@ const aceita = (s: Situacao, r: RevisaoRegistro) => s === 'todas' || (s === 'abe
 const medidor = (r: RevisaoRegistro) => `${horimetroDe(r.veiculo) ? 'Horímetro' : 'KM'} ${r.medidor?.toLocaleString('pt-BR') ?? '-'}`;
 
 /**
- * /motorista/revisao/historico: todos os registros (de qualquer mecânico), com filtro por veículo e situação; filtrado
- * por um veículo, vira a linha do tempo dele. No topo, as revisões deste aparelho ainda não enviadas.
+ * /motorista/manutencao/historico: todos os registros (de qualquer mecânico), com filtro por veículo e situação; filtrado
+ * por um veículo, vira a linha do tempo dele. No topo, as manutenções deste aparelho ainda não enviadas.
  */
 export default function RevisaoHistoricoPage() {
   const navigate = useNavigate();
@@ -43,7 +43,7 @@ export default function RevisaoHistoricoPage() {
   const veiculoId = veiculo?.id ?? null;
 
   useEffect(() => {
-    listarVeiculosChecklist().then(setVeiculos).catch((error) => console.warn('Revisão: sem a lista de veículos', error));
+    listarVeiculosChecklist().then(setVeiculos).catch((error) => console.warn('Manutenção: sem a lista de veículos', error));
   }, []);
 
   const carregar = useCallback(async () => {
@@ -52,7 +52,7 @@ export default function RevisaoHistoricoPage() {
     try {
       setLista(await listarRevisoes(veiculoId));
     } catch (error) {
-      console.error('Revisão: falha ao carregar o histórico', error);
+      console.error('Manutenção: falha ao carregar o histórico', error);
       setErro(true);
     }
   }, [veiculoId]);
@@ -72,7 +72,7 @@ export default function RevisaoHistoricoPage() {
 
   return (
     <PaginaMotorista>
-      <Typography variant="h5" fontWeight={800} sx={{ mb: 2 }}>Histórico de revisões</Typography>
+      <Typography variant="h5" fontWeight={800} sx={{ mb: 2 }}>Histórico de manutenções</Typography>
       <Stack spacing={1.5}>
         <Autocomplete
           options={veiculos ?? []}
@@ -94,12 +94,12 @@ export default function RevisaoHistoricoPage() {
           </Alert>
         )}
         {!erro && enviadas == null && <LoadingFallback />}
-        {enviadas?.length === 0 && daTela.length === 0 && <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>Nenhuma revisão encontrada.</Typography>}
+        {enviadas?.length === 0 && daTela.length === 0 && <Typography color="text.secondary" sx={{ py: 4, textAlign: 'center' }}>Nenhuma manutenção encontrada.</Typography>}
         {enviadas?.map((l) => {
           const r = l.registro;
           return (
             <Card key={r.id} variant="outlined">
-              <CardActionArea onClick={() => navigate(`/motorista/revisao/historico/${encodeURIComponent(r.id)}`)}>
+              <CardActionArea onClick={() => navigate(`/motorista/manutencao/historico/${encodeURIComponent(r.id)}`)}>
                 <CardContent>
                   <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                     <Typography fontWeight={700}>{r.veiculo.identificador} · {tituloDe(TIPOS, r.tipo) ?? '-'}</Typography>

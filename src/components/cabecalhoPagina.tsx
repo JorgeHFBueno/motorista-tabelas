@@ -154,12 +154,13 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/motorista/como-usar', titulo: 'Como usar' },
   { padrao: '/motorista/checklist', titulo: 'Checklist' },
   { padrao: '/motorista/checklist/itens', titulo: 'Checklist' },
+  { padrao: '/motorista/checklist/avarias/:id', titulo: 'Checklist' },
   { padrao: '/motorista/checklist/historico', titulo: 'Checklist' },
   { padrao: '/motorista/checklist/historico/:id', titulo: 'Checklist' },
-  { padrao: '/motorista/revisao', titulo: 'Revisão' },
-  { padrao: '/motorista/revisao/historico', titulo: 'Revisão' },
-  { padrao: '/motorista/revisao/historico/:id', titulo: 'Revisão' },
-  { padrao: '/motorista/revisao/:id', titulo: 'Revisão' },
+  { padrao: '/motorista/manutencao', titulo: 'Manutenção' },
+  { padrao: '/motorista/manutencao/historico', titulo: 'Manutenção' },
+  { padrao: '/motorista/manutencao/historico/:id', titulo: 'Manutenção' },
+  { padrao: '/motorista/manutencao/:id', titulo: 'Manutenção' },
 ];
 
 const tituloDaRota = (caminho: string): TituloPagina | null => {

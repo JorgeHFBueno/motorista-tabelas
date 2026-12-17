@@ -43,7 +43,7 @@ const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', '
 export const tituloMes = (mes: Mes) => `${NOMES_MES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
 
 /**
- * O período de uma revisão: começa na data que foi ao mecânico (sem ela, a data que parou; sem as duas, o dia em que foi
+ * O período de uma manutenção: começa na data que foi ao mecânico (sem ela, a data que parou; sem as duas, o dia em que foi
  * aberta) e termina na data que voltou; aberta, termina hoje. Um fim antes do início (dado errado) vira o próprio início.
  */
 export function periodoDaRevisao(l: RevisaoLida, hoje: Dia): { inicio: Dia; fim: Dia; aberta: boolean } {
@@ -54,7 +54,7 @@ export function periodoDaRevisao(l: RevisaoLida, hoje: Dia): { inicio: Dia; fim:
   return { inicio, fim: fim < inicio ? inicio : fim, aberta };
 }
 
-/** Veículos no mecânico hoje: revisões abertas que já começaram. */
+/** Veículos no mecânico hoje: manutenções abertas que já começaram. */
 export function noMecanicoHoje(revisoes: RevisaoLida[], hoje: Dia): number {
   const ids = new Set<string>();
   for (const l of revisoes) {

@@ -1,7 +1,7 @@
 import { Tab, Tabs } from '@mui/material';
 import { Link, useLocation } from 'react-router-dom';
 
-// Mecânica › Registros (2026-12-17; no mesmo dia, "Checklists e Revisões"): um item do menu, três abas (a Lista Rápida
+// Mecânica › Registros (2026-12-17; no mesmo dia, "Checklists e Manutenções"): um item do menu, três abas (a Lista Rápida
 // desde o mesmo dia). Cada aba é a sua rota (/mecanica/checklists, /mecanica/manutencoes e /mecanica/lista-rapida), com os seus filtros na URL; trocar de aba limpa os filtros da outra.
 const ABAS = [
   { rota: '/mecanica/checklists', rotulo: 'Checklists' },

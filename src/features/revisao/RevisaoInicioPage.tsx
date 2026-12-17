@@ -33,9 +33,9 @@ type Inicio =
 const botaoGrande = { minHeight: 52, fontSize: 16, fontWeight: 700, textTransform: 'none' } as const;
 
 /**
- * /motorista/revisao: a Manutenção do app (credencial mecanico) no WEB. A revisão nova ainda não salva, as tarefas
- * programadas no Cronograma Mecânica (2026-12-17: "Começar" abre a revisão com o veículo e o motivo e liga a tarefa a ela),
- * os registros em manutenção (deste aparelho e do servidor) e "Nova revisão".
+ * /motorista/manutencao: a Manutenção do app (credencial mecanico) no WEB. A manutenção nova ainda não salva, as tarefas
+ * programadas no Cronograma Mecânica (2026-12-17: "Começar" abre a manutenção com o veículo e o motivo e liga a tarefa a ela),
+ * os registros em manutenção (deste aparelho e do servidor) e "Nova manutenção".
  */
 export default function RevisaoInicioPage() {
   const navigate = useNavigate();
@@ -52,32 +52,32 @@ export default function RevisaoInicioPage() {
       const [rascunho, locais, servidor, veiculos, tarefas] = await Promise.all([
         carregarRascunho(),
         listarRegistros(),
-        listarAbertas().catch((error) => { console.warn('Revisão: sem os abertos do servidor', error); return []; }),
-        listarVeiculosChecklist().catch((error) => { console.warn('Revisão: sem a lista de veículos', error); return null; }),
-        listarTarefasAbertas().catch((error) => { console.warn('Revisão: sem as tarefas programadas', error); return []; }),
+        listarAbertas().catch((error) => { console.warn('Manutenção: sem os abertos do servidor', error); return []; }),
+        listarVeiculosChecklist().catch((error) => { console.warn('Manutenção: sem a lista de veículos', error); return null; }),
+        listarTarefasAbertas().catch((error) => { console.warn('Manutenção: sem as tarefas programadas', error); return []; }),
       ]);
       setInicio({
         estado: 'pronto', rascunho, registros: juntarComServidor(locais, servidor.map((l) => l.registro)), veiculos,
         programadas: programadasParaComecar(tarefas),
       });
     } catch (error) {
-      console.error('Revisão: falha ao carregar', error);
+      console.error('Manutenção: falha ao carregar', error);
       setInicio({ estado: 'erro' });
     }
   }, []);
 
   useEffect(() => { void carregar(); }, [carregar]);
   useEffect(() => {
-    if ((location.state as { aviso?: string } | null)?.aviso) navigate('/motorista/revisao', { replace: true, state: null });
+    if ((location.state as { aviso?: string } | null)?.aviso) navigate('/motorista/manutencao', { replace: true, state: null });
   }, [location.state, navigate]);
 
-  const abrir = (registro: RevisaoRegistro) => navigate(`/motorista/revisao/${encodeURIComponent(registro.id)}`, { state: { registro } });
+  const abrir = (registro: RevisaoRegistro) => navigate(`/motorista/manutencao/${encodeURIComponent(registro.id)}`, { state: { registro } });
 
   return (
     <PaginaMotorista>
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-        <Typography variant="h5" fontWeight={800}>Revisão</Typography>
-        <Button variant="outlined" startIcon={<HistoryRoundedIcon />} onClick={() => navigate('/motorista/revisao/historico')}>Histórico</Button>
+        <Typography variant="h5" fontWeight={800}>Manutenção</Typography>
+        <Button variant="outlined" startIcon={<HistoryRoundedIcon />} onClick={() => navigate('/motorista/manutencao/historico')}>Histórico</Button>
       </Stack>
       <AvisoInstalar />
       {(fila.pendentes > 0 || fila.naoEnviadas > 0) && (
@@ -89,10 +89,10 @@ export default function RevisaoInicioPage() {
             : <Button color="inherit" size="small" onClick={() => void enviador.enviarPendentes({ forcar: true })}>Enviar agora</Button>}
         >
           {fila.pendentes > 0 && (
-            <Typography fontWeight={700}>{fila.pendentes === 1 ? '1 revisão aguardando envio' : `${fila.pendentes} revisões aguardando envio`}</Typography>
+            <Typography fontWeight={700}>{fila.pendentes === 1 ? '1 manutenção aguardando envio' : `${fila.pendentes} manutenções aguardando envio`}</Typography>
           )}
           {fila.naoEnviadas > 0 && (
-            <Typography fontWeight={700}>{fila.naoEnviadas === 1 ? '1 revisão não enviada' : `${fila.naoEnviadas} revisões não enviadas`}: veja o motivo no histórico.</Typography>
+            <Typography fontWeight={700}>{fila.naoEnviadas === 1 ? '1 manutenção não enviada' : `${fila.naoEnviadas} manutenções não enviadas`}: veja o motivo no histórico.</Typography>
           )}
           <Typography variant="body2">Mantenha o app aberto até terminar.</Typography>
         </Alert>
@@ -100,7 +100,7 @@ export default function RevisaoInicioPage() {
       {inicio.estado === 'carregando' && <LoadingFallback />}
       {inicio.estado === 'erro' && (
         <Stack spacing={2} alignItems="center" sx={{ py: 6 }}>
-          <Typography>Não foi possível abrir as revisões.</Typography>
+          <Typography>Não foi possível abrir as manutenções.</Typography>
           <Button variant="outlined" onClick={() => void carregar()}>Tentar de novo</Button>
         </Stack>
       )}
@@ -140,7 +140,7 @@ function Conteudo({ inicio, onAbrir, onRecarregar }: {
   // Descartar o rascunho de uma programada a devolve às programadas.
   const aoDescartar = async () => {
     setDescartar(false);
-    if (rascunho?.tarefaId && autor) await desfazerComeco(rascunho.tarefaId, autor).catch((e) => console.warn('Revisão: a tarefa não voltou a programada', e));
+    if (rascunho?.tarefaId && autor) await desfazerComeco(rascunho.tarefaId, autor).catch((e) => console.warn('Manutenção: a tarefa não voltou a programada', e));
     await descartarRascunho();
     onRecarregar();
   };
@@ -148,7 +148,7 @@ function Conteudo({ inicio, onAbrir, onRecarregar }: {
     <Stack spacing={2}>
       {rascunho && (
         <>
-          <Typography variant="h6">Revisão não salva</Typography>
+          <Typography variant="h6">Manutenção não salva</Typography>
           <Card variant="outlined">
             <CardContent>
               <Typography fontWeight={700}>{rascunho.veiculo.identificador}</Typography>
@@ -160,9 +160,9 @@ function Conteudo({ inicio, onAbrir, onRecarregar }: {
             </Stack>
           </Card>
           <Dialog open={descartar} onClose={() => setDescartar(false)}>
-            <DialogTitle>Descartar revisão?</DialogTitle>
+            <DialogTitle>Descartar manutenção?</DialogTitle>
             <DialogContent>
-              A revisão de {rascunho.veiculo.identificador} ainda não foi salva. Ela e as fotos dela serão apagadas deste aparelho.
+              A manutenção de {rascunho.veiculo.identificador} ainda não foi salva. Ela e as fotos dela serão apagadas deste aparelho.
               {rascunho.tarefaId ? ' A tarefa volta para as programadas.' : ''}
             </DialogContent>
             <DialogActions>
@@ -176,13 +176,13 @@ function Conteudo({ inicio, onAbrir, onRecarregar }: {
         <Programadas tarefas={inicio.programadas} veiculos={inicio.veiculos} bloqueada={rascunho != null} onAbrir={onAbrir} />
       )}
       <Typography variant="h6">Em manutenção ({abertos.length})</Typography>
-      {abertos.length === 0 && <Typography color="text.secondary">Nenhuma revisão aberta.</Typography>}
+      {abertos.length === 0 && <Typography color="text.secondary">Nenhuma manutenção aberta.</Typography>}
       {abertos.map((r) => (
         <CartaoRegistro key={r.id} registro={r} titulo={`${r.veiculo.identificador} · ${tituloDe(TIPOS, r.tipo) ?? 'sem tipo'}`} onClick={() => onAbrir(r)} />
       ))}
-      <Typography variant="h6" sx={{ pt: 1 }}>Nova revisão</Typography>
+      <Typography variant="h6" sx={{ pt: 1 }}>Nova manutenção</Typography>
       {rascunho ? (
-        <Typography color="text.secondary">Salve ou descarte a revisão não salva antes de começar outra.</Typography>
+        <Typography color="text.secondary">Salve ou descarte a manutenção não salva antes de começar outra.</Typography>
       ) : inicio.veiculos == null ? (
         <Stack spacing={1} alignItems="flex-start">
           <Typography>Não foi possível carregar os veículos.</Typography>
@@ -214,9 +214,9 @@ function NovaRevisao({ veiculos, abertos, onAbrir }: { veiculos: ItemFrotaV2[]; 
       await salvarRascunho(registro);
       onAbrir(registro);
     } catch (error) {
-      console.error('Revisão: falha ao guardar o rascunho', error);
+      console.error('Manutenção: falha ao guardar o rascunho', error);
       setComecando(false);
-      setErro('Não foi possível guardar a revisão neste aparelho. Tente de novo.');
+      setErro('Não foi possível guardar a manutenção neste aparelho. Tente de novo.');
     }
   };
 
@@ -253,22 +253,22 @@ function NovaRevisao({ veiculos, abertos, onAbrir }: { veiculos: ItemFrotaV2[]; 
           <Typography>
             {jaAbertos.length === 1
               ? `${veiculo.identificador} já está em manutenção. Continue esta ou crie outra:`
-              : `${veiculo.identificador} já tem ${jaAbertos.length} revisões abertas. Continue uma delas ou crie outra:`}
+              : `${veiculo.identificador} já tem ${jaAbertos.length} manutenções abertas. Continue uma delas ou crie outra:`}
           </Typography>
           {jaAbertos.map((r) => <CartaoRegistro key={r.id} registro={r} titulo={tituloDe(TIPOS, r.tipo) ?? 'Sem tipo'} onClick={() => onAbrir(r)} />)}
         </Stack>
       )}
       {erro && <Alert severity="error">{erro}</Alert>}
       <Button variant="contained" size="large" sx={botaoGrande} disabled={!veiculo || comecando} onClick={() => void comecar()}>
-        {comecando ? <CircularProgress size={22} color="inherit" /> : jaAbertos.length === 0 ? 'Começar revisão' : 'Criar outra revisão'}
+        {comecando ? <CircularProgress size={22} color="inherit" /> : jaAbertos.length === 0 ? 'Começar manutenção' : 'Criar outra manutenção'}
       </Button>
     </Stack>
   );
 }
 
 /**
- * As tarefas programadas no Cronograma Mecânica que ainda não começaram. "Começar" cria a revisão com o veículo e o motivo
- * da tarefa e liga a tarefa a ela (o id da revisão nasce no aparelho); sem conexão, a ligação vai quando voltar.
+ * As tarefas programadas no Cronograma Mecânica que ainda não começaram. "Começar" cria a manutenção com o veículo e o motivo
+ * da tarefa e liga a tarefa a ela (o id da manutenção nasce no aparelho); sem conexão, a ligação vai quando voltar.
  */
 const PROGRAMADAS_VISIVEIS = 5;
 
@@ -292,20 +292,20 @@ function Programadas({ tarefas, veiculos, bloqueada, onAbrir }: {
     try {
       await salvarRascunho(registro);
     } catch (error) {
-      console.error('Revisão: falha ao guardar o rascunho', error);
+      console.error('Manutenção: falha ao guardar o rascunho', error);
       setComecando(null);
-      setErro('Não foi possível guardar a revisão neste aparelho. Tente de novo.');
+      setErro('Não foi possível guardar a manutenção neste aparelho. Tente de novo.');
       return;
     }
     // Não espera o servidor: sem conexão, o Firestore manda quando voltar.
-    comecarTarefa(t.id, registro.id, autor).catch((e) => console.warn('Revisão: a tarefa não foi ligada à revisão', e));
+    comecarTarefa(t.id, registro.id, autor).catch((e) => console.warn('Manutenção: a tarefa não foi ligada à manutenção', e));
     onAbrir(registro);
   };
 
   return (
     <Stack spacing={1.5}>
       <Typography variant="h6">Programadas ({tarefas.length})</Typography>
-      {bloqueada && <Typography color="text.secondary">Salve ou descarte a revisão não salva antes de começar uma programada.</Typography>}
+      {bloqueada && <Typography color="text.secondary">Salve ou descarte a manutenção não salva antes de começar uma programada.</Typography>}
       {erro && <Alert severity="error">{erro}</Alert>}
       {visiveis.map((t) => (
         <Card key={t.id} variant="outlined">

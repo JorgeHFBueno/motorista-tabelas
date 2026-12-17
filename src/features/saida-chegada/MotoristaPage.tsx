@@ -27,7 +27,7 @@ const BOTOES: Array<{ label: string; to: string; icon: ReactNode; credenciais?: 
   { label: 'Usar máquina', to: '/motorista/maquina', icon: <AgricultureRoundedIcon />, credenciais: ['motorista'] },
   { label: 'Meu histórico', to: '/motorista/historico', icon: <HistoryRoundedIcon />, credenciais: ['motorista', 'mecanico'] },
   { label: 'Checklist', to: '/motorista/checklist', icon: <ChecklistRoundedIcon />, credenciais: ['mecanico'] },
-  { label: 'Revisão', to: '/motorista/revisao', icon: <BuildOutlinedIcon />, credenciais: ['mecanico'] },
+  { label: 'Manutenção', to: '/motorista/manutencao', icon: <BuildOutlinedIcon />, credenciais: ['mecanico'] },
   { label: 'Como usar', to: '/motorista/como-usar', icon: <HelpOutlineRoundedIcon /> },
 ];
 
