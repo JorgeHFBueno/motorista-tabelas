@@ -1,10 +1,12 @@
-import { Box, Button, Card, CardActionArea, CardContent, Collapse, Stack, Typography, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Button, Card, CardActionArea, CardContent, Collapse, InputAdornment, Stack, TextField, Typography, useMediaQuery, useTheme } from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded';
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthorizationProfile } from '../hooks/useAuthorizationProfile';
-import { filtrarMenuPrincipal, type MenuPrincipalItem } from '../components/menuPrincipal';
+import { buscarPaginas, filtrarMenuPrincipal, type MenuPrincipalItem } from '../components/menuPrincipal';
 import { useOrdemMenu } from '../components/ordemMenu';
 import PainelInicio from '../features/home/PainelInicio';
 import DestaqueLancamento from '../features/home/DestaqueLancamento';
@@ -34,6 +36,9 @@ export default function HomeDashboard() {
   const [alvo, setAlvo] = useState<string | null>(null);
   // Ferramenta Corvo (Ferramentas, no cabeçalho): o corvo 3D no canto da Home.
   const mascote = useMascoteLigado();
+  // Busca de páginas (2026-12-17): título ou descrição; enquanto há texto, os resultados ocupam o lugar das áreas.
+  const [busca, setBusca] = useState('');
+  const navigate = useNavigate();
 
   if (authorizationLoading || !profile) {
     return null;
@@ -41,6 +46,8 @@ export default function HomeDashboard() {
 
   // The Manuscript is the header button here (foraDaHome).
   const resolvedActions = ordenar(filtrarMenuPrincipal(profile).filter((item) => !item.foraDaHome));
+  // Na busca entram também as páginas fora dos cards (The Manuscript).
+  const encontradas = buscarPaginas(ordenar(filtrarMenuPrincipal(profile)), busca);
   const soltar = () => { if (arrastando && alvo) mover(arrastando, alvo); setArrastando(null); setAlvo(null); };
   // Duas colunas de verdade (alternando, na ordem do menu): abrir um grupo de um lado não empurra o outro.
   const colunas = duasColunas
@@ -67,10 +74,54 @@ export default function HomeDashboard() {
         <Box sx={{ order: { xs: 1, sm: 0 }, mt: { xs: 3, sm: 0 }, mb: { xs: 0, sm: 3 } }}>
           <PainelInicio />
         </Box>
+        <TextField
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && encontradas[0]) navigate(encontradas[0].to);
+            if (e.key === 'Escape') setBusca('');
+          }}
+          placeholder="Buscar página pelo nome ou pelo que ela faz"
+          size="small"
+          fullWidth
+          slotProps={{
+            htmlInput: { 'aria-label': 'Buscar página' },
+            input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> },
+          }}
+          sx={{ mb: 3, bgcolor: 'background.paper', borderRadius: 1 }}
+        />
+        {busca.trim() && (
+          encontradas.length ? (
+            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.5 }}>
+              {encontradas.map((pagina) => (
+                <Card key={pagina.to} variant="outlined" sx={{ borderColor: coresDoCard(pagina.area).borda, borderRadius: 2, bgcolor: pagina.area.crt ? undefined : coresDoCard(pagina.area).fundo }}>
+                  <CardActionArea
+                    href={pagina.to}
+                    aria-label={`Abrir ${pagina.grupo ? `${pagina.grupo} › ` : ''}${pagina.label}`}
+                    sx={{ p: 2, height: '100%', '&:hover': { bgcolor: coresDoCard(pagina.area).hover } }}
+                  >
+                    <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ color: TEXTO_MARINHO }}>
+                      <Box sx={{ color: pagina.area.crt ? 'text.secondary' : coresDoCard(pagina.area).destaque, display: 'flex', '& svg': { fontSize: 24 } }}>{pagina.icon}</Box>
+                      <Box sx={{ minWidth: 0 }}>
+                        {pagina.grupo && <Typography variant="caption" color="text.secondary">{pagina.grupo}</Typography>}
+                        <Typography sx={{ fontWeight: 700, lineHeight: 1.3 }}>{pagina.label}</Typography>
+                        {pagina.descricao && <Typography variant="body2" color="text.secondary">{pagina.descricao}</Typography>}
+                      </Box>
+                    </Stack>
+                  </CardActionArea>
+                </Card>
+              ))}
+            </Box>
+          ) : (
+            <Typography color="text.secondary" textAlign="center" sx={{ py: 3 }}>
+              Nenhuma página com “{busca.trim()}”.
+            </Typography>
+          )
+        )}
         {/* uma coluna no celular; a partir de sm, duas colunas independentes */}
         <Box
           sx={{
-            display: 'grid',
+            display: busca.trim() ? 'none' : 'grid',
             gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
             alignItems: 'start',
             gap: 3,
@@ -164,7 +215,7 @@ export default function HomeDashboard() {
           ))}
         </Box>
         {/* Only after someone reorders: back to the default order, here and in the side menu. */}
-        {personalizada && (
+        {personalizada && !busca.trim() && (
           <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
             <Button size="small" startIcon={<RestartAltRoundedIcon />} onClick={restaurar} sx={{ color: 'text.secondary' }}>
               Restaurar ordem padrão

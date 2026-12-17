@@ -54,6 +54,8 @@ export type MenuPrincipalItem = {
   color: string;
   accent: string;
   to?: string;
+  // Página única (sem subitens): o que ela é, para a busca de páginas (2026-12-17).
+  descricao?: string;
   // Quem vê: 'qualquer', 'retr0' ou quem vê uma das áreas (o adm2 vê tudo, salvo a DEV).
   acesso: Acesso;
   // Subitens do grupo: o card da Home mostra a descrição. Sem acesso próprio, vale o do grupo; o grupo aparece se algum subitem aparecer.
@@ -79,6 +81,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     color: '#EEF2F6',
     accent: '#12293B',
     to: '/motorista',
+    descricao: 'Saída, chegada, checklist e revisão, como no app Motorista',
     acesso: { credencial: ['motorista', 'mecanico'] },
     soCelular: true,
   },
@@ -88,6 +91,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     color: '#EDF3F7',
     accent: '#174F76',
     to: '/the-manuscript/mapa',
+    descricao: 'Documentação do sistema: coleções, APIs, telas e o app',
     acesso: ['manuscript'],
     // 2026-11-30: na Home virou o botão do cabeçalho; no menu lateral continua.
     foraDaHome: true,
@@ -98,6 +102,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     color: '#EAF4FF',
     accent: '#1F4E8C',
     to: '/friday',
+    descricao: 'Quadros internos, tarefas, avisos e prazos',
     acesso: ['friday'],
   },
   {
@@ -107,6 +112,7 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     color: '#EEF2F6',
     accent: '#12293B',
     to: '/erp',
+    descricao: 'ERP próprio: pessoas, produtos, estoques e financeiro',
     acesso: ['erp'],
   },
   {
@@ -277,4 +283,28 @@ export function filtrarMenuPrincipal(profile: AuthorizationProfile | null, celul
     const children = item.children.filter((child) => temAcesso(profile, child.acesso ?? item.acesso));
     return children.length ? [{ ...item, children }] : [];
   });
+}
+
+// Busca de páginas (2026-12-17): pelo título (com o nome do grupo) e pela descrição, sem acento nem maiúsculas; todas as
+// palavras precisam aparecer. Quem acerta no título vem primeiro; no mais, vale a ordem do menu. Recebe o menu já
+// filtrado pelo acesso da pessoa (filtrarMenuPrincipal), então só acha o que ela pode abrir.
+export type PaginaEncontrada = { label: string; grupo?: string; to: string; descricao?: string; icon: ReactNode; area: MenuPrincipalItem };
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function buscarPaginas(itens: MenuPrincipalItem[], termo: string): PaginaEncontrada[] {
+  const palavras = semAcento(termo).split(/\s+/).filter(Boolean);
+  if (!palavras.length) return [];
+  const paginas: PaginaEncontrada[] = itens.flatMap((area) => area.children
+    ? area.children.map((c) => ({ label: c.label, grupo: area.label, to: c.to, descricao: c.descricao, icon: c.icon, area }))
+    : area.to ? [{ label: area.label, to: area.to, descricao: area.descricao, icon: area.icon, area }] : []);
+  return paginas
+    .flatMap((pagina) => {
+      const titulo = semAcento(`${pagina.grupo ?? ''} ${pagina.label}`);
+      const texto = `${titulo} ${semAcento(pagina.descricao ?? '')}`;
+      if (!palavras.every((p) => texto.includes(p))) return [];
+      return [{ pagina, peso: palavras.every((p) => titulo.includes(p)) ? 0 : 1 }];
+    })
+    .sort((a, b) => a.peso - b.peso)
+    .map(({ pagina }) => pagina);
 }

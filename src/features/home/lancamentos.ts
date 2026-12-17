@@ -25,6 +25,19 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'busca-de-paginas',
+    data: '2026-12-17',
+    titulo: 'Busca de páginas',
+    resumo: 'Ache qualquer tela pelo nome ou pelo que ela faz, na Home ou no menu lateral.',
+    areas: [],
+    commit: 'Busca de páginas',
+    passos: [
+      { titulo: 'Na Home', texto: 'Escreva na barra acima das áreas o nome da tela ou o que ela faz, como "diesel" ou "fornecedor". Acentos e maiúsculas não importam, e só aparecem as telas que você pode abrir.' },
+      { titulo: 'Abrir', texto: 'Clique no resultado, ou tecle Enter para abrir o primeiro. Esc limpa a busca.' },
+      { titulo: 'Nas outras telas', texto: 'O menu lateral (o botão de menu no canto do cabeçalho) tem a mesma busca, no topo.' },
+    ],
+  },
+  {
     id: 'mecanica-lista-rapida',
     data: '2026-12-17',
     titulo: 'Lista Rápida da Mecânica',
