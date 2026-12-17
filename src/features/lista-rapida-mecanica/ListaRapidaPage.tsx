@@ -12,8 +12,8 @@ import { listVeiculosAtivos } from '../../services/veiculos.service';
 import { listarTodasRevisoes } from '../revisao/data/revisaoFirestore';
 import { diaDe } from '../revisao/domain/registro';
 import {
-  COLUNA_ITEM, FILTROS_PADRAO, QUANTIDADE_MAXIMA, gruposDaLista, inicioDoPeriodo, lerFiltros, linhasDaLista, marcasDeChecklists, marcasDeManutencoes,
-  textoDoPeriodo, tituloDaLista, type Filtros, type ItemDaFrota, type LinhaDaLista, type Marca, type TipoRegistro,
+  COLUNA_ITEM, FILTROS_PADRAO, PROXIMA_ORDEM, QUANTIDADE_MAXIMA, gruposDaLista, ordenarLinhas, inicioDoPeriodo, lerFiltros, linhasDaLista, marcasDeChecklists, marcasDeManutencoes,
+  textoDoPeriodo, tituloDaLista, type Filtros, type Ordem, type ItemDaFrota, type LinhaDaLista, type Marca, type TipoRegistro,
 } from './listaRapidaDominio';
 
 const COLUNA: Record<TipoRegistro, string> = { checklists: 'Checklist', manutencoes: 'Manutenção' };
@@ -21,10 +21,18 @@ const COLUNA: Record<TipoRegistro, string> = { checklists: 'Checklist', manutenc
 const GRADE = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 120px' } as const;
 const CELULA = { display: 'flex', alignItems: 'center', minWidth: 0, px: '12px', py: '6px' } as const;
 
+// Seta da ordem no título da coluna do check, como no Cronograma de Obras; no identificador, uma seta dupla apagada mostra
+// que a coluna ordena.
+const SETA: Record<Ordem, string> = { identificador: '↕', feitos: '▼', 'nao-feitos': '▲' };
+const TEXTO_ORDEM: Record<Ordem, string> = { identificador: '', feitos: ' · com check primeiro', 'nao-feitos': ' · sem check primeiro' };
+const DICA_ORDEM: Record<Ordem, string> = {
+  identificador: 'Ordenar: com check primeiro', feitos: 'Ordenar: sem check primeiro', 'nao-feitos': 'Ordenar pelo identificador',
+};
+
 const escapar = (texto: string) => texto.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** A lista numa janela só dela, sem o menu do app, no mesmo formato da tela, e manda imprimir. */
-function imprimir(titulo: string, periodo: string, colunaItem: string, coluna: string, linhas: LinhaDaLista[]) {
+function imprimir(titulo: string, periodo: string, ordem: Ordem, colunaItem: string, coluna: string, linhas: LinhaDaLista[]) {
   const janela = window.open('', '_blank');
   if (!janela) return;
   const corpo = gruposDaLista(linhas).map((g) => `<tr class="g"><td colspan="2">${escapar(g.titulo)}</td></tr>${g.linhas.map((l) =>
@@ -35,7 +43,7 @@ table{border-collapse:collapse;width:100%;max-width:620px;font-size:12px;border:
 th{background:#1e293b;color:#fff;font-size:10px;letter-spacing:.07em;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 td b{display:block;font-size:13px}td span{display:block;color:#555;font-size:11px}.g td{background:#f1f5f9;color:#475569;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .c{text-align:center;width:110px;border-left:1px solid #ccc}td.c{font-size:16px}tr{break-inside:avoid}
-</style></head><body><h1>${escapar(titulo)}</h1><p>${escapar(periodo)} · ${linhas.filter((l) => l.feito).length} de ${linhas.length} com check · impresso em ${new Date().toLocaleString('pt-BR')}</p>
+</style></head><body><h1>${escapar(titulo)}</h1><p>${escapar(periodo)} · ${linhas.filter((l) => l.feito).length} de ${linhas.length} com check${TEXTO_ORDEM[ordem]} · impresso em ${new Date().toLocaleString('pt-BR')}</p>
 <table><thead><tr><th>${escapar(colunaItem)}</th><th class="c">${escapar(coluna)}</th></tr></thead><tbody>${corpo}</tbody></table></body></html>`);
   janela.document.close();
   janela.focus();
@@ -80,8 +88,8 @@ export default function ListaRapidaPage() {
   const inicio = inicioDoPeriodo(hoje, filtros.quantidade, filtros.unidade);
   const marcasDoRegistro = marcas[filtros.registro];
   const linhas = useMemo(
-    () => (itens && marcasDoRegistro ? linhasDaLista(itens, filtros.frota, marcasDoRegistro, inicio, hoje) : null),
-    [itens, marcasDoRegistro, filtros.frota, inicio, hoje],
+    () => (itens && marcasDoRegistro ? ordenarLinhas(linhasDaLista(itens, filtros.frota, marcasDoRegistro, inicio, hoje), filtros.ordem) : null),
+    [itens, marcasDoRegistro, filtros.frota, filtros.ordem, inicio, hoje],
   );
   const titulo = tituloDaLista(filtros);
   const periodo = textoDoPeriodo(inicio, hoje);
@@ -94,6 +102,7 @@ export default function ListaRapidaPage() {
     if (f.registro !== FILTROS_PADRAO.registro) p.set('registro', f.registro);
     if (f.quantidade !== FILTROS_PADRAO.quantidade) p.set('n', String(f.quantidade));
     if (f.unidade !== FILTROS_PADRAO.unidade) p.set('unidade', f.unidade);
+    if (f.ordem !== FILTROS_PADRAO.ordem) p.set('ordem', f.ordem);
     return p;
   }, { replace: true });
 
@@ -137,13 +146,13 @@ export default function ListaRapidaPage() {
           </TextField>
         </Stack>
         <Box sx={{ flex: 1 }} />
-        <Button variant="outlined" startIcon={<PrintOutlinedIcon />} disabled={!linhas} onClick={() => linhas && imprimir(titulo, periodo, COLUNA_ITEM[filtros.frota], COLUNA[filtros.registro], linhas)}>
+        <Button variant="outlined" startIcon={<PrintOutlinedIcon />} disabled={!linhas} onClick={() => linhas && imprimir(titulo, periodo, filtros.ordem, COLUNA_ITEM[filtros.frota], COLUNA[filtros.registro], linhas)}>
           Imprimir
         </Button>
       </Stack>
       <Typography variant="h6" sx={{ fontWeight: 700 }}>{titulo}</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {periodo}{linhas ? ` · ${feitos} de ${linhas.length} com check` : ''}
+        {periodo}{linhas ? ` · ${feitos} de ${linhas.length} com check${TEXTO_ORDEM[filtros.ordem]}` : ''}
       </Typography>
       {!linhas ? (erro ? null : <LoadingFallback />) : (
         // Lista no padrão do Cronograma de Obras: cabeçalho escuro, grupos em caixa alta e, em cada linha, o identificador
@@ -151,7 +160,22 @@ export default function ListaRapidaPage() {
         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden', maxWidth: 620, bgcolor: 'background.paper' }}>
           <Box sx={{ ...GRADE, bgcolor: '#1e293b', color: '#e2e8f0', fontSize: 11, fontWeight: 800, letterSpacing: '.07em', textTransform: 'uppercase', minHeight: 44 }}>
             <Box sx={CELULA}>{COLUNA_ITEM[filtros.frota]}</Box>
-            <Box sx={{ ...CELULA, justifyContent: 'center', borderLeft: '1px solid rgba(255,255,255,.1)' }}>{COLUNA[filtros.registro]}</Box>
+            <Box
+              role="button"
+              tabIndex={0}
+              title={DICA_ORDEM[filtros.ordem]}
+              aria-label={`${COLUNA[filtros.registro]}: ${DICA_ORDEM[filtros.ordem]}`}
+              onClick={() => mudar({ ordem: PROXIMA_ORDEM[filtros.ordem] })}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mudar({ ordem: PROXIMA_ORDEM[filtros.ordem] }); } }}
+              sx={{
+                ...CELULA, justifyContent: 'center', gap: '4px', borderLeft: '1px solid rgba(255,255,255,.1)', cursor: 'pointer', userSelect: 'none',
+                color: filtros.ordem === 'identificador' ? undefined : '#fff',
+                '&:hover, &:focus-visible': { bgcolor: 'rgba(255,255,255,.07)', color: '#fff', outline: 0 },
+              }}
+            >
+              {COLUNA[filtros.registro]}
+              <Box component="b" aria-hidden="true" sx={{ color: '#A9C3D8', fontSize: filtros.ordem === 'identificador' ? 12 : 9, opacity: filtros.ordem === 'identificador' ? 0.6 : 1 }}>{SETA[filtros.ordem]}</Box>
+            </Box>
           </Box>
           {linhas.length === 0 && <Typography sx={{ p: 3, color: 'text.secondary' }}>Nenhum item ativo na frota.</Typography>}
           {gruposDaLista(linhas).map((g) => (

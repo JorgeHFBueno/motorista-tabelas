@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  COLUNA_ITEM, FILTROS_PADRAO, gruposDaLista, inicioDoPeriodo, lerFiltros, linhasDaLista, marcasDeChecklists, marcasDeManutencoes, textoDoPeriodo, tituloDaLista,
+  COLUNA_ITEM, FILTROS_PADRAO, PROXIMA_ORDEM, gruposDaLista, ordenarLinhas, inicioDoPeriodo, lerFiltros, linhasDaLista, marcasDeChecklists, marcasDeManutencoes, textoDoPeriodo, tituloDaLista,
   type ItemDaFrota,
 } from '../src/features/lista-rapida-mecanica/listaRapidaDominio';
 import { lerRevisao } from '../src/features/revisao/domain/documento';
@@ -17,8 +17,9 @@ const ITENS: ItemDaFrota[] = [
 
 test('filtros: lê a URL e cai no padrão quando falta ou vem errado', () => {
   assert.deepEqual(lerFiltros(new URLSearchParams('')), FILTROS_PADRAO);
-  assert.deepEqual(lerFiltros(new URLSearchParams('frota=maquinas&registro=manutencoes&n=2&unidade=meses')), { frota: 'maquinas', registro: 'manutencoes', quantidade: 2, unidade: 'meses' });
-  assert.deepEqual(lerFiltros(new URLSearchParams('frota=x&registro=y&n=0&unidade=anos')), FILTROS_PADRAO);
+  assert.deepEqual(lerFiltros(new URLSearchParams('frota=maquinas&registro=manutencoes&n=2&unidade=meses')), { frota: 'maquinas', registro: 'manutencoes', quantidade: 2, unidade: 'meses', ordem: 'identificador' });
+  assert.equal(lerFiltros(new URLSearchParams('ordem=nao-feitos')).ordem, 'nao-feitos');
+  assert.deepEqual(lerFiltros(new URLSearchParams('frota=x&registro=y&n=0&unidade=anos&ordem=z')), FILTROS_PADRAO);
   assert.equal(lerFiltros(new URLSearchParams('n=2.5')).quantidade, FILTROS_PADRAO.quantidade);
   assert.equal(lerFiltros(new URLSearchParams('n=1000')).quantidade, FILTROS_PADRAO.quantidade);
 });
@@ -76,4 +77,21 @@ test('grupos: Veículos e depois Máquinas, sem grupo vazio, e o rótulo da colu
   assert.deepEqual(gruposDaLista(linhasDaLista(ITENS, 'maquinas', [], '2026-11-27', HOJE)).map((g) => g.titulo), ['Máquinas']);
   assert.deepEqual(gruposDaLista([]), []);
   assert.deepEqual([COLUNA_ITEM.veiculos, COLUNA_ITEM.maquinas, COLUNA_ITEM.todos], ['Veículo', 'Máquina', 'Veículo ou máquina']);
+});
+
+test('ordem: feitos ou não feitos primeiro, o resto pelo identificador, e o ciclo do clique', () => {
+  const marcas = marcasDeChecklists([
+    { veiculoId: 'v-b', placa: 'BBB2B22', concluidoEm: new Date(2026, 11, 10, 8) },
+    { veiculoId: 'm-2', placa: 'RETRO 9', concluidoEm: new Date(2026, 11, 11, 8) },
+  ]);
+  const linhas = linhasDaLista(ITENS, 'todos', marcas, '2026-11-27', HOJE);
+  const ids = (ordem: 'identificador' | 'feitos' | 'nao-feitos') => ordenarLinhas(linhas, ordem).map((l) => l.identificador);
+  assert.deepEqual(ids('identificador'), ['AAA1A11', 'BBB2B22', 'RETRO 9', 'RETRO 10']);
+  assert.deepEqual(ids('feitos'), ['BBB2B22', 'RETRO 9', 'AAA1A11', 'RETRO 10']);
+  assert.deepEqual(ids('nao-feitos'), ['AAA1A11', 'RETRO 10', 'BBB2B22', 'RETRO 9']);
+  // Os grupos mantêm a ordem: em Veículos, o feito vem antes.
+  assert.deepEqual(gruposDaLista(ordenarLinhas(linhas, 'feitos'))[0].linhas.map((l) => l.identificador), ['BBB2B22', 'AAA1A11']);
+  assert.equal(PROXIMA_ORDEM.identificador, 'feitos');
+  assert.equal(PROXIMA_ORDEM.feitos, 'nao-feitos');
+  assert.equal(PROXIMA_ORDEM['nao-feitos'], 'identificador');
 });

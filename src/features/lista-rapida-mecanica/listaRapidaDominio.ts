@@ -8,22 +8,26 @@ import { diaDe, exibirDia, type Dia } from '../revisao/domain/registro';
 export type Frota = 'veiculos' | 'maquinas' | 'todos';
 export type TipoRegistro = 'checklists' | 'manutencoes';
 export type Unidade = 'dias' | 'meses';
-export type Filtros = { frota: Frota; registro: TipoRegistro; quantidade: number; unidade: Unidade };
+/** Ordem das linhas em cada grupo: pelo identificador, feitos primeiro ou não feitos primeiro. */
+export type Ordem = 'identificador' | 'feitos' | 'nao-feitos';
+export type Filtros = { frota: Frota; registro: TipoRegistro; quantidade: number; unidade: Unidade; ordem: Ordem };
 
-export const FILTROS_PADRAO: Filtros = { frota: 'todos', registro: 'checklists', quantidade: 30, unidade: 'dias' };
+export const FILTROS_PADRAO: Filtros = { frota: 'todos', registro: 'checklists', quantidade: 30, unidade: 'dias', ordem: 'identificador' };
 export const QUANTIDADE_MAXIMA = 999;
 
-/** Os filtros da URL (`frota`, `registro`, `n`, `unidade`); o que faltar ou vier errado fica no padrão. */
+/** Os filtros da URL (`frota`, `registro`, `n`, `unidade`, `ordem`); o que faltar ou vier errado fica no padrão. */
 export function lerFiltros(p: URLSearchParams): Filtros {
   const frota = p.get('frota');
   const registro = p.get('registro');
   const unidade = p.get('unidade');
   const n = Number(p.get('n'));
+  const ordem = p.get('ordem');
   return {
     frota: frota === 'veiculos' || frota === 'maquinas' ? frota : FILTROS_PADRAO.frota,
     registro: registro === 'manutencoes' ? 'manutencoes' : FILTROS_PADRAO.registro,
     quantidade: Number.isInteger(n) && n >= 1 && n <= QUANTIDADE_MAXIMA ? n : FILTROS_PADRAO.quantidade,
     unidade: unidade === 'meses' ? 'meses' : FILTROS_PADRAO.unidade,
+    ordem: ordem === 'feitos' || ordem === 'nao-feitos' ? ordem : FILTROS_PADRAO.ordem,
   };
 }
 
@@ -108,4 +112,14 @@ export function gruposDaLista(linhas: LinhaDaLista[]): { titulo: string; linhas:
     { titulo: 'Veículos', linhas: linhas.filter((l) => l.categoria === 'PLACA') },
     { titulo: 'Máquinas', linhas: linhas.filter((l) => l.categoria === 'EXTRA') },
   ].filter((g) => g.linhas.length > 0);
+}
+
+/** O próximo clique no título da coluna do check: feitos primeiro, não feitos primeiro e de volta ao identificador. */
+export const PROXIMA_ORDEM: Record<Ordem, Ordem> = { identificador: 'feitos', feitos: 'nao-feitos', 'nao-feitos': 'identificador' };
+
+/** As linhas na ordem pedida; empatadas (todas com ou sem check), pelo identificador, como vieram. */
+export function ordenarLinhas(linhas: LinhaDaLista[], ordem: Ordem): LinhaDaLista[] {
+  if (ordem === 'identificador') return linhas;
+  const primeiro = ordem === 'feitos';
+  return [...linhas].sort((a, b) => Number(b.feito === primeiro) - Number(a.feito === primeiro));
 }
