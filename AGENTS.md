@@ -18,6 +18,7 @@ The canonical system documentation is the separate repository `ledur-the-manuscr
 - Implementation that diverges from the contract does not redefine it. If code and contract disagree, surface the divergence instead of silently picking one.
 - When a change affects documented behavior: implement and test here; identify the affected contract; update the canonical section and, when needed, `_AUDITORIA/`; validate links. Commit documentation in the `ledur-the-manuscript` repository, not here.
 - Do not use historical documents to define current behavior, and do not create loose Markdown outside its indexed structure.
+- `/motorista` mirrors the Flutter app, except the DEV areas (owner's rule, 2026-12-17). Every change under `/motorista` is recorded in The Manuscript as **PENDENTE** for the app (`_AUDITORIA/FLUTTER_PENDENCIAS.md`), and app changes recorded there as pending for `/motorista` are carried here. The rule's details are in The Manuscript's `AGENTS.md`, section "`/motorista` and the Flutter App". Do not edit the app from here.
 
 ## Team and Git Workflow
 
