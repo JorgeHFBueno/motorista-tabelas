@@ -53,16 +53,30 @@ mesma conta do Windows que instalou o Ubuntu:
 
 ```powershell
 $acao = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\wsl.exe" -Argument '-d Ubuntu -u root sleep infinity'
-$gatilho = New-ScheduledTaskTrigger -AtStartup
-$gatilho.Delay = 'PT1M'
+$noBoot = New-ScheduledTaskTrigger -AtStartup
+$noBoot.Delay = 'PT1M'
+$cada5min = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
 $conta = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Highest
-$config = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName 'WAHA (WSL)' -Action $acao -Trigger $gatilho -Principal $conta -Settings $config
+$config = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName 'WAHA (WSL)' -Action $acao -Trigger $noBoot, $cada5min -Principal $conta -Settings $config
 Start-ScheduledTask -TaskName 'WAHA (WSL)'
 ```
 
 A tarefa deixa o Ubuntu ligado (o `sleep infinity` não gasta CPU). Ela roda sem janela e sem limite de tempo, e não guarda
 senha. O systemd sobe o Docker, e o Docker sobe o WAHA e a ponte.
+
+A tarefa tem dois gatilhos: um no boot e outro a cada 5 minutos. O de 5 minutos cobre o caso em que o Ubuntu cai com o
+PC ligado, como em 2026-12-12, quando o Windows Update atualizou o WSL e a ponte ficou fora do ar até alguém religar. Se a
+tarefa já está rodando, o disparo é ignorado (`IgnoreNew`).
+
+Numa tarefa criada antes de 2026-12-17, só com o gatilho do boot, acrescente o de 5 minutos (PowerShell como administrador):
+
+```powershell
+$noBoot = New-ScheduledTaskTrigger -AtStartup
+$noBoot.Delay = 'PT1M'
+$cada5min = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)
+Set-ScheduledTask -TaskName 'WAHA (WSL)' -Trigger $noBoot, $cada5min
+```
 
 ## 2. Subir o WAHA
 
@@ -128,6 +142,9 @@ a chave está errada ou foi revogada: fale com o Jorge.
   estados, sem o texto das mensagens.
 - Reiniciar o PC: depois de uns 2 minutos, `wsl -l -v` (no PowerShell) mostra o Ubuntu `Running`, e o `docker compose ps`
   mostra os dois `Up`.
-- Se alguém rodou `wsl --shutdown`: no PowerShell, rode `Start-ScheduledTask -TaskName 'WAHA (WSL)'`.
+- Se alguém rodou `wsl --shutdown`, ou o Windows Update atualizou o WSL: a tarefa religa o Ubuntu em até 5 minutos.
+  Para não esperar, rode no PowerShell `Start-ScheduledTask -TaskName 'WAHA (WSL)'`.
+- Ponte sem sinal: na WEB, em Compras › Cotações, aba Conversas, o selo **Sem sinal do PC** aparece quando a ponte fica mais
+  de 15 minutos sem gravar. Confira `wsl -l -v` e `docker compose ps`.
 - Atualizar a ponte (quando o Jorge mandar uma versão nova desta pasta): copie os arquivos por cima, sem apagar `.env`,
   `.env.ponte` e `sessions/`, e rode `docker compose up -d --build ponte`.
