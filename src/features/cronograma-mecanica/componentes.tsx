@@ -3,7 +3,8 @@ import { Box, Paper, Stack, Tooltip, Typography } from '@mui/material';
 import { exibirDia, type Dia } from '../revisao/domain/registro';
 import { diaDaSemana, diasDoMes, type Mes } from './cronogramaMecanicaDominio';
 import {
-  PRIORIDADES, porDia, statusInfo, tituloCategoria, tituloCurto, type Linha, type PrioridadeId, type StatusExibido,
+  PRIORIDADES, porDia, statusInfo, tituloCategoria, tituloCurto, type ColunaOrdem, type Linha, type Ordem, type PrioridadeId,
+  type StatusExibido,
 } from './tarefasDominio';
 
 /** Texto escuro nas cores claras, branco nas outras. */
@@ -37,18 +38,38 @@ export function Prioridade({ p }: { p: PrioridadeId | null }) {
 const CAB = { bgcolor: '#1e293b', color: '#e2e8f0', fontSize: 11, fontWeight: 800, letterSpacing: '.07em', textTransform: 'uppercase', minHeight: 40 } as const;
 const CELULA = { display: 'flex', alignItems: 'center', minWidth: 0, px: '10px', py: '6px' } as const;
 
-export type Coluna<T> = { titulo: string; largura: string; render: (l: T) => React.ReactNode; centro?: boolean };
+/** `ordem`: a coluna ordena ao clicar no título (só na Lista). */
+export type Coluna<T> = { titulo: string; largura: string; render: (l: T) => React.ReactNode; centro?: boolean; ordem?: ColunaOrdem };
 
 /** Cabeçalho escuro em caixa alta e linhas com a primeira coluna em negrito e o detalhe embaixo. */
-export function Grade<T>({ colunas, linhas, chave, onAbrir, vazio }: {
+export function Grade<T>({ colunas, linhas, chave, onAbrir, vazio, ordem = null, onOrdenar }: {
   colunas: Coluna<T>[]; linhas: T[]; chave: (l: T) => string; onAbrir?: (l: T) => void; vazio: string;
+  ordem?: Ordem; onOrdenar?: (c: ColunaOrdem) => void;
 }) {
   const grade = { display: 'grid', gridTemplateColumns: colunas.map((c) => c.largura).join(' ') } as const;
   return (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'auto', bgcolor: 'background.paper' }}>
       <Box sx={{ minWidth: 'fit-content' }}>
         <Box sx={{ ...grade, ...CAB, position: 'sticky', top: 0, zIndex: 1 }}>
-          {colunas.map((c) => <Box key={c.titulo} sx={{ ...CELULA, justifyContent: c.centro ? 'center' : 'flex-start' }}>{c.titulo}</Box>)}
+          {colunas.map((c) => {
+            // Como no Cronograma de Obras: ▲ crescente, ▼ decrescente; sem seta, a ordem padrão.
+            const ativa = c.ordem && ordem?.coluna === c.ordem ? ordem.direcao : null;
+            const ordena = c.ordem && onOrdenar;
+            return (
+              <Box key={c.titulo} role={ordena ? 'button' : undefined} tabIndex={ordena ? 0 : undefined}
+                title={ordena ? `Ordenar por ${c.titulo}` : undefined}
+                onClick={ordena ? () => onOrdenar(c.ordem!) : undefined}
+                onKeyDown={ordena ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOrdenar(c.ordem!); } } : undefined}
+                sx={{
+                  ...CELULA, gap: 0.5, justifyContent: c.centro ? 'center' : 'flex-start', userSelect: 'none',
+                  cursor: ordena ? 'pointer' : 'default', color: ativa ? '#fff' : undefined,
+                  '&:hover': ordena ? { bgcolor: 'rgba(255,255,255,.07)', color: '#fff' } : undefined,
+                }}>
+                {c.titulo}
+                {ativa && <Box component="b" aria-hidden sx={{ color: '#A9C3D8', fontSize: 9 }}>{ativa === 'asc' ? '▲' : '▼'}</Box>}
+              </Box>
+            );
+          })}
         </Box>
         {linhas.length === 0 && <Typography sx={{ p: 3, color: 'text.secondary' }}>{vazio}</Typography>}
         {linhas.map((l) => (

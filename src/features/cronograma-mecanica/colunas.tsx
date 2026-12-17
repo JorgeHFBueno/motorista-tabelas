@@ -1,4 +1,4 @@
-// Colunas das grades do Cronograma Mecânica (Lista, Em aberto, Por veículo e Por status).
+// Colunas das grades do Cronograma Mecânica (Lista, Por veículo e Por status).
 import { Box, Typography } from '@mui/material';
 import { exibirDia, type Dia } from '../revisao/domain/registro';
 import { CelulaTarefa, PilulaStatus, Prioridade, type Coluna } from './componentes';
@@ -7,27 +7,21 @@ import { diasAberta, type Grupo, type Linha, type StatusExibido } from './tarefa
 const texto = (t: string) => <Typography variant="body2" noWrap title={t}>{t || '—'}</Typography>;
 const dia = (d: Dia | null) => texto(d ? exibirDia(d) : '');
 
-export const colunasLista = (): Coluna<Linha>[] => [
-  { titulo: 'Tarefa', largura: 'minmax(260px, 3fr)', render: (l) => <CelulaTarefa l={l} /> },
-  { titulo: 'Status', largura: 'minmax(150px, 1.2fr)', render: (l) => <PilulaStatus status={l.status} /> },
-  { titulo: 'Prioridade', largura: 'minmax(100px, 0.8fr)', render: (l) => <Prioridade p={l.prioridade} /> },
-  { titulo: 'Mecânico', largura: 'minmax(130px, 1fr)', render: (l) => texto(l.mecanicos.join(', ')) },
-  { titulo: 'Data', largura: '100px', render: (l) => dia(l.dia) },
-  { titulo: 'Desde', largura: '100px', render: (l) => dia(l.desde) },
-  { titulo: 'Feita em', largura: '100px', render: (l) => dia(l.concluidaEm) },
-];
-
-export const colunasEmAberto = (hoje: Dia): Coluna<Linha>[] => [
-  { titulo: 'Tarefa', largura: 'minmax(260px, 3fr)', render: (l) => <CelulaTarefa l={l} /> },
-  { titulo: 'Prioridade', largura: 'minmax(100px, 0.8fr)', render: (l) => <Prioridade p={l.prioridade} /> },
-  { titulo: 'Status', largura: 'minmax(150px, 1.2fr)', render: (l) => <PilulaStatus status={l.status} /> },
+/** A Lista (Lista e Em aberto juntas, 2026-12-17): "Feita em" só com os feitos. Todas ordenam pelo título. */
+export const colunasLista = (hoje: Dia, feitos: boolean): Coluna<Linha>[] => [
+  { titulo: 'Tarefa', ordem: 'tarefa', largura: 'minmax(260px, 3fr)', render: (l) => <CelulaTarefa l={l} /> },
+  { titulo: 'Status', ordem: 'status', largura: 'minmax(150px, 1.2fr)', render: (l) => <PilulaStatus status={l.status} /> },
+  { titulo: 'Prioridade', ordem: 'prioridade', largura: 'minmax(110px, 0.8fr)', render: (l) => <Prioridade p={l.prioridade} /> },
+  { titulo: 'Mecânico', ordem: 'mecanico', largura: 'minmax(130px, 1fr)', render: (l) => texto(l.mecanicos.join(', ')) },
+  { titulo: 'Data', ordem: 'data', largura: '100px', render: (l) => dia(l.dia) },
   {
-    titulo: 'Aberta há', largura: '110px', centro: true, render: (l) => {
+    titulo: 'Aberta há', ordem: 'abertaHa', largura: '115px', centro: true, render: (l) => {
+      if (!l.aberta) return texto('');
       const n = diasAberta(l, hoje);
-      return <Typography variant="body2" sx={{ fontWeight: n > 30 ? 700 : 400, color: n > 30 ? 'error.main' : 'text.primary' }}>{n === 0 ? 'hoje' : `${n} ${n === 1 ? 'dia' : 'dias'}`}</Typography>;
+      return <Typography variant="body2" title={`Desde ${exibirDia(l.desde)}`} sx={{ fontWeight: n > 30 ? 700 : 400, color: n > 30 ? 'error.main' : 'text.primary' }}>{n === 0 ? 'hoje' : `${n} ${n === 1 ? 'dia' : 'dias'}`}</Typography>;
     },
   },
-  { titulo: 'Mecânico', largura: 'minmax(130px, 1fr)', render: (l) => texto(l.mecanicos.join(', ')) },
+  ...(feitos ? [{ titulo: 'Feita em', ordem: 'feitaEm' as const, largura: '105px', render: (l: Linha) => dia(l.concluidaEm) }] : []),
 ];
 
 const numero = (n: number, destaque = false) => <Typography variant="body2" sx={{ fontWeight: destaque && n > 0 ? 700 : 400 }}>{n}</Typography>;

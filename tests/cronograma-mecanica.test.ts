@@ -4,8 +4,8 @@ import {
   diaDaSemana, diasDoMes, lerMes, noMecanicoHoje, periodoDaRevisao, somarMes, tituloMes,
 } from '../src/features/cronograma-mecanica/cronogramaMecanicaDominio';
 import {
-  SEM_FILTROS, camposDoForm, diasAberta, erroDoForm, filtrar, formVazio, montarLinhas, ordenarEmAberto, ordenarLista, porDia,
-  porStatus, porVeiculo, programadasParaComecar, tarefaDoDocumento, tarefasParaConcluir, tocaMes, type Tarefa,
+  SEM_FILTROS, camposDoForm, diasAberta, erroDoForm, filtrar, formVazio, linhasDaLista, montarLinhas, ordenarLinhas, porDia,
+  porStatus, porVeiculo, programadasParaComecar, proximaOrdem, tarefaDoDocumento, tarefasParaConcluir, tocaMes, type Tarefa,
 } from '../src/features/cronograma-mecanica/tarefasDominio';
 import { lerRevisao } from '../src/features/revisao/domain/documento';
 
@@ -130,7 +130,12 @@ test('período e filtros: aberta aparece em todo mês até hoje; filtros combina
   assert.deepEqual(filtrar(linhas, { ...SEM_FILTROS, programada: 'nao_programadas' }).map((l) => l.chave), ['m-r9']);
   assert.deepEqual(filtrar(linhas, { ...SEM_FILTROS, categoria: 'pneus' }).map((l) => l.chave), ['t-futura']);
   assert.deepEqual(filtrar(linhas, { ...SEM_FILTROS, busca: 'caminhao a', status: 'feito' }).map((l) => l.chave), ['t-feita']);
-  assert.deepEqual(ordenarLista(linhas).map((l) => l.chave), ['t-futura', 'm-r9', 't-velha', 't-feita']);
+  // Lista: sem Feitos, as abertas de qualquer época (ou, com mês, as que existiram nele); com Feitos, o mês inteiro.
+  const da = (feitos: boolean, mes: string | null) => linhasDaLista(linhas, { feitos, mes }, HOJE).map((l) => l.chave).sort();
+  assert.deepEqual(da(false, null), ['m-r9', 't-futura', 't-velha']);
+  assert.deepEqual(da(false, '2026-10'), ['t-velha']);
+  assert.deepEqual(da(true, '2026-10'), ['t-feita', 't-velha']);
+  assert.deepEqual(da(true, '2026-11'), ['t-velha']);
 });
 
 test('em aberto, grupos e calendário', () => {
@@ -140,7 +145,17 @@ test('em aberto, grupos e calendário', () => {
     tarefa('c', { criadoEm: new Date(2026, 10, 1) }),
     tarefa('d', { status: 'feito', aberta: false, concluidaEm: '2026-12-03', veiculo: null }),
   ], [revisao('r1', 'BBB', { entrada: '2026-12-18' })], HOJE);
-  assert.deepEqual(ordenarEmAberto(linhas).map((l) => l.chave), ['t-b', 't-a', 't-c', 'm-r1']);
+  // Padrão: abertas da Crítica à sem prioridade (a mais antiga primeiro), feitas no fim.
+  assert.deepEqual(ordenarLinhas(linhas, null, HOJE).map((l) => l.chave), ['t-b', 't-a', 't-c', 'm-r1', 't-d']);
+  // Pelo cabeçalho: vazios sempre no fim, empate pela padrão.
+  assert.deepEqual(ordenarLinhas(linhas, { coluna: 'abertaHa', direcao: 'desc' }, HOJE).map((l) => l.chave), ['t-c', 't-a', 't-b', 'm-r1', 't-d']);
+  assert.deepEqual(ordenarLinhas(linhas, { coluna: 'prioridade', direcao: 'desc' }, HOJE).map((l) => l.chave), ['t-a', 't-b', 't-c', 'm-r1', 't-d']);
+  assert.deepEqual(ordenarLinhas(linhas, { coluna: 'data', direcao: 'asc' }, HOJE).map((l) => l.chave), ['t-b', 'm-r1', 't-a', 't-c', 't-d']);
+  assert.deepEqual(ordenarLinhas(linhas, { coluna: 'feitaEm', direcao: 'asc' }, HOJE).map((l) => l.chave)[0], 't-d');
+  assert.deepEqual(proximaOrdem(null, 'data'), { coluna: 'data', direcao: 'asc' });
+  assert.deepEqual(proximaOrdem({ coluna: 'data', direcao: 'asc' }, 'data'), { coluna: 'data', direcao: 'desc' });
+  assert.equal(proximaOrdem({ coluna: 'data', direcao: 'desc' }, 'data'), null);
+  assert.deepEqual(proximaOrdem({ coluna: 'data', direcao: 'desc' }, 'status'), { coluna: 'status', direcao: 'asc' });
   assert.equal(diasAberta(linhas.find((l) => l.chave === 't-c')!, HOJE), 46);
   assert.deepEqual(porVeiculo(linhas, '2026-12').map((g) => [g.rotulo, g.abertas, g.feitasNoMes, g.total]), [['AAA', 3, 0, 3], ['BBB', 1, 0, 1], ['Sem veículo', 0, 1, 1]]);
   assert.deepEqual(porStatus(linhas, '2026-12').map((g) => [g.rotulo, g.total]), [['Em manutenção', 1], ['Aguardando a vez', 3], ['Feito', 1]]);

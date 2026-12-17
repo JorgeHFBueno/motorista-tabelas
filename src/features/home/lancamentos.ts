@@ -65,7 +65,7 @@ export const LANCAMENTOS: Lancamento[] = [
       { titulo: 'Menu novo', texto: 'Em Mecânica, as saídas e chegadas agora ficam em Viagens (a mesma tela de antes). Registros junta os Checklists e as Manutenções (antes Revisões): troque entre eles pelas abas no topo.' },
       { titulo: 'Tarefas', texto: 'Em Nova tarefa, escolha o veículo, diga o que fazer e marque categoria, prioridade, status e mecânico nos botões; a data é opcional. As tarefas do Friday já estão aqui.' },
       { titulo: 'No app', texto: 'A tarefa com veículo aparece para o mecânico em Revisão › Programadas; ao tocar Começar, a revisão abre com o veículo e o motivo, e a tarefa fica Em manutenção até ele fechar. A manutenção aberta direto no app entra como não programada.' },
-      { titulo: 'Abas', texto: 'Lista (com filtros), Em aberto (das críticas e mais antigas primeiro), Por veículo, Por status e Calendário; as setas trocam o mês.' },
+      { titulo: 'Abas', texto: 'A Lista mostra as abertas, das críticas e mais antigas primeiro; marque Feitos para ver as feitas do mês e clique no título de uma coluna para ordenar. Há também Por veículo, Por status e Calendário.' },
     ],
   },
   {

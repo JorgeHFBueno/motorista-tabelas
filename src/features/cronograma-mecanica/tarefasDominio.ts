@@ -300,22 +300,63 @@ export function filtrar(linhas: readonly Linha[], f: Filtros): Linha[] {
     && (!termo || semAcento([l.nome, l.veiculo?.identificador ?? '', l.veiculo?.nome ?? '', ...l.mecanicos].join(' ')).includes(termo)));
 }
 
-/** Lista: abertas primeiro; depois do dia mais recente (planejado ou de criação) ao mais antigo. */
-export function ordenarLista(linhas: readonly Linha[]): Linha[] {
-  const ref = (l: Linha) => l.concluidaEm ?? l.dia ?? l.desde;
-  return [...linhas].sort((a, b) => Number(b.aberta) - Number(a.aberta) || ref(b).localeCompare(ref(a)) || a.nome.localeCompare(b.nome, 'pt-BR'));
-}
-
-/** Em aberto: da prioridade mais alta à sem prioridade; na mesma, a mais antiga primeiro. */
-export function ordenarEmAberto(linhas: readonly Linha[]): Linha[] {
-  return linhas.filter((l) => l.aberta)
-    .sort((a, b) => pesoPrioridade(a.prioridade) - pesoPrioridade(b.prioridade) || a.desde.localeCompare(b.desde) || a.nome.localeCompare(b.nome, 'pt-BR'));
+/**
+ * A Lista (2026-12-17, Lista e Em aberto juntas, pedido do responsável): sem "Feitos", só as abertas, de qualquer época
+ * ou, com `mes`, as que existiram no mês; com "Feitos", o mês é obrigatório e entram as abertas e as feitas do mês
+ * (para não trazer muitos feitos de uma vez).
+ */
+export function linhasDaLista(todas: readonly Linha[], opcoes: { feitos: boolean; mes: Mes | null }, hoje: Dia): Linha[] {
+  if (opcoes.feitos && opcoes.mes) return todas.filter((l) => tocaMes(l, opcoes.mes!, hoje));
+  return todas.filter((l) => l.aberta && (!opcoes.mes || tocaMes(l, opcoes.mes, hoje)));
 }
 
 /** Dias desde que a linha existe (0 = hoje). */
 export function diasAberta(l: Linha, hoje: Dia): number {
   const ms = (d: Dia) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
   return Math.max(0, Math.round((ms(hoje) - ms(l.desde)) / 86_400_000));
+}
+
+export type ColunaOrdem = 'tarefa' | 'status' | 'prioridade' | 'mecanico' | 'data' | 'abertaHa' | 'feitaEm';
+/** Ordem escolhida no cabeçalho; null = a padrão. */
+export type Ordem = { coluna: ColunaOrdem; direcao: 'asc' | 'desc' } | null;
+
+/** Clique no cabeçalho, como no Cronograma de Obras: crescente, decrescente e de volta à padrão. */
+export const proximaOrdem = (atual: Ordem, coluna: ColunaOrdem): Ordem => (
+  !atual || atual.coluna !== coluna ? { coluna, direcao: 'asc' } : atual.direcao === 'asc' ? { coluna, direcao: 'desc' } : null);
+
+/**
+ * Ordem padrão (a do antigo "Em aberto"): as abertas da prioridade mais alta à sem prioridade e, na mesma, a mais antiga
+ * primeiro; depois as feitas, da concluída mais recente à mais antiga.
+ */
+function comparaPadrao(a: Linha, b: Linha): number {
+  if (a.aberta !== b.aberta) return a.aberta ? -1 : 1;
+  if (!a.aberta) return (b.concluidaEm ?? '').localeCompare(a.concluidaEm ?? '') || a.nome.localeCompare(b.nome, 'pt-BR');
+  return pesoPrioridade(a.prioridade) - pesoPrioridade(b.prioridade) || a.desde.localeCompare(b.desde) || a.nome.localeCompare(b.nome, 'pt-BR');
+}
+
+function valorDe(l: Linha, coluna: ColunaOrdem, hoje: Dia): string | number | null {
+  switch (coluna) {
+    case 'tarefa': return semAcento(l.nome);
+    case 'status': return STATUS_EXIBIDOS.indexOf(l.status);
+    case 'prioridade': return l.prioridade ? pesoPrioridade(l.prioridade) : null;
+    case 'mecanico': return l.mecanicos.length ? semAcento(l.mecanicos.join(', ')) : null;
+    case 'data': return l.dia;
+    case 'abertaHa': return l.aberta ? diasAberta(l, hoje) : null;
+    case 'feitaEm': return l.concluidaEm;
+  }
+}
+
+/** Ordena pela coluna escolhida (vazios sempre no fim; empate pela ordem padrão) ou pela padrão. */
+export function ordenarLinhas(linhas: readonly Linha[], ordem: Ordem, hoje: Dia): Linha[] {
+  if (!ordem) return [...linhas].sort(comparaPadrao);
+  const sinal = ordem.direcao === 'asc' ? 1 : -1;
+  return [...linhas].sort((a, b) => {
+    const va = valorDe(a, ordem.coluna, hoje);
+    const vb = valorDe(b, ordem.coluna, hoje);
+    if (va == null || vb == null) return va == null && vb == null ? comparaPadrao(a, b) : va == null ? 1 : -1;
+    const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'pt-BR', { numeric: true });
+    return c * sinal || comparaPadrao(a, b);
+  });
 }
 
 export type Grupo = { chave: string; rotulo: string; detalhe: string; abertas: number; feitasNoMes: number; total: number };

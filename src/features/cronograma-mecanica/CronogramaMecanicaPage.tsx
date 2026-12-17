@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, Chip, Container, IconButton, InputAdornment, MenuItem, Snackbar, Stack, Tab, Tabs, TextField, Typography,
+  Alert, Box, Button, Checkbox, Chip, Container, FormControlLabel, IconButton, InputAdornment, MenuItem, Snackbar, Stack, Tab, Tabs,
+  TextField, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
@@ -18,18 +19,19 @@ import type { RevisaoLida } from '../revisao/domain/documento';
 import { CATEGORIAS } from '../revisao/domain/listas';
 import { diaDe } from '../revisao/domain/registro';
 import TarefaDialog from './TarefaDialog';
-import { colunasEmAberto, colunasGrupo, colunasLista } from './colunas';
+import { colunasGrupo, colunasLista } from './colunas';
 import { Calendario, Grade } from './componentes';
 import { lerMes, mesDe, noMecanicoHoje, somarMes, tituloMes } from './cronogramaMecanicaDominio';
 import { carregarCronograma, concluirPeloApp, criarTarefa, desligarManutencao, editarTarefa, excluirTarefa } from './tarefasDados';
 import {
-  PRIORIDADES, PRIORIDADE_IDS, SEM_FILTROS, STATUS_EXIBIDOS, filtrar, montarLinhas, ordenarEmAberto, ordenarLista, porStatus,
-  porVeiculo, statusInfo, tarefasParaConcluir, tocaMes, type Filtros, type Linha, type PessoaRef, type Tarefa, type VeiculoRef,
+  PRIORIDADES, PRIORIDADE_IDS, SEM_FILTROS, STATUS_EXIBIDOS, filtrar, linhasDaLista, montarLinhas, ordenarLinhas, porStatus,
+  porVeiculo, proximaOrdem, statusInfo, tarefasParaConcluir, tocaMes, type Filtros, type Linha, type Ordem, type PessoaRef, type Tarefa,
+  type VeiculoRef,
 } from './tarefasDominio';
 
-type Aba = 'lista' | 'aberto' | 'veiculo' | 'status' | 'calendario';
-// Ordem pedida pelo responsável (2026-12-17).
-const ABAS: [Aba, string][] = [['lista', 'Lista'], ['aberto', 'Em aberto'], ['veiculo', 'Por veículo'], ['status', 'Por status'], ['calendario', 'Calendário']];
+type Aba = 'lista' | 'veiculo' | 'status' | 'calendario';
+// Ordem pedida pelo responsável (2026-12-17); no mesmo dia, Lista e Em aberto viraram uma aba só.
+const ABAS: [Aba, string][] = [['lista', 'Lista'], ['veiculo', 'Por veículo'], ['status', 'Por status'], ['calendario', 'Calendário']];
 const lerAba = (v: string | null): Aba => (ABAS.some(([a]) => a === v) ? (v as Aba) : 'lista');
 
 /** A janela aberta: uma tarefa (nova = null) ou nada. A manutenção sem tarefa abre a página da manutenção. */
@@ -38,9 +40,10 @@ type Aberta = { tarefa: Tarefa | null; manutencao: RevisaoLida | null } | null;
 /**
  * Mecânica › Cronograma Mecânica (2026-12-17, segunda versão no mesmo dia): as tarefas da oficina (mecanica-tarefas, vindas
  * do quadro TAREFAS do Friday ou programadas aqui) com as manutenções do app (manutencoes-v2): a programada pode ser
- * começada pelo mecânico em /motorista/revisao; a manutenção aberta sem tarefa entra como não programada. Abas Lista, Em
- * aberto, Por veículo, Por status e Calendário; lê as abertas e as do mês (aba e mês na URL). Área mecanica: 'editar'
- * cria e corrige.
+ * começada pelo mecânico em /motorista/revisao; a manutenção aberta sem tarefa entra como não programada. Abas Lista, Por
+ * veículo, Por status e Calendário; lê as abertas e as do mês (aba e mês na URL). A Lista (Lista e Em aberto juntas, pedido
+ * do responsável): por padrão só as abertas, da mais urgente e antiga, sem mês; "Feitos" mostra as feitas e liga o mês;
+ * o título da coluna ordena. Área mecanica: 'editar' cria e corrige.
  */
 export default function CronogramaMecanicaPage() {
   const navigate = useNavigate();
@@ -55,6 +58,11 @@ export default function CronogramaMecanicaPage() {
   const [dados, setDados] = useState<{ mes: string; tarefas: Tarefa[]; manutencoes: RevisaoLida[] } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [filtros, setFiltros] = useState<Filtros>(SEM_FILTROS);
+  // Lista: feitos só com o mês (para não trazer muitos de uma vez); sem eles, o mês é opcional.
+  const [feitos, setFeitos] = useState(false);
+  const [soMes, setSoMes] = useState(false);
+  const [ordem, setOrdem] = useState<Ordem>(null);
+  const mesNaLista = feitos || soMes;
   const [aberta, setAberta] = useState<Aberta>(null);
   const [veiculos, setVeiculos] = useState<VeiculoRef[]>([]);
   const [mecanicos, setMecanicos] = useState<PessoaRef[]>([]);
@@ -107,7 +115,20 @@ export default function CronogramaMecanicaPage() {
     else if (l.manutencao) navigate(`/mecanica/manutencoes/${encodeURIComponent(l.manutencao.registro.id)}`);
   };
   /** Clique num grupo: a Lista, filtrada por ele. */
-  const abrirGrupo = (f: Partial<Filtros>) => { setFiltros({ ...SEM_FILTROS, ...f }); irAba('lista'); };
+  // Os grupos contam o mês: a Lista abre filtrada pelo grupo, no mesmo mês (com os feitos, se o grupo é Feito).
+  const abrirGrupo = (f: Partial<Filtros>) => {
+    setFiltros({ ...SEM_FILTROS, ...f });
+    setSoMes(true);
+    if (f.status === 'feito') setFeitos(true);
+    irAba('lista');
+  };
+  const mudarFeitos = (ligar: boolean) => {
+    setFeitos(ligar);
+    if (!ligar) {
+      if (filtros.status === 'feito') setFiltros((atual) => ({ ...atual, status: '' }));
+      if (ordem?.coluna === 'feitaEm') setOrdem(null);
+    }
+  };
 
   const depois = async (acao: () => Promise<unknown>, texto: string) => {
     await acao();
@@ -118,10 +139,11 @@ export default function CronogramaMecanicaPage() {
   const noMecanico = useMemo(() => noMecanicoHoje(dados?.manutencoes ?? [], hoje), [dados, hoje]);
   const abertasTotal = todas?.filter((l) => l.aberta).length ?? 0;
   const set = (f: Partial<Filtros>) => setFiltros((atual) => ({ ...atual, ...f }));
+  const daLista = useMemo(() => (todas ? linhasDaLista(todas, { feitos, mes: mesNaLista ? mes : null }, hoje) : []), [todas, feitos, mesNaLista, mes, hoje]);
   const veiculosDoFiltro = useMemo(() => {
-    const m = new Map((doMes ?? []).filter((l) => l.veiculo).map((l) => [l.veiculo!.id, l.veiculo!]));
+    const m = new Map(daLista.filter((l) => l.veiculo).map((l) => [l.veiculo!.id, l.veiculo!]));
     return [...m.values()].sort((a, b) => a.identificador.localeCompare(b.identificador, 'pt-BR', { numeric: true }));
-  }, [doMes]);
+  }, [daLista]);
   const temFiltro = JSON.stringify(filtros) !== JSON.stringify(SEM_FILTROS);
 
   return (
@@ -142,12 +164,13 @@ export default function CronogramaMecanicaPage() {
         <Tabs value={aba} onChange={(_, v: Aba) => irAba(v)} variant="scrollable" scrollButtons="auto" sx={{ flex: 1, minWidth: 0 }}>
           {ABAS.map(([v, rotulo]) => <Tab key={v} value={v} label={rotulo} />)}
         </Tabs>
-        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ pb: { xs: 1, md: 0 } }}>
+        {/* Na Lista, o mês só aparece quando vale (Mês ou Feitos ligado). */}
+        {(aba !== 'lista' || mesNaLista) && <Stack direction="row" spacing={0.5} alignItems="center" sx={{ pb: { xs: 1, md: 0 } }}>
           <IconButton size="small" aria-label="Mês anterior" onClick={() => irPara(somarMes(mes, -1))}><ChevronLeftRounded /></IconButton>
           <Typography sx={{ fontWeight: 700, minWidth: 150, textAlign: 'center', '&::first-letter': { textTransform: 'uppercase' } }}>{tituloMes(mes)}</Typography>
           <IconButton size="small" aria-label="Próximo mês" onClick={() => irPara(somarMes(mes, 1))}><ChevronRightRounded /></IconButton>
           {mes !== mesDe(hoje) && <Button size="small" onClick={() => irPara(mesDe(hoje))}>Hoje</Button>}
-        </Stack>
+        </Stack>}
       </Stack>
 
       <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 2 }}>
@@ -160,6 +183,12 @@ export default function CronogramaMecanicaPage() {
         <>
           {aba === 'lista' && (
             <>
+              <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1 }}>
+                <FormControlLabel label="Feitos" control={<Checkbox size="small" checked={feitos} onChange={(e) => mudarFeitos(e.target.checked)} />} />
+                <Tooltip title={feitos ? 'Com os feitos, o mês fica ligado' : 'Só as tarefas do mês escolhido nas setas'}>
+                  <FormControlLabel label="Mês" control={<Checkbox size="small" checked={mesNaLista} disabled={feitos} onChange={(e) => setSoMes(e.target.checked)} />} />
+                </Tooltip>
+              </Stack>
               <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} sx={{ mb: 2 }} useFlexGap flexWrap="wrap">
                 <TextField size="small" placeholder="Buscar tarefa, veículo ou mecânico" value={filtros.busca} onChange={(e) => set({ busca: e.target.value })}
                   sx={{ minWidth: 260, flex: 1 }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
@@ -169,7 +198,7 @@ export default function CronogramaMecanicaPage() {
                 </TextField>
                 <TextField select size="small" label="Status" value={filtros.status} onChange={(e) => set({ status: e.target.value as Filtros['status'] })} sx={{ minWidth: 190 }}>
                   <MenuItem value="">Todos</MenuItem>
-                  {STATUS_EXIBIDOS.map((s) => <MenuItem key={s} value={s}>{statusInfo(s).rotulo}</MenuItem>)}
+                  {STATUS_EXIBIDOS.filter((s) => feitos || s !== 'feito').map((s) => <MenuItem key={s} value={s}>{statusInfo(s).rotulo}</MenuItem>)}
                 </TextField>
                 <TextField select size="small" label="Prioridade" value={filtros.prioridade} onChange={(e) => set({ prioridade: e.target.value as Filtros['prioridade'] })} sx={{ minWidth: 130 }}>
                   <MenuItem value="">Todas</MenuItem>
@@ -186,12 +215,10 @@ export default function CronogramaMecanicaPage() {
                 </TextField>
                 {temFiltro && <Button onClick={() => setFiltros(SEM_FILTROS)}>Limpar</Button>}
               </Stack>
-              <Grade colunas={colunasLista()} linhas={ordenarLista(filtrar(doMes, filtros))} chave={(l) => l.chave} onAbrir={abrir}
-                vazio="Nenhuma tarefa neste mês com estes filtros." />
+              <Grade colunas={colunasLista(hoje, feitos)} linhas={ordenarLinhas(filtrar(daLista, filtros), ordem, hoje)} chave={(l) => l.chave} onAbrir={abrir}
+                ordem={ordem} onOrdenar={(c) => setOrdem((o) => proximaOrdem(o, c))}
+                vazio={feitos ? 'Nada neste mês com estes filtros.' : mesNaLista ? 'Nenhuma tarefa aberta neste mês com estes filtros.' : 'Nenhuma tarefa aberta com estes filtros.'} />
             </>
-          )}
-          {aba === 'aberto' && (
-            <Grade colunas={colunasEmAberto(hoje)} linhas={ordenarEmAberto(todas ?? [])} chave={(l) => l.chave} onAbrir={abrir} vazio="Nenhuma tarefa em aberto." />
           )}
           {aba === 'veiculo' && (
             <Grade colunas={colunasGrupo('Veículo ou máquina')} linhas={porVeiculo(doMes, mes)} chave={(g) => g.chave || 'sem'}
