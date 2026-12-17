@@ -25,6 +25,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'mecanica-lista-rapida',
+    data: '2026-12-17',
+    titulo: 'Lista Rápida da Mecânica',
+    resumo: 'Em Registros, a aba Lista Rápida mostra que veículos e máquinas tiveram checklist ou manutenção nos últimos dias ou meses, com um check, e imprime a lista.',
+    areas: ['mecanica'],
+    rota: '/mecanica/lista-rapida',
+    commit: 'Lista Rápida',
+    passos: [
+      { titulo: 'Filtros', texto: 'Escolha Veículos, Máquinas ou Todos, se quer ver Checklists ou Manutenções e o período: os últimos tantos dias ou meses.' },
+      { titulo: 'O check', texto: 'Cada veículo ou máquina ativo da frota aparece numa linha; o check marca quem teve checklist (ou manutenção) no período. O título diz exatamente o que a lista mostra.' },
+      { titulo: 'Imprimir', texto: 'O botão Imprimir abre a lista numa página limpa, com o título e o período, pronta para levar à oficina.' },
+    ],
+  },
+  {
     id: 'mecanica-menu-cronograma',
     data: '2026-12-17',
     titulo: 'Cronograma Mecânica',

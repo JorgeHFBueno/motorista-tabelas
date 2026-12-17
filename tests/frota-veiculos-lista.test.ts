@@ -38,7 +38,7 @@ test('idade da atualização: recente até 7 dias, atenção até 30, antiga dep
 test('Frota é um grupo sem /frota próprio; rotas antigas foram apagadas', () => {
   const app = readFileSync('src/App.tsx', 'utf8');
   const menu = readFileSync('src/components/menuPrincipal.tsx', 'utf8');
-  for (const rota of ['mecanica/veiculos', 'mecanica/veiculos/:id', 'mecanica/viagens', 'mecanica/checklists', 'mecanica/checklists/:id', 'mecanica/manutencoes', 'mecanica/manutencoes/:id', 'mecanica/cronograma', 'logistica/kpi']) {
+  for (const rota of ['mecanica/veiculos', 'mecanica/veiculos/:id', 'mecanica/viagens', 'mecanica/checklists', 'mecanica/checklists/:id', 'mecanica/manutencoes', 'mecanica/manutencoes/:id', 'mecanica/lista-rapida', 'mecanica/cronograma', 'logistica/kpi']) {
     assert.match(app, new RegExp(`path="${rota}"`));
   }
   assert.doesNotMatch(app, /path="(frota[^"]*|mecanica|registros|checklists|checklists\/:id)"/);

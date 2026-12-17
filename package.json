@@ -43,6 +43,7 @@
     "test:saida-chegada": "esbuild tests/saida-chegada.test.ts --bundle --platform=node --format=esm --outfile=.tmp-saida-chegada.test.mjs && node --test .tmp-saida-chegada.test.mjs",
     "test:rastreador": "esbuild tests/rastreador.test.ts --bundle --platform=node --format=esm --outfile=.tmp-rastreador.test.mjs && node --test .tmp-rastreador.test.mjs",
     "test:uso-maquina": "esbuild tests/uso-maquina.test.ts --bundle --platform=node --format=esm --outfile=.tmp-uso-maquina.test.mjs && node --test .tmp-uso-maquina.test.mjs",
+    "test:lista-rapida-mecanica": "esbuild tests/lista-rapida-mecanica.test.ts --bundle --platform=node --format=esm --outfile=.tmp-lista-rapida-mecanica.test.mjs && node --test .tmp-lista-rapida-mecanica.test.mjs",
     "test:cronograma-mecanica": "esbuild tests/cronograma-mecanica.test.ts --bundle --platform=node --format=esm --outfile=.tmp-cronograma-mecanica.test.mjs && node --test .tmp-cronograma-mecanica.test.mjs",
     "test:revisao": "esbuild tests/revisao.test.ts --bundle --platform=node --format=esm --outfile=.tmp-revisao.test.mjs && node --test .tmp-revisao.test.mjs",
     "test:gestao-projetos": "esbuild tests/gestao-projetos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-gestao-projetos.test.mjs && node --test .tmp-gestao-projetos.test.mjs",

@@ -56,6 +56,7 @@ export const TELAS: readonly Tela[] = [
   { rota: 'mecanica/checklists/:id', rotulo: 'Checklist: detalhe', grupo: 'mecanica' },
   { rota: 'mecanica/manutencoes', rotulo: 'Manutenções', grupo: 'mecanica' },
   { rota: 'mecanica/manutencoes/:id', rotulo: 'Manutenção: detalhe', grupo: 'mecanica' },
+  { rota: 'mecanica/lista-rapida', rotulo: 'Lista rápida', grupo: 'mecanica' },
   { rota: 'mecanica/cronograma', rotulo: 'Cronograma mecânica', grupo: 'mecanica' },
   { rota: 'engenharia/cronograma', rotulo: 'Cronograma de obras', grupo: 'engenharia' },
   { rota: 'engenharia/obras', rotulo: 'Obras', grupo: 'engenharia' },

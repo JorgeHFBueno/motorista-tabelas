@@ -43,6 +43,7 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/mecanica/checklists/:id', titulo: 'Checklist' },
   { padrao: '/mecanica/manutencoes', titulo: 'Registros' },
   { padrao: '/mecanica/manutencoes/:id', titulo: 'Manutenção' },
+  { padrao: '/mecanica/lista-rapida', titulo: 'Registros' },
   { padrao: '/mecanica/cronograma', titulo: 'Cronograma Mecânica' },
   { padrao: '/logistica/kpi', titulo: 'KPI da frota' },
   { padrao: '/logistica/combustivel/bombas', titulo: 'Bombas', ...ABASTECEDORA },

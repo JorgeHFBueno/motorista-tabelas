@@ -26,6 +26,7 @@ const RegistrosPage = lazy(() => import('./pages/RegistrosPage'));
 const ChecklistsPage = lazy(() => import('./pages/ChecklistsPage'));
 const RevisoesPage = lazy(() => import('./pages/RevisoesPage'));
 const CronogramaMecanicaPage = lazy(() => import('./features/cronograma-mecanica/CronogramaMecanicaPage'));
+const ListaRapidaPage = lazy(() => import('./features/lista-rapida-mecanica/ListaRapidaPage'));
 const RevisaoDetalheMecanicaPage = lazy(() => import('./pages/RevisaoDetalheMecanicaPage'));
 const ChecklistDetalhePage = lazy(() => import('./pages/ChecklistDetalhePage'));
 const FrotaVeiculosPage = lazy(() => import('./pages/FrotaVeiculosPage'));
@@ -388,6 +389,7 @@ export default function App() {
               <Route path="mecanica/checklists/:id" element={<ChecklistDetalhePage />} />
               <Route path="mecanica/manutencoes" element={<RevisoesPage />} />
               <Route path="mecanica/manutencoes/:id" element={<RevisaoDetalheMecanicaPage />} />
+              <Route path="mecanica/lista-rapida" element={<ListaRapidaPage />} />
               <Route path="mecanica/cronograma" element={<CronogramaMecanicaPage />} />
             </Route>
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'logistica')} />}>
