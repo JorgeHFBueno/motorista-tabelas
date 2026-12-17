@@ -2,7 +2,7 @@
 Cod;int;;Público;descartar;;
 CodNotas;int;CC-e (consulta);Público;descartar;;dentro da nota (cartasCorrecao[])
 TextoCorrecao;varchar(1000);;Interno;renomear;cartasCorrecao[].texto;
-NFeTipoAmbiente;varchar(1);;Público;decidir na puxada;;"homologação não entra; depois descartar"
+NFeTipoAmbiente;varchar(1);;Público;descartar;;"homologação não entra; depois descartar | 2026-12-17: só produção (1) nas que informam"
 NFeID;varchar(100);;Público;renomear;cartasCorrecao[].evento;ID do evento (guardar: XML do evento tem guarda de 5 anos)
 NFeDataRegistroEvento;datetime;;Público;converter;cartasCorrecao[].registradaEm;data e hora
 NFeProtocolo;varchar(100);;Público;renomear;cartasCorrecao[].protocolo;

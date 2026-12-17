@@ -1,83 +1,83 @@
 ﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
 Cod;int;;Interno;descartar;;1 linha só
 AtualizaEstoquePelaOrdemServico;tinyint;;Interno;descartar;;ordem de serviço não é usada, conferir o valor
-BloquearEstoqueNegativo;tinyint;;Interno;decidir na puxada;erp-catalogos/parametros.estoque.bloquearNegativo;já existe por empresa em erp-catalogos/empresas (bloquearEstoqueNegativo), se o global for igual ao das 3 empresas, descartar e valer o da empresa
-ControlarEstoqueMinimoMaximo;tinyint;Conferência: Mínimo/Máximo;Interno;decidir na puxada;erp-catalogos/parametros.estoque.controlarMinimoMaximo;mínimo e máximo já estão em erp-produtos.estoques, a marca só liga o aviso
-ObrigarInformacaoCentrosCusto;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo)
-ControlarPedidosDataEntrega;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-NaoPermiteAlterarCentrosCustoNota;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo)
+BloquearEstoqueNegativo;tinyint;;Interno;descartar;erp-catalogos/parametros.estoque.bloquearNegativo;já existe por empresa em erp-catalogos/empresas (bloquearEstoqueNegativo), se o global for igual ao das 3 empresas, descartar e valer o da empresa | 2026-12-17: vazia ou zero em todas as linhas
+ControlarEstoqueMinimoMaximo;tinyint;Conferência: Mínimo/Máximo;Interno;descartar;erp-catalogos/parametros.estoque.controlarMinimoMaximo;mínimo e máximo já estão em erp-produtos.estoques, a marca só liga o aviso | 2026-12-17: vazia ou zero em todas as linhas
+ObrigarInformacaoCentrosCusto;tinyint;;Interno;manter;obrigarInformacaoCentrosCusto;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo) | 2026-12-17: preenchida em 1 de 1
+ControlarPedidosDataEntrega;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+NaoPermiteAlterarCentrosCustoNota;tinyint;;Interno;descartar;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo) | 2026-12-17: vazia ou zero em todas as linhas
 MostrarValorTotalCustoCotacaoLiquido;bit;;Interno;descartar;;tela do Elevor
-DataUltimaConferenciaEstoque;datetime;;Interno;decidir na puxada;erp-catalogos/parametros.estoque.fechadoAte;se for a data de fechamento (nenhum movimento antes dela), vira o fechamento do estoque, na virada, fechadoAte = véspera da virada
+DataUltimaConferenciaEstoque;datetime;;Interno;descartar;erp-catalogos/parametros.estoque.fechadoAte;se for a data de fechamento (nenhum movimento antes dela), vira o fechamento do estoque, na virada, fechadoAte = véspera da virada | 2026-12-17: vazia ou zero em todas as linhas
 ImprimirNumeroPedidoDanfe;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-DescricaoPedidos;varchar(100);;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-MensagemPedidos;varchar(6000);;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-UsarStatusPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+DescricaoPedidos;varchar(100);;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+MensagemPedidos;varchar(6000);;Interno;manter;mensagemPedidos;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
+UsarStatusPedidos;tinyint;;Interno;manter;usarStatusPedidos;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
 UsarControleEstoqueLocal;tinyint;;Interno;descartar;;local de estoque (ver TAB_ProdutosEstoque.LocalEstoque)
 ViasPedido;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-BloquearEstoqueDisponivel;tinyint;;Interno;decidir na puxada;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas
+BloquearEstoqueDisponivel;tinyint;;Interno;descartar;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas | 2026-12-17: vazia ou zero em todas as linhas
 NaoImprimirPedidoAoGravar;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-FormulaEstoqueDisponivel;varchar(50);;Interno;decidir na puxada;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas
-BloquearEstoqueNegativoPedidos;tinyint;;Interno;decidir na puxada;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas
-BloquearEstoqueDisponivelPedidos;tinyint;;Interno;decidir na puxada;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas
+FormulaEstoqueDisponivel;varchar(50);;Interno;manter;formulaEstoqueDisponivel;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas | 2026-12-17: preenchida em 1 de 1
+BloquearEstoqueNegativoPedidos;tinyint;;Interno;descartar;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas | 2026-12-17: vazia ou zero em todas as linhas
+BloquearEstoqueDisponivelPedidos;tinyint;;Interno;descartar;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas | 2026-12-17: vazia ou zero em todas as linhas
 ImprimirPesoProdutoPedido;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-EspecieVolumesPadrao;varchar(50);;Interno;decidir na puxada;;ficha de Notas: espécie dos volumes na NF-e
-QuantidadeVolumesIgualQuantidadeItens;tinyint;;Interno;decidir na puxada;;ficha de Notas
-SolicitarItemPedidoCliente;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+EspecieVolumesPadrao;varchar(50);;Interno;descartar;;ficha de Notas: espécie dos volumes na NF-e | 2026-12-17: vazia ou zero em todas as linhas
+QuantidadeVolumesIgualQuantidadeItens;tinyint;;Interno;descartar;;ficha de Notas | 2026-12-17: vazia ou zero em todas as linhas
+SolicitarItemPedidoCliente;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 CodEmpresasIntegracaoEstoquePedidosMobile;varchar(50);;Interno;descartar;;app/PDV do Elevor: não existe aqui
-EmpresasEstoqueDisponivel;varchar(50);;Interno;decidir na puxada;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas
+EmpresasEstoqueDisponivel;varchar(50);;Interno;manter;empresasEstoqueDisponivel;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas | 2026-12-17: preenchida em 1 de 1
 UsarContagemProdutosManual;tinyint;;Interno;descartar;;a contagem pela tela é a única aqui
-PermitirGerarProducaoPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-UsarControleFluxoPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-BloquearInclusaoProdutosRepetidosPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+PermitirGerarProducaoPedidos;tinyint;;Interno;manter;permitirGerarProducaoPedidos;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
+UsarControleFluxoPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+BloquearInclusaoProdutosRepetidosPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 DiasDemandaMediaMensalEstoque;int;;Interno;descartar;;sugestão de compra do Elevor, não existe aqui
 LayoutImpressaoPedidos;tinyint;;Interno;descartar;;impressão/relatório do Elevor
 ImprimirCodigoAssociacaoFornecedorPedidos;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-UsarControleSeparacaoPedido;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-UsarStatusLogisticaPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-UsarControlePermissaoStatusPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-TestaLiberacaoVendaPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-ConsiderarPedidosLimiteCredito;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-UtilizarCentrosCustoGrupos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo)
-OrigemDadosRelatorioAcertoExpedicaoPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-ObrigarFormasPagamentoPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-ObrigarNumeroOrigemLancamentoPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-ObrigarExpedicaoFaturamentoPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-IntegracaoContabilCentrosCusto;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo)
+UsarControleSeparacaoPedido;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+UsarStatusLogisticaPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+UsarControlePermissaoStatusPedidos;tinyint;;Interno;manter;usarControlePermissaoStatusPedidos;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
+TestaLiberacaoVendaPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+ConsiderarPedidosLimiteCredito;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+UtilizarCentrosCustoGrupos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo) | 2026-12-17: vazia ou zero em todas as linhas
+OrigemDadosRelatorioAcertoExpedicaoPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+ObrigarFormasPagamentoPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+ObrigarNumeroOrigemLancamentoPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+ObrigarExpedicaoFaturamentoPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+IntegracaoContabilCentrosCusto;tinyint;;Interno;descartar;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo) | 2026-12-17: vazia ou zero em todas as linhas
 ImprimirAssinaturaPedidos;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-UsarControleExpedicao;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-NaoConsiderarPedidosComprasDisponivel;tinyint;;Interno;decidir na puxada;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas
+UsarControleExpedicao;tinyint;;Interno;manter;usarControleExpedicao;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
+NaoConsiderarPedidosComprasDisponivel;tinyint;;Interno;descartar;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas | 2026-12-17: vazia ou zero em todas as linhas
 DiminuirICMSProprioNotaFiscalEntradaCustoProdutos;tinyint;;Interno;manter;erp-catalogos/parametros.estoque.custoSemIcms;regra do custo de entrada (custo médio): o crédito de ICMS da compra sai do custo
 DiminuirPisCofinsNotaFiscalEntradaCustoProdutos;tinyint;;Interno;manter;erp-catalogos/parametros.estoque.custoSemPisCofins;idem para PIS/COFINS
 MostrarPedidosGrupoEconomicoFaturamento;tinyint;;Interno;descartar;;o que a tela do Elevor mostra
-SolicitarItemParaCompraPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+SolicitarItemParaCompraPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 CampoConversorEmbalagemExpedicao;tinyint;;Interno;descartar;;embalagens aposentadas (2026-12-07)
-SolicitarDescontoFinanceiroPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+SolicitarDescontoFinanceiroPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 ValorPedidoMinimoMobile;money;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-SolicitarLotesProdutosPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-PermiteFaturarPedidosClientesDiferentes;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-PermiteInativarProdutosComEstoque;tinyint;Produto: Ativo;Interno;decidir na puxada;erp-catalogos/parametros.produtos.inativarComEstoque;se 0, a erpProdutoGravar recusa inativar produto com saldo, atenção aos 2.998 do ESTOQUE INATIVO
+SolicitarLotesProdutosPedidos;tinyint;;Interno;manter;solicitarLotesProdutosPedidos;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
+PermiteFaturarPedidosClientesDiferentes;tinyint;;Interno;manter;permiteFaturarPedidosClientesDiferentes;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
+PermiteInativarProdutosComEstoque;tinyint;Produto: Ativo;Interno;manter;permiteInativarProdutosComEstoque;se 0, a erpProdutoGravar recusa inativar produto com saldo, atenção aos 2.998 do ESTOQUE INATIVO | 2026-12-17: preenchida em 1 de 1
 ImprimirCodigoBarraProdutosRelatorioItensExpedicao;tinyint;;Interno;descartar;;impressão/relatório do Elevor
 MostrarDataEntregaGlobalConsultaPedidos;tinyint;;Interno;descartar;;o que a tela do Elevor mostra
 BloquearAcertoEstoque;tinyint;;Interno;descartar;;quem acerta estoque se decide pelos perfis do ERP (no começo só adm2)
 MostrarSituacaoFinanceiraClientesConsultaPedidos;tinyint;;Interno;descartar;;o que a tela do Elevor mostra
-SolicitarValorTotalItemPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-SolicitarDescontoComissao;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Comissões (Relatório de Comissões)
+SolicitarValorTotalItemPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+SolicitarDescontoComissao;tinyint;;Interno;descartar;;fora de Estoques: ficha de Comissões (Relatório de Comissões) | 2026-12-17: vazia ou zero em todas as linhas
 MostrarEstoqueDisponivelItensPedido;tinyint;;Interno;descartar;;tela do Elevor
-CodCentrosCustoProducao;int;;Interno;decidir na puxada;;módulo Produção
+CodCentrosCustoProducao;int;;Interno;descartar;;módulo Produção | 2026-12-17: vazia ou zero em todas as linhas
 BloquearContagemEstoqueLoteInexistenteCadastro;tinyint;;Interno;descartar;;lote não usado
-ValorFretePadraoPedidos;money;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-ObrigarEnderecoEntregaClientePedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+ValorFretePadraoPedidos;money;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+ObrigarEnderecoEntregaClientePedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 PermitirApenasUmaTabelaPrecoPedidoMobile;tinyint;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-CodPedidosStatusConfirmacaoSeparacao;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+CodPedidosStatusConfirmacaoSeparacao;int;;Interno;manter;codPedidosStatusConfirmacaoSeparacao;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
 ImprimirNomeFantasiaClientePedido;tinyint;;Interno;descartar;;impressão/relatório do Elevor
 SolicitarGradeProdutosPedidos;bit;;Interno;descartar;;recurso do Elevor não usado (promoção, grade, safra, canal, pré-venda)
 CodPedidosStatusMobile;int;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-ObrigarDataEntregaGlobalPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-DiasMinimosPrazoEntregaPedidos;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-CarregarNaturezaOperacaoNotaFiscalPesquisaPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+ObrigarDataEntregaGlobalPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+DiasMinimosPrazoEntregaPedidos;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+CarregarNaturezaOperacaoNotaFiscalPesquisaPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 PercentualCorrecaoPrecoVendaCustoBaseAVista;decimal;;Interno;descartar;;custo base à vista não usado
 MostrarTodasGradesProdutoPedidoVenda;bit;;Interno;descartar;;o que a tela do Elevor mostra
-CodPedidosStatusPadraoPedidoCompra;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+CodPedidosStatusPadraoPedidoCompra;int;;Interno;manter;codPedidosStatusPadraoPedidoCompra;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
 IntegraFixacaoCompraCustoGraoTabelaDeposito;bit;;Interno;descartar;;agro
 ImprimirNomeFantasiaRelatorioEntregaExpedicao;tinyint;;Interno;descartar;;impressão/relatório do Elevor
 ImprimirQuantidadeVolumesRelatorioEntregaExpedicao;tinyint;;Interno;descartar;;impressão/relatório do Elevor
@@ -85,54 +85,54 @@ ImprimirRegiaoRelatorioEntregaExpedicao;tinyint;;Interno;descartar;;impressão/r
 ImprimirRotaEntregaRelatorioEntregaExpedicao;tinyint;;Interno;descartar;;impressão/relatório do Elevor
 ImprimirHorarioRotaEntregaRelatorioEntregaExpedicao;tinyint;;Interno;descartar;;impressão/relatório do Elevor
 OrdemRotaRelatorioEntregaExpedicao;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-SolicitarPedidoOrigemPorItem;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+SolicitarPedidoOrigemPorItem;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarRegiaoClientesConsultaPedidos;tinyint;;Interno;descartar;;o que a tela do Elevor mostra
 ImprimirObservacaoProdutoPedidoProducao;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-SolicitarImpressaoImagemPedido;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-SolicitarComponentesProdutosPedidos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+SolicitarImpressaoImagemPedido;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+SolicitarComponentesProdutosPedidos;bit;;Interno;manter;solicitarComponentesProdutosPedidos;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
 ImprimirLocalEstoquePedido;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-CalcularImpostosPedidos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+CalcularImpostosPedidos;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarAliquotaICMSPedidos;int;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarValorICMSPedidos;int;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarValorICMSSTPedidos;int;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarHorariosRotaEntregaConsultaPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarPesoTotalProdutosConsultaPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
-UtilizarControleDataHoraContagemProdutos;bit;Contagem: grade Data;Interno;decidir na puxada;;se 1, o item da contagem guarda a hora, senão só a data
-HabilitarRateioCentroCusto;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo)
+UtilizarControleDataHoraContagemProdutos;bit;Contagem: grade Data;Interno;manter;utilizarControleDataHoraContagemProdutos;se 1, o item da contagem guarda a hora, senão só a data | 2026-12-17: preenchida em 1 de 1
+HabilitarRateioCentroCusto;bit;;Interno;descartar;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo) | 2026-12-17: vazia ou zero em todas as linhas
 ImprimirDescricaoNaturezaOperacaoPedidoOrdemProducao;bit;;Interno;descartar;;impressão/relatório do Elevor
-CodStatusPadraoProducaoPedidos;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-CopiarObservacaoPedidoParaProducaoPedidos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+CodStatusPadraoProducaoPedidos;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+CopiarObservacaoPedidoParaProducaoPedidos;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarNCMPedidos;int;;Interno;descartar;;o que a tela do Elevor mostra
 ExibirSaldoFlexPedidoMobile;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
 ImprimirResumoGruposProdutosPedidos;bit;;Interno;descartar;;impressão/relatório do Elevor
 ImprimirTabelaPrecoPedido;bit;;Interno;descartar;;impressão/relatório do Elevor
-SolicitarDescontoPontualidadeItensPedidos;tinyint;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-SolicitarPercentualComissaoVendedorProdutoNF;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Comissões (Relatório de Comissões)
-SolicitarPercentualComissaoGerenteProdutoNF;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Comissões (Relatório de Comissões)
-SolicitarPercentualComissaoVendedorAuxiliarProdutoNF;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Comissões (Relatório de Comissões)
+SolicitarDescontoPontualidadeItensPedidos;tinyint;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+SolicitarPercentualComissaoVendedorProdutoNF;bit;;Interno;descartar;;fora de Estoques: ficha de Comissões (Relatório de Comissões) | 2026-12-17: vazia ou zero em todas as linhas
+SolicitarPercentualComissaoGerenteProdutoNF;bit;;Interno;descartar;;fora de Estoques: ficha de Comissões (Relatório de Comissões) | 2026-12-17: vazia ou zero em todas as linhas
+SolicitarPercentualComissaoVendedorAuxiliarProdutoNF;bit;;Interno;descartar;;fora de Estoques: ficha de Comissões (Relatório de Comissões) | 2026-12-17: vazia ou zero em todas as linhas
 ExibirCubagemExpedicao;bit;;Interno;descartar;;o que a tela do Elevor mostra
 OrdemRelatorioAcertosExpedicao;bit;;Interno;descartar;;impressão/relatório do Elevor
-ObrigaCentroCustoPedido;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo)
-BloquearLancamentoNFValorDivergentePedidoCompra;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+ObrigaCentroCustoPedido;bit;;Interno;descartar;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo) | 2026-12-17: vazia ou zero em todas as linhas
+BloquearLancamentoNFValorDivergentePedidoCompra;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarCubagemProdutosConsultaPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
-HabilitarFaturamentoPedidosVendaBonificacaoMesmaNotaFiscal;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+HabilitarFaturamentoPedidosVendaBonificacaoMesmaNotaFiscal;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarValorICMSFCPSTPedidos;int;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarCalculoDifalPedidos;int;;Interno;descartar;;o que a tela do Elevor mostra
-MargemLucroBrutoPedido;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+MargemLucroBrutoPedido;int;;Interno;manter;margemLucroBrutoPedido;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: preenchida em 1 de 1
 UsarControleCustoLote;bit;;Interno;descartar;;lote
 MostrarCidadeIEConsultaPedidoExpedicao;bit;;Interno;descartar;;o que a tela do Elevor mostra
 UsarControleSafrasPedidos;bit;;Interno;descartar;;recurso do Elevor não usado (promoção, grade, safra, canal, pré-venda)
 ExibirDataUltimoPedido;tinyint;;Interno;descartar;;o que a tela do Elevor mostra
 ReprocessarKardexProdutosDatasRetroativas;bit;;Interno;converter;(regra fixa da Function);vira regra: o movimento com data retroativa (no período aberto) recalcula saldoApos/custoMedioApos dos seguintes da mesma chave na mesma transação, a coluna sai
-BloquearFaturamentoPedidoNaturezaOperacaoDiferente;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+BloquearFaturamentoPedidoNaturezaOperacaoDiferente;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarEstoqueProprioMobile;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
 BloquearEstoqueDisponivelMobile;tinyint;;Interno;descartar;;app/PDV do Elevor: não existe aqui
 BloquearEstoqueNegativoMobile;tinyint;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-ConsiderarAdiantamentoPedidosComissao;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Comissões (Relatório de Comissões)
+ConsiderarAdiantamentoPedidosComissao;bit;;Interno;descartar;;fora de Estoques: ficha de Comissões (Relatório de Comissões) | 2026-12-17: vazia ou zero em todas as linhas
 MostrarPrecoTabelaItensPedido;bit;;Interno;descartar;;o que a tela do Elevor mostra
 OrdemRelatorioCanhotosExpedicao;int;;Interno;descartar;;impressão/relatório do Elevor
 ExibirEstoqueDisponivelExpedicao;bit;;Interno;descartar;;tela do Elevor
-CodPedidosStatusPadraoCancelamentoExclusaoNF;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+CodPedidosStatusPadraoCancelamentoExclusaoNF;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 OrdemRelatorioPedidosExpedicao;int;;Interno;descartar;;impressão/relatório do Elevor
 SolicitarCanalPedidos;bit;;Interno;descartar;;recurso do Elevor não usado (promoção, grade, safra, canal, pré-venda)
 SolicitarNumeroControleVolumes;bit;;Interno;descartar;;Contagem: número de controle (ver TAB_Volumes.Numero)
@@ -140,41 +140,41 @@ SolicitarClienteVolumes;bit;;Interno;descartar;;Contagem: cliente, no erp o terc
 SolicitarConferenciaVolumes;bit;;Interno;descartar;;conferência de volumes da expedição/nota
 MostrarInteracoesPreVendaNoPedido;bit;;Interno;descartar;;o que a tela do Elevor mostra
 LayoutPedidosOrdemCompra;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-UnificarFaturamentoExpedicao;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-UsarControleSeparacaoExpedicao;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+UnificarFaturamentoExpedicao;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+UsarControleSeparacaoExpedicao;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 NaoImprimirPedidoAoGravarMobile;tinyint;;Interno;descartar;;app/PDV do Elevor: não existe aqui
 MostrarObservacaoAdicionalConsultaPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
-HabilitarControleChequeComissao;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Comissões (Relatório de Comissões)
+HabilitarControleChequeComissao;bit;;Interno;manter;habilitarControleChequeComissao;fora de Estoques: ficha de Comissões (Relatório de Comissões) | 2026-12-17: preenchida em 1 de 1
 CodTabelaPrecosPadraoNovoPedidoPDVMobile;int;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-UsarControleLoteSeparacaoPedidos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+UsarControleLoteSeparacaoPedidos;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarNomeFantasiaClientesConsultaPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
-FaturarPedidosPeloValorLiquido;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-UsarStatusLogisticaExpedicao;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+FaturarPedidosPeloValorLiquido;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+UsarStatusLogisticaExpedicao;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostarCodigosBarrasPedidoMobile;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-SolicitarObservacaoFinanceiraPedido;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-FormulaCustoReposicao;varchar(300);;Interno;decidir na puxada;erp-catalogos/parametros.estoque.formulaCustoReposicao;só se o custo de reposição ficar (TAB_ProdutosCustoReposicaoMovimentacao)
+SolicitarObservacaoFinanceiraPedido;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+FormulaCustoReposicao;varchar(300);;Interno;manter;formulaCustoReposicao;só se o custo de reposição ficar (TAB_ProdutosCustoReposicaoMovimentacao) | 2026-12-17: preenchida em 1 de 1
 ConsiderarCustoMedioAtualInventarioCustoRetroativoZero;bit;Acerto: Custo unitário (vazio);Interno;converter;(regra fixa da Function);vira regra: acerto ou contagem sem custo entra pelo custo médio atual (não muda a média), a coluna sai
 SolicitarDescontoFinanceiroPedidosMobile;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-ObrigaFinanceiroFaturamentoPedidoVenda;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-ObrigaFinanceiroFaturamentoPedidoCompra;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+ObrigaFinanceiroFaturamentoPedidoVenda;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+ObrigaFinanceiroFaturamentoPedidoCompra;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 ImprimirPedidosPeloValorLiquido;bit;;Interno;descartar;;impressão/relatório do Elevor
 CalcularImpostosPedidosMobile;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
 ImprimirUsuarioCriacaoPedidos;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-RealizarAcertoEstoqueQtdContadaIgualQtdEstoque;bit;Relação de Acertos: Produtos sem acerto;Interno;decidir na puxada;;se 1, o Elevor grava acerto de diferença zero para marcar "contado", no erp o contado fica na contagem e não se grava movimento zero. Medir A com diferença 0
+RealizarAcertoEstoqueQtdContadaIgualQtdEstoque;bit;Relação de Acertos: Produtos sem acerto;Interno;descartar;;"se 1, o Elevor grava acerto de diferença zero para marcar ""contado"", no erp o contado fica na contagem e não se grava movimento zero. Medir A com diferença 0 | 2026-12-17: vazia ou zero em todas as linhas"
 MostrarCustoEfetivoGeradorPrecoFormacaoPrecoVenda;bit;;Interno;descartar;;tela do Elevor
-CodCentroCustoFrete;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo)
+CodCentroCustoFrete;int;;Interno;descartar;;fora de Estoques: ficha de Notas/Pedidos (rateio de centro de custo) | 2026-12-17: vazia ou zero em todas as linhas
 UtilizarRegrasPromocoesPedidosPreVendaOSAPP;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-ConverterUnidadesProdutosImpressaoPedidoCompra;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+ConverterUnidadesProdutosImpressaoPedidoCompra;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarQuantidadeTotalItensConsultaPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarQuantidadeTotalItensConsultaPedidosMobile;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-DataVigenciaRenegociacoesComissoesRPI;datetime;;Interno;decidir na puxada;;fora de Estoques: ficha de Comissões (Relatório de Comissões)
-ConsiderarParcelasIntegraisPedidoFluxoCaixa;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-PermiteTrocarProdutoFaturamentoPedidos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-ValidacaoCondicionalDisponivelPedidos;bit;;Interno;decidir na puxada;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas
+DataVigenciaRenegociacoesComissoesRPI;datetime;;Interno;descartar;;fora de Estoques: ficha de Comissões (Relatório de Comissões) | 2026-12-17: vazia ou zero em todas as linhas
+ConsiderarParcelasIntegraisPedidoFluxoCaixa;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+PermiteTrocarProdutoFaturamentoPedidos;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+ValidacaoCondicionalDisponivelPedidos;bit;;Interno;descartar;;ficha de Pedidos: estoque disponível (saldo - reservado pelos pedidos), o bloqueio por empresa já está em erp-catalogos/empresas | 2026-12-17: vazia ou zero em todas as linhas
 ImprimirCentroCustoPedido;bit;;Interno;descartar;;impressão/relatório do Elevor
-GravarNumeroPedidoOrigemTitulos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+GravarNumeroPedidoOrigemTitulos;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 OrdenacaoImpressaoUnificadaExpedicao;tinyint;;Interno;descartar;;impressão/relatório do Elevor
-CodPedidosStatusPadraoConfirmacaoPagamentoPix;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+CodPedidosStatusPadraoConfirmacaoPagamentoPix;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarCentroDeCustoPainelPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarIndicadorCreditoAdiantamentoConsultaPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
 ImprimirObservacoesAdicionaisPedidoExpedicao;bit;;Interno;descartar;;impressão/relatório do Elevor
@@ -182,26 +182,26 @@ MostrarObservacaoAdicionalPedidoSeparacao;bit;;Interno;descartar;;o que a tela d
 MostrarICMSDesoneradoPedido;int;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarObservacoesAdicionaisPedidoExpedicao;bit;;Interno;descartar;;o que a tela do Elevor mostra
 SolicitarDataVencimentoPedidosMobile;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-NaoConsiderarDescontoFinanceiroCalculoComissao;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Comissões (Relatório de Comissões)
+NaoConsiderarDescontoFinanceiroCalculoComissao;bit;;Interno;descartar;;fora de Estoques: ficha de Comissões (Relatório de Comissões) | 2026-12-17: vazia ou zero em todas as linhas
 UtilizarRegrasPromocoesPedidos;bit;;Interno;descartar;;recurso do Elevor não usado (promoção, grade, safra, canal, pré-venda)
 ImprimirObservacoesAdicionaisPedido;bit;;Interno;descartar;;impressão/relatório do Elevor
 UtilizarRegrasPromocoesPedidosMobile;bit;;Interno;descartar;;app/PDV do Elevor: não existe aqui
-ConsiderarFreteCotacaoValorTotalPedido;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-PermiteItensValorZeroPedidos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-EmpresaNotaFiscalExpedicao;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+ConsiderarFreteCotacaoValorTotalPedido;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+PermiteItensValorZeroPedidos;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+EmpresaNotaFiscalExpedicao;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 ImprimirQuantidadeEmbalagemPedidos;bit;;Interno;descartar;;impressão/relatório do Elevor
 ImprimirDetalhamentoLotesContagem;bit;;Interno;descartar;;lote
-SolicitarDataVencimentoPedidos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+SolicitarDataVencimentoPedidos;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 ManterProdutoSelecionadoAposAdicionarContagem;bit;;Interno;descartar;;comportamento da tela do Elevor
 MostrarNomeFantasiaPainelPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarValorTotalPedidoPainelPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
 MostrarFormaPagamentoPainelPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
-QuantidadeCaracteresObservacaoPainelPedidos;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-HabilitarRegrasFretePedidos;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+QuantidadeCaracteresObservacaoPainelPedidos;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+HabilitarRegrasFretePedidos;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 MostrarCustoProducaoComponentesPedidos;bit;;Interno;descartar;;o que a tela do Elevor mostra
-UtilizarNovaRotinaFaturamentoExpedicao;bit;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+UtilizarNovaRotinaFaturamentoExpedicao;bit;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
 CopiarGradesAoDuplicarPedidos;bit;;Interno;descartar;;recurso do Elevor não usado (promoção, grade, safra, canal, pré-venda)
-StatusPedidosAdicionadosLoteSeparacaoPedidos;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-CodStatusPadraoAdicionadosLoteSeparacaoPedidos;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-StatusPedidosAdicionadosExpedicao;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
-CodStatusPadraoAdicionadosExpedicao;int;;Interno;decidir na puxada;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento
+StatusPedidosAdicionadosLoteSeparacaoPedidos;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+CodStatusPadraoAdicionadosLoteSeparacaoPedidos;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+StatusPedidosAdicionadosExpedicao;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas
+CodStatusPadraoAdicionadosExpedicao;int;;Interno;descartar;;fora de Estoques: ficha de Pedidos/Expedição/Faturamento | 2026-12-17: vazia ou zero em todas as linhas

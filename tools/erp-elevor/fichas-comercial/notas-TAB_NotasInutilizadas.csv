@@ -7,6 +7,6 @@ Modelo;varchar(3);;Público;renomear;modelo;
 NumeroNota;int;;Público;converter;numero;uma linha por número (confirmar se não há faixa)
 NFeID;varchar(50);;Público;renomear;id;ID da inutilização
 NFeProtocoloInutilizacao;varchar(50);;Público;renomear;protocolo;OBRIGATÓRIO guardar
-NFeTipoAmbiente;varchar(1);;Público;decidir na puxada;;homologação não entra
+NFeTipoAmbiente;varchar(1);;Público;descartar;;homologação não entra | 2026-12-17: só produção (1) nas que informam
 Motivo;varchar(255);;Interno;renomear;motivo;
 NFeDataRecebimento;datetime;;Público;converter;data;data e hora

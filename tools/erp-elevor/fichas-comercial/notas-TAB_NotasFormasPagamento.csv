@@ -6,19 +6,19 @@ Tipo;tinyint;Forma;Público;converter;forma;"código → dinheiro, cheque, carta
 Data;datetime;Data / Vencimento;Público;converter;vencimento;AAAA-MM-DD
 Valor;money;Valor;Interno;renomear;valor;
 CodBancos;int;Banco;Interno;renomear;banco;conta de erp-catalogos/contas-bancarias
-ChequeBanco;varchar(20);;Pessoal;decidir na puxada;cheque.banco;o cheque em si já está em erp-cheques (TAB_Cheques.CodNotas)
-ChequeNumero;varchar(15);;Pessoal;decidir na puxada;cheque.numero;idem
-ChequeTitular;varchar(100);;Pessoal;decidir na puxada;cheque.titular;idem
-CodBandeirasCartao;int;;Público;decidir na puxada;bandeira;erp-catalogos/bandeiras-cartao
-BoletoTaxa;money;;Interno;decidir na puxada;;os dados do boleto ficam no título (erp-titulos.boleto)
-BoletoEmissor;tinyint;;Interno;decidir na puxada;;idem
-BoletoProtesto;tinyint;;Interno;decidir na puxada;;idem
-BoletoJuros;money;;Interno;decidir na puxada;;idem
-BoletoMulta;money;;Interno;decidir na puxada;;idem
-BoletoRegistro;tinyint;;Interno;decidir na puxada;;idem
-BoletoCarteira;varchar(10);;Interno;decidir na puxada;;idem
-CodClientesAvalista;int;;Público;decidir na puxada;avalista;
-CreditoCodFinanceiroTitulos;int;;Público;decidir na puxada;creditoTitulo;adiantamento/crédito usado (título de situação tipo 99)
+ChequeBanco;varchar(20);;Pessoal;manter;cheque.banco;o cheque em si já está em erp-cheques (TAB_Cheques.CodNotas) | 2026-12-17: preenchida em 44 de 6826
+ChequeNumero;varchar(15);;Pessoal;manter;cheque.numero;idem | 2026-12-17: preenchida em 45 de 6826
+ChequeTitular;varchar(100);;Pessoal;manter;cheque.titular;idem | 2026-12-17: preenchida em 43 de 6826
+CodBandeirasCartao;int;;Público;manter;bandeira;erp-catalogos/bandeiras-cartao | 2026-12-17: preenchida em 232 de 6826
+BoletoTaxa;money;;Interno;descartar;;os dados do boleto ficam no título (erp-titulos.boleto) | 2026-12-17: vazia ou zero em todas as linhas
+BoletoEmissor;tinyint;;Interno;descartar;;idem | 2026-12-17: parâmetro de boleto, no título
+BoletoProtesto;tinyint;;Interno;descartar;;idem | 2026-12-17: idem
+BoletoJuros;money;;Interno;descartar;;idem | 2026-12-17: idem
+BoletoMulta;money;;Interno;descartar;;idem | 2026-12-17: idem
+BoletoRegistro;tinyint;;Interno;descartar;;idem | 2026-12-17: idem
+BoletoCarteira;varchar(10);;Interno;descartar;;idem | 2026-12-17: vazia ou zero em todas as linhas
+CodClientesAvalista;int;;Público;manter;avalista;2026-12-17: preenchida em 1 de 6826
+CreditoCodFinanceiroTitulos;int;;Público;manter;creditoTitulo;adiantamento/crédito usado (título de situação tipo 99) | 2026-12-17: preenchida em 190 de 6826
 Observacao;varchar(200);;Interno;renomear;observacao;
 DataTransacaoTef;datetime;;Interno;descartar;;TEF/POS do PDV (não usado)
 HoraTransacaoTef;varchar(8);;Interno;descartar;;TEF/POS do PDV (não usado)
@@ -26,17 +26,17 @@ StatusTransacaoTef;tinyint;;Interno;descartar;;TEF/POS do PDV (não usado)
 CodMeiosPagamentos;int;;Público;renomear;meio;erp-catalogos/meios-pagamento
 CodCondicoesPagamentos;int;;Público;renomear;condicao;erp-catalogos/condicoes-pagamento
 CodFinanceiroTitulos;int;(Título, detalhe da nota);Público;renomear;titulo;código do título em erp-titulos (já importado com o código do Elevor)
-ParcelaCartao;tinyint;;Público;decidir na puxada;;
-TotalParcelasCartao;tinyint;;Público;decidir na puxada;;
-TipoCartao;tinyint;;Público;decidir na puxada;;crédito/débito
-BoletoAbatimento;money;;Interno;decidir na puxada;;idem
+ParcelaCartao;tinyint;;Público;manter;parcelaCartao;2026-12-17: preenchida em 74 de 6826
+TotalParcelasCartao;tinyint;;Público;manter;totalParcelasCartao;2026-12-17: preenchida em 74 de 6826
+TipoCartao;tinyint;;Público;manter;tipoCartao;crédito/débito | 2026-12-17: preenchida em 141 de 6826
+BoletoAbatimento;money;;Interno;descartar;;idem | 2026-12-17: vazia ou zero em todas as linhas
 CodValesPresente;int;;Interno;descartar;;vale-presente (PDV)
-ConhecimentoTransporteEntrada;tinyint;;Público;decidir na puxada;cte;a forma é do CT-e do frete na Entrada
-TipoCheque;tinyint;;Público;decidir na puxada;;
+ConhecimentoTransporteEntrada;tinyint;;Público;descartar;cte;a forma é do CT-e do frete na Entrada | 2026-12-17: vazia ou zero em todas as linhas
+TipoCheque;tinyint;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
 RedeAdquirenteTEF;varchar(30);;Interno;descartar;;TEF/POS do PDV (não usado)
-ValorTotalParcelamento;decimal;;Interno;decidir na puxada;;
-BoletoLinhaDigitavel;varchar(60);;Interno;decidir na puxada;;idem (erp-titulos.linhaDigitavel)
-IDTransacaoPix;varchar(100);;Interno;decidir na puxada;;"PIX dinâmico; provável vazio"
+ValorTotalParcelamento;decimal;;Interno;manter;valorTotalParcelamento;2026-12-17: preenchida em 47 de 6826
+BoletoLinhaDigitavel;varchar(60);;Interno;descartar;;idem (erp-titulos.linhaDigitavel) | 2026-12-17: vazia ou zero em todas as linhas
+IDTransacaoPix;varchar(100);;Interno;descartar;;"PIX dinâmico; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
 TransacaoTEF;bit;;Interno;descartar;;TEF/POS do PDV (não usado)
 TEFCancelado;bit;;Interno;descartar;;TEF/POS do PDV (não usado)
 NSUCartao;varchar(20);;Interno;descartar;;TEF/POS do PDV (não usado)
@@ -51,4 +51,4 @@ PixOrigemPedidoPreVenda;bit;;Interno;descartar;;pré-venda
 TransacaoPOS;bit;;Interno;descartar;;TEF/POS do PDV (não usado)
 CodigoFinalizacaoTransacaoCartao;varchar(30);;Interno;descartar;;TEF/POS do PDV (não usado)
 IDTransacaoCartao;varchar(20);;Interno;descartar;;TEF/POS do PDV (não usado)
-ObservacaoFinanceiraParcela;varchar(300);;Interno;decidir na puxada;observacaoFinanceira;
+ObservacaoFinanceiraParcela;varchar(300);;Interno;descartar;observacaoFinanceira;2026-12-17: vazia ou zero em todas as linhas

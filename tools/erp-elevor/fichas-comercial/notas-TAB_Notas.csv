@@ -5,31 +5,31 @@ NumeroNota;bigint;Número / Número Nota;Público;converter;numero;"em texto; co
 CodClientes;int;Cliente / Fornecedor;Público;renomear;pessoa;código de erp-pessoas (destinatário na saída, emitente na entrada)
 DataEmissao;datetime;Data Emissão (saída) / Data Entrada (entrada);Público;converter;emissao (saída) / entrada (entrada);"AAAA-MM-DD; na Entrada o Elevor guarda aqui a DATA DE ENTRADA (ver DataEmissaoOriginal)"
 CodTransportadores;int;Transportador;Público;renomear;transporte.transportador;código de erp-pessoas
-CodVendedorAuxiliar;int;;Interno;decidir na puxada;vendedorAuxiliar;"só se tiver uso; comissão do auxiliar"
+CodVendedorAuxiliar;int;;Interno;descartar;vendedorAuxiliar;"só se tiver uso; comissão do auxiliar | 2026-12-17: vazia ou zero em todas as linhas"
 CodPlanoContas;int;Plano de Contas;Interno;renomear;plano;conta analítica do erp-catalogos/plano-contas
 CodNaturezaOperacao;int;Natureza de Operação;Público;renomear;natureza;código de erp-catalogos/naturezas
 Situacao;varchar(1);Situação (consulta);Público;converter;situacao;"código do Elevor (letra); medir os valores; Denegada entra aqui"
 CodCodigosFiscais;varchar(6);CFOP (da natureza);Público;renomear;cfop;"CFOP do cabeçalho; o de cada item fica no item"
-CodCodigosFiscaisPrestacaoServicos;varchar(6);;Público;decidir na puxada;cfopServico;só nas notas com serviço
+CodCodigosFiscaisPrestacaoServicos;varchar(6);;Público;manter;cfopServico;só nas notas com serviço | 2026-12-17: preenchida em 5427 de 15680
 CodVendedor;int;Vendedor (Emissão) / Funcionário (Entrada);Interno;renomear;vendedor;código de erp-catalogos/vendedores
 Mensagem;varchar(5000);Mensagem;Interno;renomear;mensagem;até 5000
 ValorTotalProduto;money;Valor Produtos / Total dos Produtos;Interno;renomear;valorProdutos;
-ValorTotalServico;money;;Interno;decidir na puxada;valorServicos;só se houver nota de serviço
+ValorTotalServico;money;;Interno;manter;valorServicos;só se houver nota de serviço | 2026-12-17: preenchida em 447 de 15680
 ValorContabil;money;Total da Nota / Valor Total (consulta);Interno;renomear;valorTotal;conferir contra ValorEntrada e contra a soma dos títulos
 CodBancos;int;Banco;Interno;renomear;banco;conta de erp-catalogos/contas-bancarias (banco padrão dos títulos)
 Especie;varchar(4);Espécie;Público;renomear;especie;"hoje fixa ""NF"" na nossa Entrada; medir valores"
 Serie;varchar(5);Série;Público;renomear;serie;
-ObservacaoLivros;varchar(20);;Interno;decidir na puxada;observacaoLivros;"livros fiscais; só se tiver uso"
+ObservacaoLivros;varchar(20);;Interno;descartar;observacaoLivros;"livros fiscais; só se tiver uso | 2026-12-17: vazia ou zero em todas as linhas"
 DataEmissaoOriginal;datetime;Data Emissão Original;Público;converter;emissao (entrada);"AAAA-MM-DD; na entrada é a emissão do fornecedor; vazio → DataEmissao"
 DataSaida;datetime;Data Saída;Público;converter;saida;AAAA-MM-DD (dhSaiEnt)
 CodCidades;int;Cidade;Público;renomear;cidade;"código IBGE de erp-catalogos/cidades; medir se é a cidade da pessoa"
 HoraSaida;varchar(5);Hora Saída;Público;renomear;horaSaida;HH:MM
 CodMotivoCancelamento;int;;Público;renomear;cancelamento.motivoCodigo;erp-catalogos/motivos
 PercentualAcrescimo;money;Acréscimo (%);Interno;renomear;percentualAcrescimo;
-NotaOrigem;int;;Público;decidir na puxada;notaOrigemNumero;"int: parece o número da nota de origem; comparar com CodNotaOrigem"
+NotaOrigem;int;;Público;descartar;notaOrigemNumero;"int: parece o número da nota de origem; comparar com CodNotaOrigem | 2026-12-17: vazia ou zero em todas as linhas"
 PercentualDesconto;money;Desconto (%);Interno;renomear;percentualDesconto;
-PercentualFrete;money;;Interno;decidir na puxada;percentualFrete;só se tiver uso
-ValorEntrada;money;Valor Nota (Entrada);Interno;decidir na puxada;valorTotal;"comparar com ValorContabil; se igual em todas, descartar"
+PercentualFrete;money;;Interno;descartar;percentualFrete;só se tiver uso | 2026-12-17: vazia ou zero em todas as linhas
+ValorEntrada;money;Valor Nota (Entrada);Interno;manter;valorTotal;"comparar com ValorContabil; se igual em todas, descartar | 2026-12-17: preenchida em 3191 de 15680"
 ValorAcrescimo;money;Acréscimo Valor;Interno;renomear;valorAcrescimo;
 ValorDesconto;money;Desconto Valor / Valor Desconto;Interno;renomear;valorDesconto;
 ValorFrete;money;Valor Frete / Frete;Interno;renomear;valorFrete;
@@ -73,26 +73,26 @@ PorcentagemAliquotaIcmReduzida9;money;;Interno;descartar;;"faixas de ICMS do liv
 ValorICM;money;Valor ICM;Interno;renomear;valorIcms;
 ValorICMIsento;money;Isentas (Entrada, aba Impostos);Interno;renomear;valorIcmsIsentas;
 ValorICMOutras;money;Outros (Entrada, aba Impostos);Interno;renomear;valorIcmsOutras;
-ValorICMFrete;money;;Interno;decidir na puxada;valorIcmsFrete;
+ValorICMFrete;money;;Interno;descartar;valorIcmsFrete;2026-12-17: vazia ou zero em todas as linhas
 ValorSubstituicaTributaria;money;Substituição Tributária / Valor do ICMS Retido;Interno;renomear;valorIcmsSt;
 ValorSubstituicaTributariaBase;money;Base Cálculo ST ($);Interno;renomear;baseIcmsSt;
-ValorSubstituicaTributariaBaseCheia;money;;Interno;decidir na puxada;baseIcmsStCheia;
-ValorSubstituicaTributariaAlicota;money;;Interno;decidir na puxada;aliquotaIcmsSt;"a alíquota vale por item; provável descartar"
-ValorEventuais;money;;Interno;decidir na puxada;valorEventuais;
+ValorSubstituicaTributariaBaseCheia;money;;Interno;descartar;baseIcmsStCheia;2026-12-17: vazia ou zero em todas as linhas
+ValorSubstituicaTributariaAlicota;money;;Interno;descartar;aliquotaIcmsSt;"a alíquota vale por item; provável descartar | 2026-12-17: vazia ou zero em todas as linhas"
+ValorEventuais;money;;Interno;descartar;valorEventuais;2026-12-17: vazia ou zero em todas as linhas
 ValorIPI;money;Valor IPI;Interno;renomear;valorIpi;
 ValorIPIBase;money;;Interno;renomear;baseIpi;
-ValorIPIIsento;money;;Interno;decidir na puxada;valorIpiIsento;"livro de IPI; Ledur é contribuinte de IPI?"
-ValorIPIOutros;money;;Interno;decidir na puxada;valorIpiOutros;idem
+ValorIPIIsento;money;;Interno;descartar;valorIpiIsento;"livro de IPI; Ledur é contribuinte de IPI? | 2026-12-17: vazia ou zero em todas as linhas"
+ValorIPIOutros;money;;Interno;descartar;valorIpiOutros;idem | 2026-12-17: vazia ou zero em todas as linhas
 ValorDolar;money;;Interno;descartar;;cotação em dólar (não usada)
 ValorDolarQuantidade;money;;Interno;descartar;;cotação em dólar (não usada)
 ValorComissao;money;Comissão ($);Interno;renomear;valorComissao;
-ValorComissaoG;money;;Interno;decidir na puxada;valorComissaoGerente;
+ValorComissaoG;money;;Interno;descartar;valorComissaoGerente;2026-12-17: vazia ou zero em todas as linhas
 ValorPIS;money;;Interno;renomear;valorPis;
 ValorCOFINS;money;;Interno;renomear;valorCofins;
 ValorIRF;money;Valor do IRRF;Interno;renomear;retencoes.irrf;retenções (só as diferentes de zero)
 ValorINSS;money;Valor do INSS;Interno;renomear;retencoes.inss;
 ValorISSQN;money;Valor do ISSQN;Interno;renomear;valorIssqn;
-DevolucaoTitulo;bit;;Interno;decidir na puxada;devolucaoTitulo;"devolução abatendo título; ver ligação com erp-titulos"
+DevolucaoTitulo;bit;;Interno;descartar;devolucaoTitulo;"devolução abatendo título; ver ligação com erp-titulos | 2026-12-17: vazia ou zero em todas as linhas"
 TipoFrete;int;Frete Por Conta / Tipo Frete;Público;converter;transporte.modalidade;confirmar se é o código da NF-e (0 emitente/CIF, 1 destinatário/FOB, 9 sem frete) ou o do Elevor (1 = CIF na expedição)
 Tipo;bit;Tipo (Entrada/Saída);Público;converter;tipo;"bit → ""E"" ou ""S""; confirmar o sentido pelo Tipo da natureza"
 MotivoCancelamento;varchar(200);;Interno;renomear;cancelamento.motivo;
@@ -108,38 +108,38 @@ EspecieVolumes;varchar(50);Espécie (volumes);Público;renomear;transporte.volum
 MarcaVolumes;varchar(50);Marca;Público;renomear;transporte.volumes.marca;
 NumeroVolumes;varchar(50);Numeração Volumes;Público;renomear;transporte.volumes.numeracao;
 Editada;varchar(1);;Interno;descartar;;marca interna do Elevor
-Origem;varchar(50);;Interno;decidir na puxada;origem;medir valores (pedido, XML, PDV...)
+Origem;varchar(50);;Interno;manter;origem;medir valores (pedido, XML, PDV...) | 2026-12-17: preenchida em 77 de 15680
 CodUsuariosCriacao;int;;Interno;descartar;;auditoria (usuários do Elevor não migram)
 DataCriacao;datetime;;Interno;descartar;;auditoria
 CodUsuariosAlteracao;int;;Interno;descartar;;auditoria
 DataAlteracao;datetime;;Interno;descartar;;auditoria
-DespesasViagem;money;;Interno;decidir na puxada;despesasViagem;
-CodClientesInscricoes;int;;Público;decidir na puxada;inscricao;inscrição estadual alternativa da pessoa
+DespesasViagem;money;;Interno;descartar;despesasViagem;2026-12-17: vazia ou zero em todas as linhas
+CodClientesInscricoes;int;;Público;descartar;inscricao;inscrição estadual alternativa da pessoa | 2026-12-17: vazia ou zero em todas as linhas
 DescontoPontualidadePercentual;money;Desconto Pontualidade(%);Interno;renomear;descontoPontualidade.percentual;
 DescontoPontualidadeValor;money;Desconto Pontualidade($);Interno;renomear;descontoPontualidade.valor;
 CodNotaOrigem;int;;Público;renomear;notaOrigem;código Elevor da nota de origem (devolução, complemento)
-ValorFunrural;money;;Interno;decidir na puxada;retencoes.funrural;"compra de produtor rural; só se houver"
+ValorFunrural;money;;Interno;descartar;retencoes.funrural;"compra de produtor rural; só se houver | 2026-12-17: vazia ou zero em todas as linhas"
 NFP;varchar(20);;Público;descartar;;nota de produtor (agro)
 Modelo;varchar(3);Modelo;Público;renomear;modelo;"55, 57 (CT-e lançado como nota), 65, 01, NFS-e...; medir valores"
 NFeID;varchar(50);ID NF-e;Público;converter;chave;"só os 44 dígitos (tirar prefixo ""NFe""); OBRIGATÓRIO guardar (5 anos)"
 NFeProtocoloEnvio;varchar(50);;Público;renomear;protocolo;"protocolo de autorização; OBRIGATÓRIO guardar"
 NFeProtocoloCancelamento;varchar(50);;Público;renomear;cancelamento.protocolo;
 NFeLote;varchar(50);;Público;descartar;;interno do emissor do Elevor
-NFeContingencia;tinyint;;Público;decidir na puxada;contingencia;"tpEmis; manter só se houver nota em contingência"
-NFeTipoAmbiente;tinyint;;Público;decidir na puxada;;"1 produção, 2 homologação: notas de homologação NÃO entram; depois descartar a coluna"
+NFeContingencia;tinyint;;Público;manter;contingencia;"tpEmis; manter só se houver nota em contingência | 2026-12-17: preenchida em 1570 de 15680"
+NFeTipoAmbiente;tinyint;;Público;descartar;;"1 produção, 2 homologação: notas de homologação NÃO entram; depois descartar a coluna | 2026-12-17: só produção (1) nas que informam"
 EmissaoPropria;varchar(1);Emissão Própria;Público;converter;emissaoPropria;"""S""/""N"" → booleano"
 MensagensICMS;varchar(2000);Mensagem ICMS;Interno;renomear;mensagemIcms;
 MensagensAdicionais;varchar(5000);Mensagem Adicional;Interno;renomear;mensagemAdicional;
 Safra;int;;Público;descartar;;agro
 ValorRoyalties;money;;Interno;descartar;;agro
-UFEmbarque;varchar(2);UF Embarque;Público;decidir na puxada;transporte.ufEmbarque;"exportação; tela tem, provável vazio"
-LocalEmbarque;varchar(50);Local Embarque;Público;decidir na puxada;transporte.localEmbarque;idem
+UFEmbarque;varchar(2);UF Embarque;Público;descartar;transporte.ufEmbarque;"exportação; tela tem, provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+LocalEmbarque;varchar(50);Local Embarque;Público;descartar;transporte.localEmbarque;idem | 2026-12-17: vazia ou zero em todas as linhas
 NFeDataRecebimento;varchar(50);;Público;converter;autorizadaEm;"texto → data e hora ISO (dhRecbto); OBRIGATÓRIO guardar"
 EmailEnviado;tinyint;;Interno;descartar;;envio de e-mail do Elevor
 EmailRecebido;tinyint;;Interno;descartar;;envio de e-mail do Elevor
-CodCLientesVeiculos;int;;Público;decidir na puxada;transporte.veiculo;veículo da pessoa (erp-pessoas.veiculos)
-CodNotaReferencia;int;;Público;decidir na puxada;notaReferencia;comparar com TAB_NotasReferenciadas
-SomenteICMS;tinyint;;Interno;decidir na puxada;somenteIcms;nota complementar só de ICMS
+CodCLientesVeiculos;int;;Público;manter;transporte.veiculo;veículo da pessoa (erp-pessoas.veiculos) | 2026-12-17: preenchida em 4 de 15680
+CodNotaReferencia;int;;Público;manter;notaReferencia;comparar com TAB_NotasReferenciadas | 2026-12-17: preenchida em 280 de 15680
+SomenteICMS;tinyint;;Interno;descartar;somenteIcms;nota complementar só de ICMS | 2026-12-17: vazia ou zero em todas as linhas
 Denegada;varchar(1);;Público;converter;situacao;"""S"" → situação denegada (junto com Situacao)"
 ValorRetISSQN;money;Valor do ISSQN Retido;Interno;renomear;retencoes.issqn;
 PesoBruto;money;Peso Bruto;Público;renomear;transporte.pesoBruto;
@@ -151,110 +151,110 @@ ValorBoleto;money;;Interno;descartar;;idem
 ValorAPrazo;money;;Interno;descartar;;idem
 CodTerminal;int;;Interno;descartar;;PDV
 DataHoraVenda;varchar(25);;Interno;descartar;;PDV
-DataHoraFaturamento;varchar(25);;Interno;decidir na puxada;faturadaEm;texto → data e hora
+DataHoraFaturamento;varchar(25);;Interno;manter;faturadaEm;texto → data e hora | 2026-12-17: preenchida em 12489 de 15680
 DataHoraEntrega;varchar(25);Entregue em (Controle de Entregas);Interno;converter;entrega.em;"texto → data e hora ISO; medir formato"
 CodExpedicao;int;Expedição (Notas em Trânsito);Público;renomear;expedicao;código Elevor da expedição
-CodClientesDestinoFinanceiro;int;;Público;decidir na puxada;pessoaFinanceiro;pessoa dos títulos quando diferente
+CodClientesDestinoFinanceiro;int;;Público;descartar;pessoaFinanceiro;pessoa dos títulos quando diferente | 2026-12-17: vazia ou zero em todas as linhas
 ValorGuiaST;money;Valor Guia ST;Interno;renomear;valorGuiaSt;
 ValorDiferencialAliquota;money;Valor Diferencial de Alíquotas;Interno;renomear;valorDifal;
-OutrosValoresAdicionais;money;;Interno;decidir na puxada;outrosValores;
+OutrosValoresAdicionais;money;;Interno;descartar;outrosValores;2026-12-17: vazia ou zero em todas as linhas
 CidadeTransportador;varchar(50);Cidade (Transportador);Público;renomear;transporte.cidade;texto
-ValorSenar;money;;Interno;decidir na puxada;retencoes.senar;junto com Funrural
-StatusTransferencia;tinyint;;Interno;decidir na puxada;transferencia.status;transferência entre empresas
-ContraNota;int;;Público;decidir na puxada;contraNota;contra-nota de produtor (FS_ContraNotas)
-NFSeID;varchar(50);;Público;decidir na puxada;nfse.id;NFS-e: manter se houver nota de serviço emitida
-NFSeProtocoloEnvio;varchar(50);;Público;decidir na puxada;nfse.protocolo;
-NFSeProtocoloCancelamento;varchar(50);;Público;decidir na puxada;nfse.protocoloCancelamento;
+ValorSenar;money;;Interno;descartar;retencoes.senar;junto com Funrural | 2026-12-17: vazia ou zero em todas as linhas
+StatusTransferencia;tinyint;;Interno;descartar;transferencia.status;transferência entre empresas | 2026-12-17: vazia ou zero em todas as linhas
+ContraNota;int;;Público;descartar;contraNota;contra-nota de produtor (FS_ContraNotas) | 2026-12-17: vazia ou zero em todas as linhas
+NFSeID;varchar(50);;Público;manter;nfse.id;NFS-e: manter se houver nota de serviço emitida | 2026-12-17: preenchida em 263 de 15680
+NFSeProtocoloEnvio;varchar(50);;Público;manter;nfse.protocolo;2026-12-17: preenchida em 263 de 15680
+NFSeProtocoloCancelamento;varchar(50);;Público;manter;nfse.protocoloCancelamento;2026-12-17: preenchida em 30 de 15680
 NFSeLote;varchar(50);;Público;descartar;;interno do emissor
-NFSeTipoAmbiente;tinyint;;Público;decidir na puxada;;como NFeTipoAmbiente: filtra homologação
-NFSeDataRecebimento;varchar(50);;Público;decidir na puxada;nfse.autorizadaEm;texto → data e hora
+NFSeTipoAmbiente;tinyint;;Público;descartar;;como NFeTipoAmbiente: filtra homologação | 2026-12-17: só produção
+NFSeDataRecebimento;varchar(50);;Público;manter;nfse.autorizadaEm;texto → data e hora | 2026-12-17: preenchida em 263 de 15680
 NFSeSituacaoLote;int;;Público;descartar;;interno do emissor
-NFSeCodigoVerificacao;varchar(50);;Público;decidir na puxada;nfse.codigoVerificacao;
+NFSeCodigoVerificacao;varchar(50);;Público;manter;nfse.codigoVerificacao;2026-12-17: preenchida em 263 de 15680
 HoraEmissao;varchar(8);;Público;renomear;horaEmissao;
 CNPJCPFCliente;varchar(14);CNPJ/CPF;Pessoal;converter;documento;"cifrado na 360: decifrar em memória e gravar em claro com as Rules (CPF Pessoal; CNPJ Público); é o documento impresso na nota"
 DescricaoCliente;varchar(60);Cliente (nome na consulta);Pessoal;renomear;nomePessoa;nome copiado na emissão, como em erp-titulos
 CodImpProcessos;int;;Interno;descartar;;importação/Comex
 ValorDespesasImportacao;money;;Interno;descartar;;Comex
 ValorCSLL;money;Valor CSLL Retido;Interno;renomear;retencoes.csll;
-ValorICMOperacao;money;;Interno;decidir na puxada;valorIcmsOperacao;diferimento
-ValorICMDiferido;money;;Interno;decidir na puxada;valorIcmsDiferido;diferimento
+ValorICMOperacao;money;;Interno;manter;valorIcmsOperacao;diferimento | 2026-12-17: preenchida em 210 de 15680
+ValorICMDiferido;money;;Interno;manter;valorIcmsDiferido;diferimento | 2026-12-17: preenchida em 210 de 15680
 NFPeID;varchar(44);;Público;descartar;;nota de produtor eletrônica (agro)
-ValorOutrasDeducoesNFSE;money;;Interno;decidir na puxada;nfse.outrasDeducoes;
-ValorDiferencialAliquotaUFOrigem;money;;Interno;decidir na puxada;valorDifalOrigem;partilha do DIFAL (venda a não contribuinte de outra UF)
-ValorDiferencialAliquotaUFDestino;money;Valor FCP UF Destino? (Entrada);Interno;decidir na puxada;valorDifalDestino;idem
+ValorOutrasDeducoesNFSE;money;;Interno;manter;nfse.outrasDeducoes;2026-12-17: preenchida em 266 de 15680
+ValorDiferencialAliquotaUFOrigem;money;;Interno;descartar;valorDifalOrigem;partilha do DIFAL (venda a não contribuinte de outra UF) | 2026-12-17: vazia ou zero em todas as linhas
+ValorDiferencialAliquotaUFDestino;money;Valor FCP UF Destino? (Entrada);Interno;descartar;valorDifalDestino;idem | 2026-12-17: vazia ou zero em todas as linhas
 IndicadorPresenca;tinyint;Presença (Emissão);Público;renomear;indicadorPresenca;indPres da NF-e
 NFPSerie;varchar(3);;Público;descartar;;agro
-CodClientesEnderecos;int;;Pessoal;decidir na puxada;endereco;endereço alternativo da pessoa
-IncidenciaISSQN;char(1);;Público;decidir na puxada;nfse.incidencia;
-DescricaoItemICMS;varchar(120);;Interno;decidir na puxada;;
+CodClientesEnderecos;int;;Pessoal;descartar;endereco;endereço alternativo da pessoa | 2026-12-17: vazia ou zero em todas as linhas
+IncidenciaISSQN;char(1);;Público;manter;nfse.incidencia;2026-12-17: preenchida em 345 de 15680
+DescricaoItemICMS;varchar(120);;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 BaseCalculoISSQN;money;Base de Cálculo do ISSQN;Interno;renomear;baseIssqn;
-ResponsavelRetencaoISSQN;char(1);;Público;decidir na puxada;nfse.responsavelRetencao;
+ResponsavelRetencaoISSQN;char(1);;Público;manter;nfse.responsavelRetencao;2026-12-17: preenchida em 287 de 15680
 ValorFCP;money;Valor FCP;Interno;renomear;valorFcp;
 MensagemErroEnvioEmail;varchar(-1);;Interno;descartar;;envio de e-mail do Elevor
 Entregue;bit;Entregue (Controle de Entregas);Interno;converter;entrega.entregue;bit → booleano
 ValorCDO;money;;Interno;descartar;;agro (contribuição estadual)
-CodContratos;int;;Interno;decidir na puxada;;"módulo de contratos do Elevor; provável vazio"
+CodContratos;int;;Interno;descartar;;"módulo de contratos do Elevor; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
 DataPrevisaoEntrega;datetime;Data Previsão Entrega;Interno;converter;transporte.previsaoEntrega;AAAA-MM-DD
-CodCidadeIBGEIncidenciaISSQN;int;;Público;decidir na puxada;nfse.cidadeIncidencia;
+CodCidadeIBGEIncidenciaISSQN;int;;Público;manter;nfse.cidadeIncidencia;2026-12-17: preenchida em 276 de 15680
 ValorFreteCotacao;money;;Interno;descartar;;cotação de frete do Elevor
-CodClientesDestinatarioCTe;int;;Público;decidir na puxada;cte.destinatario;CT-e lançado como nota (modelo 57)
-CodClientesRemetenteCTe;int;Remetente (Entrada, CT-e);Público;decidir na puxada;cte.remetente;idem
-CodigoCancelamentoNFSe;int;;Público;decidir na puxada;nfse.codigoCancelamento;
+CodClientesDestinatarioCTe;int;;Público;descartar;cte.destinatario;CT-e lançado como nota (modelo 57) | 2026-12-17: vazia ou zero em todas as linhas
+CodClientesRemetenteCTe;int;Remetente (Entrada, CT-e);Público;descartar;cte.remetente;idem | 2026-12-17: vazia ou zero em todas as linhas
+CodigoCancelamentoNFSe;int;;Público;manter;nfse.codigoCancelamento;2026-12-17: preenchida em 39 de 15680
 DataCancelamento;datetime;;Público;converter;cancelamento.quando;AAAA-MM-DD
-VendaInterestadualRetiradaPresencial;bit;;Público;decidir na puxada;;
+VendaInterestadualRetiradaPresencial;bit;;Público;manter;vendaInterestadualRetiradaPresencial;2026-12-17: preenchida em 1 de 15680
 CodFinanceiroBancosCaixaFechamento;int;;Interno;descartar;;fechamento de caixa do PDV
 LiberadoTransmissaoNFeAcimaValor;bit;;Interno;descartar;;trava do emissor do Elevor
 BaseCalculoISSQNRetido;decimal;Base de Cálculo do ISSQN Retido;Interno;renomear;retencoes.baseIssqn;
-ValorIsentasNaoTributadosISSQN;decimal;;Interno;decidir na puxada;nfse.isentas;
-AliquotaISSQN;decimal;;Interno;decidir na puxada;aliquotaIssqn;
+ValorIsentasNaoTributadosISSQN;decimal;;Interno;descartar;nfse.isentas;2026-12-17: vazia ou zero em todas as linhas
+AliquotaISSQN;decimal;;Interno;manter;aliquotaIssqn;2026-12-17: preenchida em 291 de 15680
 BaseCalculoINSS;decimal;Base de Cálculo do INSS;Interno;renomear;retencoes.baseInss;
 BaseCalculoFCPST;decimal;Base Cálculo FCP ST ($);Interno;renomear;baseFcpSt;
 ValorFCPST;decimal;Valor FCP ST;Interno;renomear;valorFcpSt;
 CodComexProcessos;int;;Interno;descartar;;Comex
-CodNotasValorUtilizadoOutrasDeducoes;int;;Interno;decidir na puxada;;dedução da NFS-e
+CodNotasValorUtilizadoOutrasDeducoes;int;;Interno;descartar;;dedução da NFS-e | 2026-12-17: vazia ou zero em todas as linhas
 BaseCalculoFCPICMS;decimal;Base Cálculo FCP ($);Interno;renomear;baseFcp;
-ValorFCPICMS;decimal;;Interno;decidir na puxada;;comparar com ValorFCP
+ValorFCPICMS;decimal;;Interno;descartar;;comparar com ValorFCP | 2026-12-17: vazia ou zero em todas as linhas
 NumeroOSSofit;int;;Interno;descartar;;integração Sofit
 DataUltimaIntegracaoSofit;datetime;;Interno;descartar;;integração Sofit
-ValorBaseCalculoFunruralSenar;decimal;;Interno;decidir na puxada;retencoes.baseFunrural;junto com Funrural
+ValorBaseCalculoFunruralSenar;decimal;;Interno;descartar;retencoes.baseFunrural;junto com Funrural | 2026-12-17: vazia ou zero em todas as linhas
 ValorICMSDesonerado;decimal;Valor ICM Desonerado;Interno;renomear;valorIcmsDesonerado;
-ValorBaseICMSDesonerado;decimal;;Interno;decidir na puxada;baseIcmsDesonerado;
-ValorServicoRetencaoTransporte;decimal;Valor do Serviço (retenção);Interno;decidir na puxada;transporte.retencao.valorServico;"retTransp; tela tem, provável vazio"
-ValorBaseCalculoRetencaoTransporte;decimal;Base de Cálculo da Retenção;Interno;decidir na puxada;transporte.retencao.base;
-AliquotaRetencaoTransporte;decimal;Alíquota da Retenção;Interno;decidir na puxada;transporte.retencao.aliquota;
-ValorICMSRetencaoTransporte;decimal;Valor do ICMS Retido (retenção);Interno;decidir na puxada;transporte.retencao.icms;
-CFOPRetencaoTransporte;varchar(5);;Público;decidir na puxada;transporte.retencao.cfop;
-CodCidadesInicioRetencaoTransporte;int;Cidade de Inicio da Prestação;Público;decidir na puxada;transporte.retencao.cidade;
+ValorBaseICMSDesonerado;decimal;;Interno;descartar;baseIcmsDesonerado;2026-12-17: vazia ou zero em todas as linhas
+ValorServicoRetencaoTransporte;decimal;Valor do Serviço (retenção);Interno;descartar;transporte.retencao.valorServico;"retTransp; tela tem, provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorBaseCalculoRetencaoTransporte;decimal;Base de Cálculo da Retenção;Interno;descartar;transporte.retencao.base;2026-12-17: vazia ou zero em todas as linhas
+AliquotaRetencaoTransporte;decimal;Alíquota da Retenção;Interno;descartar;transporte.retencao.aliquota;2026-12-17: vazia ou zero em todas as linhas
+ValorICMSRetencaoTransporte;decimal;Valor do ICMS Retido (retenção);Interno;descartar;transporte.retencao.icms;2026-12-17: vazia ou zero em todas as linhas
+CFOPRetencaoTransporte;varchar(5);;Público;descartar;transporte.retencao.cfop;2026-12-17: vazia ou zero em todas as linhas
+CodCidadesInicioRetencaoTransporte;int;Cidade de Inicio da Prestação;Público;descartar;transporte.retencao.cidade;2026-12-17: vazia ou zero em todas as linhas
 ValorFETHAB;decimal;;Interno;descartar;;fundo agro MT
 ValorIMAFIR;decimal;;Interno;descartar;;fundo agro MT
 ValorPisRetencao;decimal;Valor PIS Retido;Interno;renomear;retencoes.pis;
 ValorCofinsRetencao;decimal;Valor COFINS Retido;Interno;renomear;retencoes.cofins;
-NFeMensagemFisco;varchar(200);;Interno;decidir na puxada;mensagemFisco;infAdFisco
-ValorCargaFreteCTE;decimal;Valor da Carga (Entrada, CT-e);Interno;decidir na puxada;cte.valorCarga;
+NFeMensagemFisco;varchar(200);;Interno;descartar;mensagemFisco;infAdFisco | 2026-12-17: vazia ou zero em todas as linhas
+ValorCargaFreteCTE;decimal;Valor da Carga (Entrada, CT-e);Interno;descartar;cte.valorCarga;2026-12-17: vazia ou zero em todas as linhas
 BaseCalculoCSLL;decimal;;Interno;renomear;retencoes.baseCsll;
 BaseCalculoIRRF;decimal;Base de Cálculo do IRRF;Interno;renomear;retencoes.baseIrrf;
 BaseCalculoPISRetencao;decimal;;Interno;renomear;retencoes.basePis;
 BaseCalculoCOFINSRetencao;decimal;;Interno;renomear;retencoes.baseCofins;
-CodigoBeneficioFiscal;varchar(10);;Público;decidir na puxada;codigoBeneficioFiscal;"cBenef; vale por item"
+CodigoBeneficioFiscal;varchar(10);;Público;descartar;codigoBeneficioFiscal;"cBenef; vale por item | 2026-12-17: vazia ou zero em todas as linhas"
 DescontoPontosFidelidade;decimal;;Interno;descartar;;fidelidade (PDV)
 ValorFUNDERSUL;decimal;;Interno;descartar;;fundo agro MS
 ValorFUNDEMS;decimal;;Interno;descartar;;fundo agro MS
-CodClientesEnderecosRetirada;int;;Pessoal;decidir na puxada;enderecoRetirada;
+CodClientesEnderecosRetirada;int;;Pessoal;descartar;enderecoRetirada;2026-12-17: vazia ou zero em todas as linhas
 CodContratosModelos;int;;Interno;descartar;;contratos do Elevor
-DescontoFinanceiroPercentual;decimal;;Interno;decidir na puxada;percentualDescontoFinanceiro;
+DescontoFinanceiroPercentual;decimal;;Interno;descartar;percentualDescontoFinanceiro;2026-12-17: vazia ou zero em todas as linhas
 CFeNumero;int;;Público;descartar;;SAT/CF-e (SP)
 SerieEquipamentoSat;varchar(15);;Público;descartar;;SAT
 CfeAssinaturaQrCode;varchar(400);;Público;descartar;;SAT
 RestricaoVeiculos;int;;Público;descartar;;venda de veículo novo
-TipoCTe;tinyint;;Público;decidir na puxada;cte.tipo;CT-e lançado como nota
+TipoCTe;tinyint;;Público;descartar;cte.tipo;CT-e lançado como nota | 2026-12-17: vazia ou zero em todas as linhas
 ValorSeguro;money;Seguro ($) / Seguro;Interno;renomear;valorSeguro;
-InscricaoEstadualST;varchar(18);;Público;decidir na puxada;inscricaoEstadualSt;IE de substituto na UF de destino
+InscricaoEstadualST;varchar(18);;Público;manter;inscricaoEstadualSt;IE de substituto na UF de destino | 2026-12-17: preenchida em 293 de 15680
 MotoristaTransportador;varchar(100);Motorista;Pessoal;renomear;transporte.motorista;nome
-CodCondicoes;int;;Interno;decidir na puxada;condicao;erp-catalogos/condicoes-pagamento
+CodCondicoes;int;;Interno;descartar;condicao;erp-catalogos/condicoes-pagamento | 2026-12-17: vazia ou zero em todas as linhas
 IntegradaGiver;bit;;Interno;descartar;;integração
 NaoEnviaCpfCnpjSefaz;bit;;Público;descartar;;NFC-e consumidor sem documento
 CodNumericoChaveAcesso;int;;Público;descartar;;cNF: já está dentro da chave
-ValorGuiaFCPST;decimal;;Interno;decidir na puxada;valorGuiaFcpSt;
+ValorGuiaFCPST;decimal;;Interno;descartar;valorGuiaFcpSt;2026-12-17: vazia ou zero em todas as linhas
 ArquivoAnexoEmailBytes;varbinary(-1);;Pessoal sensível ou segredo;descartar;;"anexo do e-mail; cifrado na 360: não decifrar, sai"
 ArquivoAnexoEmailDescricao;varchar(100);;Interno;descartar;;envio de e-mail
 CodECommerce;int;;Interno;descartar;;e-commerce
@@ -264,36 +264,36 @@ IntegradaConciliadorasCartoes;bit;;Interno;descartar;;integração
 ValorIAGRO;decimal;;Interno;descartar;;fundo agro MS
 ValorFUNDEINFRA;decimal;;Interno;descartar;;fundo agro GO
 CodUsuariosCancelamento;int;;Interno;descartar;;auditoria
-EnderecoObra;varchar(200);;Pessoal;decidir na puxada;obra.endereco;NFS-e de construção civil (a Ledur é construtora): manter se houver
+EnderecoObra;varchar(200);;Pessoal;descartar;obra.endereco;NFS-e de construção civil (a Ledur é construtora): manter se houver | 2026-12-17: vazia ou zero em todas as linhas
 DataControleSincronizacao;datetime;;Interno;descartar;;integração
-CodClientesExpedidorCTe;int;;Público;decidir na puxada;cte.expedidor;
-CodClientesRecebedorCTe;int;;Público;decidir na puxada;cte.recebedor;
-CodigoObra;varchar(30);;Público;decidir na puxada;obra.codigo;CNO/CEI da obra (NFS-e, INSS)
-ArtNFSe;varchar(30);;Público;decidir na puxada;obra.art;ART da obra
+CodClientesExpedidorCTe;int;;Público;descartar;cte.expedidor;2026-12-17: vazia ou zero em todas as linhas
+CodClientesRecebedorCTe;int;;Público;descartar;cte.recebedor;2026-12-17: vazia ou zero em todas as linhas
+CodigoObra;varchar(30);;Público;descartar;obra.codigo;CNO/CEI da obra (NFS-e, INSS) | 2026-12-17: vazia ou zero em todas as linhas
+ArtNFSe;varchar(30);;Público;descartar;obra.art;ART da obra | 2026-12-17: vazia ou zero em todas as linhas
 ValorRoyaltiesContratos;decimal;;Interno;descartar;;agro
-OutrosValoresComerciais;money;;Interno;decidir na puxada;outrosValoresComerciais;
+OutrosValoresComerciais;money;;Interno;descartar;outrosValoresComerciais;2026-12-17: vazia ou zero em todas as linhas
 ErroIntegracaoEcommerce;varchar(1000);;Interno;descartar;;e-commerce
-CodNotasTransferenciaOrigem;int;;Público;decidir na puxada;transferencia.origem;nota de origem da transferência entre empresas
+CodNotasTransferenciaOrigem;int;;Público;manter;transferencia.origem;nota de origem da transferência entre empresas | 2026-12-17: preenchida em 3 de 15680
 CodRegrasTransportadora;int;;Interno;descartar;;regras de frete do Elevor
 CodRotinasAutomaticasExecucao;int;;Interno;descartar;;rotina automática do Elevor
 CodTecnicoResponsavelReceituario;int;;Pessoal;descartar;;receituário
 CpfTecnicoResponsavelReceituario;varchar(11);;Pessoal;descartar;;"receituário; cifrado na 360: não decifrar, sai"
-IndicadoresOperacaoNFSe;varchar(10);;Público;decidir na puxada;nfse.indicadores;
-NFSeCodCidadeIBGEPrestacaoServico;int;;Público;decidir na puxada;nfse.cidadePrestacao;
-NFSeLocalPrestacaoServico;tinyint;;Público;decidir na puxada;nfse.localPrestacao;
+IndicadoresOperacaoNFSe;varchar(10);;Público;descartar;nfse.indicadores;2026-12-17: vazia ou zero em todas as linhas
+NFSeCodCidadeIBGEPrestacaoServico;int;;Público;descartar;nfse.cidadePrestacao;2026-12-17: vazia ou zero em todas as linhas
+NFSeLocalPrestacaoServico;tinyint;;Público;manter;nfse.localPrestacao;2026-12-17: preenchida em 287 de 15680
 ImprimirMensagemContratosGraosItem;bit;;Interno;descartar;;agro
-NumeroNFSe;varchar(50);;Público;decidir na puxada;nfse.numero;número da NFS-e na prefeitura
-CodClientesObra;int;;Público;decidir na puxada;obra.pessoa;
-EnderecoBairroObra;varchar(100);;Pessoal;decidir na puxada;obra.bairro;
-EnderecoNumeroObra;varchar(10);;Pessoal;decidir na puxada;obra.numero;
-EnderecoComplementoObra;varchar(100);;Pessoal;decidir na puxada;obra.complemento;
-CEPObra;varchar(10);;Pessoal;decidir na puxada;obra.cep;
-CodDestinatarioServico;int;;Público;decidir na puxada;nfse.destinatario;
-CodigoCIB;varchar(8);;Público;decidir na puxada;imovel.cib;"Cadastro Imobiliário Brasileiro (reforma); provável vazio"
-CodClientesImovel;int;;Público;decidir na puxada;imovel.pessoa;provável vazio
-EnderecoImovel;varchar(200);;Pessoal;decidir na puxada;imovel.endereco;provável vazio
-EnderecoBairroImovel;varchar(100);;Pessoal;decidir na puxada;imovel.bairro;
-EnderecoNumeroImovel;varchar(10);;Pessoal;decidir na puxada;imovel.numero;
-EnderecoComplementoImovel;varchar(100);;Pessoal;decidir na puxada;imovel.complemento;
-CEPImovel;varchar(10);;Pessoal;decidir na puxada;imovel.cep;
+NumeroNFSe;varchar(50);;Público;manter;nfse.numero;número da NFS-e na prefeitura | 2026-12-17: preenchida em 263 de 15680
+CodClientesObra;int;;Público;descartar;obra.pessoa;2026-12-17: vazia ou zero em todas as linhas
+EnderecoBairroObra;varchar(100);;Pessoal;descartar;obra.bairro;2026-12-17: vazia ou zero em todas as linhas
+EnderecoNumeroObra;varchar(10);;Pessoal;descartar;obra.numero;2026-12-17: vazia ou zero em todas as linhas
+EnderecoComplementoObra;varchar(100);;Pessoal;descartar;obra.complemento;2026-12-17: vazia ou zero em todas as linhas
+CEPObra;varchar(10);;Pessoal;descartar;obra.cep;2026-12-17: vazia ou zero em todas as linhas
+CodDestinatarioServico;int;;Público;manter;nfse.destinatario;2026-12-17: preenchida em 3 de 15680
+CodigoCIB;varchar(8);;Público;descartar;imovel.cib;"Cadastro Imobiliário Brasileiro (reforma); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+CodClientesImovel;int;;Público;descartar;imovel.pessoa;provável vazio | 2026-12-17: vazia ou zero em todas as linhas
+EnderecoImovel;varchar(200);;Pessoal;descartar;imovel.endereco;provável vazio | 2026-12-17: vazia ou zero em todas as linhas
+EnderecoBairroImovel;varchar(100);;Pessoal;descartar;imovel.bairro;2026-12-17: vazia ou zero em todas as linhas
+EnderecoNumeroImovel;varchar(10);;Pessoal;descartar;imovel.numero;2026-12-17: vazia ou zero em todas as linhas
+EnderecoComplementoImovel;varchar(100);;Pessoal;descartar;imovel.complemento;2026-12-17: vazia ou zero em todas as linhas
+CEPImovel;varchar(10);;Pessoal;descartar;imovel.cep;2026-12-17: vazia ou zero em todas as linhas
 ImprimirCamposAdicionaisCupomFiscal;bit;;Interno;descartar;;cupom fiscal (PDV)

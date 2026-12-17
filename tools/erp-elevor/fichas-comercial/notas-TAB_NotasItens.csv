@@ -4,29 +4,29 @@ CodUsuarios;int;;Interno;descartar;;auditoria
 CodNotas;int;;Público;descartar;;o item fica dentro da nota (itens[])
 CodProdutos;int;Código (produto) / Produto no ERP;Público;renomear;produto;código de erp-produtos
 ItemSequencia;int;Item;Público;renomear;item;ordem do item na nota
-CodProdutosPrecos;int;;Interno;decidir na puxada;tabelaPreco;tabela de preço usada (erp-catalogos/tabelas-precos)
+CodProdutosPrecos;int;;Interno;descartar;tabelaPreco;tabela de preço usada (erp-catalogos/tabelas-precos) | 2026-12-17: vazia ou zero em todas as linhas
 ValorUnitario;decimal;Valor Uni. / Unitário;Interno;renomear;valorUnitario;
 QuantidadeLiquida;money;Quantidade / Qtd;Público;renomear;quantidade;
 ValorTotal;money;Total;Interno;renomear;valorTotal;
-Topo;int;;Interno;decidir na puxada;;"significado desconhecido; medir valores"
+Topo;int;;Interno;descartar;;"significado desconhecido; medir valores | 2026-12-17: vazia ou zero em todas as linhas"
 SituacaoTributaria;varchar(2);CST;Público;renomear;cst;CST do ICMS (2 dígitos)
 PercentualSubstituicaoTributaria;money;;Interno;renomear;aliquotaIcmsSt;
 PercentualAliquotaIPI;money;%IPI;Interno;renomear;aliquotaIpi;
 PercentualAliquotaICM;varchar(5);%ICMS;Interno;converter;aliquotaIcms;varchar → número
-TipoReducaoICM;int;;Público;decidir na puxada;reducaoIcms;
-PercentualComissaoGerente;money;;Interno;decidir na puxada;percentualComissaoGerente;
+TipoReducaoICM;int;;Público;manter;reducaoIcms;2026-12-17: preenchida em 21923 de 32017
+PercentualComissaoGerente;money;;Interno;descartar;percentualComissaoGerente;2026-12-17: vazia ou zero em todas as linhas
 ValorCusto;money;Custo (estoque);Interno;renomear;custo;custo de entrada da linha
 ValorBase;money;;Interno;renomear;baseIcms;base do ICMS do item
 ValorCustoMedio;money;;Interno;renomear;custoMedio;custo médio na data (risco: importar como veio)
-QuantidadeBruta;money;;Público;decidir na puxada;quantidadeBruta;"bruta × líquida é do agro; se igual à líquida, descartar"
-EmitidaDevolucao;bit;;Público;decidir na puxada;devolvido;item já devolvido
+QuantidadeBruta;money;;Público;descartar;quantidadeBruta;"bruta × líquida é do agro; se igual à líquida, descartar | 2026-12-17: vazia ou zero em todas as linhas"
+EmitidaDevolucao;bit;;Público;descartar;devolvido;item já devolvido | 2026-12-17: vazia ou zero em todas as linhas
 Receituario;varchar(20);;Interno;descartar;;agro/grãos/receituário (não usado)
 CodCulturas;int;;Interno;descartar;;agro/grãos/receituário (não usado)
 ART;varchar(15);;Interno;descartar;;agro/grãos/receituário (não usado)
-ST;varchar(3);;Público;decidir na puxada;cstCompleto;"3 caracteres (origem + CST?); comparar com SituacaoTributaria"
-Lote;varchar(50);;Público;decidir na puxada;lote;
-CustoReal;money;;Interno;decidir na puxada;custoReal;
-PercentualFinanceiro;money;;Interno;decidir na puxada;;
+ST;varchar(3);;Público;manter;cstCompleto;"3 caracteres (origem + CST?); comparar com SituacaoTributaria | 2026-12-17: preenchida em 32006 de 32017"
+Lote;varchar(50);;Público;descartar;lote;2026-12-17: vazia ou zero em todas as linhas
+CustoReal;money;;Interno;descartar;custoReal;2026-12-17: vazia ou zero em todas as linhas
+PercentualFinanceiro;money;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 ValorSubstituicaoTributaria;money;;Interno;renomear;valorIcmsSt;
 ValorIsentoICM;money;;Interno;renomear;valorIcmsIsentas;
 ValorOutrasICM;money;;Interno;renomear;valorIcmsOutras;
@@ -45,7 +45,7 @@ DescricaoProduto;varchar(500);Descrição;Público;renomear;descricao;como saiu 
 CodSementesLotes;int;;Interno;descartar;;agro/grãos/receituário (não usado)
 CFOP;varchar(5);CFOP;Público;renomear;cfop;
 ValorFrete;money;;Interno;renomear;valorFrete;parte do frete da nota
-NumeroSerie;varchar(30);;Público;decidir na puxada;numeroSerie;
+NumeroSerie;varchar(30);;Público;descartar;numeroSerie;2026-12-17: vazia ou zero em todas as linhas
 ValorPIS;money;;Interno;renomear;valorPis;
 ValorCOFINS;money;;Interno;renomear;valorCofins;
 CodCulturasReceituario;int;;Interno;descartar;;agro/grãos/receituário (não usado)
@@ -54,65 +54,65 @@ DataDI;datetime;;Interno;descartar;;importação/exportação (Comex, não usado
 LocalDesembaraco;varchar(50);;Interno;descartar;;importação/exportação (Comex, não usado)
 UFDesembaraco;varchar(2);;Interno;descartar;;importação/exportação (Comex, não usado)
 DataDesembaraco;datetime;;Interno;descartar;;importação/exportação (Comex, não usado)
-ValorISSQN;decimal;;Interno;decidir na puxada;valorIssqn;item de serviço
-ValorIRRF;money;;Interno;decidir na puxada;valorIrrf;
-AliqISSQN;money;;Interno;decidir na puxada;aliquotaIssqn;
-AliqIRRF;money;;Interno;decidir na puxada;aliquotaIrrf;
+ValorISSQN;decimal;;Interno;manter;valorIssqn;item de serviço | 2026-12-17: preenchida em 289 de 32017
+ValorIRRF;money;;Interno;manter;valorIrrf;2026-12-17: preenchida em 248 de 32017
+AliqISSQN;money;;Interno;manter;aliquotaIssqn;2026-12-17: preenchida em 289 de 32017
+AliqIRRF;money;;Interno;manter;aliquotaIrrf;2026-12-17: preenchida em 254 de 32017
 CSOSN;varchar(3);;Público;renomear;csosn;
-CSTPisSaida;varchar(2);;Público;decidir na puxada;;comparar com CSTPis
-CSTCofinsSaida;varchar(2);;Público;decidir na puxada;;comparar com CSTCofins
+CSTPisSaida;varchar(2);;Público;descartar;;comparar com CSTPis | 2026-12-17: vazia ou zero em todas as linhas
+CSTCofinsSaida;varchar(2);;Público;descartar;;comparar com CSTCofins | 2026-12-17: vazia ou zero em todas as linhas
 AliqPis;money;;Interno;renomear;aliquotaPis;
 AliqCofins;money;;Interno;renomear;aliquotaCofins;
 CSTIPI;varchar(3);;Público;renomear;cstIpi;
-NaturezaReceitaPisCofins;varchar(3);;Público;decidir na puxada;naturezaReceitaPisCofins;EFD-Contribuições
-CodTipoCreditoPisCofins;varchar(3);;Público;decidir na puxada;;EFD-Contribuições
-CodigoContribuicaoSocial;varchar(3);;Público;decidir na puxada;;EFD-Contribuições
-BaseCalculoCreditoPisCofins;varchar(3);;Público;decidir na puxada;;EFD-Contribuições
+NaturezaReceitaPisCofins;varchar(3);;Público;descartar;naturezaReceitaPisCofins;EFD-Contribuições | 2026-12-17: vazia ou zero em todas as linhas
+CodTipoCreditoPisCofins;varchar(3);;Público;descartar;;EFD-Contribuições | 2026-12-17: vazia ou zero em todas as linhas
+CodigoContribuicaoSocial;varchar(3);;Público;descartar;;EFD-Contribuições | 2026-12-17: vazia ou zero em todas as linhas
+BaseCalculoCreditoPisCofins;varchar(3);;Público;descartar;;EFD-Contribuições | 2026-12-17: vazia ou zero em todas as linhas
 CSTPis;varchar(2);;Público;renomear;cstPis;
 CSTCofins;varchar(2);;Público;renomear;cstCofins;
-ValorINSS;money;;Interno;decidir na puxada;valorInss;item de serviço
+ValorINSS;money;;Interno;manter;valorInss;item de serviço | 2026-12-17: preenchida em 211 de 32017
 ValorDespesas;money;;Interno;renomear;valorDespesas;parte das despesas acessórias
 MVA;money;;Interno;renomear;mva;
 Servico;tinyint;;Público;converter;servico;"tinyint → booleano; medir quantos"
 BaseCalculoPis;money;;Interno;renomear;basePis;
 BaseCalculoCofins;money;;Interno;renomear;baseCofins;
-ValorRetISSQN;money;;Interno;decidir na puxada;valorIssqnRetido;
+ValorRetISSQN;money;;Interno;manter;valorIssqnRetido;2026-12-17: preenchida em 265 de 32017
 CodContratosGraos;int;;Interno;descartar;;agro/grãos/receituário (não usado)
-CodProdutosPrecosTipos;int;;Interno;decidir na puxada;;
-PrecoTabela;money;;Interno;decidir na puxada;precoTabela;
+CodProdutosPrecosTipos;int;;Interno;manter;tabelaPreco;2026-12-17: preenchida em 21923 de 32017
+PrecoTabela;money;;Interno;manter;precoTabela;2026-12-17: preenchida em 19620 de 32017
 ObservacoesNF;varchar(2000);;Interno;renomear;observacao;infAdProd
 AliquotaTotalTributosFederal;money;;Interno;descartar;;tributos aproximados (Lei da Transparência): recalculados na emissão
 ValorTotalTributosFederal;money;;Interno;descartar;;tributos aproximados (Lei da Transparência): recalculados na emissão
-ValorUnitarioOriginal;money;;Interno;decidir na puxada;;
-CodProdutosOrigem;int;;Público;decidir na puxada;produtoOrigem;
+ValorUnitarioOriginal;money;;Interno;manter;valorUnitarioOriginal;2026-12-17: preenchida em 13 de 32017
+CodProdutosOrigem;int;;Público;descartar;produtoOrigem;2026-12-17: vazia ou zero em todas as linhas
 CodRegrasICMS;int;;Interno;descartar;;regra do motor fiscal do Elevor: o resultado fica no item
 ViaTransporte;int;;Interno;descartar;;importação/exportação (Comex, não usado)
 FormaIntermediacao;int;;Interno;descartar;;importação/exportação (Comex, não usado)
 CodReceitaDiagnosticos;int;;Interno;descartar;;agro/grãos/receituário (não usado)
 ValorDespesasImportacao;money;;Interno;descartar;;importação/exportação (Comex, não usado)
 CodPreVendaItens;int;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
-ValorII;money;Valor II ($) (soma, Emissão);Interno;decidir na puxada;valorIi;"importação; tela tem, provável vazio"
-ValorCSLL;money;;Interno;decidir na puxada;valorCsll;
-ValorICMOperacao;money;;Interno;decidir na puxada;;diferimento
-ValorICMDiferido;money;;Interno;decidir na puxada;;diferimento
-AliquotaICMDiferido;money;;Interno;decidir na puxada;;diferimento
+ValorII;money;Valor II ($) (soma, Emissão);Interno;manter;valorIi;"importação; tela tem, provável vazio | 2026-12-17: preenchida em 1 de 32017"
+ValorCSLL;money;;Interno;manter;valorCsll;2026-12-17: preenchida em 2 de 32017
+ValorICMOperacao;money;;Interno;manter;valorIcmOperacao;diferimento | 2026-12-17: preenchida em 653 de 32017
+ValorICMDiferido;money;;Interno;manter;valorIcmDiferido;diferimento | 2026-12-17: preenchida em 653 de 32017
+AliquotaICMDiferido;money;;Interno;manter;aliquotaIcmDiferido;diferimento | 2026-12-17: preenchida em 654 de 32017
 PrecoTabelaFlex;money;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
 Safra;int;;Interno;descartar;;agro/grãos/receituário (não usado)
-ValorOutrasDeducoesNFSE;money;;Interno;decidir na puxada;;NFS-e
+ValorOutrasDeducoesNFSE;money;;Interno;manter;valorOutrasDeducoesNfse;NFS-e | 2026-12-17: preenchida em 266 de 32017
 ValorDiferencialAliquota;money;;Interno;renomear;valorDifal;
-ValorDiferencialAliquotaUFOrigem;money;;Interno;decidir na puxada;;partilha DIFAL
-ValorDiferencialAliquotaUFDestino;money;;Interno;decidir na puxada;;partilha DIFAL
+ValorDiferencialAliquotaUFOrigem;money;;Interno;descartar;;partilha DIFAL | 2026-12-17: vazia ou zero em todas as linhas
+ValorDiferencialAliquotaUFDestino;money;;Interno;descartar;;partilha DIFAL | 2026-12-17: vazia ou zero em todas as linhas
 PercentualDesconto;decimal;;Interno;renomear;percentualDesconto;
-AliquotaDifal;money;;Interno;decidir na puxada;aliquotaDifal;
+AliquotaDifal;money;;Interno;descartar;aliquotaDifal;2026-12-17: vazia ou zero em todas as linhas
 CodEmbalagens;int;;Público;descartar;;Embalagens aposentada (2026-12-07)
 CodSementesTratamentos;int;;Interno;descartar;;agro/grãos/receituário (não usado)
 NaoDescontarRoyalties;tinyint;;Interno;descartar;;agro/grãos/receituário (não usado)
-CustoTabela;money;;Interno;decidir na puxada;;
+CustoTabela;money;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 CodNotasItensOrigem;int;;Público;converter;origem.item;Cod do item de origem → número do item na nota de origem
 PrecoMinimoLiberado;bit;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
 AliqCofinsImportacaoCredito;money;;Interno;descartar;;importação/exportação (Comex, não usado)
 ValorCofinsImportacaoCredito;money;;Interno;descartar;;importação/exportação (Comex, não usado)
-PercentualDescontoFinanceiro;decimal;;Interno;decidir na puxada;;
+PercentualDescontoFinanceiro;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 CodRegrasPisCofins;int;;Interno;descartar;;regra do motor fiscal do Elevor: o resultado fica no item
 ValorFCP;money;;Interno;renomear;valorFcp;
 AliquotaFCP;money;;Interno;renomear;aliquotaFcp;
@@ -126,96 +126,96 @@ CodPostosTanques;int;;Interno;descartar;;posto de combustível
 CodPostosBombasBicos;int;;Interno;descartar;;posto de combustível
 CodContratosGraosFaturar;int;;Interno;descartar;;agro/grãos/receituário (não usado)
 CodOrdensServicosNew;int;;Interno;descartar;;ordens de serviço / autorização de faturamento (tabelas vazias)
-PercentualAliquotaICMSSN;money;;Interno;decidir na puxada;;crédito do Simples
-ValorICMSSN;money;;Interno;decidir na puxada;;crédito do Simples
+PercentualAliquotaICMSSN;money;;Interno;descartar;;crédito do Simples | 2026-12-17: vazia ou zero em todas as linhas
+ValorICMSSN;money;;Interno;descartar;;crédito do Simples | 2026-12-17: vazia ou zero em todas as linhas
 ValorGuiaSTCompra;money;;Interno;renomear;valorGuiaSt;
 ValorDiferencialAliquotaCompra;money;V. Guia ST / DIFAL (Entrada);Interno;renomear;valorDifalCompra;
-OutrosValoresAdicionaisCompra;money;;Interno;decidir na puxada;;
+OutrosValoresAdicionaisCompra;money;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 ValorCDO;money;;Interno;descartar;;agro/grãos/receituário (não usado)
-AliquotaPisRetencao;money;;Interno;decidir na puxada;;retenção por item
-ValorPisRetencao;money;;Interno;decidir na puxada;;retenção por item
-AliquotaCofinsRetencao;money;;Interno;decidir na puxada;;retenção por item
-ValorCofinsRetencao;money;;Interno;decidir na puxada;;retenção por item
-ValorTotalDescontoComissao;money;;Interno;decidir na puxada;;
-ValorTotalDescontoFinanceiro;decimal;;Interno;decidir na puxada;;
+AliquotaPisRetencao;money;;Interno;manter;aliquotaPisRetencao;retenção por item | 2026-12-17: preenchida em 1069 de 32017
+ValorPisRetencao;money;;Interno;manter;valorPisRetencao;retenção por item | 2026-12-17: preenchida em 2 de 32017
+AliquotaCofinsRetencao;money;;Interno;manter;aliquotaCofinsRetencao;retenção por item | 2026-12-17: preenchida em 1069 de 32017
+ValorCofinsRetencao;money;;Interno;manter;valorCofinsRetencao;retenção por item | 2026-12-17: preenchida em 2 de 32017
+ValorTotalDescontoComissao;money;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ValorTotalDescontoFinanceiro;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 CodRegrasICMSInformada;int;;Interno;descartar;;regra do motor fiscal do Elevor: o resultado fica no item
 BaseCalculoIPI;money;;Interno;renomear;baseIpi;
-CodPedidosItensDevolucao;int;;Público;decidir na puxada;;devolução de pedido
+CodPedidosItensDevolucao;int;;Público;descartar;;devolução de pedido | 2026-12-17: vazia ou zero em todas as linhas
 NumeroDrawback;varchar(20);;Interno;descartar;;importação/exportação (Comex, não usado)
 BaseCalculoFCP;money;;Interno;renomear;baseFcp;
-ValorDescontoUnitario;decimal;;Interno;decidir na puxada;;
+ValorDescontoUnitario;decimal;;Interno;manter;valorDescontoUnitario;2026-12-17: preenchida em 2 de 32017
 ValorDescontoProcessoImportacao;money;;Interno;descartar;;importação/exportação (Comex, não usado)
 ValorSubstituicaoTributariaRetidoCompra;money;;Interno;renomear;stRetido.valor;ICMS ST retido (vem da ficha de Produtos)
 BaseCalculoICMSubstituicaoRetidoCompra;money;;Interno;renomear;stRetido.base;
-CodigoBeneficioFiscal;varchar(10);;Público;decidir na puxada;codigoBeneficioFiscal;cBenef
-BaseCalculoISSQN;decimal;;Interno;decidir na puxada;baseIssqn;
-BaseCalculoISSQNRetido;decimal;;Interno;decidir na puxada;;
+CodigoBeneficioFiscal;varchar(10);;Público;descartar;codigoBeneficioFiscal;cBenef | 2026-12-17: vazia ou zero em todas as linhas
+BaseCalculoISSQN;decimal;;Interno;manter;baseIssqn;2026-12-17: preenchida em 289 de 32017
+BaseCalculoISSQNRetido;decimal;;Interno;manter;baseCalculoIssqnRetido;2026-12-17: preenchida em 265 de 32017
 ValorFreteEmbutidoTabelaPreco;decimal;;Interno;descartar;;regra de preço do Elevor
 BaseCalculoFCPST;decimal;;Interno;renomear;baseFcpSt;
 AliquotaFCPST;decimal;;Interno;renomear;aliquotaFcpSt;
 ValorFCPST;decimal;;Interno;renomear;valorFcpSt;
 PercentualAliquotaSubstituicaoTributariaRetidoCompra;decimal;;Interno;renomear;stRetido.aliquota;
-PercentualAliquotaICMEfetivo;decimal;;Interno;decidir na puxada;;ICMS efetivo (ST)
-ValorBaseICMEfetivo;decimal;;Interno;decidir na puxada;;ICMS efetivo (ST)
-ValorICMEfetivo;decimal;;Interno;decidir na puxada;;ICMS efetivo (ST)
-CodNotasItensSubstituicaoTributariaRetidoCompra;int;;Público;decidir na puxada;;item de compra que deu o ST retido
+PercentualAliquotaICMEfetivo;decimal;;Interno;descartar;;ICMS efetivo (ST) | 2026-12-17: vazia ou zero em todas as linhas
+ValorBaseICMEfetivo;decimal;;Interno;descartar;;ICMS efetivo (ST) | 2026-12-17: vazia ou zero em todas as linhas
+ValorICMEfetivo;decimal;;Interno;descartar;;ICMS efetivo (ST) | 2026-12-17: vazia ou zero em todas as linhas
+CodNotasItensSubstituicaoTributariaRetidoCompra;int;;Público;descartar;;item de compra que deu o ST retido | 2026-12-17: vazia ou zero em todas as linhas
 CodContratosGraosCPR;int;;Interno;descartar;;agro/grãos/receituário (não usado)
-AliquotaFCPICMS;decimal;;Interno;decidir na puxada;;comparar com AliquotaFCP
-BaseCalculoFCPICMS;decimal;;Interno;decidir na puxada;;
-ValorFCPICMS;decimal;;Interno;decidir na puxada;;
+AliquotaFCPICMS;decimal;;Interno;descartar;;comparar com AliquotaFCP | 2026-12-17: vazia ou zero em todas as linhas
+BaseCalculoFCPICMS;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ValorFCPICMS;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 CodAutorizacaoFaturamentoNewItens;int;;Interno;descartar;;ordens de serviço / autorização de faturamento (tabelas vazias)
 NaoValidarRegraPromocao;bit;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
-ValorICMSRetidoCompra;decimal;;Interno;decidir na puxada;;
-CustoBaseAVista;decimal;;Interno;decidir na puxada;custoBaseAVista;
-PrecoVendaBaseAVista;decimal;;Interno;decidir na puxada;;
-PrecoPautaICMSST;decimal;;Interno;decidir na puxada;;
+ValorICMSRetidoCompra;decimal;;Interno;manter;valorIcmsRetidoCompra;2026-12-17: preenchida em 2610 de 32017
+CustoBaseAVista;decimal;;Interno;descartar;custoBaseAVista;2026-12-17: vazia ou zero em todas as linhas
+PrecoVendaBaseAVista;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+PrecoPautaICMSST;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 ValorICMSDesonerado;decimal;;Interno;renomear;valorIcmsDesonerado;
-ValorBaseICMSDesonerado;decimal;;Interno;decidir na puxada;;
-CodigoMotivoDesoneracaoICMS;tinyint;;Público;decidir na puxada;motivoDesoneracao;
-DesconsiderarIcmsDesoneradoTotalNF;bit;;Público;decidir na puxada;;
-ValorAbatimento;decimal;;Interno;decidir na puxada;;
-QuantidadeLiquidaTributavel;decimal;;Público;decidir na puxada;quantidadeTributavel;"qTrib; se igual à quantidade, descartar"
-ValorUnitarioTributavel;decimal;;Interno;decidir na puxada;valorUnitarioTributavel;"vUnTrib; idem"
+ValorBaseICMSDesonerado;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+CodigoMotivoDesoneracaoICMS;tinyint;;Público;manter;motivoDesoneracao;2026-12-17: preenchida em 4 de 32017
+DesconsiderarIcmsDesoneradoTotalNF;bit;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ValorAbatimento;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+QuantidadeLiquidaTributavel;decimal;;Público;descartar;quantidadeTributavel;"qTrib; se igual à quantidade, descartar | 2026-12-17: vazia ou zero em todas as linhas"
+ValorUnitarioTributavel;decimal;;Interno;descartar;valorUnitarioTributavel;"vUnTrib; idem | 2026-12-17: vazia ou zero em todas as linhas"
 CodAgendamentoEntregaTipos;int;;Público;descartar;;agendamento (tabela vazia)
 CodClientesPrecosEspecifico;int;;Interno;descartar;;preço específico do Elevor
 ValorFETHAB;decimal;;Interno;descartar;;agro/grãos/receituário (não usado)
 ValorIMAFIR;decimal;;Interno;descartar;;agro/grãos/receituário (não usado)
-BaseCalculoFCPSTRetidoCompra;decimal;;Interno;decidir na puxada;;
-PercentualAliquotaFCPSTRetidoCompra;decimal;;Interno;decidir na puxada;;
-ValorFCPSTRetidoCompra;decimal;;Interno;decidir na puxada;;
+BaseCalculoFCPSTRetidoCompra;decimal;;Interno;manter;baseCalculoFcpstRetidoCompra;2026-12-17: preenchida em 1 de 32017
+PercentualAliquotaFCPSTRetidoCompra;decimal;;Interno;manter;percentualAliquotaFcpstRetidoCompra;2026-12-17: preenchida em 1 de 32017
+ValorFCPSTRetidoCompra;decimal;;Interno;manter;valorFcpstRetidoCompra;2026-12-17: preenchida em 1 de 32017
 CodOrdensServicosNewControleFaturamento;int;;Interno;descartar;;ordens de serviço / autorização de faturamento (tabelas vazias)
-CodigoNaturezaRendimento;varchar(9);;Público;decidir na puxada;;EFD-Reinf (retenções)
-NumeroPedidoCliente;varchar(20);;Público;decidir na puxada;pedidoCliente;xPed: alguns clientes exigem na NF-e
-ItemPedidoCliente;int;;Público;decidir na puxada;itemPedidoCliente;nItemPed
+CodigoNaturezaRendimento;varchar(9);;Público;descartar;;EFD-Reinf (retenções) | 2026-12-17: vazia ou zero em todas as linhas
+NumeroPedidoCliente;varchar(20);;Público;manter;pedidoCliente;xPed: alguns clientes exigem na NF-e | 2026-12-17: preenchida em 881 de 32017
+ItemPedidoCliente;int;;Público;manter;itemPedidoCliente;nItemPed | 2026-12-17: preenchida em 1208 de 32017
 CodCulturasTiposGrao;int;;Interno;descartar;;agro/grãos/receituário (não usado)
 ValorFlex;decimal;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
 CodigoTributacaoECF;varchar(7);;Público;descartar;;ECF/PDV
 ValorFUNDERSUL;decimal;;Interno;descartar;;agro/grãos/receituário (não usado)
 ValorFUNDEMS;decimal;;Interno;descartar;;agro/grãos/receituário (não usado)
-ValorUnitarioDescontoFinanceiro;decimal;;Interno;decidir na puxada;;
-BaseCalculoValorGuiaSTCompra;decimal;;Interno;decidir na puxada;;
-MVAAjustado;decimal;;Interno;decidir na puxada;;
-DescontoPontualidadeValorUnitario;decimal;;Interno;decidir na puxada;;
+ValorUnitarioDescontoFinanceiro;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+BaseCalculoValorGuiaSTCompra;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+MVAAjustado;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+DescontoPontualidadeValorUnitario;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 PercentualComissaoVendedor;money;;Interno;renomear;percentualComissao;comissão por item (Relatório de Comissões)
-PercentualComissaoVendedorAuxiliar;money;;Interno;decidir na puxada;;
-BaseCalculoINSS;decimal;;Interno;decidir na puxada;;
-CodNaturezaOperacaoBonificacaoPedido;int;;Público;decidir na puxada;;bonificação
+PercentualComissaoVendedorAuxiliar;money;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+BaseCalculoINSS;decimal;;Interno;manter;baseCalculoInss;2026-12-17: preenchida em 212 de 32017
+CodNaturezaOperacaoBonificacaoPedido;int;;Público;descartar;;bonificação | 2026-12-17: vazia ou zero em todas as linhas
 PercentualDescontoRegraPromocao;decimal;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
 ValorDescontoUnitarioRegraPromocao;decimal;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
-PercentualAliquotaUFDestino;decimal;;Interno;decidir na puxada;;partilha DIFAL
+PercentualAliquotaUFDestino;decimal;;Interno;descartar;;partilha DIFAL | 2026-12-17: vazia ou zero em todas as linhas
 ValorSeguro;money;;Interno;renomear;valorSeguro;
 CodProdutosKitPai;int;;Público;descartar;;kit
 CodComexProcessos;int;;Interno;descartar;;importação/exportação (Comex, não usado)
-BaseCalculoIRRF;decimal;;Interno;decidir na puxada;;
+BaseCalculoIRRF;decimal;;Interno;manter;baseCalculoIrrf;2026-12-17: preenchida em 248 de 32017
 CodTiposAplicacaoAgrotoxicos;int;;Interno;descartar;;agro/grãos/receituário (não usado)
-ValorGuiaFCPSTCompra;decimal;;Interno;decidir na puxada;;
-ValorBaseCalculoDiferencialAliquota;decimal;;Interno;decidir na puxada;;
-ValorComercial;decimal;;Interno;decidir na puxada;;
-ValorMedioComercial;decimal;;Interno;decidir na puxada;;
+ValorGuiaFCPSTCompra;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ValorBaseCalculoDiferencialAliquota;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ValorComercial;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ValorMedioComercial;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 CodRegrasPromocoesItemSemSaldo;int;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
 DescontoUnitarioSenhaLiberacao;decimal;;Interno;descartar;;pré-venda, promoções e flex do Elevor (não usados)
 CodOrdensServicosNewProdutos;int;;Interno;descartar;;ordens de serviço / autorização de faturamento (tabelas vazias)
-ValorDescontoOriginal;decimal;;Interno;decidir na puxada;;
+ValorDescontoOriginal;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
 NumeroAdicao;int;;Interno;descartar;;importação/exportação (Comex, não usado)
 NumeroSequencialAdicao;int;;Interno;descartar;;importação/exportação (Comex, não usado)
 CodigoFabricante;varchar(60);;Interno;descartar;;importação/exportação (Comex, não usado)
@@ -225,61 +225,61 @@ ValorAFRMM;decimal;;Interno;descartar;;importação/exportação (Comex, não us
 CodComexProcessosProdutos;int;;Interno;descartar;;importação/exportação (Comex, não usado)
 ValorIAGRO;decimal;;Interno;descartar;;agro/grãos/receituário (não usado)
 ValorFUNDEINFRA;decimal;;Interno;descartar;;agro/grãos/receituário (não usado)
-CodExpedicaoItens;int;;Público;decidir na puxada;expedicaoItem;ligação com a expedição
-ValorDeducoesBasePisCofins;decimal;;Interno;decidir na puxada;;
-ValorFreteUnitario;money;;Interno;decidir na puxada;;
-CodigoEnquadramentoIPI;int;;Público;decidir na puxada;enquadramentoIpi;cEnq: necessário para emitir com IPI
+CodExpedicaoItens;int;;Público;manter;expedicaoItem;ligação com a expedição | 2026-12-17: preenchida em 3453 de 32017
+ValorDeducoesBasePisCofins;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ValorFreteUnitario;money;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+CodigoEnquadramentoIPI;int;;Público;manter;enquadramentoIpi;cEnq: necessário para emitir com IPI | 2026-12-17: preenchida em 19798 de 32017
 NrDarIndea;varchar(30);;Interno;descartar;;agro/grãos/receituário (não usado)
 NrDarFase;varchar(30);;Interno;descartar;;agro/grãos/receituário (não usado)
-PercentualAliquotaICMFundoReformaRS;decimal;;Interno;decidir na puxada;;"ICMS do fundo do RS; manter só se tiver valor"
-ValorICMFundoReformaRS;decimal;;Interno;decidir na puxada;;"ICMS do fundo do RS; manter só se tiver valor"
-ValorBaseICMFundoReformaRS;decimal;;Interno;decidir na puxada;;"ICMS do fundo do RS; manter só se tiver valor"
-ValorDepositoFundoReformaRS;decimal;;Interno;decidir na puxada;;"ICMS do fundo do RS; manter só se tiver valor"
-IndicaIcmsDesoneradoDeduzValorProduto;bit;;Público;decidir na puxada;;
+PercentualAliquotaICMFundoReformaRS;decimal;;Interno;descartar;;"ICMS do fundo do RS; manter só se tiver valor | 2026-12-17: vazia ou zero em todas as linhas"
+ValorICMFundoReformaRS;decimal;;Interno;descartar;;"ICMS do fundo do RS; manter só se tiver valor | 2026-12-17: vazia ou zero em todas as linhas"
+ValorBaseICMFundoReformaRS;decimal;;Interno;descartar;;"ICMS do fundo do RS; manter só se tiver valor | 2026-12-17: vazia ou zero em todas as linhas"
+ValorDepositoFundoReformaRS;decimal;;Interno;descartar;;"ICMS do fundo do RS; manter só se tiver valor | 2026-12-17: vazia ou zero em todas as linhas"
+IndicaIcmsDesoneradoDeduzValorProduto;bit;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
 NumeroAplicacoes;int;;Interno;descartar;;agro/grãos/receituário (não usado)
-CodigoCreditoPresumido;varchar(8);;Público;decidir na puxada;;
-PercentualCreditoPresumido;decimal;;Interno;decidir na puxada;;
-CodigoBeneficioFiscalReducaoBaseCalculo;varchar(8);;Público;decidir na puxada;;
-OutrosValoresComerciaisCompra;money;;Interno;decidir na puxada;;
-DevolucaoNotaOrigem;bit;;Público;decidir na puxada;;
+CodigoCreditoPresumido;varchar(8);;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+PercentualCreditoPresumido;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+CodigoBeneficioFiscalReducaoBaseCalculo;varchar(8);;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+OutrosValoresComerciaisCompra;money;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+DevolucaoNotaOrigem;bit;;Público;manter;devolucaoNotaOrigem;2026-12-17: preenchida em 26 de 32017
 CodEquipamentos;int;;Interno;descartar;;ordens de serviço / autorização de faturamento (tabelas vazias)
-ValorCustoMedioOrigem;money;;Interno;decidir na puxada;;
-ValorMedioComercialOrigem;decimal;;Interno;decidir na puxada;;
-CSTCBSIBS;varchar(3);;Público;decidir na puxada;cbsIbs.cst;reforma tributária: notas de 2026 podem ter
-ClassificacaoTributariaCBSIBS;varchar(7);;Público;decidir na puxada;cbsIbs.classificacao;
-BaseCalculo;decimal;;Interno;decidir na puxada;cbsIbs.base;
-AliquotaCBS;decimal;;Interno;decidir na puxada;cbsIbs.aliquotaCbs;
-ReducaoAliquotaCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-AliquotaEfetivaCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-ValorCBS;decimal;;Interno;decidir na puxada;cbsIbs.cbs;
-AliquotaIBSEstadual;decimal;;Interno;decidir na puxada;cbsIbs.aliquotaIbsUf;
-ReducaoAliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-AliquotaEfetivaIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-ValorIBSEstadual;decimal;;Interno;decidir na puxada;cbsIbs.ibsUf;
-AliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;cbsIbs.aliquotaIbsMun;
-ReducaoAliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-AliquotaEfetivaIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-ValorIBSMunicipal;decimal;;Interno;decidir na puxada;cbsIbs.ibsMun;
+ValorCustoMedioOrigem;money;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ValorMedioComercialOrigem;decimal;;Interno;descartar;;2026-12-17: vazia ou zero em todas as linhas
+CSTCBSIBS;varchar(3);;Público;manter;cbsIbs.cst;reforma tributária: notas de 2026 podem ter | 2026-12-17: preenchida em 1211 de 32017
+ClassificacaoTributariaCBSIBS;varchar(7);;Público;manter;cbsIbs.classificacao;2026-12-17: preenchida em 1211 de 32017
+BaseCalculo;decimal;;Interno;manter;cbsIbs.base;2026-12-17: preenchida em 1176 de 32017
+AliquotaCBS;decimal;;Interno;manter;cbsIbs.aliquotaCbs;2026-12-17: preenchida em 1177 de 32017
+ReducaoAliquotaCBS;decimal;;Interno;manter;reducaoAliquotaCbs;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: preenchida em 5 de 32017"
+AliquotaEfetivaCBS;decimal;;Interno;manter;aliquotaEfetivaCbs;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: preenchida em 524 de 32017"
+ValorCBS;decimal;;Interno;manter;cbsIbs.cbs;2026-12-17: preenchida em 1170 de 32017
+AliquotaIBSEstadual;decimal;;Interno;manter;cbsIbs.aliquotaIbsUf;2026-12-17: preenchida em 1177 de 32017
+ReducaoAliquotaIBSEstadual;decimal;;Interno;manter;reducaoAliquotaIbsEstadual;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: preenchida em 5 de 32017"
+AliquotaEfetivaIBSEstadual;decimal;;Interno;manter;aliquotaEfetivaIbsEstadual;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: preenchida em 524 de 32017"
+ValorIBSEstadual;decimal;;Interno;manter;cbsIbs.ibsUf;2026-12-17: preenchida em 1152 de 32017
+AliquotaIBSMunicipal;decimal;;Interno;descartar;cbsIbs.aliquotaIbsMun;2026-12-17: vazia ou zero em todas as linhas
+ReducaoAliquotaIBSMunicipal;decimal;;Interno;manter;reducaoAliquotaIbsMunicipal;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: preenchida em 5 de 32017"
+AliquotaEfetivaIBSMunicipal;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorIBSMunicipal;decimal;;Interno;descartar;cbsIbs.ibsMun;2026-12-17: vazia ou zero em todas as linhas
 CodRegrasCBSIBS;int;;Interno;descartar;;regra do motor fiscal do Elevor: o resultado fica no item
-CodigoNacionalObras;varchar(14);;Público;decidir na puxada;cno;obra no CNO (construção civil)
-IndicadorObra;tinyint;;Público;decidir na puxada;;
-PercentualDiferimentoCBSIBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-ValorDiferimentoCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-ValorDiferimentoIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-ValorDiferimentoIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-IndicadorTributacaoRegular;bit;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularCSTCBSIBS;varchar(3);;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularClassificacaoTributariaCBSIBS;varchar(7);;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularReducaoAliquotaCBSIBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularAliquotaEfetivaCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularValorCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularAliquotaEfetivaIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularValorIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularAliquotaEfetivaIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-TributacaoRegularValorIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-CodCreditoPresumido;int;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-PercentualCreditoPresumidoCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-ValorCreditoPresumidoCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-PercentualCreditoPresumidoIBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
-ValorCreditoPresumidoIBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe de CBS/IBS); provável vazio"
+CodigoNacionalObras;varchar(14);;Público;descartar;cno;obra no CNO (construção civil) | 2026-12-17: vazia ou zero em todas as linhas
+IndicadorObra;tinyint;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+PercentualDiferimentoCBSIBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorDiferimentoCBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorDiferimentoIBSEstadual;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorDiferimentoIBSMunicipal;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+IndicadorTributacaoRegular;bit;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularCSTCBSIBS;varchar(3);;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularClassificacaoTributariaCBSIBS;varchar(7);;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularReducaoAliquotaCBSIBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularAliquotaEfetivaCBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularValorCBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularAliquotaEfetivaIBSEstadual;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularValorIBSEstadual;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularAliquotaEfetivaIBSMunicipal;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TributacaoRegularValorIBSMunicipal;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+CodCreditoPresumido;int;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+PercentualCreditoPresumidoCBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorCreditoPresumidoCBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+PercentualCreditoPresumidoIBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorCreditoPresumidoIBS;decimal;;Interno;descartar;;"reforma tributária (detalhe de CBS/IBS); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
 IdKitProdutos;varchar(15);;Público;descartar;;kit

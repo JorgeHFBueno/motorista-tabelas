@@ -9,4 +9,4 @@ Emitente;varchar(100);;Público;renomear;emitente.nome;
 EmitenteCNPJ;varchar(14);;Pessoal;renomear;emitente.documento;"CNPJ Público; CPF (produtor rural) Pessoal; em claro"
 Situacao;varchar(1);;Público;converter;situacao;cSitNFe: confirmar 1 autorizada, 2 denegada, 3 cancelada
 XMLNFe;varchar(-1);;Pessoal;converter;xml;"cifrado na 360: decifrar em memória e gravar como arquivo no Storage restrito (erp/xml/entrada/{chave}.xml); no documento só o caminho. Guarda de 5 anos"
-StatusDocumento;int;;Público;decidir na puxada;completo;"resumo (resNFe) × XML completo; medir valores"
+StatusDocumento;int;;Público;manter;completo;"resumo (resNFe) × XML completo; medir valores | 2026-12-17: preenchida em 5144 de 5144"

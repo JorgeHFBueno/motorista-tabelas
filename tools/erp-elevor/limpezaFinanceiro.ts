@@ -31,14 +31,14 @@ export type MovimentoFin = Doc & {
   origem: { tipo: 'recibo' | 'lancamento' | 'transferencia' | 'cheque' | 'adiantamento' | 'nota'; codigo: string };
 };
 
-const texto = (v: unknown, max = 200) => consertarTexto(String(v ?? '')).trim().replace(/\s+/g, ' ').slice(0, max);
-const codigo = (v: unknown) => (['', '0', '-1', 'null', 'undefined'].includes(String(v ?? '').trim()) ? '' : String(v).trim());
-const numero = (v: unknown) => Number(String(v ?? 0).replace(',', '.')) || 0;
-const r2 = (v: number) => Math.round((v + Math.sign(v) * Number.EPSILON) * 100) / 100;
-const dia = (v: unknown) => String(v ?? '').slice(0, 10);
-const verdade = (v: unknown) => v === true || ['1', 'true'].includes(String(v));
-const soma = <T>(l: T[], f: (x: T) => number) => r2(l.reduce((s, x) => s + f(x), 0));
-const agrupar = <T>(l: T[], f: (x: T) => string) => {
+export const texto = (v: unknown, max = 200) => consertarTexto(String(v ?? '')).trim().replace(/\s+/g, ' ').slice(0, max);
+export const codigo = (v: unknown) => (['', '0', '-1', 'null', 'undefined'].includes(String(v ?? '').trim()) ? '' : String(v).trim());
+export const numero = (v: unknown) => Number(String(v ?? 0).replace(',', '.')) || 0;
+export const r2 = (v: number) => Math.round((v + Math.sign(v) * Number.EPSILON) * 100) / 100;
+export const dia = (v: unknown) => String(v ?? '').slice(0, 10);
+export const verdade = (v: unknown) => v === true || ['1', 'true'].includes(String(v));
+export const soma = <T>(l: T[], f: (x: T) => number) => r2(l.reduce((s, x) => s + f(x), 0));
+export const agrupar = <T>(l: T[], f: (x: T) => string) => {
   const m = new Map<string, T[]>();
   for (const x of l) { const k = f(x); const g = m.get(k); if (g) g.push(x); else m.set(k, [x]); }
   return m;

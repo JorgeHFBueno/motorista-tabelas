@@ -12,6 +12,7 @@ import { contasBancariasDoElevor } from './limpezaContasBancarias';
 import { dreDoElevor } from './limpezaDre';
 import { conferirContabilidade, contabilidadeDoElevor } from './limpezaContabilidade';
 import { conferirFinanceiro, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from './limpezaFinanceiro';
+import { conferirComercial, estoqueDoElevor, notasDoElevor, pedidosDoElevor, type FontesEstoque, type FontesNotas, type FontesPedidos } from './limpezaComercial';
 import {
   aliquotasDoElevor, fasesObraDoElevor, mensagensDoElevor, motivosDoElevor, naturezasDoElevor, tabelasPrecoDoElevor, vendedoresDoElevor,
 } from './limpezaCadastrosBase';
@@ -271,5 +272,43 @@ export const LIMPEZAS = {
       return documentos;
     },
     conferir: (f, documentos) => conferirFinanceiro(f as FontesFinanceiro, documentos),
+  }),
+  // Comercial e Estoques (2026-12-17; limpezaComercial.ts): três limpezas, uma por grupo de coleções. Notas e Pedidos decifram os
+  // CPF/CNPJ (da nota, do transportador, do condutor do MDF-e e do motorista da expedição) e têm nomes de pessoas: sem amostra.
+  notas: limpeza({
+    origens: {
+      notas: '360-notas', itens: '360-notas-itens', impostosEntrada: '360-notas-itens-impostos-entrada', formas: '360-notas-formas-pagamento',
+      centros: '360-notas-centros-custo', referenciadas: '360-notas-referenciadas', cartas: '360-notas-carta-correcao', arquivos: '360-notas-arquivos',
+      futura: '360-produtos-venda-compra-futura', futuraMov: '360-produtos-venda-compra-futura-movimentacao', destinadas: '360-notas-destinadas',
+      manifestacoes: '360-notas-manifestacao-destinatario', inutilizadas: '360-notas-inutilizadas', ctes: '360-conhecimentos-transporte',
+      ctesNfes: '360-conhecimentos-transporte-n-fes', ctesDestinados: '360-conhecimentos-transporte-destinados',
+      ctesComponentes: '360-conhecimentos-transporte-componentes-valor-prestacao-servico', mdfes: '360-md-fe', mdfeCarregamentos: '360-md-fe-carregamentos',
+      mdfeDescarregamentos: '360-md-fe-descarregamentos', mdfeDocumentos: '360-md-fe-documentos', mdfePercurso: '360-md-fe-percurso',
+      mdfeSeguro: '360-md-fe-seguro-carga', mdfeVeiculos: '360-md-fe-veiculos', mdfeCondutores: '360-md-fe-veiculos-condutores', kardex: '360-kardex',
+    },
+    chave: true,
+    converter: (f, ctx) => notasDoElevor(f as FontesNotas, ctx.decifrar, ctx.avisar),
+    conferir: (f, documentos) => conferirComercial({ notas: f.notas, itens: f.itens, centros: f.centros }, documentos),
+  }),
+  pedidos: limpeza({
+    origens: {
+      pedidos: '360-pedidos', itens: '360-pedidos-itens', fases: '360-pedidos-itens-fases-obra', componentes: '360-pedidos-itens-componentes',
+      formas: '360-pedidos-formas-pagamento', interacoes: '360-pedidos-interacoes', arquivos: '360-pedidos-arquivos', status: '360-pedidos-status',
+      expedicoes: '360-expedicao', expItens: '360-expedicao-itens', notas: '360-notas', notasItens: '360-notas-itens',
+    },
+    documentos: ['erp-indices/pessoas-0', 'erp-indices/pessoas-1'],
+    chave: true,
+    converter: (f, ctx) => {
+      const nomes = new Map(Object.values(ctx.lidos).flatMap((d) => d.itens as Array<{ codigo: string; nome: string }>).map((p) => [String(p.codigo), p.nome]));
+      return pedidosDoElevor(f as FontesPedidos, nomes, ctx.decifrar, ctx.avisar);
+    },
+    conferir: (f, documentos) => conferirComercial({ pedidos: f.pedidos, pedidosItens: f.itens }, documentos),
+  }),
+  estoque: limpeza({
+    origens: {
+      kardex: '360-kardex', historicos: '360-kardex-historicos-custos', volumes: '360-volumes', volumesItens: '360-volumes-itens', configuracao: '360-configurador-geral',
+    },
+    converter: (f, ctx) => estoqueDoElevor(f as FontesEstoque, ctx.avisar),
+    conferir: (f, documentos) => conferirComercial({ kardex: f.kardex }, documentos),
   }),
 } satisfies Record<string, Limpeza>;

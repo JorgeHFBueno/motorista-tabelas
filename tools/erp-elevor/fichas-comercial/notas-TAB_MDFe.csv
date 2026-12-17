@@ -6,7 +6,7 @@ Serie;varchar(3);;Público;renomear;serie;
 Modelo;varchar(3);;Público;renomear;modelo;
 DataEmissao;datetime;;Público;converter;emissao;
 HoraEmissao;varchar(5);;Público;renomear;horaEmissao;
-MDFeTipoAmbiente;tinyint;;Público;decidir na puxada;;homologação não entra
+MDFeTipoAmbiente;tinyint;;Público;descartar;;homologação não entra | 2026-12-17: só produção
 MDFeID;varchar(50);;Público;converter;chave;"44 dígitos; OBRIGATÓRIO"
 MDFeProtocoloEnvio;varchar(15);;Público;renomear;protocolo;OBRIGATÓRIO
 MDFeLote;varchar(15);;Público;descartar;;emissor
@@ -23,40 +23,40 @@ CodUsuariosCriacao;int;;Interno;descartar;;auditoria
 MDFeDataEncerramento;datetime;;Público;converter;encerramento.data;evento de encerramento: guardar
 MDFeProtocoloEncerramento;varchar(15);;Público;renomear;encerramento.protocolo;
 Situacao;char(1);;Público;converter;situacao;
-CIOT;varchar(12);;Público;decidir na puxada;;"CIOT/contratante: frete de terceiro (TAC); provável vazio"
-CodClientesResponsavelCIOT;int;;Público;decidir na puxada;;"CIOT/contratante: frete de terceiro (TAC); provável vazio"
-CodClientesContratante;int;;Público;decidir na puxada;;"CIOT/contratante: frete de terceiro (TAC); provável vazio"
+CIOT;varchar(12);;Público;descartar;;"CIOT/contratante: frete de terceiro (TAC); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+CodClientesResponsavelCIOT;int;;Público;manter;codClientesResponsavelCiot;"CIOT/contratante: frete de terceiro (TAC); provável vazio | 2026-12-17: preenchida em 1 de 6"
+CodClientesContratante;int;;Público;manter;contratante;"CIOT/contratante: frete de terceiro (TAC); provável vazio | 2026-12-17: preenchida em 5 de 6"
 MDFeTipoEmitente;tinyint;;Público;renomear;tipoEmitente;
 TipoCarga;varchar(2);;Público;renomear;tipoCarga;
 DescricaoProdutoPredominante;varchar(120);;Público;renomear;produtoPredominante.descricao;
 NCMProdutoPredominante;varchar(8);;Público;renomear;produtoPredominante.ncm;
-CodigoBarraProdutoPredominante;varchar(14);;Público;decidir na puxada;;
-CEPCidadeCarregamento;varchar(10);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
-LatitudeCidadeCarregamento;varchar(20);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
-LongitudeCidadeCarregamento;varchar(20);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
-CEPCidadeDescarregamento;varchar(10);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
-LatitudeCidadeDescarregamento;varchar(20);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
-LongitudeCidadeDescarregamento;varchar(20);;Público;decidir na puxada;;local de carregamento/descarregamento (opcional no MDF-e)
+CodigoBarraProdutoPredominante;varchar(14);;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+CEPCidadeCarregamento;varchar(10);;Público;descartar;;local de carregamento/descarregamento (opcional no MDF-e) | 2026-12-17: vazia ou zero em todas as linhas
+LatitudeCidadeCarregamento;varchar(20);;Público;descartar;;local de carregamento/descarregamento (opcional no MDF-e) | 2026-12-17: vazia ou zero em todas as linhas
+LongitudeCidadeCarregamento;varchar(20);;Público;descartar;;local de carregamento/descarregamento (opcional no MDF-e) | 2026-12-17: vazia ou zero em todas as linhas
+CEPCidadeDescarregamento;varchar(10);;Público;descartar;;local de carregamento/descarregamento (opcional no MDF-e) | 2026-12-17: vazia ou zero em todas as linhas
+LatitudeCidadeDescarregamento;varchar(20);;Público;descartar;;local de carregamento/descarregamento (opcional no MDF-e) | 2026-12-17: vazia ou zero em todas as linhas
+LongitudeCidadeDescarregamento;varchar(20);;Público;descartar;;local de carregamento/descarregamento (opcional no MDF-e) | 2026-12-17: vazia ou zero em todas as linhas
 CodNumericoChaveAcesso;int;;Público;descartar;;dentro da chave
-CodMotivoCancelamento;int;;Público;decidir na puxada;;
-CodClientesResponsavelPagamentoFrete;int;;Público;decidir na puxada;pagamentoFrete.pessoa;
+CodMotivoCancelamento;int;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+CodClientesResponsavelPagamentoFrete;int;;Público;descartar;pagamentoFrete.pessoa;2026-12-17: vazia ou zero em todas as linhas
 CPFCNPJResponsavelPagamentoFrete;varchar(14);;Pessoal;descartar;;"cifrado na 360: repete o documento da pessoa (CodClientesResponsavelPagamentoFrete); não decifrar"
-ValorFrete;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-ValorPedagio;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-ValorImpostos;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-ValorDespesas;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-ValorOutros;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-DescricaoOutros;varchar(60);;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-ValorContrato;decimal;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-PrazoPagamento;int;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-TipoDadosBancarios;tinyint;;Interno;decidir na puxada;;"pagamento do frete (infPag): só para frete contratado; provável vazio"
-CodigoBanco;varchar(5);;Pessoal sensível ou segredo;decidir na puxada;;"cifrado na 360: se tiver valor, levar para a lista de contas (cifrada) da pessoa em erp-pessoas; no MDF-e, sai"
-Agencia;varchar(10);;Pessoal sensível ou segredo;decidir na puxada;;idem
-PIX;varchar(60);;Pessoal sensível ou segredo;decidir na puxada;;idem
-CNPJInstituicaoPagamento;varchar(14);;Público;decidir na puxada;;
-CodClientesFornecedoraValePedagio;int;;Interno;decidir na puxada;;vale-pedágio: provável vazio
-CodClientesResponsavelPagamentoValePedagio;int;;Interno;decidir na puxada;;vale-pedágio: provável vazio
-NumeroComprovanteIDVPOValePedagio;varchar(20);;Interno;decidir na puxada;;vale-pedágio: provável vazio
-ValorValePedagio;decimal;;Interno;decidir na puxada;;vale-pedágio: provável vazio
-TipoValePedagio;varchar(2);;Interno;decidir na puxada;;vale-pedágio: provável vazio
-CategoriaVeiculoValePedagio;varchar(2);;Interno;decidir na puxada;;vale-pedágio: provável vazio
+ValorFrete;decimal;;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorPedagio;decimal;;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorImpostos;decimal;;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorDespesas;decimal;;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorOutros;decimal;;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+DescricaoOutros;varchar(60);;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorContrato;decimal;;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+PrazoPagamento;int;;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+TipoDadosBancarios;tinyint;;Interno;descartar;;"pagamento do frete (infPag): só para frete contratado; provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+CodigoBanco;varchar(5);;Pessoal sensível ou segredo;descartar;;"cifrado na 360: se tiver valor, levar para a lista de contas (cifrada) da pessoa em erp-pessoas; no MDF-e, sai | 2026-12-17: vazia ou zero em todas as linhas"
+Agencia;varchar(10);;Pessoal sensível ou segredo;descartar;;idem | 2026-12-17: vazia ou zero em todas as linhas
+PIX;varchar(60);;Pessoal sensível ou segredo;descartar;;idem | 2026-12-17: vazia ou zero em todas as linhas
+CNPJInstituicaoPagamento;varchar(14);;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+CodClientesFornecedoraValePedagio;int;;Interno;descartar;;vale-pedágio: provável vazio | 2026-12-17: vazia ou zero em todas as linhas
+CodClientesResponsavelPagamentoValePedagio;int;;Interno;descartar;;vale-pedágio: provável vazio | 2026-12-17: vazia ou zero em todas as linhas
+NumeroComprovanteIDVPOValePedagio;varchar(20);;Interno;descartar;;vale-pedágio: provável vazio | 2026-12-17: vazia ou zero em todas as linhas
+ValorValePedagio;decimal;;Interno;descartar;;vale-pedágio: provável vazio | 2026-12-17: vazia ou zero em todas as linhas
+TipoValePedagio;varchar(2);;Interno;descartar;;vale-pedágio: provável vazio | 2026-12-17: vazia ou zero em todas as linhas
+CategoriaVeiculoValePedagio;varchar(2);;Interno;descartar;;vale-pedágio: provável vazio | 2026-12-17: vazia ou zero em todas as linhas

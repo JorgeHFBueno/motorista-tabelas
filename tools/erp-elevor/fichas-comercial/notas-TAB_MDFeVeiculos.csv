@@ -5,11 +5,11 @@ CodUsuarios;int;;Interno;descartar;;auditoria
 Tipo;tinyint;;Público;renomear;veiculos[].tipo;tração/reboque
 Placa;varchar(7);;Pessoal;renomear;veiculos[].placa;
 Tara;money;;Público;renomear;veiculos[].tara;
-CodClientesProprietario;int;;Público;decidir na puxada;veiculos[].proprietario;
-TipoProprietario;tinyint;;Público;decidir na puxada;;
+CodClientesProprietario;int;;Público;descartar;veiculos[].proprietario;2026-12-17: vazia ou zero em todas as linhas
+TipoProprietario;tinyint;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
 TipoRodado;varchar(2);;Público;renomear;veiculos[].tipoRodado;
 TipoCarroceria;varchar(2);;Público;renomear;veiculos[].tipoCarroceria;
 UFLicenciamento;varchar(2);;Público;renomear;veiculos[].uf;
 Capacidade;money;;Público;renomear;veiculos[].capacidade;
 Renavam;varchar(11);;Público;renomear;veiculos[].renavam;
-TipoTransportador;int;;Público;decidir na puxada;;
+TipoTransportador;int;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas

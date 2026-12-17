@@ -8,19 +8,19 @@ ValorUnitario;decimal;;Interno;renomear;xml.valorUnitario;
 ValorTotal;decimal;;Interno;renomear;xml.valorTotal;
 CSOSN;varchar(3);;Público;renomear;xml.csosn;
 CSTICMS;varchar(2);;Público;renomear;xml.cst;
-PercentualReducaoBaseICMS;decimal;;Interno;decidir na puxada;xml.reducaoBase;
+PercentualReducaoBaseICMS;decimal;;Interno;manter;xml.reducaoBase;2026-12-17: preenchida em 421 de 7839
 BaseCalculoICMS;decimal;Base Cálculo ($);Interno;renomear;xml.baseIcms;
 PercentualAliquotaICMS;decimal;;Interno;renomear;xml.aliqIcms;
 ValorICMS;decimal;;Interno;renomear;xml.icms;
-PercentualAliquotaICMSFCP;decimal;;Interno;decidir na puxada;xml.aliqFcp;
-BaseCalculoICMSFCP;decimal;;Interno;decidir na puxada;xml.baseFcp;
-ValorICMSFCP;decimal;;Interno;decidir na puxada;xml.fcp;
-ValorICMSDesonerado;decimal;;Interno;decidir na puxada;xml.icmsDesonerado;
-PercentualDiferimento;decimal;;Interno;decidir na puxada;;diferimento
-ValorICMSOperacao;decimal;;Interno;decidir na puxada;;diferimento
-ValorICMSDiferido;decimal;;Interno;decidir na puxada;;diferimento
+PercentualAliquotaICMSFCP;decimal;;Interno;manter;xml.aliqFcp;2026-12-17: preenchida em 9 de 7839
+BaseCalculoICMSFCP;decimal;;Interno;descartar;xml.baseFcp;2026-12-17: vazia ou zero em todas as linhas
+ValorICMSFCP;decimal;;Interno;manter;xml.fcp;2026-12-17: preenchida em 9 de 7839
+ValorICMSDesonerado;decimal;;Interno;manter;xml.icmsDesonerado;2026-12-17: preenchida em 4 de 7839
+PercentualDiferimento;decimal;;Interno;manter;percentualDiferimento;diferimento | 2026-12-17: preenchida em 781 de 7839
+ValorICMSOperacao;decimal;;Interno;manter;valorIcmsOperacao;diferimento | 2026-12-17: preenchida em 779 de 7839
+ValorICMSDiferido;decimal;;Interno;manter;valorIcmsDiferido;diferimento | 2026-12-17: preenchida em 779 de 7839
 PercentualMVA;decimal;;Interno;renomear;xml.mva;
-PercentualReducaoBaseICMSST;decimal;;Interno;decidir na puxada;;
+PercentualReducaoBaseICMSST;decimal;;Interno;manter;percentualReducaoBaseIcmsst;2026-12-17: preenchida em 3 de 7839
 BaseCalculoICMSST;decimal;Base Cálculo ST ($);Interno;renomear;xml.baseSt;
 PercentualAliquotaICMSST;decimal;;Interno;renomear;xml.aliqSt;
 ValorICMSST;decimal;;Interno;renomear;xml.icmsSt;
@@ -41,18 +41,18 @@ BaseCalculoCOFINS;decimal;;Interno;renomear;xml.baseCofins;
 ValorCOFINS;decimal;;Interno;renomear;xml.cofins;
 UnidadeXML;varchar(6);UN (do XML);Público;renomear;xml.unidade;
 FatorConversao;varchar(10);Fator;Público;converter;xml.fator;varchar → número (unidade da nota → unidade do estoque)
-CSTCBSIBS;varchar(3);;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
-ClassificacaoTributariaCBSIBS;varchar(7);;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
-BaseCalculo;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
-AliquotaCBS;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
-ReducaoAliquotaCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
-AliquotaEfetivaCBS;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
-ValorCBS;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
-AliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
-ReducaoAliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
-AliquotaEfetivaIBSEstadual;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
-ValorIBSEstadual;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
-AliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
-ReducaoAliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
-AliquotaEfetivaIBSMunicipal;decimal;;Interno;decidir na puxada;;"reforma tributária (detalhe); provável vazio"
-ValorIBSMunicipal;decimal;;Interno;decidir na puxada;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS)
+CSTCBSIBS;varchar(3);;Interno;manter;cSTCBSIBS;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: preenchida em 691 de 7839
+ClassificacaoTributariaCBSIBS;varchar(7);;Interno;manter;classificacaoTributariaCbsibs;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: preenchida em 691 de 7839
+BaseCalculo;decimal;;Interno;manter;baseCalculo;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: preenchida em 656 de 7839
+AliquotaCBS;decimal;;Interno;manter;aliquotaCbs;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: preenchida em 656 de 7839
+ReducaoAliquotaCBS;decimal;;Interno;manter;reducaoAliquotaCbs;"reforma tributária (detalhe); provável vazio | 2026-12-17: preenchida em 5 de 7839"
+AliquotaEfetivaCBS;decimal;;Interno;manter;aliquotaEfetivaCbs;"reforma tributária (detalhe); provável vazio | 2026-12-17: preenchida em 3 de 7839"
+ValorCBS;decimal;;Interno;manter;valorCbs;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: preenchida em 654 de 7839
+AliquotaIBSEstadual;decimal;;Interno;manter;aliquotaIbsEstadual;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: preenchida em 656 de 7839
+ReducaoAliquotaIBSEstadual;decimal;;Interno;manter;reducaoAliquotaIbsEstadual;"reforma tributária (detalhe); provável vazio | 2026-12-17: preenchida em 5 de 7839"
+AliquotaEfetivaIBSEstadual;decimal;;Interno;manter;aliquotaEfetivaIbsEstadual;"reforma tributária (detalhe); provável vazio | 2026-12-17: preenchida em 3 de 7839"
+ValorIBSEstadual;decimal;;Interno;manter;valorIbsEstadual;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: preenchida em 637 de 7839
+AliquotaIBSMunicipal;decimal;;Interno;descartar;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: vazia ou zero em todas as linhas
+ReducaoAliquotaIBSMunicipal;decimal;;Interno;manter;reducaoAliquotaIbsMunicipal;"reforma tributária (detalhe); provável vazio | 2026-12-17: preenchida em 5 de 7839"
+AliquotaEfetivaIBSMunicipal;decimal;;Interno;descartar;;"reforma tributária (detalhe); provável vazio | 2026-12-17: vazia ou zero em todas as linhas"
+ValorIBSMunicipal;decimal;;Interno;descartar;;reforma tributária: vai para xml.cbsIbs se houver valor (tela mostra Valor CBS/IBS) | 2026-12-17: vazia ou zero em todas as linhas

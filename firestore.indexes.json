@@ -505,6 +505,74 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "erp-kardex",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "chave",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "data",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "seq",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "erp-kardex",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "produto",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "data",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "seq",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "erp-kardex",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "empresa",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "data",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "seq",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "tipo",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "emissao",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [
@@ -577,6 +645,91 @@
     {
       "collectionGroup": "erp-indices",
       "fieldPath": "iniciais",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "fieldPath": "itens",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "fieldPath": "formasPagamento",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "fieldPath": "rateio",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "fieldPath": "referenciadas",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "fieldPath": "cartasCorrecao",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "fieldPath": "arquivos",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "fieldPath": "mensagem",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "fieldPath": "mensagemAdicional",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas-destinadas",
+      "fieldPath": "xmlCifrado",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-notas-destinadas",
+      "fieldPath": "manifestacoes",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-pedidos",
+      "fieldPath": "itens",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-pedidos",
+      "fieldPath": "pagamentos",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-pedidos",
+      "fieldPath": "interacoes",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-pedidos",
+      "fieldPath": "arquivos",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-expedicoes",
+      "fieldPath": "itens",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-kardex",
+      "fieldPath": "composicaoCusto",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-contagens",
+      "fieldPath": "itens",
       "indexes": []
     }
   ]

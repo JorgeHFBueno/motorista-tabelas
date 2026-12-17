@@ -7,6 +7,7 @@ import { FAMILIAS_GRUPO, LIMPEZAS, MARCAS_UNIFICADAS, gruposDoElevor, mapaDeMarc
 import { codigoComDigito, digitoVerificador, itemLC116, textoDoHtml } from '../tools/erp-elevor/limpezaProdutos';
 import { cidadesDoElevor, cnpjValido, cpfValido, emailsDe, nascimentoLimpo, pessoasDoElevor, rgLimpo, soFuncionario, telefonesDe } from '../tools/erp-elevor/limpezaPessoas';
 import { conferirFinanceiro, consertarTexto, dataCorrigida, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from '../tools/erp-elevor/limpezaFinanceiro';
+import { camposDe, dataBr, freteNFe, kardexDoElevor, sentidoNota } from '../tools/erp-elevor/limpezaComercial';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -540,4 +541,43 @@ test('Contabilidade do Elevor: the bank entry dated 2616 takes the date the Fina
   assert.equal(docs['erp-contabilidade/88565'].data, '2026-02-02');
   assert.deepEqual(Object.keys(docs).filter((k) => k.startsWith('erp-indices/')), ['erp-indices/contabil-2026']);
   assert.ok(conferirContabilidade(linhas, docs).every((c) => c.startsWith('igual')));
+});
+
+test('limpeza Comercial: frete pelos códigos da NF-e, datas do Elevor em dd/mm/aaaa e o sentido da nota para a Ledur', () => {
+  assert.deepEqual(['1', '2', '3', '4', '5', '9', '0', null].map(freteNFe), ['0', '1', '2', '3', '4', '9', '', '']);
+  assert.equal(dataBr('05/03/2026 14:07:09'), '2026-03-05T14:07:09');
+  assert.equal(dataBr('05/03/2026 14:07'), '2026-03-05T14:07:00');
+  assert.equal(dataBr('05/03/2026'), '2026-03-05');
+  assert.equal(dataBr(null), '');
+  assert.equal(sentidoNota({ EmissaoPropria: 'N', Tipo: true }), 'E', 'a nota de terceiro é sempre entrada');
+  assert.equal(sentidoNota({ EmissaoPropria: 'S', Tipo: true }), 'S');
+  assert.equal(sentidoNota({ EmissaoPropria: 'S', Tipo: false }), 'E');
+});
+
+test('limpeza Comercial: as colunas comuns vão aninhadas, sem vazio nem zero, e não trocam o que a regra própria pôs', () => {
+  const doc = camposDe('TAB_Notas', { PlacaTransportador: ' ABC1D23 ', ValorFrete: 0, ValorContabil: '10.5', CodEmpresas: 2, CodVendedor: 0 }, { valorTotal: 99 });
+  assert.deepEqual(doc, { valorTotal: 99, empresa: '2', transporte: { placa: 'ABC1D23' } });
+});
+
+test('limpeza Comercial: o Kardex refaz o saldo pela data, o acerto vira a diferença e o saldo final é o do Elevor', () => {
+  const avisos: string[] = [];
+  const base = { CodEmpresas: 1, CodProdutos: 10, TipoEstoque: 1, CodClientesEstoque: 0 };
+  const kardex = [
+    { ...base, Cod: 1, Data: '2026-01-10T00:00:00.000', Situacao: 'E', QuantidadeNota: 10, EstoqueAtual: 10, CodNotas: 7, NumeroNota: 70 },
+    { ...base, Cod: 2, Data: '2026-01-12T00:00:00.000', Situacao: 'A', QuantidadeNota: 8, EstoqueAtual: 8, Motivo: 'Contagem 3' },
+    // lançado depois, com data antes do acerto: a corrente do Elevor segue o Cod
+    { ...base, Cod: 3, Data: '2026-01-11T00:00:00.000', Situacao: 'S', QuantidadeNota: 3, EstoqueAtual: 5 },
+    { ...base, Cod: 4, Data: '2026-01-13T00:00:00.000', Situacao: 'S', QuantidadeNota: 1, EstoqueAtual: 4, CodProducoes: 9 },
+    { CodEmpresas: 1, CodProdutos: 10, TipoEstoque: 3, CodClientesEstoque: 55, CodClientes: 55, Cod: 5, Data: '2026-01-10T00:00:00.000', Situacao: 'E', QuantidadeNota: 2, EstoqueAtual: 2 },
+  ];
+  const { documentos, finais } = kardexDoElevor(kardex, [{ CodKardex: 1, ValorUnitario: 5, ValorFrete: 0 }], (a) => avisos.push(a));
+  const k = (cod: number) => documentos[`erp-kardex/${cod}`];
+  assert.deepEqual([k(2).tipo, k(2).quantidade, k(2).saldoInformado, (k(2).origem as { tipo: string }).tipo], ['S', 2, 8, 'contagem']);
+  assert.deepEqual([1, 3, 2, 4].map((c) => k(c).saldoApos), [10, 7, 5, 4], 'na ordem da data: 10, −3, −2 (acerto), −1');
+  assert.deepEqual(k(1).origem, { tipo: 'nota', codigo: '7', numero: '70' });
+  assert.deepEqual(k(4).origem, { tipo: 'producao', codigo: '9' });
+  assert.deepEqual(k(1).composicaoCusto, { valorUnitario: 5 });
+  assert.equal(k(5).terceiro, '55');
+  assert.equal(k(5).chave, '10|1|3|55');
+  assert.equal(finais.get('10|1|1|'), 4);
 });

@@ -21,19 +21,19 @@ CodClientesFrete;int;;Público;renomear;pessoaFrete;
 Mensagem;varchar(2000);;Interno;renomear;mensagem;
 Produto;varchar(60);;Público;renomear;produtoPredominante;
 ValorTotalProdutos;money;;Interno;renomear;valorCarga;
-QuantidadeVolumes;varchar(50);;Público;decidir na puxada;;
+QuantidadeVolumes;varchar(50);;Público;manter;quantidadeVolumes;2026-12-17: preenchida em 1 de 1
 PesoBruto;money;;Público;renomear;pesoBruto;
-PesoLiquido;money;;Público;decidir na puxada;;
+PesoLiquido;money;;Público;manter;pesoLiquido;2026-12-17: preenchida em 1 de 1
 Modalidade;varchar(2);;Público;renomear;modal;
 ValorFrete;money;;Interno;renomear;valorFrete;
-DataPrevisaoEntrega;datetime;;Público;decidir na puxada;;
+DataPrevisaoEntrega;datetime;;Público;manter;dataPrevisaoEntrega;2026-12-17: preenchida em 1 de 1
 AliquotaICMS;varchar(5);;Interno;converter;aliquotaIcms;
 ValorBaseICMS;money;;Interno;renomear;baseIcms;
 ValorICMS;money;;Interno;renomear;valorIcms;
 ValorContabil;money;;Interno;renomear;valorTotal;
 CodUsuariosCriacao;int;;Interno;descartar;;auditoria
 DataCriacao;datetime;;Interno;descartar;;auditoria
-CTeTipoAmbiente;tinyint;;Público;decidir na puxada;;homologação não entra
+CTeTipoAmbiente;tinyint;;Público;manter;cTeTipoAmbiente;homologação não entra | 2026-12-17: preenchida em 1 de 1
 CTeID;varchar(50);;Público;converter;chave;"44 dígitos; OBRIGATÓRIO"
 CTeProtocoloEnvio;varchar(50);;Público;renomear;protocolo;OBRIGATÓRIO
 CTeProtocoloCancelamento;varchar(50);;Público;renomear;cancelamento.protocolo;
@@ -43,82 +43,82 @@ MotivoCancelamento;varchar(200);;Interno;renomear;cancelamento.motivo;
 EmailEnviado;tinyint;;Interno;descartar;;e-mail
 EmailRecebido;tinyint;;Interno;descartar;;e-mail
 Denegado;varchar(1);;Público;converter;situacao;
-FormaPagamento;tinyint;;Público;decidir na puxada;;
-ResponsavelSeguro;int;;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
-NomeSeguradora;varchar(30);;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
-NumeroApolice;varchar(20);;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
-NumeroAverbacao;varchar(20);;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
-ValorCargaAverbacao;money;;Interno;decidir na puxada;;seguro da carga: só 1 CT-e, olhar a linha
-CodTransportador;int;;Público;decidir na puxada;transportador;
-RenavamTransportador;varchar(11);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-PlacaTransportador;varchar(7);;Pessoal;decidir na puxada;veiculo.placa;
-TaraTransportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-CapacidadeKgTransportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-CapacidadeM3Transportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-TipoVeiculoTransportador;tinyint;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-TipoRodadoTransportador;varchar(2);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-TipoCarroceriatransportador;varchar(2);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-UFTransportador;varchar(2);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-TipoPropriedadeTransportador;varchar(1);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-CodClientesProprietarioTransportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-RNTRCProprietarioTransportador;varchar(8);;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-TipoProprietarioTransportador;int;;Interno;decidir na puxada;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha
-NomeMotoristaTransportador;varchar(60);;Pessoal;decidir na puxada;motorista.nome;
-CPFMotoristaTransportador;varchar(11);;Pessoal;decidir na puxada;motorista.cpf;cifrado na 360: se o CT-e ficar, decifrar e gravar em claro (CPF é Pessoal)
-CSTPis;varchar(2);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-CSTCofins;varchar(2);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliqPis;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliqCofins;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-BaseCalculoPis;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-BaseCalculoCofins;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorPis;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorCofins;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-CodCentrosCusto;int;;Interno;decidir na puxada;centro;
+FormaPagamento;tinyint;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+ResponsavelSeguro;int;;Interno;descartar;;seguro da carga: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+NomeSeguradora;varchar(30);;Interno;descartar;;seguro da carga: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+NumeroApolice;varchar(20);;Interno;descartar;;seguro da carga: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+NumeroAverbacao;varchar(20);;Interno;descartar;;seguro da carga: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+ValorCargaAverbacao;money;;Interno;descartar;;seguro da carga: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+CodTransportador;int;;Público;descartar;transportador;2026-12-17: vazia ou zero em todas as linhas
+RenavamTransportador;varchar(11);;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+PlacaTransportador;varchar(7);;Pessoal;descartar;veiculo.placa;2026-12-17: vazia ou zero em todas as linhas
+TaraTransportador;int;;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+CapacidadeKgTransportador;int;;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+CapacidadeM3Transportador;int;;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+TipoVeiculoTransportador;tinyint;;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+TipoRodadoTransportador;varchar(2);;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+TipoCarroceriatransportador;varchar(2);;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+UFTransportador;varchar(2);;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+TipoPropriedadeTransportador;varchar(1);;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+CodClientesProprietarioTransportador;int;;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+RNTRCProprietarioTransportador;varchar(8);;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+TipoProprietarioTransportador;int;;Interno;descartar;;veículo/proprietário do CT-e rodoviário: só 1 CT-e, olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+NomeMotoristaTransportador;varchar(60);;Pessoal;descartar;motorista.nome;2026-12-17: vazia ou zero em todas as linhas
+CPFMotoristaTransportador;varchar(11);;Pessoal;descartar;motorista.cpf;cifrado na 360: se o CT-e ficar, decifrar e gravar em claro (CPF é Pessoal) | 2026-12-17: vazia ou zero em todas as linhas
+CSTPis;varchar(2);;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+CSTCofins;varchar(2);;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliqPis;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliqCofins;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+BaseCalculoPis;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+BaseCalculoCofins;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorPis;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorCofins;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+CodCentrosCusto;int;;Interno;manter;centro;2026-12-17: preenchida em 1 de 1
 CST;varchar(2);;Público;renomear;cst;
-CodClientesExpedidor;int;;Público;decidir na puxada;expedidor;
-CodClientesRecebedor;int;;Público;decidir na puxada;recebedor;
-AliquotaInternaUFDestino;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliquotaDifal;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorDiferencialAliquota;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorDiferencialAliquotaUFOrigem;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorDiferencialAliquotaUFDestino;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorFCP;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliquotaFCP;money;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-CTeGlobalizado;bit;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-ValorPedagio;decimal;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-TipoServico;tinyint;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-CodViagens;int;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-CodRegrasPisCofins;int;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-CodSubCentrosCusto;int;;Interno;decidir na puxada;subcentro;
-CodConhecimentosTransporteOrigem;int;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-TipoCTe;int;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-CodConhecimentosTransporteAnulacao;int;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
+CodClientesExpedidor;int;;Público;descartar;expedidor;2026-12-17: vazia ou zero em todas as linhas
+CodClientesRecebedor;int;;Público;descartar;recebedor;2026-12-17: vazia ou zero em todas as linhas
+AliquotaInternaUFDestino;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliquotaDifal;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorDiferencialAliquota;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorDiferencialAliquotaUFOrigem;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorDiferencialAliquotaUFDestino;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorFCP;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliquotaFCP;money;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+CTeGlobalizado;bit;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+ValorPedagio;decimal;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+TipoServico;tinyint;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+CodViagens;int;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+CodRegrasPisCofins;int;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+CodSubCentrosCusto;int;;Interno;descartar;subcentro;2026-12-17: vazia ou zero em todas as linhas
+CodConhecimentosTransporteOrigem;int;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+TipoCTe;int;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+CodConhecimentosTransporteAnulacao;int;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
 CodNumericoChaveAcesso;int;;Público;descartar;;dentro da chave
 CodClientesRemetenteInscricoes;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
 CodClientesExpedidorInscricoes;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
 CodClientesDestinatarioInscricoes;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
 CodClientesRecebedorInscricoes;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
-CTeContingencia;tinyint;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-ValorICMSDesonerado;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-CodigoBeneficioFiscal;varchar(10);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-Cubagem;decimal;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-Litros;decimal;;Público;decidir na puxada;;só 1 CT-e: olhar a linha
-CodMotivoCancelamento;int;;Público;decidir na puxada;;
-CSTCBSIBS;varchar(3);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ClassificacaoTributariaCBSIBS;varchar(7);;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-BaseCalculo;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliquotaCBS;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ReducaoAliquotaCBS;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliquotaEfetivaCBS;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorCBS;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ReducaoAliquotaIBSEstadual;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliquotaEfetivaIBSEstadual;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorIBSEstadual;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ReducaoAliquotaIBSMunicipal;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-AliquotaEfetivaIBSMunicipal;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-ValorIBSMunicipal;decimal;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
-CodRegrasCBSIBS;int;;Interno;decidir na puxada;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor
+CTeContingencia;tinyint;;Público;manter;cTeContingencia;só 1 CT-e: olhar a linha | 2026-12-17: preenchida em 1 de 1
+ValorICMSDesonerado;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+CodigoBeneficioFiscal;varchar(10);;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+Cubagem;decimal;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+Litros;decimal;;Público;descartar;;só 1 CT-e: olhar a linha | 2026-12-17: vazia ou zero em todas as linhas
+CodMotivoCancelamento;int;;Público;descartar;;2026-12-17: vazia ou zero em todas as linhas
+CSTCBSIBS;varchar(3);;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ClassificacaoTributariaCBSIBS;varchar(7);;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+BaseCalculo;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliquotaCBS;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ReducaoAliquotaCBS;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliquotaEfetivaCBS;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorCBS;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliquotaIBSEstadual;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ReducaoAliquotaIBSEstadual;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliquotaEfetivaIBSEstadual;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorIBSEstadual;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliquotaIBSMunicipal;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ReducaoAliquotaIBSMunicipal;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+AliquotaEfetivaIBSMunicipal;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+ValorIBSMunicipal;decimal;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
+CodRegrasCBSIBS;int;;Interno;descartar;;impostos do CT-e: só 1 CT-e, manter os que tiverem valor | 2026-12-17: vazia ou zero em todas as linhas
 CodClientesEnderecosRemetente;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta
 CodClientesEnderecosDestinatario;int;;Público;descartar;;inscrição/endereço alternativo: a pessoa basta

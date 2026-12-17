@@ -7,7 +7,7 @@ EstoqueAtual;money;Conferência: Estoque, Acerto: Saldo atual;Interno;renomear;e
 EstoqueAnterior;money;;Interno;descartar;;saldo antes do último movimento: sai do Kardex
 Custo;decimal;Conferência: Custo;Interno;renomear;estoques[].custo;já feito, o custo da última entrada com custo
 CustoMedio;decimal;Conferência: Custo Médio;Interno;renomear;estoques[].custoMedio;já feito, saldo inicial do custo médio da virada
-EstoqueTerceiro;money;;Interno;decidir na puxada;;quantidade "em terceiros" do Elevor, medir: se preenchido, comparar com as linhas tipo 2/3
+EstoqueTerceiro;money;;Interno;decidir na puxada;;"quantidade ""em terceiros"" do Elevor, medir: se preenchido, comparar com as linhas tipo 2/3"
 DataUltimaAlteracao;datetime;;Interno;descartar;;
 DataUltimaSaida;datetime;Conferência: Data Última Saída;Interno;renomear;estoques[].ultimaSaida;já feito, a Function atualiza na saída
 DataUltimaEntrada;datetime;Conferência: Data Última Entrada;Interno;renomear;estoques[].ultimaEntrada;já feito, a Function atualiza na entrada

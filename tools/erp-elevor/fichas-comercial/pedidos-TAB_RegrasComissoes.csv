@@ -1,9 +1,9 @@
 ﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
 Cod;int not null;;Interno;descartar;;1 linha: conferir se é só o % de um vendedor (então vai para o cadastro do vendedor)
-CodFuncionarios;int;;Interno;decidir na puxada;;idem: o vendedor da regra
+CodFuncionarios;int;;Interno;manter;codFuncionarios;idem: o vendedor da regra | 2026-12-17: preenchida em 1 de 1
 CodProdutosGrupos;int;;Interno;descartar;;grade de regras de comissão do Elevor (sem tela aqui, 1 linha)
 CodProdutos;int;;Interno;descartar;;grade de regras de comissão do Elevor (sem tela aqui, 1 linha)
-PercentualComissao;money;;Interno;decidir na puxada;;idem: o % (vai para comissao em erp-catalogos/vendedores)
+PercentualComissao;money;;Interno;manter;percentualComissao;idem: o % (vai para comissao em erp-catalogos/vendedores) | 2026-12-17: preenchida em 1 de 1
 CodClientes;int;;Interno;descartar;;grade de regras de comissão do Elevor (sem tela aqui, 1 linha)
 ValorInicial;money;;Interno;descartar;;grade de regras de comissão do Elevor (sem tela aqui, 1 linha)
 ValorFinal;money;;Interno;descartar;;grade de regras de comissão do Elevor (sem tela aqui, 1 linha)

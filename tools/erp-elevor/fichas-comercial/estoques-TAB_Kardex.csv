@@ -4,8 +4,8 @@ CodEmpresas;int;Kardex/Acerto: Empresa;Interno;renomear;empresa;código da empre
 TipoEstoque;tinyint;Kardex: Estoque, Acerto: Estoque;Interno;converter;tipoEstoque;'1' Próprio, '2' Fábrica, '3' Retirado, nulo -> '1'. Medir: nulos e valores fora de 1-3
 CodClientes;int;Kardex: Pessoa, Relatório: Cliente/Fornecedor;Interno;renomear;pessoa;a contraparte do movimento (fornecedor da compra, cliente da venda), como o pessoa_id do ERP do Samuel, 0/nulo -> vazio. Medir: se é igual à pessoa da nota (CodNotas) e se nos tipos 2/3 é igual ao CodClientesEstoque
 CodProdutos;int;Kardex/Acerto: Produto;Interno;renomear;produto;código do produto (erp-produtos), medir códigos que não existem em erp-produtos
-Lote;varchar(50);;Interno;decidir na puxada;lote;descartar se vazio em todas (a Ledur não controla lote, configurador UsarControleCustoLote)
-NumeroSerie;varchar(50);;Interno;decidir na puxada;;descartar se vazio em todas
+Lote;varchar(50);;Interno;descartar;lote;descartar se vazio em todas (a Ledur não controla lote, configurador UsarControleCustoLote) | 2026-12-17: vazia ou zero em todas as linhas
+NumeroSerie;varchar(50);;Interno;descartar;;descartar se vazio em todas | 2026-12-17: vazia ou zero em todas as linhas
 NumeroNota;bigint;Kardex: Origem (Nota N);Interno;converter;origem.numero;NOT NULL no Elevor: 0 -> vazio (acertos e produção). Junto com CodNotas
 QuantidadeNota;money;Kardex: Quantidade, Relatório: Entrada/Saída;Interno;converter;quantidade;sempre positiva no erp, o sentido vai em tipo. Medir o sinal por Situacao (S vem negativa?) e, na A, se é a diferença ou o novo saldo (comparar com EstoqueAtual e com o EstoqueAtual anterior da mesma chave)
 EstoqueAtual;money;Kardex: Saldo após;Interno;renomear;saldoApos;o saldo da chave depois do movimento, como o Elevor calculou (não se recalcula o histórico importado). Na A: também vai em saldoInformado. Base da conferência da posição de 18/03
@@ -14,15 +14,15 @@ Situacao;varchar(1);Kardex: Movimento, Relatório: Tipo (Entradas/Saídas/Acerto
 CodNotas;int;Kardex: Origem (Nota);Interno;converter;origem.tipo=nota, origem.codigo;código da nota (TAB_Notas, Módulo 3). A transferência entre empresas também é nota (natureza de transferência). Medir: quantos E/S sem nota e sem produção
 Motivo;varchar(100);Acerto: Motivo/Observação, Relatório: Observação;Interno;renomear;observacao;texto livre do Elevor (até 100), no novo movimento o motivo é o código do catálogo (erp-catalogos/motivos) em motivo e o complemento em observacao. Medir os textos distintos das A (Contagem N? motivo + complemento?)
 CustoMedio;decimal;Kardex: Custo Médio;Interno;renomear;custoMedioApos;custo médio da chave depois do movimento, como veio. Medir: se o último por chave bate com TAB_ProdutosEstoque.CustoMedio
-CodPacking;int;;Interno;decidir na puxada;;packing de agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio
-CodProducoesSementes;int;;Interno;decidir na puxada;;agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio
+CodPacking;int;;Interno;descartar;;packing de agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio | 2026-12-17: vazia ou zero em todas as linhas
+CodProducoesSementes;int;;Interno;descartar;;agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio | 2026-12-17: vazia ou zero em todas as linhas
 Custo;decimal;Relatório: Custo (acertos);Interno;renomear;custo;custo unitário do movimento (entrada: o custo composto da compra ou da produção, saída: o médio do momento). Medir: zerado em quantas E
 CodProducoes;int;Kardex: Origem (Produção OP N);Interno;converter;origem.tipo=producao, origem.codigo;a OP (TAB_Producoes, módulo Produção). Medir: qual das duas colunas (CodProducoes ou CodProducao) vem preenchida e se as duas juntas
-CodProducao;int;Kardex: Origem (Produção OP N);Interno;decidir na puxada;origem.codigo;segunda coluna de produção, usar a que vier preenchida (o Samuel usa COALESCE das duas)
-CodAgroAtividades;int;;Interno;decidir na puxada;;agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio
-DescarteProducaoSemente;bit;;Interno;decidir na puxada;;agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio/0
-CustoBaseAVista;decimal;;Interno;decidir na puxada;;custo base à vista do Elevor, descartar se vazio ou igual ao Custo
+CodProducao;int;Kardex: Origem (Produção OP N);Interno;descartar;origem.codigo;segunda coluna de produção, usar a que vier preenchida (o Samuel usa COALESCE das duas) | 2026-12-17: vazia ou zero em todas as linhas
+CodAgroAtividades;int;;Interno;descartar;;agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio | 2026-12-17: vazia ou zero em todas as linhas
+DescarteProducaoSemente;bit;;Interno;descartar;;agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio/0 | 2026-12-17: vazia ou zero em todas as linhas
+CustoBaseAVista;decimal;;Interno;descartar;;custo base à vista do Elevor, descartar se vazio ou igual ao Custo | 2026-12-17: vazia ou zero em todas as linhas
 CodClientesEstoque;int;(falta) terceiro do saldo;Interno;converter;terceiro;o cliente dono do saldo de terceiros (Fábrica/Retirado) = TAB_ProdutosEstoque.CodClientes, vazio no tipo 1. Se vier vazio nos tipos 2/3, usar CodClientes. Medir preenchimento por TipoEstoque
-CodProducoesSementesItensDescartes;int;;Interno;decidir na puxada;;agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio
-CodProducoesCoprodutosSubprodutos;int;;Interno;decidir na puxada;origem.codigo;coproduto/subproduto da produção, descartar se vazio, senão origem producao
-CodUsuarios;int;Relação de Acertos: Usuário;Interno;decidir na puxada;usuarioElevor;código do usuário do Elevor (12 usuários, TAB_Usuarios não veio na puxada). Manter o código e trazer só Cod+Descricao de TAB_Usuarios (sem login/senha/CPF) para mostrar o nome, nos novos, usuario = uid. Medir preenchimento
+CodProducoesSementesItensDescartes;int;;Interno;descartar;;agro/sementes: o Elevor tem o módulo e a Ledur não usa, conferir que está vazio, descartar se vazio | 2026-12-17: vazia ou zero em todas as linhas
+CodProducoesCoprodutosSubprodutos;int;;Interno;descartar;origem.codigo;coproduto/subproduto da produção, descartar se vazio, senão origem producao | 2026-12-17: vazia ou zero em todas as linhas
+CodUsuarios;int;Relação de Acertos: Usuário;Interno;manter;usuarioElevor;código do usuário do Elevor (12 usuários, TAB_Usuarios não veio na puxada). Manter o código e trazer só Cod+Descricao de TAB_Usuarios (sem login/senha/CPF) para mostrar o nome, nos novos, usuario = uid. Medir preenchimento | 2026-12-17: preenchida em 30767 de 43750

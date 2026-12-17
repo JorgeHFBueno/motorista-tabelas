@@ -3,35 +3,35 @@ Cod;int not null;;Interno;renomear;codigo;"ID do documento erp-pedidos/{Cod}; no
 CodEmpresas;int;Empresa;Interno;renomear;empresa;código em erp-catalogos/empresas
 CodClientes;int;Cliente/Fornecedor (código + pesquisa);Interno;renomear;cliente;"código em erp-pessoas; + nomeCliente copiado (como nomePessoa nos títulos)"
 Data;datetime;Data;Interno;converter;data;"datetime → AAAA-MM-DD; a hora fica em HoraEmissao"
-Texto;text(max);;Interno;decidir na puxada;texto;"text sem campo na ficha; ver se é a proposta/contrato (HTML?) ou vazio"
+Texto;text(max);;Interno;descartar;texto;"text sem campo na ficha; ver se é a proposta/contrato (HTML?) ou vazio | 2026-12-17: vazia ou zero em todas as linhas"
 FormasEnvio;int;;Interno;descartar;;forma de envio do e-commerce
 FormasPagamento;int;Forma de Pagamento > Simples > Forma;Interno;converter;forma;"código → dinheiro|cheque|cartao|boleto|a_prazo; confirmar os códigos; formaModo = S quando não há linhas em TAB_PedidosFormasPagamento"
 ValorTotalProdutos;money;;Interno;descartar;;"total calculado (soma dos itens); só conferência na conversão"
 ValorLiquido;money;Valor Total (rodapé);Interno;converter;valor;"gravado pela Function (vai para o índice e o painel); na conversão, recalcular e conferir com o do Elevor"
-Desconto;money;Desconto ($);Interno;decidir na puxada;desconto;há Desconto e Descontos: ver qual tem dado (a outra sai)
-Acrescimo;money;Acréscimo;Interno;decidir na puxada;acrescimo;há Acrescimo e Acrescimos: ver qual tem dado (a outra sai)
-PontoReferencia;varchar(80);;Pessoal;decidir na puxada;pontoReferencia;"endereço de entrega; sem campo na ficha"
+Desconto;money;Desconto ($);Interno;descartar;desconto;há Desconto e Descontos: ver qual tem dado (a outra sai) | 2026-12-17: vazia ou zero em todas as linhas
+Acrescimo;money;Acréscimo;Interno;descartar;acrescimo;há Acrescimo e Acrescimos: ver qual tem dado (a outra sai) | 2026-12-17: vazia ou zero em todas as linhas
+PontoReferencia;varchar(80);;Pessoal;descartar;pontoReferencia;"endereço de entrega; sem campo na ficha | 2026-12-17: vazia ou zero em todas as linhas"
 DataEntrega;datetime;Data Entrega Global;Interno;converter;dataEntrega;datetime → AAAA-MM-DD
-Fechado;tinyint;;Interno;decidir na puxada;;"ver se acompanha o status Finalizado; se sim, sai (o status diz)"
-DataFechamento;datetime;;Interno;decidir na puxada;dataFechamento;datetime → AAAA-MM-DD, se usado
+Fechado;tinyint;;Interno;descartar;;"ver se acompanha o status Finalizado; se sim, sai (o status diz) | 2026-12-17: vazia ou zero em todas as linhas"
+DataFechamento;datetime;;Interno;descartar;dataFechamento;datetime → AAAA-MM-DD, se usado | 2026-12-17: vazia ou zero em todas as linhas
 CodUsuariosCriacao;int;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
 DataCriacao;datetime;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
 CodUsuariosAlteracao;int;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
 DataAlteracao;datetime;;Interno;descartar;;"auditoria do Elevor (usuário do Elevor, sem de-para); o histórico do ERP começa no erp-historico"
 Tipo;varchar(2);Tipo (Compra/Venda);Interno;converter;tipo;"varchar(2) → V ou C; confirmar os valores"
-Vencimento;datetime;;Interno;decidir na puxada;vencimento;"sem campo; talvez o 1º vencimento da condição"
+Vencimento;datetime;;Interno;descartar;vencimento;"sem campo; talvez o 1º vencimento da condição | 2026-12-17: vazia ou zero em todas as linhas"
 Numero;bigint;Número;Interno;manter;numero;conferir se é igual ao Cod e se a numeração é separada por tipo (V/C)
 CodFuncionarios;int;Vendedor;Interno;converter;vendedor;código em erp-catalogos/vendedores (a demo guarda o nome)
-Descontos;money;Desconto ($);Interno;decidir na puxada;desconto;par de Desconto (ver acima)
-Acrescimos;money;Acréscimo;Interno;decidir na puxada;acrescimo;par de Acrescimo (ver acima)
+Descontos;money;Desconto ($);Interno;manter;desconto;par de Desconto (ver acima) | 2026-12-17: preenchida em 26 de 821
+Acrescimos;money;Acréscimo;Interno;descartar;acrescimo;par de Acrescimo (ver acima) | 2026-12-17: vazia ou zero em todas as linhas
 Observacoes;varchar(4000);Observações;Interno;manter;observacoes;
 CodClientesInscricoes;int;;Interno;descartar;;TAB_ClientesInscricoes vazia
 CodNaturezaOperacao;int;Natureza de Operação;Interno;renomear;natureza;código em erp-catalogos/naturezas-operacao
 CodTransportador;int;Transportador;Interno;renomear;transportador;código em erp-pessoas
 NumeroOrigem;varchar(20);Número Origem;Interno;manter;numeroOrigem;a ordem de compra do cliente
-BaseCalculoComissao;money;;Interno;decidir na puxada;;comissão: ver se há valor (os 13 vendedores têm comissão 0)
-CodBancos;int;;Interno;decidir na puxada;banco;"conta do pagamento simples; a ficha só mostra o banco nas linhas detalhadas"
-Bonus;money;;Interno;decidir na puxada;;"sem campo; descartar se zerado (conferir se entra no ValorLiquido)"
+BaseCalculoComissao;money;;Interno;descartar;;comissão: ver se há valor (os 13 vendedores têm comissão 0) | 2026-12-17: vazia ou zero em todas as linhas
+CodBancos;int;;Interno;manter;banco;"conta do pagamento simples; a ficha só mostra o banco nas linhas detalhadas | 2026-12-17: preenchida em 182 de 821"
+Bonus;money;;Interno;descartar;;"sem campo; descartar se zerado (conferir se entra no ValorLiquido) | 2026-12-17: vazia ou zero em todas as linhas"
 TipoFrete;int;Frete por Conta;Interno;converter;modalidadeFrete;"unificar com a expedição nos códigos da NF-e (0 CIF, 1 FOB, 2 terceiros, 3/4 próprio, 9 sem); confirmar os valores do Elevor"
 codCondicoes;int;;Interno;renomear;condicao;"código em erp-catalogos/condicoes-pagamento; a ficha ainda não guarda (entra na tela)"
 codCotacaoPrecos;int;;Interno;descartar;;cotação de preços do Elevor (sem tela)
@@ -42,15 +42,15 @@ ValorFrete;money;Valor Frete;Interno;renomear;frete;
 IntegracaoID;varchar(20);;Interno;descartar;;integração
 IntegradoECommerce;bit;;Interno;descartar;;e-commerce
 QuantidadeVolumes;int;Quantidade Volumes;Interno;renomear;volumesQuantidade;
-CodExpedicao;int;Expedição;Interno;decidir na puxada;expedicao;"a ligação real é TAB_ExpedicaoItens; ver se é só a última carga (então sai e a tela lê erp-expedicoes)"
-IntervaloDias;varchar(50);;Interno;decidir na puxada;;condição personalizada (com IntervaloDiasPersonalizado e NumeroParcelasPersonalizado)
+CodExpedicao;int;Expedição;Interno;descartar;expedicao;"a ligação real é TAB_ExpedicaoItens; ver se é só a última carga (então sai e a tela lê erp-expedicoes) | 2026-12-17: vazia ou zero em todas as linhas"
+IntervaloDias;varchar(50);;Interno;descartar;;condição personalizada (com IntervaloDiasPersonalizado e NumeroParcelasPersonalizado) | 2026-12-17: a condição de pagamento decide
 TipoEntrega;tinyint;Tipo da Entrega;Interno;converter;tipoEntrega;"código → E (entregar) ou R (retirar); confirmar os valores"
 PlacaTransportador;varchar(10);Placa;Interno;renomear;placa;
 DataSaida;datetime;Data Saída;Interno;converter;dataSaida;datetime → AAAA-MM-DD
 HoraSaida;varchar(5);Hora Saída;Interno;manter;horaSaida;HH:MM
 CodPedidosStatusLogistica;int;;Interno;descartar;;TAB_PedidosStatusLogistica vazia
 UFTransportador;varchar(2);UF da placa;Interno;renomear;ufPlaca;
-DescricaoConsumidorFinal;varchar(100);(Consumidor Final, só no Elevor);Pessoal;decidir na puxada;consumidorFinal;"nome de pessoa física; campo do Elevor que a ficha não tem"
+DescricaoConsumidorFinal;varchar(100);(Consumidor Final, só no Elevor);Pessoal;manter;consumidorFinal;"nome de pessoa física; campo do Elevor que a ficha não tem | 2026-12-17: preenchida em 11 de 821"
 NumeroVolumes;varchar(50);Numeração Volumes;Interno;renomear;volumesNumeracao;
 DescontoPercentual;money;Desconto (%);Interno;descartar;;calculado na tela a partir do desconto ($)
 SequenciaEntrega;int;Sequencia Entrega;Interno;manter;sequenciaEntrega;
@@ -65,30 +65,30 @@ PesoBruto;money;;Interno;descartar;;calculado pelos produtos
 PesoLiquido;money;;Interno;descartar;;calculado pelos produtos
 CodClientesVisitas;int;;Interno;descartar;;visitas (CRM do Elevor)
 GUID;varchar(50);;Interno;descartar;;chave técnica
-CodFuncionariosAuxiliar;int;;Interno;decidir na puxada;;"vendedor auxiliar (comissão); descartar se vazio"
+CodFuncionariosAuxiliar;int;;Interno;descartar;;"vendedor auxiliar (comissão); descartar se vazio | 2026-12-17: vazia ou zero em todas as linhas"
 ObservacoesAdicionais;varchar(max);Observações Adicionais;Interno;manter;observacoesAdicionais;
-CodContratosModelos;int;Modelo de impressão;Interno;decidir na puxada;;"TAB_ContratosModelos tem 2 linhas; a ficha só tem o modelo padrão"
+CodContratosModelos;int;Modelo de impressão;Interno;descartar;;"TAB_ContratosModelos tem 2 linhas; a ficha só tem o modelo padrão | 2026-12-17: vazia ou zero em todas as linhas"
 CodCentrosCusto;int;Centro de Custo;Interno;renomear;centro;código em erp-catalogos/centros-custo
 CodSubCentrosCusto;int;(sem campo: o caminho até a obra);Interno;renomear;subcentro;"código; o conversor resolve obra (ID da obras-v2 com erp.subcentro igual) e copia para o documento e o índice"
-DataPrevisaoFaturamento;datetime;;Interno;decidir na puxada;previsaoFaturamento;"sem campo; ficar se usado (carteira a faturar)"
+DataPrevisaoFaturamento;datetime;;Interno;descartar;previsaoFaturamento;"sem campo; ficar se usado (carteira a faturar) | 2026-12-17: vazia ou zero em todas as linhas"
 CodigoRastreioIntegradoEcommerce;bit;;Interno;descartar;;e-commerce
 EspecieVolumes;varchar(50);Espécie;Interno;renomear;volumesEspecie;
 CodClientesCanal;int;;Interno;descartar;;canal de venda (CRM do Elevor)
-ConfirmouRecebimento;bit;;Interno;decidir na puxada;;par da marca ValidarConfirmacaoRecebimento do status
+ConfirmouRecebimento;bit;;Interno;descartar;;par da marca ValidarConfirmacaoRecebimento do status | 2026-12-17: vazia ou zero em todas as linhas
 LoteSeparacaoNumero;int;;Interno;descartar;;separação em lote (não usada)
 LoteSeparacaoDescricao;varchar(50);;Interno;descartar;;separação em lote (não usada)
 ClienteDevedorLiberado;bit;;Interno;descartar;;liberação pontual de crédito, sem valor depois de usada
 LimiteCreditoClienteLiberado;bit;;Interno;descartar;;liberação pontual de crédito, sem valor depois de usada
-ObservacaoFinanceiroGeral;varchar(300);;Interno;decidir na puxada;;se tiver texto, juntar a observacoes
+ObservacaoFinanceiroGeral;varchar(300);;Interno;descartar;;se tiver texto, juntar a observacoes | 2026-12-17: vazia ou zero em todas as linhas
 CodAtividadesNew;int;;Interno;descartar;;agro (não usado pela Ledur)
 CodBandeirasCartao;int;;Interno;descartar;;"cartão no cabeçalho (PDV/TEF); a forma detalhada tem o seu"
 TipoCartao;tinyint;;Interno;descartar;;cartão no cabeçalho (PDV/TEF)
 ParcelasCartao;tinyint;;Interno;descartar;;cartão no cabeçalho (PDV/TEF)
-CodMeiosPagamentos;int;;Interno;decidir na puxada;meio;"código em erp-catalogos/meios-pagamento; ver se vem preenchido no cabeçalho"
+CodMeiosPagamentos;int;;Interno;descartar;meio;"código em erp-catalogos/meios-pagamento; ver se vem preenchido no cabeçalho | 2026-12-17: vazia ou zero em todas as linhas"
 CNPJIntermediador;varchar(14);;Público;descartar;;intermediador (marketplace)
 IdentificacaoCadastroIntermediador;varchar(60);;Interno;descartar;;intermediador (marketplace)
-IntervaloDiasPersonalizado;int;;Interno;decidir na puxada;;condição personalizada (ver IntervaloDias)
-NumeroParcelasPersonalizado;int;;Interno;decidir na puxada;;condição personalizada (ver IntervaloDias)
+IntervaloDiasPersonalizado;int;;Interno;descartar;;condição personalizada (ver IntervaloDias) | 2026-12-17: idem
+NumeroParcelasPersonalizado;int;;Interno;descartar;;condição personalizada (ver IntervaloDias) | 2026-12-17: idem
 IDTransacaoCartao;varchar(20);;Interno;descartar;;TEF
 NSUCartao;varchar(20);;Interno;descartar;;TEF
 DataUltimaIntegracao;datetime;;Interno;descartar;;integração

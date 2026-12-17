@@ -7,15 +7,15 @@ ItemPedido;int;Item;Interno;converter;itens[].item;"confirmar se é a sequência
 CodNotas;int;;Interno;renomear;itens[].nota;código da nota (Notas, mesmo módulo)
 CodProdutos;int;Produto;Interno;renomear;itens[].produto;"copiado do item do pedido; conferir"
 Quantidade;money;Quantidade;Interno;manter;itens[].quantidade;
-QuantidadeSeparada;money;;Interno;decidir na puxada;itens[].separada;separação: ficar se diferir da quantidade
-SequenciaEntrega;int;;Interno;decidir na puxada;;ordem de entrega na carga: ficar se usado
+QuantidadeSeparada;money;;Interno;manter;quantidadeSeparada;separação: ficar se diferir da quantidade | 2026-12-17: preenchida em 3627 de 3629
+SequenciaEntrega;int;;Interno;descartar;;ordem de entrega na carga: ficar se usado | 2026-12-17: vazia ou zero em todas as linhas
 CodClientesEnderecos;int;;Interno;descartar;;TAB_ClientesEnderecos vazia
 CodAgendamentoEntregas;int;;Interno;descartar;;agendamento (tabelas vazias)
 CodAgendamentoEntregaItens;int;;Interno;descartar;;agendamento (tabelas vazias)
-CodProdutosKitPai;int;;Interno;decidir na puxada;;kit: como no item do pedido
-CodProdutosOrigem;int;;Interno;decidir na puxada;;produto de origem (troca na carga?): ficar se usado
+CodProdutosKitPai;int;;Interno;descartar;;kit: como no item do pedido | 2026-12-17: vazia ou zero em todas as linhas
+CodProdutosOrigem;int;;Interno;descartar;;produto de origem (troca na carga?): ficar se usado | 2026-12-17: vazia ou zero em todas as linhas
 IntegradaFusion;bit;;Interno;descartar;;integração
 CodPavimento;int;Fase (carteira);Interno;renomear;itens[].pavimento;"o trio aponta a fase do item do pedido (a demo usa a posição; a conversão grava o trio)"
 CodFase;int;Fase (carteira);Interno;renomear;itens[].fase;idem
 CodSubFase;int;Fase (carteira);Interno;renomear;itens[].subfase;idem
-IdKitProdutos;varchar(15);;Interno;decidir na puxada;;kit: como no item do pedido
+IdKitProdutos;varchar(15);;Interno;descartar;;kit: como no item do pedido | 2026-12-17: vazia ou zero em todas as linhas

@@ -15,7 +15,7 @@ DataFechamento;datetime;;Interno;converter;dataFechamento;datetime → AAAA-MM-D
 MensagemNota;varchar(2000);(Mensagem para NF, só no Elevor);Interno;renomear;mensagemNota;entra na tela
 Observacao;varchar(2000);Observação;Interno;manter;observacao;
 CodFuncionarios;int;(Funcionário, só no Elevor);Interno;renomear;funcionario;"código em erp-catalogos/vendedores (os funcionários do Elevor); entra na tela"
-TipoExpedicao;int not null;;Interno;decidir na puxada;;NOT NULL, sem campo: ver os valores (só um → sai)
+TipoExpedicao;int not null;;Interno;descartar;;NOT NULL, sem campo: ver os valores (só um → sai) | 2026-12-17: 1 em todas
 MotoristaTransportador;varchar(100);(Motorista, só no Elevor);Pessoal;renomear;motorista;"nome; entra na tela"
 CodPedidosStatusLogistica;int;;Interno;descartar;;TAB_PedidosStatusLogistica vazia
 CpfMotoristaTransportador;varchar(11);(CPF Motorista, só no Elevor);Pessoal;converter;cpfMotorista;"cifrado na 360: decifrar na limpeza e gravar em claro (Rules), como o CPF de Pessoas; descartar se quase vazio"

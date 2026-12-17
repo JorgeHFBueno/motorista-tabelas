@@ -10,9 +10,10 @@
  *   node <scratchpad>/limpar.mjs --cadastro unidades --emulador 127.0.0.1:8080 --origem <pasta>
  *                                → grava no emulador a partir das linhas em <pasta>/<coleção 360-*>.json (uma por origem)
  * Com --origem, a simulação também lê da pasta (e os documentos erp-* de apoio, em <coleção>_<id>.json).
+ * --saida <arquivo>: a simulação grava os documentos convertidos num .jsonl ({ caminho, dados } por linha), para conferir fora do terminal.
  * Usa a sessão do Firebase CLI (firebase login) da conta do responsável; a REST com essa conta não passa pelas Rules. */
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { cifrar, decifrar, lerChave, valorRest, type Linha } from './bruto360';
 import { LIMPEZAS, type Limpeza } from './limpeza';
 
@@ -22,6 +23,7 @@ const CADASTRO = opcao('--cadastro') as keyof typeof LIMPEZAS | null;
 const APLICAR = args.includes('--aplicar');
 const EMULADOR = opcao('--emulador');
 const ORIGEM = opcao('--origem');
+const SAIDA = opcao('--saida');
 if (!CADASTRO || !(CADASTRO in LIMPEZAS)) throw new Error(`Informe --cadastro (${Object.keys(LIMPEZAS).join(', ')}).`);
 if (APLICAR && EMULADOR) throw new Error('--aplicar e --emulador não vão juntos.');
 if (EMULADOR && !ORIGEM) throw new Error('No emulador, informe --origem <pasta> com um <coleção 360-*>.json por origem.');
@@ -135,6 +137,7 @@ async function main() {
   for (const c of conferencia) console.log(`  ${c}`);
   if (conferencia.some((c) => c.startsWith('DIFERENÇA'))) throw new Error('A conferência achou diferença: nada foi gravado.');
   if (!limpeza.chave && !limpeza.pessoal) for (const [caminho, dados] of documentos.slice(0, 3)) console.log(caminho, JSON.stringify(dados, null, 1));
+  if (SAIDA) writeFileSync(SAIDA, documentos.map(([caminho, dados]) => JSON.stringify({ caminho, dados })).join('\n'));
   if (!APLICAR && !EMULADOR) return;
   for (let i = 0; i < documentos.length; i += 500) {
     await chamar(`${base}/documents:commit`, 'POST', {

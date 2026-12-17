@@ -6,10 +6,10 @@ Tipo;tinyint;Forma;Interno;converter;pagamentos[].forma;"código → dinheiro|ch
 Data;datetime;;Interno;converter;pagamentos[].vencimento;"datetime → AAAA-MM-DD; a ficha não mostra (entra na tela)"
 valor;money;Valor;Interno;manter;pagamentos[].valor;
 codBancos;int;Banco;Interno;renomear;pagamentos[].banco;código em erp-catalogos/contas-bancarias
-ChequeBanco;varchar(20);;Interno;decidir na puxada;;"cheque recebido no pedido; o cheque em si já está em erp-cheques"
-ChequeNumero;varchar(15);;Interno;decidir na puxada;;idem
-ChequeTitular;varchar(100);;Pessoal;decidir na puxada;;"nome do emitente (pessoal); idem"
-codBandeirasCartao;int;;Interno;decidir na puxada;pagamentos[].bandeira;código em erp-catalogos/bandeiras-cartao, se usado
+ChequeBanco;varchar(20);;Interno;manter;cheque.banco;"cheque recebido no pedido; o cheque em si já está em erp-cheques | 2026-12-17: preenchida em 11 de 454"
+ChequeNumero;varchar(15);;Interno;manter;cheque.numero;idem | 2026-12-17: preenchida em 11 de 454
+ChequeTitular;varchar(100);;Pessoal;manter;cheque.titular;"nome do emitente (pessoal); idem | 2026-12-17: preenchida em 10 de 454"
+codBandeirasCartao;int;;Interno;manter;codBandeirasCartao;código em erp-catalogos/bandeiras-cartao, se usado | 2026-12-17: preenchida em 214 de 454
 BoletoTaxa;money;;Interno;descartar;;parâmetros do boleto vêm da conta de cobrança
 BoletoEmissor;tinyint;;Interno;descartar;;idem
 BoletoProtesto;tinyint;;Interno;descartar;;idem
@@ -20,14 +20,14 @@ BoletoCarteira;varchar(10);;Interno;descartar;;idem
 CodClientesAvalista;int;;Interno;descartar;;avalista (não usado)
 CodMeiosPagamentos;int;;Interno;renomear;pagamentos[].meio;código em erp-catalogos/meios-pagamento
 Observacao;varchar(200);;Interno;manter;pagamentos[].observacao;
-CreditoCodFinanceiroTitulos;int;;Interno;decidir na puxada;pagamentos[].credito;título de crédito usado no pagamento (código em erp-titulos)
+CreditoCodFinanceiroTitulos;int;;Interno;descartar;pagamentos[].credito;título de crédito usado no pagamento (código em erp-titulos) | 2026-12-17: vazia ou zero em todas as linhas
 CodFinanceiroTitulos;int;;Interno;renomear;pagamentos[].titulo;título gerado (código em erp-titulos, já importado)
 CodCondicoesPagamentos;int;;Interno;renomear;pagamentos[].condicao;código em erp-catalogos/condicoes-pagamento
-ParcelaCartao;tinyint;;Interno;decidir na puxada;;cartão: ficar se usado
-TotalParcelasCartao;tinyint;;Interno;decidir na puxada;;cartão: ficar se usado
-TipoCartao;tinyint;;Interno;decidir na puxada;;cartão (crédito/débito): ficar se usado
+ParcelaCartao;tinyint;;Interno;manter;parcelaCartao;cartão: ficar se usado | 2026-12-17: preenchida em 64 de 454
+TotalParcelasCartao;tinyint;;Interno;manter;totalParcelasCartao;cartão: ficar se usado | 2026-12-17: preenchida em 64 de 454
+TipoCartao;tinyint;;Interno;manter;tipoCartao;cartão (crédito/débito): ficar se usado | 2026-12-17: preenchida em 150 de 454
 BoletoAbatimento;money;;Interno;descartar;;parâmetro do boleto
-TipoCheque;tinyint;;Interno;decidir na puxada;;cheque: ficar se usado
+TipoCheque;tinyint;;Interno;descartar;;cheque: ficar se usado | 2026-12-17: vazia ou zero em todas as linhas
 ValorTotalParcelamento;decimal;;Interno;descartar;;calculado
 CodFinanceiroAdiantamentos;int;;Interno;renomear;pagamentos[].adiantamento;código do adiantamento do Elevor (em erp-titulos é título de situação tipo 99)
 IDTransacaoPix;varchar(100);;Interno;descartar;;integração PIX do Elevor
@@ -36,5 +36,5 @@ DataExpiracaoPix;datetime;;Interno;descartar;;integração PIX do Elevor
 PixConfirmado;bit;;Interno;descartar;;integração PIX do Elevor
 IDTransacaoCartao;varchar(20);;Interno;descartar;;TEF
 NSUCartao;varchar(20);;Interno;descartar;;TEF
-ObservacaoFinanceiraParcela;varchar(300);;Interno;decidir na puxada;;se tiver texto, juntar a pagamentos[].observacao
+ObservacaoFinanceiraParcela;varchar(300);;Interno;descartar;;se tiver texto, juntar a pagamentos[].observacao | 2026-12-17: vazia ou zero em todas as linhas
 ErroCreditoAdiantamentoAutomatico;varchar(max);;Interno;descartar;;log de erro do Elevor

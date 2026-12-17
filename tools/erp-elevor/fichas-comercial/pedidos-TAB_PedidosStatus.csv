@@ -20,17 +20,17 @@ ValidarValorPedidoMinimo;bit;Validar Valor Pedido Mínimo;Interno;renomear;valid
 PermiteGerarCreditoAdiantamento;bit;Permite Gerar Crédito/Adiantamento;Interno;renomear;gerarCredito;caixa como no motor de cadastros (1 ou vazio)
 NaoValidarClienteDevedor;bit;Não Validar Cliente Devedor;Interno;renomear;naoValidarDevedor;caixa como no motor de cadastros (1 ou vazio)
 MensagemPedidos;varchar(6000);Mensagem Pedidos;Interno;renomear;mensagem;
-ValidarConfirmacaoRecebimento;bit;;Interno;decidir na puxada;;"sem campo; ficar se marcado em algum status"
-FormasPagamentoRecebimento;varchar(20);;Interno;decidir na puxada;;"sem campo; ficar se preenchido"
+ValidarConfirmacaoRecebimento;bit;;Interno;descartar;;"sem campo; ficar se marcado em algum status | 2026-12-17: vazia ou zero em todas as linhas"
+FormasPagamentoRecebimento;varchar(20);;Interno;descartar;;"sem campo; ficar se preenchido | 2026-12-17: vazia ou zero em todas as linhas"
 NaoImprimirReferencia;bit;Não Imprimir Referência;Interno;renomear;naoImprimirReferencia;caixa como no motor de cadastros (1 ou vazio)
 ListarRelatorioContasReceber;bit;Listar no Relatório de Contas a Pagar/Receber;Interno;renomear;listarContasPagarReceber;caixa como no motor de cadastros (1 ou vazio)
 HabilitarAssinaturaEletronica;bit;;Interno;descartar;;assinatura eletrônica (integração)
 AplicaRegraPromocao;bit;(Aplica Regra de Promoção, só no Elevor);Interno;descartar;;"regra de promoção (recurso não usado; a AplicaRegraPromocao do status vem junto)"
-PararPassagemAutomatica;bit not null;;Interno;decidir na puxada;;passagem automática de status: ver se algum usa (com o comando SQL)
-TipoStatusAnterior;int;Tipo do Status Anterior;Interno;decidir na puxada;;Status Cadastrado ou Comando SQL: sai se nenhum usa SQL (o ERP só tem status)
-TipoStatusPosterior;int;Tipo do Status Posterior;Interno;decidir na puxada;;idem
+PararPassagemAutomatica;bit not null;;Interno;descartar;;passagem automática de status: ver se algum usa (com o comando SQL) | 2026-12-17: vazia ou zero em todas as linhas
+TipoStatusAnterior;int;Tipo do Status Anterior;Interno;descartar;;Status Cadastrado ou Comando SQL: sai se nenhum usa SQL (o ERP só tem status) | 2026-12-17: escolha H: anteriores em lista
+TipoStatusPosterior;int;Tipo do Status Posterior;Interno;descartar;;idem | 2026-12-17: escolha H: posteriores em lista
 ConsultaSQLStatusAnterior;varchar(max);Comando SQL do Status Anterior;Interno;descartar;;"SQL do banco do Elevor não roda aqui; se houver, o texto vai para a ficha e a regra é reescrita"
 ConsultaSQLStatusPosterior;varchar(max);Comando SQL do Status Posterior;Interno;descartar;;idem
 ImprimirQRCodePix;bit;QR Code Pix;Interno;renomear;qrCodePix;caixa como no motor de cadastros (1 ou vazio)
 BuscarTransportadora;bit;;Interno;descartar;;regras de transportadora (tabela vazia)
-PriorizarEntrega;int;;Interno;decidir na puxada;;"sem campo; ficar se usado"
+PriorizarEntrega;int;;Interno;descartar;;"sem campo; ficar se usado | 2026-12-17: vazia ou zero em todas as linhas"
