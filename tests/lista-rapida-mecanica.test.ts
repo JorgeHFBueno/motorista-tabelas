@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  FILTROS_PADRAO, inicioDoPeriodo, lerFiltros, linhasDaLista, marcasDeChecklists, marcasDeManutencoes, textoDoPeriodo, tituloDaLista,
+  COLUNA_ITEM, FILTROS_PADRAO, gruposDaLista, inicioDoPeriodo, lerFiltros, linhasDaLista, marcasDeChecklists, marcasDeManutencoes, textoDoPeriodo, tituloDaLista,
   type ItemDaFrota,
 } from '../src/features/lista-rapida-mecanica/listaRapidaDominio';
 import { lerRevisao } from '../src/features/revisao/domain/documento';
@@ -68,4 +68,12 @@ test('manutenções: conta a ida ao mecânico que toca o período, inclusive a a
   ], HOJE);
   const linhas = linhasDaLista(ITENS, 'todos', marcas, inicioDoPeriodo(HOJE, 1, 'meses'), HOJE);
   assert.deepEqual(linhas.filter((l) => l.feito).map((l) => l.id), ['v-a', 'm-1']);
+});
+
+test('grupos: Veículos e depois Máquinas, sem grupo vazio, e o rótulo da coluna', () => {
+  const todos = linhasDaLista(ITENS, 'todos', [], '2026-11-27', HOJE);
+  assert.deepEqual(gruposDaLista(todos).map((g) => [g.titulo, g.linhas.map((l) => l.identificador)]), [['Veículos', ['AAA1A11', 'BBB2B22']], ['Máquinas', ['RETRO 9', 'RETRO 10']]]);
+  assert.deepEqual(gruposDaLista(linhasDaLista(ITENS, 'maquinas', [], '2026-11-27', HOJE)).map((g) => g.titulo), ['Máquinas']);
+  assert.deepEqual(gruposDaLista([]), []);
+  assert.deepEqual([COLUNA_ITEM.veiculos, COLUNA_ITEM.maquinas, COLUNA_ITEM.todos], ['Veículo', 'Máquina', 'Veículo ou máquina']);
 });

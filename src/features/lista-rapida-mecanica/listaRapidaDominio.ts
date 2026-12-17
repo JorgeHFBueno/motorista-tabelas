@@ -98,3 +98,14 @@ export function linhasDaLista(itens: ItemDaFrota[], frota: Frota, marcas: Marca[
     .map((i) => ({ ...i, feito: ids.has(i.id) || identificadores.has(chave(i.identificador)) }))
     .sort((a, b) => a.identificador.localeCompare(b.identificador, 'pt-BR', { numeric: true }));
 }
+
+/** Rótulo da primeira coluna: "Veículo", "Máquina" ou "Veículo ou máquina". */
+export const COLUNA_ITEM: Record<Frota, string> = { veiculos: 'Veículo', maquinas: 'Máquina', todos: 'Veículo ou máquina' };
+
+/** As linhas em grupos, como no Cronograma de Obras: Veículos e depois Máquinas; grupo vazio não aparece. */
+export function gruposDaLista(linhas: LinhaDaLista[]): { titulo: string; linhas: LinhaDaLista[] }[] {
+  return [
+    { titulo: 'Veículos', linhas: linhas.filter((l) => l.categoria === 'PLACA') },
+    { titulo: 'Máquinas', linhas: linhas.filter((l) => l.categoria === 'EXTRA') },
+  ].filter((g) => g.linhas.length > 0);
+}

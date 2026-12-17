@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert, Box, Button, Container, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-  TextField, ToggleButton, ToggleButtonGroup, Typography,
+  Alert, Box, Button, Container, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
@@ -13,25 +12,31 @@ import { listVeiculosAtivos } from '../../services/veiculos.service';
 import { listarTodasRevisoes } from '../revisao/data/revisaoFirestore';
 import { diaDe } from '../revisao/domain/registro';
 import {
-  FILTROS_PADRAO, QUANTIDADE_MAXIMA, inicioDoPeriodo, lerFiltros, linhasDaLista, marcasDeChecklists, marcasDeManutencoes,
+  COLUNA_ITEM, FILTROS_PADRAO, QUANTIDADE_MAXIMA, gruposDaLista, inicioDoPeriodo, lerFiltros, linhasDaLista, marcasDeChecklists, marcasDeManutencoes,
   textoDoPeriodo, tituloDaLista, type Filtros, type ItemDaFrota, type LinhaDaLista, type Marca, type TipoRegistro,
 } from './listaRapidaDominio';
 
 const COLUNA: Record<TipoRegistro, string> = { checklists: 'Checklist', manutencoes: 'Manutenção' };
 
+const GRADE = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 120px' } as const;
+const CELULA = { display: 'flex', alignItems: 'center', minWidth: 0, px: '12px', py: '6px' } as const;
+
 const escapar = (texto: string) => texto.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** A lista numa janela só dela, sem o menu do app, e manda imprimir. */
-function imprimir(titulo: string, periodo: string, coluna: string, linhas: LinhaDaLista[]) {
+/** A lista numa janela só dela, sem o menu do app, no mesmo formato da tela, e manda imprimir. */
+function imprimir(titulo: string, periodo: string, colunaItem: string, coluna: string, linhas: LinhaDaLista[]) {
   const janela = window.open('', '_blank');
   if (!janela) return;
-  const corpo = linhas.map((l) => `<tr><td>${escapar(l.identificador)}</td><td>${escapar(l.nome)}</td><td class="c">${l.feito ? '&#10003;' : ''}</td></tr>`).join('');
+  const corpo = gruposDaLista(linhas).map((g) => `<tr class="g"><td colspan="2">${escapar(g.titulo)}</td></tr>${g.linhas.map((l) =>
+    `<tr><td><b>${escapar(l.identificador)}</b><span>${escapar(l.nome)}</span></td><td class="c">${l.feito ? '&#10003;' : ''}</td></tr>`).join('')}`).join('');
   janela.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapar(titulo)}</title><style>
 body{font-family:Arial,sans-serif;margin:24px;color:#000}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 14px;font-size:12px}
-table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #999;padding:5px 8px;text-align:left}
-th{background:#eee}.c{text-align:center;width:90px;font-size:15px}tr{break-inside:avoid}
+table{border-collapse:collapse;width:100%;max-width:620px;font-size:12px;border:1px solid #999}th,td{border-bottom:1px solid #ccc;padding:5px 10px;text-align:left}
+th{background:#1e293b;color:#fff;font-size:10px;letter-spacing:.07em;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+td b{display:block;font-size:13px}td span{display:block;color:#555;font-size:11px}.g td{background:#f1f5f9;color:#475569;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.c{text-align:center;width:110px;border-left:1px solid #ccc}td.c{font-size:16px}tr{break-inside:avoid}
 </style></head><body><h1>${escapar(titulo)}</h1><p>${escapar(periodo)} · ${linhas.filter((l) => l.feito).length} de ${linhas.length} com check · impresso em ${new Date().toLocaleString('pt-BR')}</p>
-<table><thead><tr><th>Identificador</th><th>Descrição</th><th class="c">${escapar(coluna)}</th></tr></thead><tbody>${corpo}</tbody></table></body></html>`);
+<table><thead><tr><th>${escapar(colunaItem)}</th><th class="c">${escapar(coluna)}</th></tr></thead><tbody>${corpo}</tbody></table></body></html>`);
   janela.document.close();
   janela.focus();
   janela.print();
@@ -132,7 +137,7 @@ export default function ListaRapidaPage() {
           </TextField>
         </Stack>
         <Box sx={{ flex: 1 }} />
-        <Button variant="outlined" startIcon={<PrintOutlinedIcon />} disabled={!linhas} onClick={() => linhas && imprimir(titulo, periodo, COLUNA[filtros.registro], linhas)}>
+        <Button variant="outlined" startIcon={<PrintOutlinedIcon />} disabled={!linhas} onClick={() => linhas && imprimir(titulo, periodo, COLUNA_ITEM[filtros.frota], COLUNA[filtros.registro], linhas)}>
           Imprimir
         </Button>
       </Stack>
@@ -141,29 +146,33 @@ export default function ListaRapidaPage() {
         {periodo}{linhas ? ` · ${feitos} de ${linhas.length} com check` : ''}
       </Typography>
       {!linhas ? (erro ? null : <LoadingFallback />) : (
-        <TableContainer component={Paper} variant="outlined">
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Identificador</TableCell>
-                <TableCell>Descrição</TableCell>
-                <TableCell align="center" sx={{ width: 120 }}>{COLUNA[filtros.registro]}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {linhas.length === 0 && (
-                <TableRow><TableCell colSpan={3} align="center" sx={{ color: 'text.secondary' }}>Nenhum item ativo na frota.</TableCell></TableRow>
-              )}
-              {linhas.map((l) => (
-                <TableRow key={l.id} hover>
-                  <TableCell sx={{ fontWeight: 600 }}>{l.identificador}</TableCell>
-                  <TableCell>{l.nome}</TableCell>
-                  <TableCell align="center">{l.feito && <CheckIcon color="success" fontSize="small" aria-label="Sim" />}</TableCell>
-                </TableRow>
+        // Lista no padrão do Cronograma de Obras: cabeçalho escuro, grupos em caixa alta e, em cada linha, o identificador
+        // em negrito com a descrição embaixo.
+        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: '10px', overflow: 'hidden', maxWidth: 620, bgcolor: 'background.paper' }}>
+          <Box sx={{ ...GRADE, bgcolor: '#1e293b', color: '#e2e8f0', fontSize: 11, fontWeight: 800, letterSpacing: '.07em', textTransform: 'uppercase', minHeight: 44 }}>
+            <Box sx={CELULA}>{COLUNA_ITEM[filtros.frota]}</Box>
+            <Box sx={{ ...CELULA, justifyContent: 'center', borderLeft: '1px solid rgba(255,255,255,.1)' }}>{COLUNA[filtros.registro]}</Box>
+          </Box>
+          {linhas.length === 0 && <Typography sx={{ p: 3, color: 'text.secondary' }}>Nenhum item ativo na frota.</Typography>}
+          {gruposDaLista(linhas).map((g) => (
+            <Box key={g.titulo}>
+              <Box sx={{ px: '14px', height: 30, display: 'flex', alignItems: 'center', bgcolor: 'action.hover', borderBottom: 1, borderColor: 'divider', color: 'text.secondary', fontSize: 11, fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase' }}>
+                {g.titulo}
+              </Box>
+              {g.linhas.map((l) => (
+                <Box key={l.id} sx={{ ...GRADE, minHeight: 48, borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0 }, '&:hover': { bgcolor: 'action.hover' } }}>
+                  <Box sx={{ ...CELULA, flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }}>
+                    <Typography component="span" sx={{ fontSize: 13, fontWeight: 700, lineHeight: 1.35 }} noWrap>{l.identificador}</Typography>
+                    <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.35, maxWidth: '100%' }} noWrap title={l.nome}>{l.nome}</Typography>
+                  </Box>
+                  <Box sx={{ ...CELULA, justifyContent: 'center', borderLeft: 1, borderColor: 'divider' }}>
+                    {l.feito && <CheckIcon color="success" aria-label="Sim" />}
+                  </Box>
+                </Box>
               ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+            </Box>
+          ))}
+        </Box>
       )}
     </Container>
   );
