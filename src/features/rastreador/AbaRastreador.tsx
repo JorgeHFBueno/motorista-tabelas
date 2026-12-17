@@ -1,4 +1,4 @@
-// Aba Rastreador de /mecanica/registros: uma linha por viagem (saiu da Fábrica e voltou), com a programação do
+// Aba Rastreador de /mecanica/viagens: uma linha por viagem (saiu da Fábrica e voltou), com a programação do
 // Cronograma Logístico, a chegada na obra, o KM calibrado e onde a Saída/Chegada está em `atividades` (fase A.1: só a
 // pronta é gravada; o resto aparece na aba Geral a completar). Quem edita a Mecânica atribui o motorista e busca uma placa no rastreador na hora.
 import { useEffect, useMemo, useState } from 'react';

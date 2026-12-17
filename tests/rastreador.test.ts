@@ -7,7 +7,7 @@ import {
 } from '../src/features/rastreador/domain/viagem';
 import type { ObraV2 } from '../src/utils/cadastrosV2';
 
-// Aba Rastreador de /mecanica/registros. Só dados fictícios.
+// Aba Rastreador de /mecanica/viagens. Só dados fictícios.
 const ts = (iso: string) => ({ toDate: () => new Date(iso) });
 const DOC = {
   schemaVersion: 1, item_frota_id: 'v1', item_frota_snapshot: { categoria: 'PLACA', identificador: 'AAA-1B11', nome: 'CAMINHAO' },

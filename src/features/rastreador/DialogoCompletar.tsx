@@ -1,4 +1,4 @@
-// Completar a Saída/Chegada de uma viagem do rastreador (aba Geral de /mecanica/registros; quem edita a Mecânica ou a
+// Completar a Saída/Chegada de uma viagem do rastreador (aba Geral de /mecanica/viagens; quem edita a Mecânica ou a
 // Logística). Vem preenchido com o que a Function já sabe (programação, KM calibrado, cidade da parada, obra pelo LOTE);
 // as duas pendentes vão juntas. Grava pela Function rastreadorCompletar.
 import { useEffect, useMemo, useState } from 'react';

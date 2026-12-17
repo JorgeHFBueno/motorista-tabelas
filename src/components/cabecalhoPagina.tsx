@@ -38,7 +38,7 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/cadastros/uso', titulo: 'Uso do sistema' },
   { padrao: '/mecanica/veiculos', titulo: 'Veículos' },
   { padrao: '/mecanica/veiculos/:id', titulo: 'Detalhes do Veículo' },
-  { padrao: '/mecanica/registros', titulo: 'Viagens' },
+  { padrao: '/mecanica/viagens', titulo: 'Viagens' },
   { padrao: '/mecanica/checklists', titulo: 'Registros' },
   { padrao: '/mecanica/checklists/:id', titulo: 'Checklist' },
   { padrao: '/mecanica/manutencoes', titulo: 'Registros' },

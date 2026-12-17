@@ -1,4 +1,4 @@
-// Viagens do rastreador (atividades-rastreador), lidas pelas abas Rastreador e Geral de /mecanica/registros. Puro e
+// Viagens do rastreador (atividades-rastreador), lidas pelas abas Rastreador e Geral de /mecanica/viagens. Puro e
 // testado em tests/rastreador.test.ts. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/atividades-rastreador.md.
 import { rotuloVeiculo, type AtividadeComData, type FiltrosAtividade } from '../../../services/atividade-filtros';
 import type { ObraV2 } from '../../../utils/cadastrosV2';

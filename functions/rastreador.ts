@@ -2,7 +2,7 @@
 // 12:00, Brasília) e o botão "Buscar no rastreador" por placa. Lê o histórico de posições de cada veículo desde a última
 // leitura, detecta as viagens (saída e volta ao raio da Fábrica) e grava atividades-rastreador; o estado de leitura de
 // todos os veículos fica num documento só (atividades-rastreador-veiculos/frota). Calibra o KM uma vez por dia e grava em
-// `atividades` só a Saída/Chegada pronta; o resto fica "a completar" na aba Geral de /mecanica/registros. Lê do Firestore
+// `atividades` só a Saída/Chegada pronta; o resto fica "a completar" na aba Geral de /mecanica/viagens. Lê do Firestore
 // só o necessário (programações recentes, obras e motoristas por id, viagens dos últimos 2 dias): a primeira versão
 // relia coleções inteiras a cada 30 min (~31 mil leituras por dia) e foi aposentada por isso. Regras:
 // rastreadorDominio.ts. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/atividades-rastreador.md.
@@ -428,7 +428,7 @@ export const rastreadorBuscarPlaca = onCall({ region: REGIAO, secrets: [fulltrac
 });
 
 /**
- * "Completar" (aba Geral de /mecanica/registros; quem edita a Mecânica ou a Logística): grava em `atividades` a
+ * "Completar" (aba Geral de /mecanica/viagens; quem edita a Mecânica ou a Logística): grava em `atividades` a
  * Saída/Chegada a completar da viagem com o que a pessoa informou e marca os registros da viagem, numa transação (se o
  * id já existe, nada é gravado). O KM do veículo só sobe, como no app.
  */
