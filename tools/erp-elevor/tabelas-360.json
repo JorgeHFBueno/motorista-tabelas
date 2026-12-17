@@ -1,5 +1,5 @@
 {
- "_leia": "Tabelas do Elevor da puxada bruta (360-*): sem modulo, as dos Cadastros base; modulo financeiro, as do Financeiro (2026-12-08); modulo comercial, as do Comercial e Estoques (2026-12-16); o extrair-360.ps1 escolhe com -Modulo. cifrar: colunas gravadas cifradas; claras: todas as outras colunas vão cifradas. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md.",
+ "_leia": "Tabelas do Elevor da puxada bruta (360-*): sem modulo, as dos Cadastros base; modulo financeiro, as do Financeiro (2026-12-08); modulo comercial, as do Comercial e Estoques (2026-12-16); modulo producao, as da Produção (2026-12-17); o extrair-360.ps1 escolhe com -Modulo. cifrar: colunas gravadas cifradas; claras: todas as outras colunas vão cifradas. The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md.",
  "tabelas": [
   {
    "tabela": "TAB_Bancos",
@@ -905,6 +905,22 @@
     "StatusPedidosAdicionadosExpedicao",
     "CodStatusPadraoAdicionadosExpedicao"
    ]
+  },
+  {
+   "tabela": "TAB_Producoes",
+   "modulo": "producao"
+  },
+  {
+   "tabela": "TAB_ProducoesComponentes",
+   "modulo": "producao"
+  },
+  {
+   "tabela": "TAB_ProducoesPedidosItens",
+   "modulo": "producao"
+  },
+  {
+   "tabela": "TAB_ProducoesStatus",
+   "modulo": "producao"
   }
  ]
 }
