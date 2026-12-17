@@ -238,13 +238,13 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     color: '#EEF5F1',
     accent: '#2E9D6F',
     acesso: ['mecanica'],
-    // Ordem em grade de duas colunas: Veículos | Viagens, Registros | Cronograma Mecânica (2026-12-17). Viagens era o antigo
+    // Ordem em grade de duas colunas: Veículos | Registros, Viagens | Cronograma Mecânica (2026-12-17). Viagens era o antigo
     // "Registros" (/mecanica/viagens; até 2026-12-17, /mecanica/registros); Registros agora é a tela com as abas Checklists e Manutenções, uma em
     // cada rota (/mecanica/checklists e /mecanica/manutencoes, até 2026-12-17 /mecanica/revisoes).
     children: [
       { label: 'Veículos', to: '/mecanica/veiculos', icon: <LocalShippingOutlinedIcon />, descricao: 'Frota, manutenções e custos de cada veículo' },
-      { label: 'Viagens', to: '/mecanica/viagens', icon: <ListAltIcon />, descricao: 'Saídas e chegadas registradas no app' },
       { label: 'Registros', to: '/mecanica/checklists', icon: <FactCheckOutlinedIcon />, descricao: 'Checklists e manutenções de veículos e máquinas' },
+      { label: 'Viagens', to: '/mecanica/viagens', icon: <ListAltIcon />, descricao: 'Saídas e chegadas registradas no app, no Cronograma ou no Fulltrack' },
       { label: 'Cronograma Mecânica', to: '/mecanica/cronograma', icon: <BuildOutlinedIcon />, descricao: 'Que veículo esteve ou está no mecânico, dia a dia' },
     ],
   },
