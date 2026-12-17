@@ -38,14 +38,16 @@ test('idade da atualização: recente até 7 dias, atenção até 30, antiga dep
 test('Frota é um grupo sem /frota próprio; rotas antigas foram apagadas', () => {
   const app = readFileSync('src/App.tsx', 'utf8');
   const menu = readFileSync('src/components/menuPrincipal.tsx', 'utf8');
-  for (const rota of ['mecanica/veiculos', 'mecanica/veiculos/:id', 'mecanica/registros', 'mecanica/checklists', 'mecanica/checklists/:id', 'mecanica/revisoes', 'mecanica/revisoes/:id', 'mecanica/cronograma', 'logistica/kpi']) {
+  for (const rota of ['mecanica/veiculos', 'mecanica/veiculos/:id', 'mecanica/registros', 'mecanica/checklists', 'mecanica/checklists/:id', 'mecanica/manutencoes', 'mecanica/manutencoes/:id', 'mecanica/cronograma', 'logistica/kpi']) {
     assert.match(app, new RegExp(`path="${rota}"`));
   }
   assert.doesNotMatch(app, /path="(frota[^"]*|mecanica|registros|checklists|checklists\/:id)"/);
-  // 2026-12-17: Registros virou Viagens; Checklists e Revisões viraram um item só, com abas; entrou o Cronograma Mecânica.
-  const ordem = ['Veículos', 'Viagens', 'Checklists e Revisões', 'Cronograma Mecânica'].map((label) => menu.indexOf(`label: '${label}', to: '/mecanica/`));
-  assert.ok(ordem.every((pos, i) => pos > 0 && (i === 0 || pos > ordem[i - 1])), 'ordem Veículos, Viagens, Checklists e Revisões, Cronograma Mecânica');
-  assert.doesNotMatch(menu, /label: '(Registros|Checklists|Revisões)', to: '\/mecanica\//);
+  // 2026-12-17: Registros (saídas e chegadas) virou Viagens; Checklists e Revisões viraram um item só, Registros, com abas
+  // (Revisões virou Manutenções, em /mecanica/manutencoes); entrou o Cronograma Mecânica.
+  const ordem = ['Veículos', 'Viagens', 'Registros', 'Cronograma Mecânica'].map((label) => menu.indexOf(`label: '${label}', to: '/mecanica/`));
+  assert.ok(ordem.every((pos, i) => pos > 0 && (i === 0 || pos > ordem[i - 1])), 'ordem Veículos, Viagens, Registros, Cronograma Mecânica');
+  assert.doesNotMatch(menu, /label: '(Checklists|Revisões|Checklists e Revisões)', to: '\/mecanica\//);
+  assert.doesNotMatch(app, /path="mecanica\/revisoes/);
   const logistica = ['KPI', 'Comb. Registros', 'Comb. Bombas', 'Cronograma'].map((label) => menu.indexOf(`label: '${label}', to: '/logistica/`));
   assert.ok(logistica.every((pos, i) => pos > 0 && (i === 0 || pos > logistica[i - 1])), 'ordem KPI, Comb. Registros, Comb. Bombas, Cronograma');
   assert.doesNotMatch(menu, /to: '\/(frota[^']*|mecanica|registros|checklists)'/);

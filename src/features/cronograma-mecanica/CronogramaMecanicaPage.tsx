@@ -15,7 +15,7 @@ import {
 const LARGURA_VEICULO = 190;
 const ALTURA_FAIXA = 26;
 const INICIAIS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const urlRevisao = (id: string) => `/mecanica/revisoes/${encodeURIComponent(id)}`;
+const urlRevisao = (id: string) => `/mecanica/manutencoes/${encodeURIComponent(id)}`;
 
 // Preventiva em verde, corretiva em laranja (cores do tema); sem tipo, o azul secundário.
 const corDa = (b: Barra) => (b.tipo === 'preventiva' ? 'success.main' : b.tipo === 'corretiva' ? 'warning.main' : 'secondary.main');
@@ -67,7 +67,7 @@ export default function CronogramaMecanicaPage() {
     <Container maxWidth={false} sx={{ py: 3 }}>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Cada barra é uma ida do veículo ou da máquina ao mecânico, da data em que foi até a data em que voltou; sem a volta, vai até hoje.
-        Clique na barra para abrir a revisão.
+        Clique na barra para abrir a manutenção.
       </Typography>
       {erro && <Alert severity="error" sx={{ mb: 2 }}>{erro}</Alert>}
 

@@ -56,7 +56,7 @@ function Item({ item, onAbrir }: { item: RevisaoItem; onAbrir: (aberta: FotoAber
   );
 }
 
-/** /mecanica/revisoes/:id: uma revisão (manutencoes-v2), só consulta: cabeçalho, itens e fotos. Continuar é no celular. */
+/** /mecanica/manutencoes/:id (até 2026-12-17, /mecanica/revisoes/:id): uma revisão (manutencoes-v2), só consulta: cabeçalho, itens e fotos. Continuar é no celular. */
 export default function RevisaoDetalheMecanicaPage() {
   const { id = '' } = useParams();
   const [lida, setLida] = useState<RevisaoLida | null>(null);
@@ -71,11 +71,11 @@ export default function RevisaoDetalheMecanicaPage() {
     return () => { active = false; };
   }, [id]);
 
-  useTituloPagina(lida ? `Revisão ${lida.registro.veiculo.identificador}` : null);
+  useTituloPagina(lida ? `Manutenção ${lida.registro.veiculo.identificador}` : null);
 
   if (estado === 'carregando') return <Container sx={{ py: 4 }}><LoadingFallback /></Container>;
   if (estado !== 'ok' || !lida) {
-    return <Container sx={{ py: 3 }}><Alert severity={estado === 'erro' ? 'error' : 'warning'}>{estado === 'erro' ? 'Não foi possível carregar a revisão.' : 'Revisão não encontrada.'}</Alert></Container>;
+    return <Container sx={{ py: 3 }}><Alert severity={estado === 'erro' ? 'error' : 'warning'}>{estado === 'erro' ? 'Não foi possível carregar a manutenção.' : 'Manutenção não encontrada.'}</Alert></Container>;
   }
 
   const r = lida.registro;

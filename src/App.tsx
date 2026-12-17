@@ -386,8 +386,8 @@ export default function App() {
               <Route path="mecanica/registros" element={<RegistrosPage />} />
               <Route path="mecanica/checklists" element={<ChecklistsPage />} />
               <Route path="mecanica/checklists/:id" element={<ChecklistDetalhePage />} />
-              <Route path="mecanica/revisoes" element={<RevisoesPage />} />
-              <Route path="mecanica/revisoes/:id" element={<RevisaoDetalheMecanicaPage />} />
+              <Route path="mecanica/manutencoes" element={<RevisoesPage />} />
+              <Route path="mecanica/manutencoes/:id" element={<RevisaoDetalheMecanicaPage />} />
               <Route path="mecanica/cronograma" element={<CronogramaMecanicaPage />} />
             </Route>
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'logistica')} />}>
