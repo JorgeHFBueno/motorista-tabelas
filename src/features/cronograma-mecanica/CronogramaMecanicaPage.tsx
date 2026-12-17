@@ -1,168 +1,228 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Chip, Container, IconButton, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Alert, Box, Button, Chip, Container, IconButton, InputAdornment, MenuItem, Snackbar, Stack, Tab, Tabs, TextField, Typography,
+} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
-import { Link, useSearchParams } from 'react-router-dom';
+import SearchIcon from '@mui/icons-material/Search';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import LoadingFallback from '../../components/LoadingFallback';
-import { listarTodasRevisoes } from '../revisao/data/revisaoFirestore';
+import { useAuth } from '../../contexts/AuthContext';
+import { editaArea } from '../../services/credenciais';
+import { listFuncionariosAtivos } from '../../services/funcionarios-selecao.service';
+import { listVeiculosAtivos } from '../../services/veiculos.service';
+import { temPerfil } from '../../utils/cadastrosV2';
+import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import type { RevisaoLida } from '../revisao/domain/documento';
-import { TIPOS, idDe, tituloDe } from '../revisao/domain/listas';
-import { diaDe, exibirDia } from '../revisao/domain/registro';
+import { CATEGORIAS } from '../revisao/domain/listas';
+import { diaDe } from '../revisao/domain/registro';
+import TarefaDialog from './TarefaDialog';
+import { colunasEmAberto, colunasGrupo, colunasLista } from './colunas';
+import { Calendario, Grade } from './componentes';
+import { lerMes, mesDe, noMecanicoHoje, somarMes, tituloMes } from './cronogramaMecanicaDominio';
+import { carregarCronograma, concluirPeloApp, criarTarefa, desligarManutencao, editarTarefa, excluirTarefa } from './tarefasDados';
 import {
-  diaDaSemana, diasDoMes, lerMes, linhasDoMes, mesDe, noMecanicoHoje, somarMes, tituloMes, type Barra,
-} from './cronogramaMecanicaDominio';
+  PRIORIDADES, PRIORIDADE_IDS, SEM_FILTROS, STATUS_EXIBIDOS, filtrar, montarLinhas, ordenarEmAberto, ordenarLista, porStatus,
+  porVeiculo, statusInfo, tarefasParaConcluir, tocaMes, type Filtros, type Linha, type PessoaRef, type Tarefa, type VeiculoRef,
+} from './tarefasDominio';
 
-const LARGURA_VEICULO = 190;
-const ALTURA_FAIXA = 26;
-const INICIAIS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
-const urlRevisao = (id: string) => `/mecanica/manutencoes/${encodeURIComponent(id)}`;
+type Aba = 'lista' | 'aberto' | 'veiculo' | 'status' | 'calendario';
+// Ordem pedida pelo responsável (2026-12-17).
+const ABAS: [Aba, string][] = [['lista', 'Lista'], ['aberto', 'Em aberto'], ['veiculo', 'Por veículo'], ['status', 'Por status'], ['calendario', 'Calendário']];
+const lerAba = (v: string | null): Aba => (ABAS.some(([a]) => a === v) ? (v as Aba) : 'lista');
 
-// Preventiva em verde, corretiva em laranja (cores do tema); sem tipo, o azul secundário.
-const corDa = (b: Barra) => (b.tipo === 'preventiva' ? 'success.main' : b.tipo === 'corretiva' ? 'warning.main' : 'secondary.main');
-
-function textoBarra(b: Barra) {
-  const tipo = tituloDe(TIPOS, b.tipo) ?? 'Sem tipo';
-  const quando = b.aberta ? `Foi em ${exibirDia(b.inicio)} · ainda no mecânico` : `${exibirDia(b.inicio)} a ${exibirDia(b.fim)}`;
-  return [tipo, quando, b.motivo].filter(Boolean).join(' · ');
-}
+/** A janela aberta: uma tarefa (nova = null) ou nada. A manutenção sem tarefa abre a página da manutenção. */
+type Aberta = { tarefa: Tarefa | null; manutencao: RevisaoLida | null } | null;
 
 /**
- * Mecânica › Cronograma Mecânica (2026-12-17): as idas ao mecânico (revisões, manutencoes-v2) mês a mês, uma linha por
- * veículo, da data em que foi até a data em que voltou. Só consulta; a barra abre a revisão. Filtros na URL: mes e tipo.
+ * Mecânica › Cronograma Mecânica (2026-12-17, segunda versão no mesmo dia): as tarefas da oficina (mecanica-tarefas, vindas
+ * do quadro TAREFAS do Friday ou programadas aqui) com as manutenções do app (manutencoes-v2): a programada pode ser
+ * começada pelo mecânico em /motorista/revisao; a manutenção aberta sem tarefa entra como não programada. Abas Lista, Em
+ * aberto, Por veículo, Por status e Calendário; lê as abertas e as do mês (aba e mês na URL). Área mecanica: 'editar'
+ * cria e corrige.
  */
 export default function CronogramaMecanicaPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [revisoes, setRevisoes] = useState<RevisaoLida[] | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  const { authorizationProfile } = useAuth();
+  const podeEditar = editaArea(authorizationProfile, 'mecanica');
+  const autor = usePessoaAtual();
   const hoje = diaDe(new Date());
   const mes = lerMes(searchParams.get('mes')) ?? mesDe(hoje);
-  const tipo = idDe(TIPOS, searchParams.get('tipo')) ?? 'todos';
+  const aba = lerAba(searchParams.get('aba'));
 
+  const [dados, setDados] = useState<{ mes: string; tarefas: Tarefa[]; manutencoes: RevisaoLida[] } | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTROS);
+  const [aberta, setAberta] = useState<Aberta>(null);
+  const [veiculos, setVeiculos] = useState<VeiculoRef[]>([]);
+  const [mecanicos, setMecanicos] = useState<PessoaRef[]>([]);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const carregar = useCallback(async (m: string) => {
+    setErro(null);
+    try {
+      const r = await carregarCronograma(m);
+      setDados({ mes: m, ...r });
+    } catch (e) {
+      console.error('Cronograma Mecânica: falha ao carregar', e);
+      setErro('Não foi possível carregar o cronograma.');
+    }
+  }, []);
+  useEffect(() => { void carregar(mes); }, [carregar, mes]);
+
+  // Cadastros para a janela: veículos e máquinas ativos e quem tem a credencial Mecânico.
   useEffect(() => {
-    let active = true;
-    listarTodasRevisoes()
-      .then((data) => active && setRevisoes(data))
-      .catch(() => active && setErro('Não foi possível carregar as revisões.'));
-    return () => { active = false; };
+    listVeiculosAtivos()
+      .then((lista) => setVeiculos(lista.map((v) => ({ id: v.id, categoria: v.categoria, identificador: v.identificador.trim(), nome: v.nome.trim() }))))
+      .catch((e) => console.warn('Cronograma Mecânica: sem a lista de veículos', e));
+    listFuncionariosAtivos()
+      .then((lista) => setMecanicos(lista.filter((p) => temPerfil(p, 'mecanico')).map((p) => ({ uid: p.uid, nome: p.nome.trim() }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))))
+      .catch((e) => console.warn('Cronograma Mecânica: sem a lista de mecânicos', e));
   }, []);
 
-  const dias = useMemo(() => diasDoMes(mes), [mes]);
-  const linhas = useMemo(() => linhasDoMes(revisoes ?? [], mes, hoje, tipo), [revisoes, mes, hoje, tipo]);
-  const hojeNoMecanico = useMemo(() => noMecanicoHoje(revisoes ?? [], hoje), [revisoes, hoje]);
-  const setFiltro = (chave: string, valor: string | null) => setSearchParams((prev) => {
+  const todas = useMemo(() => (dados ? montarLinhas(dados.tarefas, dados.manutencoes, hoje) : null), [dados, hoje]);
+  const doMes = useMemo(() => (todas ? todas.filter((l) => tocaMes(l, mes, hoje)) : null), [todas, mes, hoje]);
+
+  // A manutenção que o app fechou deixa a tarefa Feito no banco (quem edita grava; quem vê só enxerga Feito).
+  useEffect(() => {
+    if (!todas || !podeEditar || !autor) return;
+    const lista = tarefasParaConcluir(todas);
+    if (!lista.length) return;
+    concluirPeloApp(lista, autor).catch((e) => console.warn('Cronograma Mecânica: não gravou as concluídas pelo app', e));
+  }, [todas, podeEditar, autor]);
+
+  const setParam = (chave: string, valor: string | null) => setSearchParams((prev) => {
     const p = new URLSearchParams(prev);
     if (valor) p.set(chave, valor); else p.delete(chave);
     return p;
   }, { replace: true });
-  const irPara = (novo: string) => setFiltro('mes', novo === mesDe(hoje) ? null : novo);
+  const irPara = (novo: string) => setParam('mes', novo === mesDe(hoje) ? null : novo);
+  const irAba = (a: Aba) => setParam('aba', a === 'lista' ? null : a);
 
-  const colunas = `${LARGURA_VEICULO}px repeat(${dias.length}, minmax(26px, 1fr))`;
-  const fundoDia = (dia: string) => {
-    if (dia === hoje) return 'action.selected';
-    const semana = diaDaSemana(dia);
-    return semana === 0 || semana === 6 ? 'action.hover' : undefined;
+  const abrir = (l: Linha) => {
+    if (l.tarefa) setAberta({ tarefa: l.tarefa, manutencao: l.manutencao });
+    else if (l.manutencao) navigate(`/mecanica/manutencoes/${encodeURIComponent(l.manutencao.registro.id)}`);
   };
+  /** Clique num grupo: a Lista, filtrada por ele. */
+  const abrirGrupo = (f: Partial<Filtros>) => { setFiltros({ ...SEM_FILTROS, ...f }); irAba('lista'); };
+
+  const depois = async (acao: () => Promise<unknown>, texto: string) => {
+    await acao();
+    setAviso(texto);
+    await carregar(mes);
+  };
+
+  const noMecanico = useMemo(() => noMecanicoHoje(dados?.manutencoes ?? [], hoje), [dados, hoje]);
+  const abertasTotal = todas?.filter((l) => l.aberta).length ?? 0;
+  const set = (f: Partial<Filtros>) => setFiltros((atual) => ({ ...atual, ...f }));
+  const veiculosDoFiltro = useMemo(() => {
+    const m = new Map((doMes ?? []).filter((l) => l.veiculo).map((l) => [l.veiculo!.id, l.veiculo!]));
+    return [...m.values()].sort((a, b) => a.identificador.localeCompare(b.identificador, 'pt-BR', { numeric: true }));
+  }, [doMes]);
+  const temFiltro = JSON.stringify(filtros) !== JSON.stringify(SEM_FILTROS);
 
   return (
     <Container maxWidth={false} sx={{ py: 3 }}>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Cada barra é uma ida do veículo ou da máquina ao mecânico, da data em que foi até a data em que voltou; sem a volta, vai até hoje.
-        Clique na barra para abrir a manutenção.
-      </Typography>
-      {erro && <Alert severity="error" sx={{ mb: 2 }}>{erro}</Alert>}
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} justifyContent="space-between" alignItems={{ md: 'center' }} sx={{ mb: 1 }}>
+        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 820 }}>
+          As tarefas da oficina e as manutenções do app. A tarefa programada aqui aparece para o mecânico na Revisão, que a começa
+          pelo app; a manutenção aberta direto no app entra como não programada.
+        </Typography>
+        {podeEditar && (
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAberta({ tarefa: null, manutencao: null })} sx={{ flexShrink: 0 }}>
+            Nova tarefa
+          </Button>
+        )}
+      </Stack>
 
-      <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems={{ md: 'center' }} sx={{ mb: 2 }}>
-        <Stack direction="row" alignItems="center" spacing={0.5}>
-          <IconButton aria-label="Mês anterior" onClick={() => irPara(somarMes(mes, -1))}><ChevronLeftRounded /></IconButton>
-          <Typography variant="h6" sx={{ minWidth: 210, textAlign: 'center', '&::first-letter': { textTransform: 'uppercase' } }}>{tituloMes(mes)}</Typography>
-          <IconButton aria-label="Próximo mês" onClick={() => irPara(somarMes(mes, 1))}><ChevronRightRounded /></IconButton>
-          <Button size="small" disabled={mes === mesDe(hoje)} onClick={() => irPara(mesDe(hoje))}>Hoje</Button>
-        </Stack>
-        <TextField select size="small" label="Tipo" value={tipo} onChange={(e) => setFiltro('tipo', e.target.value === 'todos' ? null : e.target.value)} sx={{ minWidth: 200 }}>
-          <MenuItem value="todos">Preventiva e corretiva</MenuItem>
-          {TIPOS.map((t) => <MenuItem key={t.id} value={t.id}>{t.titulo}</MenuItem>)}
-        </TextField>
-        <Box sx={{ flex: 1 }} />
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          {revisoes && <Chip color={hojeNoMecanico ? 'warning' : 'default'} variant="outlined" label={`${hojeNoMecanico} no mecânico hoje`} />}
-          <Chip size="small" label="Preventiva" sx={{ bgcolor: 'success.main', color: 'success.contrastText' }} />
-          <Chip size="small" label="Corretiva" sx={{ bgcolor: 'warning.main', color: 'warning.contrastText' }} />
-          <Chip size="small" variant="outlined" label="Ainda no mecânico" sx={{ borderStyle: 'dashed', borderWidth: 2 }} />
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} alignItems={{ md: 'center' }} sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
+        <Tabs value={aba} onChange={(_, v: Aba) => irAba(v)} variant="scrollable" scrollButtons="auto" sx={{ flex: 1, minWidth: 0 }}>
+          {ABAS.map(([v, rotulo]) => <Tab key={v} value={v} label={rotulo} />)}
+        </Tabs>
+        <Stack direction="row" spacing={0.5} alignItems="center" sx={{ pb: { xs: 1, md: 0 } }}>
+          <IconButton size="small" aria-label="Mês anterior" onClick={() => irPara(somarMes(mes, -1))}><ChevronLeftRounded /></IconButton>
+          <Typography sx={{ fontWeight: 700, minWidth: 150, textAlign: 'center', '&::first-letter': { textTransform: 'uppercase' } }}>{tituloMes(mes)}</Typography>
+          <IconButton size="small" aria-label="Próximo mês" onClick={() => irPara(somarMes(mes, 1))}><ChevronRightRounded /></IconButton>
+          {mes !== mesDe(hoje) && <Button size="small" onClick={() => irPara(mesDe(hoje))}>Hoje</Button>}
         </Stack>
       </Stack>
 
-      {!revisoes && !erro ? <LoadingFallback /> : (
-        <Paper variant="outlined" sx={{ overflowX: 'auto' }}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: colunas, minWidth: LARGURA_VEICULO + dias.length * 26 }}>
-            {/* Cabeçalho: os dias do mês, com a inicial do dia da semana; o fim de semana e hoje com fundo. */}
-            <Box sx={{ px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider', position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 2 }}>
-              <Typography variant="caption" color="text.secondary">Veículo</Typography>
-            </Box>
-            {dias.map((dia) => (
-              <Box key={dia} sx={{ textAlign: 'center', py: 0.5, borderBottom: 1, borderLeft: 1, borderColor: 'divider', bgcolor: fundoDia(dia) }}>
-                <Typography variant="caption" component="div" color="text.secondary" sx={{ lineHeight: 1.2 }}>{INICIAIS[diaDaSemana(dia)]}</Typography>
-                <Typography variant="caption" component="div" sx={{ lineHeight: 1.2, fontWeight: dia === hoje ? 700 : 400 }}>{Number(dia.slice(8))}</Typography>
-              </Box>
-            ))}
+      <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mb: 2 }}>
+        <Chip size="small" color="warning" variant="outlined" label={`${noMecanico} no mecânico hoje`} />
+        <Chip size="small" variant="outlined" label={`${abertasTotal} em aberto`} />
+      </Stack>
 
-            {linhas.length === 0 && (
-              <Box sx={{ gridColumn: '1 / -1', p: 3, textAlign: 'center' }}>
-                <Typography color="text.secondary">Nenhum veículo foi ao mecânico em {tituloMes(mes)}.</Typography>
-              </Box>
-            )}
-
-            {linhas.map((linha) => (
-              <Box key={linha.veiculoId || linha.identificador} sx={{ display: 'contents' }}>
-                <Box sx={{ px: 1.5, py: 0.5, borderBottom: 1, borderColor: 'divider', position: 'sticky', left: 0, bgcolor: 'background.paper', zIndex: 1, minWidth: 0 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>{linha.identificador}</Typography>
-                  <Typography variant="caption" color="text.secondary" component="div" noWrap title={linha.nome}>
-                    {linha.nome ? `${linha.nome} · ` : ''}{linha.diasNoMecanico} {linha.diasNoMecanico === 1 ? 'dia' : 'dias'}
-                  </Typography>
-                </Box>
-                <Box sx={{ gridColumn: `2 / span ${dias.length}`, position: 'relative', borderBottom: 1, borderColor: 'divider', minHeight: Math.max(1, linha.faixas) * ALTURA_FAIXA + 14 }}>
-                  {/* Fundo das colunas (fim de semana e hoje), atrás das barras. */}
-                  <Box sx={{ position: 'absolute', inset: 0, display: 'grid', gridTemplateColumns: `repeat(${dias.length}, 1fr)` }}>
-                    {dias.map((dia) => <Box key={dia} sx={{ borderLeft: 1, borderColor: 'divider', bgcolor: fundoDia(dia) }} />)}
-                  </Box>
-                  {linha.barras.map((b) => (
-                    <Tooltip key={b.id} title={textoBarra(b)}>
-                      <Box
-                        component={Link}
-                        to={urlRevisao(b.id)}
-                        sx={{
-                          position: 'absolute',
-                          top: 7 + b.faixa * ALTURA_FAIXA,
-                          height: ALTURA_FAIXA - 6,
-                          left: `calc(${(b.colunaInicio / dias.length) * 100}% + 2px)`,
-                          width: `calc(${((b.colunaFim - b.colunaInicio + 1) / dias.length) * 100}% - 4px)`,
-                          bgcolor: corDa(b),
-                          color: b.tipo === 'corretiva' ? 'warning.contrastText' : 'common.white',
-                          border: b.aberta ? '2px dashed' : 'none',
-                          borderColor: 'text.primary',
-                          borderTopLeftRadius: b.vemDeAntes ? 0 : 6,
-                          borderBottomLeftRadius: b.vemDeAntes ? 0 : 6,
-                          borderTopRightRadius: b.segueDepois ? 0 : 6,
-                          borderBottomRightRadius: b.segueDepois ? 0 : 6,
-                          px: 0.75,
-                          display: 'flex',
-                          alignItems: 'center',
-                          overflow: 'hidden',
-                          textDecoration: 'none',
-                          fontSize: 12,
-                          whiteSpace: 'nowrap',
-                          '&:hover': { filter: 'brightness(0.92)' },
-                        }}
-                      >
-                        {b.motivo || (tituloDe(TIPOS, b.tipo) ?? '')}
-                      </Box>
-                    </Tooltip>
-                  ))}
-                </Box>
-              </Box>
-            ))}
-          </Box>
-        </Paper>
+      {erro && <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void carregar(mes)}>Tentar de novo</Button>}>{erro}</Alert>}
+      {!doMes || dados?.mes !== mes ? (erro ? null : <LoadingFallback />) : (
+        <>
+          {aba === 'lista' && (
+            <>
+              <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} sx={{ mb: 2 }} useFlexGap flexWrap="wrap">
+                <TextField size="small" placeholder="Buscar tarefa, veículo ou mecânico" value={filtros.busca} onChange={(e) => set({ busca: e.target.value })}
+                  sx={{ minWidth: 260, flex: 1 }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
+                <TextField select size="small" label="Veículo" value={filtros.veiculoId} onChange={(e) => set({ veiculoId: e.target.value })} sx={{ minWidth: 170 }}>
+                  <MenuItem value="">Todos</MenuItem>
+                  {veiculosDoFiltro.map((v) => <MenuItem key={v.id} value={v.id}>{v.identificador}</MenuItem>)}
+                </TextField>
+                <TextField select size="small" label="Status" value={filtros.status} onChange={(e) => set({ status: e.target.value as Filtros['status'] })} sx={{ minWidth: 190 }}>
+                  <MenuItem value="">Todos</MenuItem>
+                  {STATUS_EXIBIDOS.map((s) => <MenuItem key={s} value={s}>{statusInfo(s).rotulo}</MenuItem>)}
+                </TextField>
+                <TextField select size="small" label="Prioridade" value={filtros.prioridade} onChange={(e) => set({ prioridade: e.target.value as Filtros['prioridade'] })} sx={{ minWidth: 130 }}>
+                  <MenuItem value="">Todas</MenuItem>
+                  {PRIORIDADE_IDS.map((p) => <MenuItem key={p} value={p}>{PRIORIDADES[p].rotulo}</MenuItem>)}
+                </TextField>
+                <TextField select size="small" label="Categoria" value={filtros.categoria} onChange={(e) => set({ categoria: e.target.value as Filtros['categoria'] })} sx={{ minWidth: 170 }}>
+                  <MenuItem value="">Todas</MenuItem>
+                  {CATEGORIAS.map((c) => <MenuItem key={c.id} value={c.id}>{c.titulo}</MenuItem>)}
+                </TextField>
+                <TextField select size="small" label="Origem" value={filtros.programada} onChange={(e) => set({ programada: e.target.value as Filtros['programada'] })} sx={{ minWidth: 170 }}>
+                  <MenuItem value="todas">Todas</MenuItem>
+                  <MenuItem value="programadas">Programadas</MenuItem>
+                  <MenuItem value="nao_programadas">Não programadas</MenuItem>
+                </TextField>
+                {temFiltro && <Button onClick={() => setFiltros(SEM_FILTROS)}>Limpar</Button>}
+              </Stack>
+              <Grade colunas={colunasLista()} linhas={ordenarLista(filtrar(doMes, filtros))} chave={(l) => l.chave} onAbrir={abrir}
+                vazio="Nenhuma tarefa neste mês com estes filtros." />
+            </>
+          )}
+          {aba === 'aberto' && (
+            <Grade colunas={colunasEmAberto(hoje)} linhas={ordenarEmAberto(todas ?? [])} chave={(l) => l.chave} onAbrir={abrir} vazio="Nenhuma tarefa em aberto." />
+          )}
+          {aba === 'veiculo' && (
+            <Grade colunas={colunasGrupo('Veículo ou máquina')} linhas={porVeiculo(doMes, mes)} chave={(g) => g.chave || 'sem'}
+              onAbrir={(g) => abrirGrupo(g.chave ? { veiculoId: g.chave } : {})} vazio="Nada neste mês." />
+          )}
+          {aba === 'status' && (
+            <Grade colunas={colunasGrupo('Status', true)} linhas={porStatus(doMes, mes)} chave={(g) => g.chave}
+              onAbrir={(g) => abrirGrupo({ status: g.chave as Filtros['status'] })} vazio="Nada neste mês." />
+          )}
+          {aba === 'calendario' && <Box><Calendario linhas={doMes} mes={mes} hoje={hoje} onAbrir={abrir} /></Box>}
+        </>
       )}
+
+      {aberta && autor && (
+        <TarefaDialog
+          tarefa={aberta.tarefa}
+          manutencao={aberta.manutencao}
+          veiculos={veiculos}
+          mecanicos={mecanicos}
+          podeEditar={podeEditar}
+          hoje={hoje}
+          onFechar={() => setAberta(null)}
+          onSalvar={(form) => depois(
+            () => (aberta.tarefa ? editarTarefa(aberta.tarefa, form, autor, hoje) : criarTarefa(form, autor, hoje)),
+            aberta.tarefa ? 'Tarefa salva.' : 'Tarefa criada.',
+          )}
+          onExcluir={() => depois(() => excluirTarefa(aberta.tarefa!.id), 'Tarefa excluída.')}
+          onDesligar={() => depois(() => desligarManutencao(aberta.tarefa!.id, autor), 'A tarefa voltou a ser programada.')}
+        />
+      )}
+      <Snackbar open={aviso != null} autoHideDuration={4000} onClose={() => setAviso(null)} message={aviso} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }} />
     </Container>
   );
 }

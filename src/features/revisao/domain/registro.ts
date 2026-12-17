@@ -65,6 +65,11 @@ export type RevisaoRegistro = {
   /** Com ela, salvar fecha o registro. */
   dataRetorno: Dia | null;
   itens: RevisaoItem[];
+  /**
+   * Só no aparelho: a tarefa do Cronograma Mecânica (mecanica-tarefas) que esta revisão começou. Não vai para
+   * manutencoes-v2 (a ligação fica na tarefa); serve para desfazê-la se o rascunho for descartado.
+   */
+  tarefaId?: string | null;
 };
 
 /** Uma revisão salva aguardando envio (a fila guarda uma por "Salvar"; só a mais nova de cada registro é enviada). */

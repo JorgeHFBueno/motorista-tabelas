@@ -1,40 +1,12 @@
 // Cronograma Mecânica (2026-12-17; The Manuscript, 03_APLICACAO_WEB/06_REGISTROS_E_CHECKLISTS.md#cronograma-mecânica):
-// as revisões (manutencoes-v2) de um mês, uma linha por veículo, uma barra por ida ao mecânico, da data em que foi até a
-// data em que voltou (aberta: até hoje). Regras puras; teste em tests/cronograma-mecanica.test.ts.
+// meses e o período de cada ida ao mecânico (manutencoes-v2), usados pelas tarefas (tarefasDominio.ts) e pela Lista Rápida.
+// As barras por veículo da primeira versão saíram no mesmo dia, quando o cronograma passou a ser de tarefas. Regras puras;
+// teste em tests/cronograma-mecanica.test.ts.
 import type { RevisaoLida } from '../revisao/domain/documento';
-import type { RevisaoTipo } from '../revisao/domain/listas';
 import { diaDe, lerDia, type Dia } from '../revisao/domain/registro';
 
 /** Mês `AAAA-MM`. */
 export type Mes = string;
-
-export type Barra = {
-  id: string;
-  inicio: Dia;
-  /** Data que voltou; aberta, hoje (ou o início, se ele ainda não chegou). */
-  fim: Dia;
-  aberta: boolean;
-  tipo: RevisaoTipo | null;
-  motivo: string;
-  /** Primeira e última coluna do mês (0 = dia 1), já cortadas ao mês. */
-  colunaInicio: number;
-  colunaFim: number;
-  /** Começou antes do mês / termina depois dele. */
-  vemDeAntes: boolean;
-  segueDepois: boolean;
-  /** Faixa dentro da linha, para barras que se sobrepõem no mesmo veículo (0 = a de cima). */
-  faixa: number;
-};
-
-export type LinhaVeiculo = {
-  veiculoId: string;
-  identificador: string;
-  nome: string;
-  barras: Barra[];
-  faixas: number;
-  /** Dias do mês com o veículo no mecânico (sem contar duas vezes o mesmo dia). */
-  diasNoMecanico: number;
-};
 
 const dois = (n: number) => String(n).padStart(2, '0');
 
@@ -90,56 +62,4 @@ export function noMecanicoHoje(revisoes: RevisaoLida[], hoje: Dia): number {
     if (p.aberta && p.inicio <= hoje) ids.add(l.registro.veiculo.id || l.registro.veiculo.identificador);
   }
   return ids.size;
-}
-
-/**
- * As linhas do mês: os veículos com alguma revisão no mês (do tipo pedido), por identificador; as barras em ordem de
- * início, em faixas quando se sobrepõem.
- */
-export function linhasDoMes(revisoes: RevisaoLida[], mes: Mes, hoje: Dia, tipo: RevisaoTipo | 'todos' = 'todos'): LinhaVeiculo[] {
-  const dias = diasDoMes(mes);
-  const primeiro = dias[0];
-  const ultimo = dias[dias.length - 1];
-  const porVeiculo = new Map<string, LinhaVeiculo>();
-
-  for (const l of revisoes) {
-    const r = l.registro;
-    if (tipo !== 'todos' && r.tipo !== tipo) continue;
-    const { inicio, fim, aberta } = periodoDaRevisao(l, hoje);
-    if (fim < primeiro || inicio > ultimo) continue;
-    const chave = r.veiculo.id || r.veiculo.identificador;
-    const linha = porVeiculo.get(chave) ?? { veiculoId: r.veiculo.id, identificador: r.veiculo.identificador, nome: r.veiculo.nome, barras: [], faixas: 0, diasNoMecanico: 0 };
-    porVeiculo.set(chave, linha);
-    linha.barras.push({
-      id: r.id,
-      inicio,
-      fim,
-      aberta,
-      tipo: r.tipo,
-      motivo: r.motivo.trim(),
-      colunaInicio: inicio < primeiro ? 0 : dias.indexOf(inicio),
-      colunaFim: fim > ultimo ? dias.length - 1 : dias.indexOf(fim),
-      vemDeAntes: inicio < primeiro,
-      segueDepois: fim > ultimo,
-      faixa: 0,
-    });
-  }
-
-  for (const linha of porVeiculo.values()) {
-    linha.barras.sort((a, b) => a.colunaInicio - b.colunaInicio || a.colunaFim - b.colunaFim);
-    // Cada barra vai para a primeira faixa livre (a última coluna ocupada de cada faixa fica em `fimDaFaixa`).
-    const fimDaFaixa: number[] = [];
-    const ocupados = new Set<number>();
-    for (const b of linha.barras) {
-      let f = fimDaFaixa.findIndex((fimF) => fimF < b.colunaInicio);
-      if (f < 0) f = fimDaFaixa.length;
-      fimDaFaixa[f] = b.colunaFim;
-      b.faixa = f;
-      for (let c = b.colunaInicio; c <= b.colunaFim; c++) ocupados.add(c);
-    }
-    linha.faixas = fimDaFaixa.length;
-    linha.diasNoMecanico = ocupados.size;
-  }
-
-  return [...porVeiculo.values()].sort((a, b) => a.identificador.localeCompare(b.identificador, 'pt-BR'));
 }

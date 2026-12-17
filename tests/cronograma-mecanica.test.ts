@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  diaDaSemana, diasDoMes, lerMes, linhasDoMes, noMecanicoHoje, periodoDaRevisao, somarMes, tituloMes,
+  diaDaSemana, diasDoMes, lerMes, noMecanicoHoje, periodoDaRevisao, somarMes, tituloMes,
 } from '../src/features/cronograma-mecanica/cronogramaMecanicaDominio';
+import {
+  SEM_FILTROS, camposDoForm, diasAberta, erroDoForm, filtrar, formVazio, montarLinhas, ordenarEmAberto, ordenarLista, porDia,
+  porStatus, porVeiculo, programadasParaComecar, tarefaDoDocumento, tarefasParaConcluir, tocaMes, type Tarefa,
+} from '../src/features/cronograma-mecanica/tarefasDominio';
 import { lerRevisao } from '../src/features/revisao/domain/documento';
 
 const HOJE = '2026-12-17';
@@ -35,35 +39,9 @@ test('período: entrada, senão parada, senão o dia em que abriu; aberta vai at
   assert.deepEqual(periodoDaRevisao(revisao('a', 'AAA', { entrada: '2026-12-03', retorno: '2026-12-05' }), HOJE), { inicio: '2026-12-03', fim: '2026-12-05', aberta: false });
   assert.deepEqual(periodoDaRevisao(revisao('b', 'AAA', { parada: '2026-12-02' }), HOJE), { inicio: '2026-12-02', fim: HOJE, aberta: true });
   assert.deepEqual(periodoDaRevisao(revisao('c', 'AAA', {}), HOJE), { inicio: '2026-12-01', fim: HOJE, aberta: true });
-  // Volta antes da ida (dado errado) e ida no futuro ainda aberta: a barra fica num dia só.
+  // Volta antes da ida (dado errado) e ida no futuro ainda aberta: o período fica num dia só.
   assert.equal(periodoDaRevisao(revisao('d', 'AAA', { entrada: '2026-12-10', retorno: '2026-12-08' }), HOJE).fim, '2026-12-10');
   assert.equal(periodoDaRevisao(revisao('e', 'AAA', { entrada: '2026-12-20' }), HOJE).fim, '2026-12-20');
-});
-
-test('linhas do mês: uma por veículo, barras cortadas ao mês e em faixas quando se sobrepõem', () => {
-  const revisoes = [
-    revisao('r1', 'BBB', { entrada: '2026-11-28', retorno: '2026-12-02' }),
-    revisao('r2', 'AAA', { entrada: '2026-12-10' }, { tipo: 'corretiva' }),
-    revisao('r3', 'BBB', { entrada: '2026-12-02', retorno: '2026-12-04' }),
-    revisao('r4', 'BBB', { entrada: '2026-12-08', retorno: '2026-12-08' }),
-    revisao('r5', 'CCC', { entrada: '2026-10-01', retorno: '2026-10-03' }),
-  ];
-  const linhas = linhasDoMes(revisoes, '2026-12', HOJE);
-  assert.deepEqual(linhas.map((l) => l.identificador), ['AAA', 'BBB']);
-  const [aaa, bbb] = linhas;
-  assert.deepEqual(aaa.barras.map((b) => [b.id, b.colunaInicio, b.colunaFim, b.aberta, b.tipo]), [['r2', 9, 16, true, 'corretiva']]);
-  assert.equal(aaa.diasNoMecanico, 8);
-  assert.deepEqual(bbb.barras.map((b) => [b.id, b.colunaInicio, b.colunaFim, b.vemDeAntes, b.faixa]), [['r1', 0, 1, true, 0], ['r3', 1, 3, false, 1], ['r4', 7, 7, false, 0]]);
-  assert.equal(bbb.faixas, 2);
-  assert.equal(bbb.diasNoMecanico, 5); // 1 a 4 e 8 de dezembro; o dia 2 conta uma vez
-  assert.equal(bbb.barras[0].motivo, 'Troca de óleo');
-
-  // Aberta em novembro e ainda no mecânico: segue depois do fim de novembro.
-  const novembro = linhasDoMes([revisao('r6', 'DDD', { entrada: '2026-11-20' })], '2026-11', HOJE);
-  assert.equal(novembro[0].barras[0].segueDepois, true);
-  assert.equal(novembro[0].barras[0].colunaFim, 29);
-
-  assert.deepEqual(linhasDoMes(revisoes, '2026-12', HOJE, 'corretiva').map((l) => l.identificador), ['AAA']);
 });
 
 test('no mecânico hoje: veículos com revisão aberta que já começou, sem repetir', () => {
@@ -74,4 +52,146 @@ test('no mecânico hoje: veículos com revisão aberta que já começou, sem rep
     revisao('d', 'CCC', { entrada: '2026-12-01', retorno: '2026-12-02' }),
   ];
   assert.equal(noMecanicoHoje(revisoes, HOJE), 1);
+});
+
+// Tarefa como lida do Firestore (mecanica-tarefas).
+const tarefa = (id: string, extra: Record<string, unknown> = {}): Tarefa => tarefaDoDocumento(id, {
+  nome: `Tarefa ${id}`,
+  veiculo: { id: 'v-AAA', categoria: 'PLACA', identificador: 'AAA', nome: 'Caminhão A' },
+  status: 'aguardando',
+  aberta: true,
+  criadoEm: new Date(2026, 11, 1, 9),
+  ...extra,
+});
+
+test('tarefa: lê o documento e ignora valores fora da lista', () => {
+  const t = tarefaDoDocumento('t1', {
+    nome: 'baixar câmbio', status: 'xyz', prioridade: 'urgente', categoria: 'freios', data: '2026-12-20', manutencaoId: '',
+    mecanicos: [{ uid: 'u1', nome: 'Welinton' }, { nome: 'sem uid' }], origem: 'friday',
+    friday: { itemId: 10, pessoas: ['Welinton'], sessoes: [{ inicio: '2026-11-20T12:00:00Z', fim: null, por: 'u1' }, { fim: 'x' }] },
+  });
+  assert.equal(t.status, 'aguardando');
+  assert.equal(t.prioridade, null);
+  assert.equal(t.categoria, 'freios');
+  assert.equal(t.manutencaoId, null);
+  assert.deepEqual(t.mecanicos, [{ uid: 'u1', nome: 'Welinton' }]);
+  assert.equal(t.veiculo, null);
+  assert.equal(t.origem, 'friday');
+  assert.deepEqual(t.friday?.sessoes, [{ inicio: '2026-11-20T12:00:00Z', fim: null, por: 'u1' }]);
+});
+
+test('formulário: precisa do que fazer; Feito guarda o dia e reabrir limpa', () => {
+  assert.equal(erroDoForm(formVazio()), 'Diga o que fazer.');
+  assert.equal(erroDoForm({ ...formVazio(), nome: 'x', data: '2026-13-01' }), 'Data inválida.');
+  assert.equal(erroDoForm({ ...formVazio(), nome: '  trocar óleo ' }), null);
+  const feita = camposDoForm({ ...formVazio(), nome: ' trocar óleo ', status: 'feito' }, HOJE, null);
+  assert.deepEqual([feita.nome, feita.aberta, feita.concluidaEm, feita.data], ['trocar óleo', false, HOJE, null]);
+  const jaFeita = tarefa('t', { status: 'feito', concluidaEm: '2026-12-10' });
+  assert.equal(camposDoForm({ ...formVazio(), nome: 'x', status: 'feito' }, HOJE, jaFeita).concluidaEm, '2026-12-10');
+  const reaberta = camposDoForm({ ...formVazio(), nome: 'x', status: 'parado' }, HOJE, jaFeita);
+  assert.deepEqual([reaberta.aberta, reaberta.concluidaEm], [true, null]);
+});
+
+test('linhas: a tarefa mostra a manutenção dela; manutenção sem tarefa é não programada', () => {
+  const tarefas = [
+    tarefa('t1', { manutencaoId: 'r1', prioridade: 'alta' }), // manutenção aberta
+    tarefa('t2', { manutencaoId: 'r2' }), // o app fechou
+    tarefa('t3', { manutencaoId: 'r-nao-enviada' }), // começada, ainda no aparelho
+    tarefa('t4', { status: 'parado', data: '2026-12-22' }),
+  ];
+  const manutencoes = [
+    revisao('r1', 'AAA', { entrada: '2026-12-15' }),
+    revisao('r2', 'AAA', { entrada: '2026-12-05', retorno: '2026-12-08' }),
+    revisao('r3', 'BBB', { entrada: '2026-12-16' }, { criadoPor: { uid: 'u', nome: 'Welinton' } }),
+  ];
+  const linhas = montarLinhas(tarefas, manutencoes, HOJE);
+  const por = Object.fromEntries(linhas.map((l) => [l.chave, l]));
+  assert.deepEqual([por['t-t1'].status, por['t-t1'].dia, por['t-t1'].aberta], ['manutencao', '2026-12-15', true]);
+  assert.deepEqual([por['t-t2'].status, por['t-t2'].concluidaEm, por['t-t2'].aberta], ['feito', '2026-12-08', false]);
+  assert.deepEqual([por['t-t3'].status, por['t-t3'].dia], ['manutencao', null]);
+  assert.deepEqual([por['t-t4'].status, por['t-t4'].dia, por['t-t4'].desde], ['parado', '2026-12-22', '2026-12-01']);
+  const r3 = por['m-r3'];
+  assert.deepEqual([r3.programada, r3.status, r3.nome, r3.veiculo?.identificador, r3.mecanicos, r3.desde], [false, 'manutencao', 'Troca de óleo', 'BBB', ['Welinton'], '2026-12-16']);
+  assert.equal(linhas.length, 5);
+  assert.deepEqual(tarefasParaConcluir(linhas), [{ id: 't2', concluidaEm: '2026-12-08' }]);
+});
+
+test('período e filtros: aberta aparece em todo mês até hoje; filtros combinam', () => {
+  const linhas = montarLinhas([
+    tarefa('velha', { criadoEm: new Date(2026, 8, 3) }),
+    tarefa('feita', { status: 'feito', aberta: false, criadoEm: new Date(2026, 9, 1), concluidaEm: '2026-10-05', prioridade: 'critica' }),
+    tarefa('futura', { criadoEm: new Date(2026, 11, 1), data: '2027-01-10', categoria: 'pneus' }),
+  ], [revisao('r9', 'BBB', { entrada: '2026-12-10' })], HOJE);
+  const no = (mes: string) => linhas.filter((l) => tocaMes(l, mes, HOJE)).map((l) => l.chave).sort();
+  assert.deepEqual(no('2026-09'), ['t-velha']);
+  assert.deepEqual(no('2026-10'), ['t-feita', 't-velha']);
+  assert.deepEqual(no('2026-12'), ['m-r9', 't-futura', 't-velha']);
+  assert.deepEqual(no('2027-01'), ['t-futura']);
+  assert.deepEqual(filtrar(linhas, { ...SEM_FILTROS, programada: 'nao_programadas' }).map((l) => l.chave), ['m-r9']);
+  assert.deepEqual(filtrar(linhas, { ...SEM_FILTROS, categoria: 'pneus' }).map((l) => l.chave), ['t-futura']);
+  assert.deepEqual(filtrar(linhas, { ...SEM_FILTROS, busca: 'caminhao a', status: 'feito' }).map((l) => l.chave), ['t-feita']);
+  assert.deepEqual(ordenarLista(linhas).map((l) => l.chave), ['t-futura', 'm-r9', 't-velha', 't-feita']);
+});
+
+test('em aberto, grupos e calendário', () => {
+  const linhas = montarLinhas([
+    tarefa('a', { prioridade: 'baixa', criadoEm: new Date(2026, 11, 1) }),
+    tarefa('b', { prioridade: 'critica', criadoEm: new Date(2026, 11, 10), data: '2026-12-18' }),
+    tarefa('c', { criadoEm: new Date(2026, 10, 1) }),
+    tarefa('d', { status: 'feito', aberta: false, concluidaEm: '2026-12-03', veiculo: null }),
+  ], [revisao('r1', 'BBB', { entrada: '2026-12-18' })], HOJE);
+  assert.deepEqual(ordenarEmAberto(linhas).map((l) => l.chave), ['t-b', 't-a', 't-c', 'm-r1']);
+  assert.equal(diasAberta(linhas.find((l) => l.chave === 't-c')!, HOJE), 46);
+  assert.deepEqual(porVeiculo(linhas, '2026-12').map((g) => [g.rotulo, g.abertas, g.feitasNoMes, g.total]), [['AAA', 3, 0, 3], ['BBB', 1, 0, 1], ['Sem veículo', 0, 1, 1]]);
+  assert.deepEqual(porStatus(linhas, '2026-12').map((g) => [g.rotulo, g.total]), [['Em manutenção', 1], ['Aguardando a vez', 3], ['Feito', 1]]);
+  const dias = porDia(linhas, '2026-12');
+  assert.deepEqual([...dias.keys()], ['2026-12-18']);
+  assert.deepEqual(dias.get('2026-12-18')!.map((l) => l.chave), ['t-b', 'm-r1']);
+});
+
+test('programadas para começar no app: abertas, sem manutenção e com veículo, a mais urgente primeiro', () => {
+  const lista = programadasParaComecar([
+    tarefa('sem-veiculo', { veiculo: null }),
+    tarefa('comecada', { manutencaoId: 'r1' }),
+    tarefa('feita', { status: 'feito' }),
+    tarefa('media', { prioridade: 'media' }),
+    tarefa('critica-tarde', { prioridade: 'critica', data: '2026-12-30' }),
+    tarefa('critica-cedo', { prioridade: 'critica', data: '2026-12-18' }),
+  ]);
+  assert.deepEqual(lista.map((t) => t.id), ['critica-cedo', 'critica-tarde', 'media']);
+});
+
+test('importação do Friday: status, prioridade, hora de Brasília e o item inteiro', async () => {
+  const { instanteFriday, mapearQuadro, prioridadeDoFriday, statusDoFriday } = await import('../tools/importar-tarefas-mecanica/mapeamento');
+  assert.equal(statusDoFriday('7', false), 'retorno_patio');
+  assert.equal(statusDoFriday('15', false), 'aguardando'); // "responsavel"
+  assert.equal(statusDoFriday(undefined, false), 'aguardando');
+  assert.equal(statusDoFriday('3', true), 'feito'); // grupo TAREFAS FINALIZADAS
+  assert.equal(prioridadeDoFriday('11'), 'critica');
+  assert.equal(prioridadeDoFriday('6'), null); // Emprestado
+  assert.equal(instanteFriday('2026-02-24 10:50:46'), '2026-02-24T10:50:46-03:00');
+  const colunas = ['Frota', 'KM', 'Pessoa', 'Status', 'Data', 'Controle de tempo', 'Cronograma', 'Status 1', 'Priority']
+    .map((titulo, i) => ({ id: i + 1, titulo, tipo: 'x', config: titulo === 'Status 1' ? { rotulos: [{ id: '3', texto: 'Maycon' }] } : null }));
+  const veiculo = { id: 'v-1', categoria: 'PLACA', identificador: 'IRO-2146', nome: 'Munck' };
+  const { tarefas, fora } = mapearQuadro({
+    colunas,
+    grupos: [{ id: 10, nome: 'TAREFAS' }, { id: 20, nome: 'TAREFAS FINALIZADAS' }],
+    veiculoDoItemFrota: { 99: veiculo },
+    nomes: { W: 'Welinton', D: 'Diego' },
+    mecanicos: ['W'],
+    itens: [
+      { id: 1, grupo_id: 10, nome: ' baixar câmbio ', criado_por: 'W', criado_em: '2026-12-12 09:00:00', valores: { 1: [99], 3: ['W', 'D'], 4: '3', 9: '11', 2: 89935, 8: '3' } },
+      {
+        id: 2, grupo_id: 20, nome: 'trocar flexível', criado_em: '2026-10-23 08:00:00', atualizado_em: '2026-12-15 10:00:00',
+        valores: { 6: { sessoes: [{ inicio: '2026-12-09T20:00:00Z', fim: '2026-12-10T02:30:00Z', por: 'W' }] }, 7: { inicio: '2026-10-25', fim: '2026-10-26' } },
+      },
+      { id: 3, grupo_id: 10, nome: 'velha', excluido_em: '2026-01-01', valores: {} },
+    ],
+  });
+  assert.deepEqual(fora, [{ item: 3, nome: 'velha', motivo: 'na lixeira' }]);
+  const [a, b] = tarefas;
+  assert.deepEqual([a.docId, a.nome, a.status, a.aberta, a.prioridade, a.veiculo, a.mecanicos, a.friday.pessoas, a.observacao, a.criadoEm, a.criadoPor],
+    ['friday-1', 'baixar câmbio', 'parado', true, 'critica', veiculo, [{ uid: 'W', nome: 'Welinton' }], ['Welinton', 'Diego'], 'KM 89935\nMecânico de fora: Maycon', '2026-12-12T09:00:00-03:00', { uid: 'W', nome: 'Welinton' }]);
+  // Feita: o dia (em Brasília) da última sessão de tempo; a data planejada vem do Cronograma.
+  assert.deepEqual([b.status, b.aberta, b.concluidaEm, b.data, b.veiculo, b.friday.sessoes[0].por], ['feito', false, '2026-12-09', '2026-10-25', null, 'Welinton']);
 });

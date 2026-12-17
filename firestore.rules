@@ -1328,6 +1328,69 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Cronograma Mecânica, tarefas da oficina (Manuscript 01_FIRESTORE/COLECOES/mecanica-tarefas.md, 2026-12-17): uma por
+    // coisa a fazer num veículo ou máquina; vindas do quadro TAREFAS do Friday (importação pela REST do responsável, que
+    // não passa por aqui) ou programadas na WEB. Área mecanica: 'ver' lê, 'editar' cria, corrige e apaga a que não começou,
+    // assinando com o próprio uid; a ligação com a manutenção só pode ser desfeita. O mecânico (app/WEB /motorista) lê e
+    // só liga uma tarefa aberta à manutenção que começou (ou desfaz a própria ligação ao descartar o rascunho).
+    function mecanicaDataOuNula(v) {
+      return v == null || (v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+    function mecanicaTarefa(d) {
+      return d.keys().hasOnly(['schemaVersion', 'nome', 'veiculo', 'categoria', 'prioridade', 'status', 'aberta', 'mecanicos',
+          'data', 'observacao', 'manutencaoId', 'comecadaEm', 'comecadaPor', 'concluidaEm', 'origem', 'friday', 'criadoEm',
+          'criadoPor', 'atualizadoEm', 'atualizadoPor'])
+        && d.keys().hasAll(['schemaVersion', 'nome', 'veiculo', 'categoria', 'prioridade', 'status', 'aberta', 'mecanicos',
+          'data', 'observacao', 'manutencaoId', 'comecadaEm', 'comecadaPor', 'concluidaEm', 'origem', 'friday', 'criadoEm',
+          'criadoPor', 'atualizadoEm', 'atualizadoPor'])
+        && d.schemaVersion == 1
+        && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 300
+        && (d.veiculo == null || (d.veiculo is map && d.veiculo.keys().hasOnly(['id', 'categoria', 'identificador', 'nome'])
+          && d.veiculo.id is string && d.veiculo.id.size() > 0 && d.veiculo.id.size() <= 100))
+        && (d.categoria == null || d.categoria in ['motor', 'oleo_filtros', 'arrefecimento', 'cambio_transmissao', 'embreagem',
+          'freios', 'suspensao_direcao', 'pneus', 'eletrica', 'hidraulico', 'cabine_carroceria', 'guincho_implemento', 'outros'])
+        && (d.prioridade == null || d.prioridade in ['critica', 'alta', 'media', 'baixa'])
+        && d.status in ['aguardando', 'andamento', 'parado', 'orcamento', 'cotacao', 'pecas', 'retifica', 'retorno_patio', 'feito']
+        && d.aberta == (d.status != 'feito')
+        && d.mecanicos is list && d.mecanicos.size() <= 20
+        && mecanicaDataOuNula(d.data) && mecanicaDataOuNula(d.concluidaEm)
+        && d.observacao is string && d.observacao.size() <= 2000
+        && (d.manutencaoId == null || (d.manutencaoId is string && d.manutencaoId.size() > 0 && d.manutencaoId.size() <= 40))
+        && d.origem in ['web', 'friday']
+        && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
+    }
+    // O mecânico liga a tarefa aberta e sem manutenção à que começou, ou desfaz a ligação que ele mesmo fez.
+    function mecanicaTarefaComecar() {
+      let d = request.resource.data;
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['manutencaoId', 'comecadaEm', 'comecadaPor', 'atualizadoEm', 'atualizadoPor'])
+        && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time
+        && (
+          (resource.data.aberta == true && resource.data.manutencaoId == null
+            && d.manutencaoId is string && d.manutencaoId.size() > 0 && d.manutencaoId.size() <= 40
+            && comercialPessoa(d.comecadaPor) && d.comecadaEm == request.time)
+          || (resource.data.manutencaoId != null && resource.data.comecadaPor != null
+            && resource.data.comecadaPor.uid == request.auth.uid
+            && d.manutencaoId == null && d.comecadaEm == null && d.comecadaPor == null)
+        );
+    }
+
+    match /mecanica-tarefas/{tarefaId} {
+      allow read: if veArea('mecanica') || isMecanico();
+      allow create: if editaArea('mecanica') && mecanicaTarefa(request.resource.data)
+        && request.resource.data.origem == 'web' && request.resource.data.friday == null
+        && request.resource.data.manutencaoId == null && request.resource.data.comecadaEm == null
+        && request.resource.data.comecadaPor == null
+        && comercialPessoa(request.resource.data.criadoPor) && request.resource.data.criadoEm == request.time;
+      allow update: if (editaArea('mecanica') && mecanicaTarefa(request.resource.data)
+          && didNotChange(['criadoPor', 'criadoEm', 'origem', 'friday'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['manutencaoId', 'comecadaEm', 'comecadaPor'])
+            || (request.resource.data.manutencaoId == null && request.resource.data.comecadaEm == null
+              && request.resource.data.comecadaPor == null)))
+        || (isManutencaoV2User() && mecanicaTarefaComecar());
+      allow delete: if editaArea('mecanica') && resource.data.manutencaoId == null;
+    }
+
 
     // ================================================================ fuel
 
