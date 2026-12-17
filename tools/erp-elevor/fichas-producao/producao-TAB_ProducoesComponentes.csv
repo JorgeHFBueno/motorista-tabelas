@@ -1,0 +1,8 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;;Público;descartar;;a linha vira um item da lista componentes da OP
+CodProducoes;int;;Público;converter;;a OP: a linha entra em erp-producoes/{CodProducoes}.componentes
+CodUsuarios;int;;Interno;descartar;;auditoria
+CodProdutos;int;Componente;Público;renomear;componentes[].produto;
+Quantidade;numeric;Quantidade (realizada);Interno;renomear;componentes[].quantidade;"a quantidade realmente usada; o previsto sai da fórmula"
+CustoMedio;decimal;Custo médio;Interno;renomear;componentes[].custoMedio;"o custo médio do componente na baixa; conferir com o Kardex"
+Safra;int;;Público;descartar;;agro

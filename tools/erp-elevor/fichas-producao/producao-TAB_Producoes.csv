@@ -1,0 +1,34 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;Número (consulta e ficha);Público;converter;codigo;"ID do documento em texto; a OP nova continua a sequência do Elevor (escolha K da Produção)"
+CodEmpresas;int;Empresa;Público;renomear;empresa;código da empresa (erp-catalogos/empresas)
+CodClientes;int;Cliente;Interno;renomear;cliente;"código da pessoa (erp-pessoas); medir quantas OPs têm"
+CodProducoesStatus;int;Status;Público;renomear;status;código do status (erp-catalogos/status-producao)
+CodProdutos;int;Produto;Público;renomear;produto;código do produto a produzir
+Quantidade;money;Quantidade;Interno;renomear;quantidade;
+DataAbertura;datetime;Abertura (consulta);Público;converter;abertura;AAAA-MM-DD
+DataFechamento;datetime;Fechamento (consulta);Público;converter;fechamento;AAAA-MM-DD
+DataPrevisao;datetime;Data Previsão;Público;converter;previsao;AAAA-MM-DD
+Observacao;varchar(8000);Observações gerais da produção;Interno;renomear;observacao;
+EstoqueAtualizado;bit;(controle interno);Interno;converter;estoqueAtualizado;"verdadeiro depois que o status que atualiza estoque lançou o Kardex; conferir contra o status e o Kardex"
+Situacao;char(1);Situação (consulta);Público;converter;situacao;"normal ou cancelada; medir os códigos"
+MotivoCancelamento;varchar(100);Motivo do cancelamento;Interno;renomear;motivoCancelamento;
+CodFuncionarios;int;;Interno;decidir na puxada;funcionario;"no Elevor e não na nossa ficha; fica se vier preenchido"
+CodMaquinas;int;;Público;decidir na puxada;maquina;TAB_Maquinas está vazia: sai se vier vazio
+CodProducoesOrigem;int;;Público;decidir na puxada;origem;"a OP de origem (desmembramento?); fica se vier preenchido"
+CodUsuariosIntegracaoContabil;int;;Interno;descartar;;integração contábil do Elevor
+CodOrdensServicosNewOrigem;int;;Público;decidir na puxada;ordemServico;"ordem de serviço de origem; o ERP não tem O.S."
+TipoEstoqueProdutoFinal;int;Estoque do produto;Público;converter;tipoEstoqueProduto;1 Próprio, 2 Fábrica, 3 Retirado (como no Kardex), em texto
+TipoEstoqueBaixaComponentes;int;Estoque dos componentes;Público;converter;tipoEstoqueComponentes;idem
+DataAtualizacaoEstoque;datetime;;Interno;decidir na puxada;estoqueAtualizadoEm;a data em que a OP lançou o Kardex
+NumeroControle;varchar(50);Número/Controle O.S. (filtro);Interno;decidir na puxada;numeroControle;"a consulta tem o filtro e a ficha não guarda; fica se vier preenchido"
+QuantidadeUnidades;money;;Interno;decidir na puxada;quantidadeUnidades;"na tela do Elevor (txtQuantidadeUnidades); fica se vier preenchido"
+CodProdutosFormulacoes;int;Formulação;Público;renomear;formulacao;código da fórmula em erp-produtos.formulacoes
+CodUsuariosCriacao;int;;Interno;decidir na puxada;usuarioElevor;quem criou, pelo código do usuário do Elevor (de-para à mão, como no Kardex)
+Safra;int;;Público;descartar;;agro
+TipoProducaoMix;int;;Público;decidir na puxada;;sai se vier vazio ou igual em todas
+CodComponenteLote;int;;Público;descartar;;lotes: as tabelas estão vazias
+NumeroBoletim;varchar(20);;Público;descartar;;análise de sementes
+DataAnalise;datetime;;Público;descartar;;análise de sementes
+CodClientesLaboratorio;int;;Público;descartar;;análise de sementes
+PercentualSementesPuras;decimal;;Público;descartar;;análise de sementes
+ValidadeTesteGerminacao;datetime;;Público;descartar;;análise de sementes

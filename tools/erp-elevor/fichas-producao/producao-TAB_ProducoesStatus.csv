@@ -1,0 +1,12 @@
+﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
+Cod;int;Código;Público;converter;codigo;em texto
+Descricao;varchar(50);Descrição;Público;renomear;descricao;
+AtualizaEstoque;bit;Atualiza Estoque;Público;converter;atualizaEstoque;booleano
+Sequencia;tinyint;Sequência;Público;renomear;sequencia;
+Finalizado;bit;Finalizado;Público;converter;finalizado;booleano
+ListarPainelProducoes;bit;Mostrar no Painel;Público;converter;painel;booleano
+AtualizarLotePedidoOrigem;bit;;Público;decidir na puxada;;"lotes: as tabelas estão vazias; sai se vier falso em todos"
+SolicitarAtualizacaoCustos;bit;;Público;decidir na puxada;pedirAtualizacaoCustos;fica se algum status usar
+SolicitarAtualizacaoCustosProducao;bit;;Público;decidir na puxada;pedirAtualizacaoCustosProducao;fica se algum status usar
+AtualizarEstoqueDisponivelComponentes;bit;;Público;decidir na puxada;reservaComponentes;fica se algum status usar (o disponível = saldo menos o reservado)
+AtualizarEstoqueDisponivelProdutoASerProduzido;bit;;Público;decidir na puxada;reservaProduto;idem
