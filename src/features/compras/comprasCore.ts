@@ -33,7 +33,7 @@ export const LIMITE_LISTA = 12;
 export const INICIO_TABELA = 25;
 export const PASSO_TABELA = 50;
 
-export type BasePreco = '3m' | 'ini' | '12m';
+export type BasePreco = '3m' | 'ini' | '12m' | '6min';
 export type Direcao = 'up' | 'dn' | 'all';
 export type Ordem = 'nome' | 'regime' | 'uf' | 'gasto' | 'meses' | 'ultimo';
 /** Ordem da tabela de preços. Efeito, variação e diferença contam com o sinal: aumento é positivo, queda é negativa. */
@@ -203,10 +203,19 @@ export function seriePrecos(d: Retrato, f: Filtro) {
   return series;
 }
 
-/** Preço de comparação: média dos 3 meses anteriores, primeira compra do ano ou o mesmo mês do ano anterior. */
+/** Preço de comparação: média dos 3 meses anteriores, primeira compra do ano, o mesmo mês do ano anterior ou o menor preço médio
+ *  mensal dos 6 meses anteriores (a referência da regra de cotação de Compras, 2026-12-08). */
 export function precoBase(d: Retrato, base: BasePreco, porMes: Map<number, [number, number]>, mes: number): number | null {
   const meses = d.mesesPreco;
   const i = meses.indexOf(mes);
+  if (base === '6min') {
+    let menor: number | null = null;
+    for (const anterior of meses.slice(Math.max(0, i - 6), i)) {
+      const a = porMes.get(anterior);
+      if (a && a[0] && (menor === null || a[1] / a[0] < menor)) menor = a[1] / a[0];
+    }
+    return menor;
+  }
   if (base === '3m') {
     let q = 0;
     let v = 0;
@@ -270,6 +279,65 @@ export function analisePrecos(d: Retrato, f: Filtro, busca: string) {
     comparados: lista.length, subiram: sobe.length, cairam: desce.length, efeitoSobe, efeitoDesce, efeito: efeitoSobe + efeitoDesce,
     ranking, visiveis, selecionado, serieSelecionada: selecionado === null ? null : series.get(selecionado) ?? null,
   };
+}
+
+/* ---------- desempenho de Compras ---------- */
+
+/** Os indicadores da gestão de Compras no período e nos filtros do topo, mês a mês:
+ *  - acima: quanto se pagou acima do menor preço médio mensal dos 6 meses anteriores (só o que passou dele; `comparavel` é o
+ *    gasto dos produtos que têm esse preço). Fica fora o produto cujo preço ficou 3 vezes ou mais longe do menor, que costuma
+ *    ser erro de unidade, como na conta da apresentação de 2026-12-08;
+ *  - altas e quedas: o efeito no mês contra a média dos 3 meses anteriores, como no quadro de preços. */
+export function desempenho(d: Retrato, f: Filtro) {
+  const series = seriePrecos(d, f);
+  const meses = d.meses.filter((m) => m >= f.de && m <= f.ate);
+  const porMes = meses.map((mes) => ({ mes, comparavel: 0, acima: 0, altas: 0, quedas: 0 }));
+  const porProduto = new Map<number, number>();
+  const porCategoria = new Map<number, number>();
+  for (const [produto, serie] of series) {
+    meses.forEach((mes, k) => {
+      const a = serie.get(mes);
+      if (!a || !a[0]) return;
+      const preco = a[1] / a[0];
+      const menor = precoBase(d, '6min', serie, mes);
+      if (menor && Math.max(preco, menor) / Math.min(preco, menor) < 3) {
+        porMes[k].comparavel += a[1];
+        if (preco > menor) {
+          const acima = (preco - menor) * a[0];
+          porMes[k].acima += acima;
+          porProduto.set(produto, (porProduto.get(produto) ?? 0) + acima);
+          const categoria = d.produtos[produto].categoria;
+          porCategoria.set(categoria, (porCategoria.get(categoria) ?? 0) + acima);
+        }
+      }
+      const media = precoBase(d, '3m', serie, mes);
+      if (media) {
+        const efeito = (preco - media) * a[0];
+        if (efeito > 0) porMes[k].altas += efeito; else porMes[k].quedas += efeito;
+      }
+    });
+  }
+  const soma = (campo: 'comparavel' | 'acima' | 'altas' | 'quedas') => porMes.reduce((s, m) => s + m[campo], 0);
+  return {
+    porMes, comparavel: soma('comparavel'), acima: soma('acima'), altas: soma('altas'), quedas: soma('quedas'),
+    produtos: ordenado(porProduto), categorias: ordenado(porCategoria),
+  };
+}
+
+/** Peso do principal fornecedor nas maiores categorias de material da seleção. Ignora o filtro de fornecedor, que daria 100%. */
+export function principalFornecedor(d: Retrato, f: Filtro, quantas = 5) {
+  const material = d.tiposGasto.indexOf('Material');
+  const rows = linhas(d, f, ['tipo', 'fornecedor']).filter((r) => r[C.TIPO] === material);
+  const porCategoria = new Map<number, Map<number, number>>();
+  for (const r of rows) {
+    if (!porCategoria.has(r[C.CATEGORIA])) porCategoria.set(r[C.CATEGORIA], new Map());
+    const forn = porCategoria.get(r[C.CATEGORIA])!;
+    forn.set(r[C.FORNECEDOR], (forn.get(r[C.FORNECEDOR]) ?? 0) + r[C.VALOR]);
+  }
+  return ordenado(somaPor(rows, C.CATEGORIA)).slice(0, quantas).map(([categoria, valor]) => {
+    const forn = ordenado(porCategoria.get(categoria)!);
+    return { categoria, valor, fornecedor: forn[0][0], participacao: forn[0][1] / valor, fornecedores: forn.length };
+  });
 }
 
 /** Preço de cada mês da série (null sem compra), até o mês analisado. */

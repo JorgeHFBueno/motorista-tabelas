@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   analisePrecos, documentoTexto, filtroInicial, fornecedoresDaSelecao, linhas, mensalPorEmpresa, precoBase, produtosDaSelecao, rankingMaterial,
-  reaisCurto, resumoGasto, retratoValido, rotuloMes, seriePrecos, temFiltro, temFiltroPreco, descPadrao, type Retrato,
+  reaisCurto, resumoGasto, retratoValido, rotuloMes, seriePrecos, temFiltro, temFiltroPreco, descPadrao, desempenho, principalFornecedor, type Retrato,
 } from '../src/features/compras/comprasCore';
 
 // Gestão › Compras (2026-12-03; The Manuscript, 21_COMPRAS.md): as contas da tela, as mesmas da aba Compras do /MKI. Dados sintéticos.
@@ -156,4 +156,40 @@ test('formatação: mês, CNPJ, CPF oculto e valores curtos', () => {
   assert.equal(documentoTexto('CPF oculto'), 'CPF oculto');
   assert.equal(reaisCurto(2_500_000), 'R$ 2,50 mi');
   assert.equal(reaisCurto(12_300), 'R$ 12 mil');
+});
+
+test('desempenho: acima do menor preço de 6 meses, altas e quedas mês a mês, seguindo os filtros', () => {
+  const f = filtroInicial(d);
+  const serie = seriePrecos(d, f).get(0)!;
+  assert.equal(precoBase(d, '6min', serie, 202603), 4);
+  assert.equal(precoBase(d, '6min', serie, 202512), null);
+  const r = desempenho(d, f);
+  assert.deepEqual(r.porMes.map((m) => m.mes), [202601, 202602, 202603, 202604]);
+  assert.equal(r.comparavel, 2700);
+  assert.equal(r.acima, 800);
+  assert.ok(Math.abs(r.altas - (200 + 400 / 3 + 200 + 100)) < 1e-9);
+  assert.equal(r.quedas, 0);
+  assert.deepEqual(r.produtos, [[0, 700], [1, 100]]);
+  assert.deepEqual(r.categorias, [[0, 700], [1, 100]]);
+  assert.equal(desempenho(d, { ...f, de: 202603, ate: 202603 }).acima, 400);
+  assert.equal(desempenho(d, { ...f, categoria: 1 }).acima, 100);
+});
+
+test('desempenho: preço 3 vezes longe do menor fica fora (costuma ser erro de unidade)', () => {
+  const x: Retrato = { ...d, precos: [...d.precos, [2, 0, 2, 202601, 1, 100], [2, 0, 2, 202602, 1, 400]] };
+  const r = desempenho(x, filtroInicial(x));
+  assert.equal(r.acima, 800);
+  assert.equal(r.comparavel, 2700);
+});
+
+test('principal fornecedor: maiores categorias de material, sem o filtro de fornecedor', () => {
+  const f = filtroInicial(d);
+  assert.deepEqual(principalFornecedor(d, f), [
+    { categoria: 0, valor: 1700, fornecedor: 0, participacao: 1, fornecedores: 1 },
+    { categoria: 1, valor: 700, fornecedor: 1, participacao: 1, fornecedores: 1 },
+  ]);
+  assert.deepEqual(principalFornecedor(d, { ...f, fornecedor: 1 }), principalFornecedor(d, f));
+  const y: Retrato = { ...d, itens: [...d.itens, [202602, 1, 0, 1, 0, 0, 300, 50, 1]] };
+  assert.equal(principalFornecedor(y, f)[0].participacao, 1700 / 2000);
+  assert.equal(principalFornecedor(y, f)[0].fornecedores, 2);
 });

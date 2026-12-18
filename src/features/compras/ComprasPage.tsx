@@ -4,7 +4,7 @@ import {
   TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import {
-  INICIO_TABELA, LIMITE_LISTA, ORDEM_PRECO_TEXTO, ORDEM_TEXTO, PASSO_TABELA, analisePrecos, dataBr, descPadrao, decimal2, documentoTexto, efeitoTexto, escalaRedonda,
+  INICIO_TABELA, LIMITE_LISTA, ORDEM_PRECO_TEXTO, ORDEM_TEXTO, PASSO_TABELA, analisePrecos, dataBr, descPadrao, decimal2, desempenho, principalFornecedor, documentoTexto, efeitoTexto, escalaRedonda,
   filtroInicial, fornecedoresDaSelecao, inteiro, mensalPorEmpresa, mensagemDeErro, ordenado, pct, pctSinal, precosPorMes, produtosDaSelecao,
   quantidade, rankingMaterial, reais, reais2, reaisCurto, resumoGasto, retratoValido, rotuloMes, rotuloMesCurto, somaPor, temFiltro, temFiltroPreco, linhas, C,
   type BasePreco, type Direcao, type Filtro, type Ordem, type OrdemPreco, type Retrato,
@@ -290,6 +290,8 @@ function Telas({ d }: { d: Retrato }) {
   const [gastoMinTxt, setGastoMinTxt] = useState('');
 
   const resumo = resumoGasto(d, f);
+  const gestao = desempenho(d, f);
+  const principais = principalFornecedor(d, f);
   const material = rankingMaterial(d, f);
   const produtos = produtosDaSelecao(d, f, buscaProduto);
   const precos = analisePrecos(d, f, buscaPreco);
@@ -363,6 +365,57 @@ function Telas({ d }: { d: Retrato }) {
           })); setBuscaFornecedor(''); setBuscaProduto(''); }}>Limpar filtros</Button>}
         </Stack>
       </Paper>
+
+      <Quadro titulo="Desempenho de Compras" descricao="Os indicadores da gestão de Compras, no período e nos filtros do topo. A referência de preço é o menor preço médio mensal pago nos 6 meses anteriores; as altas e quedas comparam com a média dos 3 meses anteriores, como no quadro de preços.">
+        <Indicadores itens={[
+          ['Pago acima do menor preço de 6 meses', reais(gestao.acima), gestao.comparavel ? `${pct(gestao.acima / gestao.comparavel)} de ${reaisCurto(gestao.comparavel)} comparáveis` : 'sem produto comparável'],
+          ['Efeito das altas', reais(gestao.altas), 'a mais, contra a média dos 3 meses anteriores'],
+          ['Efeito das quedas', reais(-gestao.quedas), 'a menos, contra a média dos 3 meses anteriores'],
+          ['Peso do principal fornecedor', principais[0] ? pct(principais[0].participacao) : '—', principais[0] ? `${d.fornecedores[principais[0].fornecedor].nome} em ${d.categorias[principais[0].categoria]}` : 'sem material nesse filtro'],
+        ]} />
+        <Subtitulo>Mês a mês</Subtitulo>
+        <TableContainer>
+          <Table size="small">
+            <TableHead><TableRow><Th>Mês</Th><Th num>Gasto comparável</Th><Th num>Acima do menor de 6 meses</Th><Th num>% acima</Th><Th num>Efeito das altas</Th><Th num>Efeito das quedas</Th></TableRow></TableHead>
+            <TableBody>
+              {gestao.porMes.map((m) => (
+                <TableRow key={m.mes}>
+                  <TableCell>{rotuloMes(m.mes)}{m.mes === d.mesParcial ? ' (parcial)' : ''}</TableCell>
+                  <Num>{reais(m.comparavel)}</Num><Num>{reais(m.acima)}</Num><Num>{m.comparavel ? pct(m.acima / m.comparavel) : '—'}</Num>
+                  <Num>{reais(m.altas)}</Num><Num>{reais(-m.quedas)}</Num>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+        <Box sx={{ display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }, mt: 1 }}>
+          <div>
+            <Subtitulo>Produtos que mais pagaram acima do menor preço</Subtitulo>
+            <ListaBarras curto={reais}
+              itens={gestao.produtos.slice(0, 10).map(([chave, valor]) => ({ chave, valor, nome: d.produtos[chave].nome, ativo: false, cor: 'var(--cmp-up)', dica: `${d.produtos[chave].nome}: ${reais(valor)} acima do menor preço de 6 meses` }))} />
+          </div>
+          <div>
+            <Subtitulo>Por categoria</Subtitulo>
+            <ListaBarras curto={reais} aoClicar={(c) => alterna('categoria', c)}
+              itens={gestao.categorias.slice(0, 10).map(([chave, valor]) => ({ chave, valor, nome: d.categorias[chave], ativo: f.categoria === chave, cor: 'var(--cmp-up)', dica: `${d.categorias[chave]}: ${reais(valor)} acima do menor preço de 6 meses` }))} />
+          </div>
+        </Box>
+        <Subtitulo>Peso do principal fornecedor nas maiores categorias de material</Subtitulo>
+        <TableContainer>
+          <Table size="small">
+            <TableHead><TableRow><Th>Categoria</Th><Th num>Gasto</Th><Th>Principal fornecedor</Th><Th num>Peso</Th><Th num>Fornecedores</Th></TableRow></TableHead>
+            <TableBody>
+              {!principais.length && <TableRow><TableCell colSpan={5} sx={{ color: 'text.secondary' }}>Sem material nesse filtro.</TableCell></TableRow>}
+              {principais.map((x) => (
+                <TableRow key={x.categoria} hover className={`cmp-linha${f.categoria === x.categoria ? ' sel' : ''}`} onClick={() => alterna('categoria', x.categoria)}>
+                  <TableCell>{d.categorias[x.categoria]}</TableCell><Num>{reais(x.valor)}</Num><TableCell>{d.fornecedores[x.fornecedor].nome}</TableCell>
+                  <Participacao fracao={x.participacao} texto={pct(x.participacao)} /><Num>{inteiro(x.fornecedores)}</Num>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Quadro>
 
       <Quadro titulo="Gasto por empresa, categoria e fornecedor" descricao="Clique numa barra para filtrar a tela inteira; clique de novo para tirar o filtro. No gráfico, o clique num mês filtra o período para ele.">
         <Indicadores itens={[
@@ -465,6 +518,7 @@ function Telas({ d }: { d: Retrato }) {
             <MenuItem value="3m">Média dos 3 meses anteriores</MenuItem>
             <MenuItem value="ini">Primeira compra do ano</MenuItem>
             <MenuItem value="12m">Mesmo mês do ano anterior</MenuItem>
+            <MenuItem value="6min">Menor preço dos 6 meses anteriores</MenuItem>
           </TextField>
           <ToggleButtonGroup size="small" exclusive value={f.precoDirecao} onChange={(_, v: Direcao | null) => { if (v) mudaPreco({ precoDirecao: v, precoDesc: descPadrao(f.precoOrdem, v) }); }} aria-label="Mostrar">
             <ToggleButton value="up">Aumentos</ToggleButton><ToggleButton value="dn">Quedas</ToggleButton><ToggleButton value="all">Todos</ToggleButton>
