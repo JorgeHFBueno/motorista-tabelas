@@ -71,7 +71,7 @@ export default function PedidosCompraPage() {
   const meus = pedidos.filter((p) => p.solicitante?.id === uid);
 
   const criar = async (n: NovoPedido): Promise<string | null> => {
-    const r = novoPedido(meus, n, { id: uid, nome }, agoraBrasilia());
+    const r = novoPedido(meus, n, { id: uid, nome }, agoraBrasilia(), null, veCompras);
     if ('erro' in r) return r.erro;
     try {
       const numero = await criarPedido(r);
@@ -85,7 +85,7 @@ export default function PedidosCompraPage() {
   const cancelar = async (p: Pedido) => {
     try {
       await cancelarPedido(p.id);
-      setAviso(`${codigo(p)} cancelado; a vaga voltou.`);
+      setAviso(`${codigo(p)} cancelado${veCompras ? '' : '; a vaga voltou'}.`);
     } catch (e) {
       console.error('Erro ao cancelar o pedido de compra', e);
       setAviso('Não foi possível cancelar. Se o Compras já começou a análise, o pedido não pode mais ser cancelado.');
@@ -126,7 +126,7 @@ export default function PedidosCompraPage() {
           </Tabs>
         ) : null}
 
-        {(aba === 'meus' || !veCompras) && <MeusPedidos meus={meus} uid={uid} hoje={hoje} destinos={sugestoesDestino(pedidos)} criar={criar} cancelar={cancelar} />}
+        {(aba === 'meus' || !veCompras) && <MeusPedidos meus={meus} semLimite={veCompras} uid={uid} hoje={hoje} destinos={sugestoesDestino(pedidos)} criar={criar} cancelar={cancelar} />}
         {aba === 'compras' && veCompras && <ParteCompras pedidos={pedidos} hoje={hoje} mudar={mudar} />}
       </Container>
 
@@ -190,15 +190,16 @@ function Historico({ pedido }: { pedido: Pedido }) {
 
 // ---------------------------------------------------------------- Meus pedidos
 
-function MeusPedidos({ meus, uid, hoje, destinos, criar, cancelar }: {
-  meus: Pedido[]; uid: string; hoje: string; destinos: string[]; criar: (n: NovoPedido) => Promise<string | null>; cancelar: (p: Pedido) => void;
+function MeusPedidos({ meus, semLimite, uid, hoje, destinos, criar, cancelar }: {
+  meus: Pedido[]; semLimite: boolean; uid: string; hoje: string; destinos: string[]; criar: (n: NovoPedido) => Promise<string | null>; cancelar: (p: Pedido) => void;
 }) {
   const [novo, setNovo] = useState(false);
   const ordenados = [...meus].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   const andamento = ordenados.filter(emAndamento);
   const concluidos = ordenados.filter((p) => !emAndamento(p));
   const usados = emAndamentoDe(meus, uid);
-  const cheio = usados >= LIMITE_EM_ANDAMENTO;
+  // Quem edita a área Compras não tem limite (pedido do responsável, 2026-12-18).
+  const cheio = !semLimite && usados >= LIMITE_EM_ANDAMENTO;
 
   return (
     <Stack spacing={2}>
@@ -206,15 +207,17 @@ function MeusPedidos({ meus, uid, hoje, destinos, criar, cancelar }: {
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} justifyContent="space-between">
           <Box>
             <Stack direction="row" spacing={1} alignItems="center">
-              <Typography fontWeight={800} sx={{ fontSize: 22 }}>{usados} de {LIMITE_EM_ANDAMENTO}</Typography>
-              <Stack direction="row" spacing={0.5} aria-hidden>
+              <Typography fontWeight={800} sx={{ fontSize: 22 }}>{semLimite ? andamento.length : `${usados} de ${LIMITE_EM_ANDAMENTO}`}</Typography>
+              {!semLimite && <Stack direction="row" spacing={0.5} aria-hidden>
                 {Array.from({ length: LIMITE_EM_ANDAMENTO }, (_, i) => (
                   <Box key={i} sx={{ width: 14, height: 14, borderRadius: '50%', bgcolor: i < usados ? 'secondary.main' : 'transparent', border: 2, borderColor: 'secondary.main' }} />
                 ))}
-              </Stack>
+              </Stack>}
             </Stack>
             <Typography variant="body2" color="text.secondary">
-              pedidos em andamento. Cada pessoa pode ter até {LIMITE_EM_ANDAMENTO} ao mesmo tempo; entregue ou negado libera a vaga.
+              {semLimite
+                ? `${andamento.length === 1 ? 'pedido' : 'pedidos'} em andamento. Quem edita a área Compras não tem limite.`
+                : `pedidos em andamento. Cada pessoa pode ter até ${LIMITE_EM_ANDAMENTO} ao mesmo tempo; entregue ou negado libera a vaga.`}
             </Typography>
           </Box>
           <Tooltip title={cheio ? 'Você já tem 3 pedidos em andamento. Espere um terminar ou cancele um que ainda está Aberto.' : ''}>

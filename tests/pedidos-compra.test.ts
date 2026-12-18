@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   LIMITE_EM_ANDAMENTO, agruparPorStatus, aplicarMudanca, camposEditaveis, codigo, filtrarPedidos, linkCotacao, mostraCotacao, novoPedido,
@@ -35,6 +36,10 @@ test('pedidos-compra: at most 3 in progress per person; delivered and denied fre
   const cheio = [...meus, base({ id: '4', status: 'em_analise' })];
   assert.equal(podeAbrirPedido(cheio, eu.id), false);
   assert.match((novoPedido(cheio, novo(), eu, agora) as { erro: string }).erro, new RegExp(`${LIMITE_EM_ANDAMENTO} pedidos em andamento`));
+  // Quem edita a área Compras não tem limite (2026-12-18), mas o formulário continua conferido.
+  assert.ok(!('erro' in novoPedido(cheio, novo(), eu, agora, null, true)));
+  assert.ok('erro' in novoPedido(cheio, novo({ item: ' ' }), eu, agora, null, true));
+  assert.match(readFileSync('src/features/compras/pedidos/PedidosCompraPage.tsx', 'utf8'), /novoPedido\(meus, n, \{ id: uid, nome \}, agoraBrasilia\(\), null, veCompras\)/);
 });
 
 test('pedidos-compra: the form needs item, quantity, destination and a date not in the past', () => {

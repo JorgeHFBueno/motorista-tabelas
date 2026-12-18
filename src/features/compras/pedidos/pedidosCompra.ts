@@ -29,7 +29,7 @@ export const PRIORIDADES: Record<Prioridade, { rotulo: string; cor: Cor; dica: s
 };
 export const LISTA_PRIORIDADES = Object.keys(PRIORIDADES) as Prioridade[];
 
-/** Quantos pedidos uma pessoa pode ter em andamento (de Aberto a Pedido) ao mesmo tempo (conferido na tela). */
+/** Quantos pedidos quem só vê a área Compras pode ter em andamento (de Aberto a Pedido) ao mesmo tempo (conferido na tela). */
 export const LIMITE_EM_ANDAMENTO = 3;
 
 export const UNIDADES = ['un', 'pç', 'cx', 'pct', 'par', 'm', 'm²', 'kg', 'l', 'rolo', 'sc', 'gl'] as const;
@@ -184,12 +184,12 @@ export function validarNovoPedido(n: NovoPedido, hoje: string): string | null {
 
 /**
  * Os campos do pedido novo (o número vem do contador, na gravação), conferindo o formulário e o limite da pessoa. O pedido
- * de uma avaria de checklist (`checklist`) não passa pelo limite.
+ * de uma avaria de checklist (`checklist`) não passa pelo limite, nem o de quem edita a área Compras (`semLimite`, 2026-12-18).
  */
-export function novoPedido(meus: readonly Pedido[], n: NovoPedido, quem: { id: string; nome: string }, agora: string, checklist: PedidoDoChecklist | null = null): Omit<Pedido, 'id' | 'numero'> | { erro: string } {
+export function novoPedido(meus: readonly Pedido[], n: NovoPedido, quem: { id: string; nome: string }, agora: string, checklist: PedidoDoChecklist | null = null, semLimite = false): Omit<Pedido, 'id' | 'numero'> | { erro: string } {
   const erro = validarNovoPedido(n, agora.slice(0, 10));
   if (erro) return { erro };
-  if (!checklist && !podeAbrirPedido(meus, quem.id)) return { erro: `Você já tem ${LIMITE_EM_ANDAMENTO} pedidos em andamento. Espere um terminar ou cancele um que ainda está Aberto.` };
+  if (!checklist && !semLimite && !podeAbrirPedido(meus, quem.id)) return { erro: `Você já tem ${LIMITE_EM_ANDAMENTO} pedidos em andamento. Espere um terminar ou cancele um que ainda está Aberto.` };
   return {
     item: n.item.trim(), quantidade: n.quantidade, unidade: n.unidade, detalhes: n.detalhes.trim(), destino: n.destino.trim(), fornecedor: '',
     solicitante: { id: quem.id, nome: quem.nome }, criadoEm: agora, criadoPor: quem.id,
