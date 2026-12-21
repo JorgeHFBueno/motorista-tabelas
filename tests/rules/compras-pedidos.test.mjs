@@ -125,3 +125,27 @@ test('[firestore] compras-pedidos: a request opened from a checklist damage keep
   await assertFails(updateDoc(doc(db, 'compras-pedidos', '6'), { checklist: { ...checklist, item: 'Outro' }, atualizadoEm: serverTimestamp() }));
   await assertFails(updateDoc(doc(db, 'compras-pedidos', '1'), { checklist, atualizadoEm: serverTimestamp() }));
 });
+
+test('[firestore] compras-pedidos: the requester changes its own request until it is approved, with one more history event (2026-12-21)', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    const t = Timestamp.fromMillis(1);
+    await setDoc(doc(db, 'compras-pedidos', '50'), { ...pedido(50, 'ver'), registradoEm: t, atualizadoEm: t });
+    await setDoc(doc(db, 'compras-pedidos', '51'), { ...pedido(51, 'ver'), status: 'em_analise', registradoEm: t, atualizadoEm: t });
+    await setDoc(doc(db, 'compras-pedidos', '52'), { ...pedido(52, 'ver'), status: 'aprovado', prioridade: 'alta', registradoEm: t, atualizadoEm: t });
+  });
+  const db = dbAs('ver');
+  const historico = (n) => [...pedido(n, 'ver').historico, { em: '2026-12-21T10:00', quem: 'ver', texto: 'Alterou o pedido: quantidade: 10 par → 12 par' }];
+  const mudar = (n, extra) => updateDoc(doc(db, 'compras-pedidos', String(n)), { quantidade: 12, historico: historico(n), atualizadoEm: serverTimestamp(), ...extra });
+  await assertSucceeds(mudar(50));
+  await assertSucceeds(mudar(51, { item: 'Luva nitrílica', destino: 'Fábrica', precisaAte: '2026-12-28', prioridadeSugerida: 'alta', detalhes: 'G', unidade: 'cx' }));
+  await assertFails(mudar(52)); // já aprovado
+  await assertFails(updateDoc(doc(dbAs('outro'), 'compras-pedidos', '50'), { quantidade: 13, historico: [...historico(50), historico(50)[1]], atualizadoEm: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, 'compras-pedidos', '50'), { quantidade: 14, atualizadoEm: serverTimestamp() })); // sem o evento no histórico
+  await assertFails(mudar(50, { quantidade: 15, prioridade: 'urgente' })); // decisão do Compras
+  await assertFails(mudar(50, { quantidade: 15, status: 'aprovado' }));
+  await assertFails(mudar(50, { quantidade: 15, fornecedor: 'X' }));
+  await assertFails(mudar(50, { quantidade: null }));
+  await assertFails(mudar(50, { quantidade: 15, destino: '' }));
+  await assertFails(mudar(50, { quantidade: 15, precisaAte: null }));
+});

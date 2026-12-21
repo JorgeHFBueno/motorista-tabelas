@@ -1869,7 +1869,7 @@ service cloud.firestore {
     }
 
     // Pedidos de compra (/compras/pedidos; Manuscript 01_FIRESTORE/COLECOES/compras-pedidos.md, 2026-12-16): um documento por
-    // pedido, com o número como id. Quem vê a área Compras abre o próprio pedido (solicitante = ele, Aberto, sem decisão do
+    // pedido, com o número como id. Quem vê a área Compras altera o próprio pedido até ser aprovado (2026-12-21), abre o próprio pedido (solicitante = ele, Aberto, sem decisão do
     // Compras, com quantidade, onde vai usar e data), somando o contador na mesma gravação; lê os próprios e cancela (apaga)
     // o próprio enquanto está Aberto. Quem edita a área lê todos e muda o que o Compras decide e completa; número, criação e
     // origem (o item do Friday importado) não mudam. O limite de 3 em andamento por pessoa é conferido na tela.
@@ -1938,8 +1938,17 @@ service cloud.firestore {
         && request.resource.data.quantidade != null && request.resource.data.destino.size() > 0 && request.resource.data.precisaAte != null
         && request.resource.data.historico.size() == 1
         && request.resource.data.registradoEm == request.time;
-      allow update: if editaArea('compras') && comprasPedido(request.resource.data)
-        && didNotChange(['numero', 'criadoEm', 'criadoPor', 'registradoEm', 'origem', 'checklist']);
+      allow update: if (editaArea('compras') && comprasPedido(request.resource.data)
+          && didNotChange(['numero', 'criadoEm', 'criadoPor', 'registradoEm', 'origem', 'checklist']))
+        // Quem pediu altera o próprio pedido até ele ser aprovado (2026-12-21): só o que ele mesmo preenche, com um evento a
+        // mais no histórico, e o pedido continua completo (quantidade, onde vai usar e data).
+        || (veArea('compras') && resource.data.solicitante.id == request.auth.uid
+          && resource.data.status in ['aberto', 'em_analise']
+          && comprasPedido(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['item', 'quantidade', 'unidade', 'detalhes', 'destino', 'prioridadeSugerida', 'precisaAte', 'historico', 'atualizadoEm'])
+          && request.resource.data.historico.size() == resource.data.historico.size() + 1
+          && request.resource.data.quantidade != null && request.resource.data.destino.size() > 0 && request.resource.data.precisaAte != null);
       allow delete: if veArea('compras') && resource.data.solicitante.id == request.auth.uid && resource.data.status == 'aberto';
     }
 

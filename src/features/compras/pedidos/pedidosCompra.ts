@@ -206,6 +206,39 @@ export const mostraCotacao = (p: Pedido) => p.status === 'aprovado' || p.status 
 export const linkCotacao = (cotacao: string, conversas = false) =>
   `/compras/cotacoes?cotacao=${encodeURIComponent(cotacao)}${conversas ? '&aba=conversas' : ''}`;
 
+/** Quem pediu altera o próprio pedido até ele ser aprovado (Aberto ou Em análise; pedido do responsável, 2026-12-21). */
+export const podeAlterar = (p: Pedido, pessoa: string) => p.solicitante?.id === pessoa && (p.status === 'aberto' || p.status === 'em_analise');
+
+/** O formulário do pedido preenchido com o que ele tem (a quantidade e a data vazias dos importados ficam para completar). */
+export const formDoPedido = (p: Pedido): NovoPedido => ({
+  item: p.item, quantidade: p.quantidade ?? 1, unidade: p.unidade || 'un', detalhes: p.detalhes, destino: p.destino,
+  prioridadeSugerida: p.prioridadeSugerida, precisaAte: p.precisaAte ?? '',
+});
+
+const curto = (s: string) => (s.length > 60 ? `${s.slice(0, 57)}...` : s) || 'vazio';
+
+/**
+ * A alteração de quem pediu, conferida como no pedido novo (a data só não pode ir para o passado se mudou). O histórico
+ * ganha um evento "Alterou o pedido" com cada campo de → para; sem mudança, devolve o próprio pedido.
+ */
+export function alterarMeuPedido(p: Pedido, n: NovoPedido, quem: string, agora: string): Pedido | { erro: string } {
+  const hoje = agora.slice(0, 10);
+  const erro = validarNovoPedido({ ...n, precisaAte: n.precisaAte === p.precisaAte ? '9999-12-31' : n.precisaAte }, hoje);
+  if (erro) return { erro };
+  const novo = { item: n.item.trim(), quantidade: n.quantidade, unidade: n.unidade, detalhes: n.detalhes.trim(), destino: n.destino.trim(), prioridadeSugerida: n.prioridadeSugerida, precisaAte: n.precisaAte };
+  const mudou: string[] = [];
+  if (novo.item !== p.item) mudou.push(`item: ${curto(p.item)} → ${curto(novo.item)}`);
+  if (novo.quantidade !== p.quantidade || novo.unidade !== p.unidade) {
+    mudou.push(`quantidade: ${p.quantidade === null ? 'não informada' : `${p.quantidade} ${p.unidade}`.trim()} → ${novo.quantidade} ${novo.unidade}`.trim());
+  }
+  if (novo.destino !== p.destino) mudou.push(`onde vai usar: ${curto(p.destino)} → ${curto(novo.destino)}`);
+  if (novo.detalhes !== p.detalhes) mudou.push(`detalhes: ${curto(p.detalhes)} → ${curto(novo.detalhes)}`);
+  if (novo.prioridadeSugerida !== p.prioridadeSugerida) mudou.push(`prioridade sugerida: ${PRIORIDADES[p.prioridadeSugerida].rotulo} → ${PRIORIDADES[novo.prioridadeSugerida].rotulo}`);
+  if (novo.precisaAte !== p.precisaAte) mudou.push(`data de que precisa: ${p.precisaAte ? dataBr(p.precisaAte) : 'não informada'} → ${dataBr(novo.precisaAte)}`);
+  if (!mudou.length) return p;
+  return { ...p, ...novo, historico: [...p.historico, { em: agora, quem, texto: `Alterou o pedido: ${mudou.join('; ')}` }] };
+}
+
 /** O solicitante só cancela enquanto o Compras não começou a análise. */
 export const podeCancelar = (p: Pedido, pessoa: string) => p.solicitante?.id === pessoa && p.status === 'aberto';
 

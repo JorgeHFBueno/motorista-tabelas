@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   LIMITE_EM_ANDAMENTO, agruparPorStatus, aplicarMudanca, camposEditaveis, codigo, filtrarPedidos, linkCotacao, mostraCotacao, novoPedido,
-  ordenarPedidos, pedidoDoDocumento, pendencias, podeAbrirPedido, podeCancelar, situacaoPrazo, sugestoesDestino, validarNovoPedido,
+  ordenarPedidos, pedidoDoDocumento, pendencias, podeAbrirPedido, podeCancelar, alterarMeuPedido, formDoPedido, podeAlterar, situacaoPrazo, sugestoesDestino, validarNovoPedido,
   type NovoPedido, type Pedido,
 } from '../src/features/compras/pedidos/pedidosCompra';
 import { fornecedorDoFriday, instanteFriday, mapearQuadro, prioridadeDoFriday, statusDoFriday } from '../tools/importar-pedidos-compra/mapeamento';
@@ -225,4 +225,27 @@ test('pedidos-compra: a request from a checklist damage skips the limit and does
   assert.equal((novoPedido([], novo(), eu, agora) as Pedido).checklist, null);
   assert.deepEqual(pedidoDoDocumento('9', { numero: 9, checklist: ligacao }).checklist, ligacao);
   assert.equal(pedidoDoDocumento('9', { numero: 9 }).checklist, null);
+});
+
+test('pedidos-compra: the requester changes its own request until it is approved, and the history says what changed (2026-12-21)', () => {
+  assert.equal(podeAlterar(base(), eu.id), true);
+  assert.equal(podeAlterar(base({ status: 'em_analise' }), eu.id), true);
+  for (const status of ['aprovado', 'pedido', 'entregue', 'negado'] as const) assert.equal(podeAlterar(base({ status }), eu.id), false, status);
+  assert.equal(podeAlterar(base(), 'outra'), false);
+  const p = base({ quantidade: 1, unidade: 'un', precisaAte: '2026-12-20' });
+  assert.equal(alterarMeuPedido(p, formDoPedido(p), 'Teste', agora), p);
+  const r = alterarMeuPedido(p, { ...formDoPedido(p), quantidade: 3, unidade: 'cx', precisaAte: '2026-12-28', prioridadeSugerida: 'urgente', destino: 'Fábrica' }, 'Teste', agora) as Pedido;
+  assert.equal(r.quantidade, 3);
+  assert.equal(r.unidade, 'cx');
+  assert.equal(r.historico.length, p.historico.length + 1);
+  assert.deepEqual(r.historico.at(-1), { em: agora, quem: 'Teste', texto: 'Alterou o pedido: quantidade: 1 un → 3 cx; onde vai usar: Oficina → Fábrica; prioridade sugerida: Alta → Urgente; data de que precisa: 20/12 → 28/12' });
+  assert.equal(r.prioridade, null);
+  // A data que já passou fica se não for mexida; mudar para o passado não pode; o formulário continua conferido.
+  const antigo = base({ precisaAte: '2026-12-01' });
+  assert.ok(!('erro' in alterarMeuPedido(antigo, { ...formDoPedido(antigo), item: 'Outra' }, 'Teste', agora)));
+  assert.match((alterarMeuPedido(p, { ...formDoPedido(p), precisaAte: '2026-12-09' }, 'Teste', agora) as { erro: string }).erro, /passado/);
+  assert.ok('erro' in alterarMeuPedido(p, { ...formDoPedido(p), destino: ' ' }, 'Teste', agora));
+  // Importado sem quantidade e sem data: o formulário começa com 1 e a data vazia, para completar.
+  const importado = base({ quantidade: null, unidade: '', precisaAte: null });
+  assert.deepEqual([formDoPedido(importado).quantidade, formDoPedido(importado).unidade, formDoPedido(importado).precisaAte], [1, 'un', '']);
 });

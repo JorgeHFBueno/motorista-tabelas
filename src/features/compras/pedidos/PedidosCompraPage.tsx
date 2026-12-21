@@ -22,7 +22,7 @@ import { COTACOES, SITUACOES as SITUACOES_COTACAO } from '../cotacoes/dadosCotac
 import {
   FLUXO, LIMITE_EM_ANDAMENTO, LISTA_PRIORIDADES, ORDEM_GRUPOS, PRIORIDADES, STATUS, UNIDADES, agoraBrasilia, agruparPorStatus, aplicarMudanca,
   codigo, dataBr, dataHoraBr, diasEntre, emAndamento, emAndamentoDe, filtrarPedidos, hojeBrasilia, linkCotacao, mostraCotacao, novoPedido,
-  pendencias, podeCancelar, situacaoPrazo, sugestoesDestino, type Dados, type Mudanca, type NovoPedido, type Pedido, type Prioridade,
+  pendencias, alterarMeuPedido, formDoPedido, podeAlterar, podeCancelar, situacaoPrazo, sugestoesDestino, type Dados, type Mudanca, type NovoPedido, type Pedido, type Prioridade,
   type SituacaoPrazo, type Status,
 } from './pedidosCompra';
 import { cancelarPedido, criarPedido, ouvirMeusPedidos, ouvirTodosPedidos, salvarPedido } from './pedidosDados';
@@ -82,6 +82,19 @@ export default function PedidosCompraPage() {
       return 'Não foi possível enviar o pedido. Tente de novo.';
     }
   };
+  const alterar = async (p: Pedido, n: NovoPedido): Promise<string | null> => {
+    const r = alterarMeuPedido(p, n, nome, agoraBrasilia());
+    if ('erro' in r) return r.erro;
+    if (r === p) return null;
+    try {
+      await salvarPedido(r);
+      setAviso(`${codigo(p)} alterado.`);
+      return null;
+    } catch (e) {
+      console.error('Erro ao alterar o pedido de compra', e);
+      return 'Não foi possível salvar. Se o Compras já aprovou o pedido, ele não pode mais ser alterado.';
+    }
+  };
   const cancelar = async (p: Pedido) => {
     try {
       await cancelarPedido(p.id);
@@ -126,7 +139,7 @@ export default function PedidosCompraPage() {
           </Tabs>
         ) : null}
 
-        {(aba === 'meus' || !veCompras) && <MeusPedidos meus={meus} semLimite={veCompras} uid={uid} hoje={hoje} destinos={sugestoesDestino(pedidos)} criar={criar} cancelar={cancelar} />}
+        {(aba === 'meus' || !veCompras) && <MeusPedidos meus={meus} semLimite={veCompras} uid={uid} hoje={hoje} destinos={sugestoesDestino(pedidos)} criar={criar} alterar={alterar} cancelar={cancelar} />}
         {aba === 'compras' && veCompras && <ParteCompras pedidos={pedidos} hoje={hoje} mudar={mudar} />}
       </Container>
 
@@ -190,10 +203,12 @@ function Historico({ pedido }: { pedido: Pedido }) {
 
 // ---------------------------------------------------------------- Meus pedidos
 
-function MeusPedidos({ meus, semLimite, uid, hoje, destinos, criar, cancelar }: {
-  meus: Pedido[]; semLimite: boolean; uid: string; hoje: string; destinos: string[]; criar: (n: NovoPedido) => Promise<string | null>; cancelar: (p: Pedido) => void;
+function MeusPedidos({ meus, semLimite, uid, hoje, destinos, criar, alterar, cancelar }: {
+  meus: Pedido[]; semLimite: boolean; uid: string; hoje: string; destinos: string[]; criar: (n: NovoPedido) => Promise<string | null>;
+  alterar: (p: Pedido, n: NovoPedido) => Promise<string | null>; cancelar: (p: Pedido) => void;
 }) {
   const [novo, setNovo] = useState(false);
+  const [alterando, setAlterando] = useState<Pedido | null>(null);
   const ordenados = [...meus].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   const andamento = ordenados.filter(emAndamento);
   const concluidos = ordenados.filter((p) => !emAndamento(p));
@@ -233,7 +248,8 @@ function MeusPedidos({ meus, semLimite, uid, hoje, destinos, criar, cancelar }: 
           <Typography color="text.secondary">Nenhum pedido em andamento.</Typography>
         </Paper>
       )}
-      {andamento.map((p) => <CartaoPedido key={p.id} pedido={p} hoje={hoje} podeCancelar={podeCancelar(p, uid)} cancelar={() => cancelar(p)} />)}
+      {andamento.map((p) => <CartaoPedido key={p.id} pedido={p} hoje={hoje} podeCancelar={podeCancelar(p, uid)} cancelar={() => cancelar(p)}
+        alterar={podeAlterar(p, uid) ? () => setAlterando(p) : undefined} />)}
 
       {concluidos.length > 0 && (
         <Box>
@@ -245,11 +261,15 @@ function MeusPedidos({ meus, semLimite, uid, hoje, destinos, criar, cancelar }: 
       )}
 
       {novo && <NovoPedidoDialog hoje={hoje} destinos={destinos} fechar={() => setNovo(false)} criar={criar} />}
+      {alterando && (
+        <NovoPedidoDialog hoje={hoje} destinos={destinos} fechar={() => setAlterando(null)} criar={(n) => alterar(alterando, n)}
+          inicial={formDoPedido(alterando)} titulo={`Alterar ${codigo(alterando)}`} botao="Salvar alterações" />
+      )}
     </Stack>
   );
 }
 
-function CartaoPedido({ pedido: p, hoje, podeCancelar, cancelar }: { pedido: Pedido; hoje: string; podeCancelar: boolean; cancelar: () => void }) {
+function CartaoPedido({ pedido: p, hoje, podeCancelar, cancelar, alterar }: { pedido: Pedido; hoje: string; podeCancelar: boolean; cancelar: () => void; alterar?: () => void }) {
   const [historico, setHistorico] = useState(false);
   const ultimo = p.historico[p.historico.length - 1];
   const situacao = situacaoPrazo(p, hoje);
@@ -297,6 +317,7 @@ function CartaoPedido({ pedido: p, hoje, podeCancelar, cancelar }: { pedido: Ped
         {ultimo && <Typography variant="body2" color="text.secondary">Último movimento: {ultimo.texto} · {ultimo.quem}, {dataHoraBr(ultimo.em)}</Typography>}
         <Stack direction="row" spacing={1}>
           <Button size="small" onClick={() => setHistorico((h) => !h)} endIcon={<ExpandMoreRounded sx={{ transform: historico ? 'rotate(180deg)' : 'none' }} />}>Histórico</Button>
+          {alterar && <Button size="small" onClick={alterar}>Alterar</Button>}
           {podeCancelar && <Button size="small" color="error" onClick={cancelar}>Cancelar pedido</Button>}
         </Stack>
       </Stack>
@@ -323,8 +344,11 @@ function LinhaConcluido({ pedido: p, ultimo }: { pedido: Pedido; ultimo: boolean
   );
 }
 
-function NovoPedidoDialog({ hoje, destinos, fechar, criar }: { hoje: string; destinos: string[]; fechar: () => void; criar: (n: NovoPedido) => Promise<string | null> }) {
-  const [f, setF] = useState<NovoPedido>({ item: '', quantidade: 1, unidade: 'un', detalhes: '', destino: '', prioridadeSugerida: 'normal', precisaAte: '' });
+/** O pedido novo e, com `inicial`, a alteração de quem pediu (até o Compras aprovar). */
+function NovoPedidoDialog({ hoje, destinos, fechar, criar, inicial, titulo = 'Novo pedido de compra', botao = 'Enviar ao Compras' }: {
+  hoje: string; destinos: string[]; fechar: () => void; criar: (n: NovoPedido) => Promise<string | null>; inicial?: NovoPedido; titulo?: string; botao?: string;
+}) {
+  const [f, setF] = useState<NovoPedido>(inicial ?? { item: '', quantidade: 1, unidade: 'un', detalhes: '', destino: '', prioridadeSugerida: 'normal', precisaAte: '' });
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const set = <K extends keyof NovoPedido>(k: K, v: NovoPedido[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -337,7 +361,7 @@ function NovoPedidoDialog({ hoje, destinos, fechar, criar }: { hoje: string; des
   const dias = /^\d{4}-\d{2}-\d{2}$/.test(f.precisaAte) ? diasEntre(hoje, f.precisaAte) : null;
   return (
     <Dialog open onClose={fechar} fullWidth maxWidth="sm">
-      <DialogTitle>Novo pedido de compra</DialogTitle>
+      <DialogTitle>{titulo}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <TextField label="O que você precisa?" value={f.item} onChange={(e) => set('item', e.target.value)} autoFocus required placeholder="Ex.: Luva de raspa, disco de corte 7&quot;, filtro de óleo" />
@@ -369,7 +393,7 @@ function NovoPedidoDialog({ hoje, destinos, fechar, criar }: { hoje: string; des
       </DialogContent>
       <DialogActions>
         <Button onClick={fechar}>Cancelar</Button>
-        <Button variant="contained" onClick={enviar} disabled={enviando}>Enviar ao Compras</Button>
+        <Button variant="contained" onClick={enviar} disabled={enviando}>{botao}</Button>
       </DialogActions>
     </Dialog>
   );
