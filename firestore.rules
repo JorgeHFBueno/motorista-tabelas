@@ -1758,6 +1758,24 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Chaves da API do Escritório (Function escritorioApi, área Escritório; Manuscript escritorio-chaves-api.md, 2026-12-21): o
+    // mesmo modelo das chaves de Compras. O retrato do DDA fica no Storage (escritorio/), só das Functions.
+    match /escritorio-chaves-api/{hash} {
+      allow read: if isAdm2();
+      allow create: if isAdm2()
+        && hash.matches('^[0-9a-f]{64}$')
+        && request.resource.data.keys().hasOnly(['uid', 'nome', 'sufixo', 'criado_por', 'criado_em', 'revogada_em'])
+        && request.resource.data.uid is string && request.resource.data.uid.size() > 0
+        && request.resource.data.criado_por == request.auth.uid
+        && request.resource.data.revogada_em == null;
+      allow update: if isAdm2()
+        && resource.data.revogada_em == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revogada_em', 'revogada_por'])
+        && request.resource.data.revogada_em is string
+        && request.resource.data.revogada_por == request.auth.uid;
+      allow delete: if false;
+    }
+
     // WhatsApp das Cotações (Manuscript whatsapp-conversas.md, 2026-12-09): a ponte do PC de automações (tools/waha/ponte)
     // grava o que entra e sai pelo WAHA e entrega a fila de saída. Ela entra com o token da comprasApi (POST /whatsapp/entrar,
     // chave cmpr_ de quem edita Compras), que traz a marca whatsappPonte e o hash da chave; a chave é conferida a cada pedido

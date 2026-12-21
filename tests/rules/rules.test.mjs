@@ -1237,6 +1237,31 @@ test('[firestore] Compras API keys (compras-chaves-api) listed, created and revo
   await assertFails(updateDoc(doc(adm, 'compras-chaves-api', hash), { revogada_em: '2026-12-03 12:00:00', revogada_por: 'uid-adm2' }), 'revogada não volta');
   await assertFails(deleteDoc(doc(adm, 'compras-chaves-api', hash)));
 });
+// Chaves da API do Escritório (escritorioApi, área Escritório, 2026-12-21): o mesmo modelo das de Compras; o DDA fica no Storage, só das Functions.
+test('[firestore] Escritório API keys (escritorio-chaves-api) listed, created and revoked only by adm2, never deleted', async () => {
+  const hash = 'e'.repeat(64);
+  const chave = (extra = {}) => ({ uid: 'uid-escritorio', nome: 'Robô', sufixo: 'abcd', criado_por: 'uid-adm2', criado_em: '2026-12-21 10:00:00', revogada_em: null, ...extra });
+  const esc = dbAs('escritorio');
+  await assertFails(setDoc(doc(esc, 'escritorio-chaves-api', hash), chave({ criado_por: 'uid-escritorio' })));
+  await assertFails(getDocs(collection(esc, 'escritorio-chaves-api')));
+  const adm = dbAs('adm2');
+  await assertFails(setDoc(doc(adm, 'escritorio-chaves-api', 'nao-e-hash'), chave()));
+  await assertFails(setDoc(doc(adm, 'escritorio-chaves-api', hash), chave({ criado_por: 'uid-escritorio' })), 'em nome de outra pessoa');
+  await assertFails(setDoc(doc(adm, 'escritorio-chaves-api', hash), chave({ revogada_em: '2026-12-21 10:00:00' })), 'já nasce revogada');
+  await assertFails(setDoc(doc(adm, 'escritorio-chaves-api', hash), chave({ escrita: true })), 'sem escrita');
+  await assertSucceeds(setDoc(doc(adm, 'escritorio-chaves-api', hash), chave()));
+  await assertSucceeds(getDocs(collection(adm, 'escritorio-chaves-api')));
+  await assertFails(updateDoc(doc(adm, 'escritorio-chaves-api', hash), { uid: 'uid-adm2' }), 'trocar a pessoa');
+  await assertSucceeds(updateDoc(doc(adm, 'escritorio-chaves-api', hash), { revogada_em: '2026-12-21 11:00:00', revogada_por: 'uid-adm2' }));
+  await assertFails(updateDoc(doc(adm, 'escritorio-chaves-api', hash), { revogada_em: '2026-12-21 12:00:00', revogada_por: 'uid-adm2' }), 'revogada não volta');
+  await assertFails(deleteDoc(doc(adm, 'escritorio-chaves-api', hash)));
+});
+test('[storage] Escritório: the DDA (escritorio/) is read and written only by Functions', async () => {
+  await seedStorageObject('escritorio/dda.json');
+  await assertFails(getBytes(ref(storageAs('adm2'), 'escritorio/dda.json')));
+  await assertFails(getBytes(ref(storageAs('escritorio'), 'escritorio/dda.json')));
+  await assertFails(uploadBytes(ref(storageAs('adm2'), 'escritorio/dda.json'), image, { contentType: 'application/json' }));
+});
 test('[storage] Compras: the retrato (compras/) is read and written only by Functions', async () => {
   await seedStorageObject('compras/retrato.json');
   await assertFails(getBytes(ref(storageAs('adm2'), 'compras/retrato.json')));
