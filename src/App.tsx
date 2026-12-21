@@ -53,6 +53,7 @@ const ManutencoesAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/M
 const MovimentacaoAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/MovimentacaoAlmoxarifadoPage'));
 const MaquinasAlmoxarifadoPage = lazy(() => import('./features/almoxarifado/MaquinasAlmoxarifadoPage'));
 const ControleEscritorioPage = lazy(() => import('./features/escritorio/ControlePage'));
+const DdaEscritorioPage = lazy(() => import('./features/escritorio/DdaPage'));
 const NegociosPage = lazy(() => import('./features/comercial/NegociosPage'));
 const ContatosPage = lazy(() => import('./features/comercial/ContatosPage'));
 const ObraDetalhesPage = lazy(() => import('./features/obras/ObraDetalhesPage'));
@@ -270,6 +271,11 @@ export default function App() {
             {/* Escritório (2026-12-14): Controle, os gastos da estadia dos mestres nas obras. The Manuscript, 25_ESCRITORIO.md. */}
             <Route element={<PrivateRoute permite={(p) => veArea(p, 'escritorio')} />}>
               <Route path="escritorio/controle" element={<ControleEscritorioPage />} />
+            </Route>
+            {/* Escritório › DDA (2026-12-21): os boletos do DDA do Sicredi que o robô do Financeiro envia pela escritorioApi (lidos
+                pela escritorioDda). Só quem edita a área: quem só vê o Controle não vê os boletos. The Manuscript, 25_ESCRITORIO.md. */}
+            <Route element={<PrivateRoute permite={(p) => editaArea(p, 'escritorio')} />}>
+              <Route path="escritorio/dda" element={<DdaEscritorioPage />} />
             </Route>
             {/* /testes: provas de conceito e de interface com dados fictícios (nada grava no Firestore). O MKIII foi para a
                 produção (/engenharia/cronograma) em 2026-11-17. O MKI é o mock do detalhe da obra com os LOTEs em lista

@@ -14,7 +14,7 @@ export type ChaveApi = {
 };
 
 export type ApiDeArea = {
-  id: 'friday' | 'cronoobra' | 'prefabricados' | 'cronolog' | 'compras' | 'automacoes';
+  id: 'friday' | 'cronoobra' | 'prefabricados' | 'cronolog' | 'compras' | 'escritorio' | 'automacoes';
   titulo: string;
   /** Área da WEB que a pessoa da chave precisa ver (adm2 vê todas). */
   area: Area;
@@ -55,12 +55,17 @@ export const API_COMPRAS: ApiDeArea = {
   cabecalho: 'X-Compras-Chave', endereco: `${BASE}/comprasApi`, escrita: false,
 };
 
+export const API_ESCRITORIO: ApiDeArea = {
+  id: 'escritorio', titulo: 'Escritório (DDA do Financeiro)', area: 'escritorio', colecao: 'escritorio-chaves-api', prefixo: 'escr_',
+  cabecalho: 'X-Escritorio-Chave', endereco: `${BASE}/escritorioApi`, escrita: false,
+};
+
 export const API_AUTOMACOES: ApiDeArea = {
   id: 'automacoes', titulo: 'Central dos robôs', area: 'automacoes', colecao: 'automacoes-chaves-api', prefixo: 'auto_',
   cabecalho: 'X-Automacoes-Chave', endereco: `${BASE}/automacoesApi`, escrita: false,
 };
 
-export const APIS: readonly ApiDeArea[] = [API_FRIDAY, API_CRONOOBRA, API_PREFABRICADOS, API_CRONOLOG, API_COMPRAS, API_AUTOMACOES];
+export const APIS: readonly ApiDeArea[] = [API_FRIDAY, API_CRONOOBRA, API_PREFABRICADOS, API_CRONOLOG, API_COMPRAS, API_ESCRITORIO, API_AUTOMACOES];
 
 export async function listarChaves(api: ApiDeArea): Promise<ChaveApi[]> {
   const s = await getDocs(collection(db, api.colecao));
