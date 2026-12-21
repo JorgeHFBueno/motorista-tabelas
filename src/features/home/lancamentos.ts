@@ -27,6 +27,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'checklist-impresso',
+    data: '2026-12-21',
+    titulo: 'Imprimir o checklist',
+    resumo: 'O checklist concluído agora tem o botão Imprimir: uma folha A4 com os dados, as avarias em destaque, todos os itens e as assinaturas, e as fotos das avarias se quiser.',
+    areas: ['mecanica'],
+    rota: '/mecanica/checklists',
+    commit: 'Checklist impresso',
+    passos: [
+      { titulo: 'Abrir o checklist', texto: 'Em Mecânica › Registros › Checklists, clique no checklist que quer imprimir.' },
+      { titulo: 'Imprimir', texto: 'Clique em Imprimir, ao lado dos totais. A folha abre numa janela própria, já com a impressão: veículo, motorista, obra, avarias no topo, os itens com OK, AV e N/A e as assinaturas.' },
+      { titulo: 'Fotos das avarias', texto: 'Se o checklist tem fotos de avarias, marque "Com as fotos das avarias" antes de imprimir para sair uma segunda página com elas.' },
+    ],
+  },
+  {
     id: 'mecanica-codigo-analise',
     data: '2026-12-21',
     titulo: 'Código das tarefas e Análise Rápida da Mecânica',

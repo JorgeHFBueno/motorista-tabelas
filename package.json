@@ -39,6 +39,7 @@
     "test:obras": "esbuild tests/obras-engenharia.test.ts --bundle --platform=node --format=esm --outfile=.tmp-obras-engenharia.test.mjs && node --test .tmp-obras-engenharia.test.mjs",
     "test:prazos": "esbuild tests/prazos-contratuais.test.ts --bundle --platform=node --format=esm --outfile=.tmp-prazos-contratuais.test.mjs && node --test .tmp-prazos-contratuais.test.mjs",
     "test:logistica": "esbuild tests/logistica-cronograma.test.ts --bundle --platform=node --format=esm --outfile=.tmp-logistica-cronograma.test.mjs && node --test .tmp-logistica-cronograma.test.mjs",
+    "test:checklist-impresso": "esbuild tests/checklist-impresso.test.ts --bundle --platform=node --format=esm --outfile=.tmp-checklist-impresso.test.mjs && node --test .tmp-checklist-impresso.test.mjs",
     "test:checklist-mecanico": "esbuild tests/checklist-mecanico.test.ts --bundle --platform=node --format=esm --outfile=.tmp-checklist-mecanico.test.mjs && node --test .tmp-checklist-mecanico.test.mjs",
     "test:saida-chegada": "esbuild tests/saida-chegada.test.ts --bundle --platform=node --format=esm --outfile=.tmp-saida-chegada.test.mjs && node --test .tmp-saida-chegada.test.mjs",
     "test:rastreador": "esbuild tests/rastreador.test.ts --bundle --platform=node --format=esm --outfile=.tmp-rastreador.test.mjs && node --test .tmp-rastreador.test.mjs",

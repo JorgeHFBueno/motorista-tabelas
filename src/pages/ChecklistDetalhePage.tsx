@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Checkbox, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, Stack, Typography } from '@mui/material';
+import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import { useLocation, useParams } from 'react-router-dom';
 import EncaminharAvarias from '../features/checklist-mecanico/components/EncaminharAvarias';
 import { avariasDoChecklist } from '../features/checklist-mecanico/domain/avarias';
+import { htmlDoChecklist } from '../features/checklist-mecanico/domain/checklistImpresso';
 import { useTituloPagina } from '../components/cabecalhoPagina';
 import SalvarFoto from '../components/SalvarFoto';
 import { obterChecklist, urlDaFoto, type Checklist, type ChecklistFoto, type ChecklistItem, type ChecklistStatus } from '../services/checklists.service';
@@ -17,6 +19,33 @@ const STATUS: Record<ChecklistStatus, { label: string; color: 'success' | 'error
 const ORDEM: ChecklistStatus[] = ['avaria', 'ok', 'nao_se_aplica'];
 
 type FotoAberta = { url: string; titulo: string; path: string };
+
+/**
+ * Abre a folha do checklist numa janela própria e manda imprimir (2026-12-21). A janela abre já no clique (senão o navegador
+ * bloqueia) e recebe a folha quando as URLs da assinatura e das fotos chegam; imprime depois de as imagens carregarem.
+ */
+async function imprimirChecklist(c: Checklist, comFotos: boolean) {
+  const janela = window.open('', '_blank');
+  if (!janela) return;
+  janela.document.write('<p style="font-family:Arial,sans-serif;padding:24px">Preparando a impressão…</p>');
+  try {
+    const assinatura = c.assinaturaPath ? await urlDaFoto(c.assinaturaPath).catch(() => null) : null;
+    let fotos: Map<string, string> | null = null;
+    if (comFotos) {
+      const paths = c.itens.filter((i) => i.status === 'avaria').flatMap((i) => i.fotos.map((f) => f.path));
+      const pares = await Promise.all(paths.map((p) => urlDaFoto(p).then((u) => [p, u] as [string, string]).catch(() => null)));
+      fotos = new Map(pares.filter((par): par is [string, string] => par !== null));
+    }
+    janela.document.open();
+    janela.document.write(htmlDoChecklist(c, { logo: `${window.location.origin}/logo-ledur.jpg`, assinatura, fotos }, new Date()));
+    janela.document.close();
+    await Promise.all([...janela.document.images].map((img) => (img.complete ? null : new Promise((fim) => { img.onload = fim; img.onerror = fim; }))));
+    janela.focus();
+    janela.print();
+  } catch {
+    janela.document.body.textContent = 'Não foi possível montar a impressão. Feche esta janela e tente de novo.';
+  }
+}
 
 function Assinatura({ path }: { path: string }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -71,6 +100,7 @@ export default function ChecklistDetalhePage() {
   const [checklist, setChecklist] = useState<Checklist | null>(null);
   const [estado, setEstado] = useState<'carregando' | 'ok' | 'nao-encontrado' | 'erro'>('carregando');
   const [aberta, setAberta] = useState<FotoAberta | null>(null);
+  const [comFotos, setComFotos] = useState(false);
   // No histórico do mecânico (/motorista), as avarias podem virar pedido de compra e tarefa (2026-12-17).
   const doMecanico = useLocation().pathname.startsWith('/motorista/');
 
@@ -98,6 +128,7 @@ export default function ChecklistDetalhePage() {
   }
 
   const c = checklist;
+  const fotosDeAvaria = c.itens.filter((i) => i.status === 'avaria').reduce((n, i) => n + i.fotos.length, 0);
   const resumo: Array<[string, string]> = [
     ['Tipo', c.tipo === 'chegada' ? 'Chegada' : 'Saída'],
     ['Data', c.concluidoEm ? dateFmt.format(c.concluidoEm) : '—'],
@@ -118,10 +149,18 @@ export default function ChecklistDetalhePage() {
           <Stack direction={{ xs: 'column', md: 'row' }} spacing={3} flexWrap="wrap" useFlexGap>
             {resumo.map(([k, v]) => <Box key={k}><Typography variant="caption" color="text.secondary">{k}</Typography><Typography>{v}</Typography></Box>)}
           </Stack>
-          <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
+          <Stack direction="row" spacing={1} sx={{ mt: 2 }} alignItems="center" flexWrap="wrap" useFlexGap>
             <Chip color="success" label={`OK: ${c.totais.ok}`} />
             <Chip color="error" label={`Avarias: ${c.totais.avaria}`} />
             <Chip label={`Não se aplica: ${c.totais.naoSeAplica}`} />
+            <Box sx={{ flex: 1 }} />
+            {fotosDeAvaria > 0 && (
+              <FormControlLabel
+                control={<Checkbox size="small" checked={comFotos} onChange={(e) => setComFotos(e.target.checked)} />}
+                label={`Com as fotos das avarias (${fotosDeAvaria})`}
+              />
+            )}
+            <Button variant="outlined" startIcon={<PrintOutlinedIcon />} onClick={() => void imprimirChecklist(c, comFotos && fotosDeAvaria > 0)}>Imprimir</Button>
           </Stack>
         </CardContent></Card>
         {doMecanico && c.totais.avaria > 0 && (
