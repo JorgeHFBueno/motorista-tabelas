@@ -181,6 +181,8 @@ export const menuPrincipal: MenuPrincipalItem[] = [
     acesso: ['escritorio'],
     children: [
       { label: 'Controle', to: '/escritorio/controle', icon: <EventNoteOutlinedIcon />, descricao: 'Aluguel, água, luz, telefone e alimentação dos mestres em cada obra, com vencimentos' },
+      // DDA (2026-12-21): só para quem edita o Escritório (quem só vê o Controle não vê os boletos).
+      { label: 'DDA', to: '/escritorio/dda', icon: <ReceiptLongOutlinedIcon />, descricao: 'Boletos do DDA do Sicredi contra as empresas: vencendo, em aberto e os que saíram da lista', acesso: { editar: ['escritorio'] } },
     ],
   },
   {

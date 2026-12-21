@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  SEM_FILTROS_DDA, atrasado, documentoBr, linhas, pertoDeVencer, porFornecedor, quemCobra, resumoEmpresas, somar, somarDias, valorDoBoleto,
+  type BoletoDda, type RetratoDda,
+} from '../src/features/escritorio/ddaDominio';
+
+// Escritório › DDA (2026-12-21; The Manuscript, 25_ESCRITORIO.md). Dados sintéticos.
+const hoje = '2026-12-22';
+const b = (id: string, extra: Partial<BoletoDda> = {}): BoletoDda => ({
+  id, fornecedor: { nome: 'Fornecedor Sintético A', documento: '12345678000199' }, sacador: null, valor: 100, vencimento: '2026-12-28', numero: '', ...extra,
+});
+const retrato = (): RetratoDda => ({
+  versao: 1, geradoEm: '2026-12-22T04:16:10-03:00', enviadoEm: '2026-12-22 04:16:12',
+  empresas: [
+    {
+      nome: 'Empresa A', convenio: 'AB12', arquivo: 'AB12202612220000.TXT', dia: '2026-12-22', anterior: '2026-12-21',
+      boletos: [
+        b('a1', { vencimento: '2026-12-20', valor: 50 }),
+        b('a2', { vencimento: '2026-12-22', valor: 200, numero: 'NF 77' }),
+        b('a3', { vencimento: '2027-01-15', valor: 300.1, fornecedor: { nome: 'Concreto Ágil', documento: '11222333000144' } }),
+      ],
+      saiu: [b('a0', { vencimento: '2026-12-21', valor: 80 })],
+    },
+    {
+      nome: 'Empresa B', convenio: 'CD34', arquivo: 'CD34202612220000.TXT', dia: '2026-12-22', anterior: null,
+      boletos: [b('b1', { vencimento: '2026-12-29', valor: 10.05, sacador: { nome: 'Loja Sintética', documento: '99888777000166' } })],
+      saiu: [],
+    },
+  ],
+});
+
+test('dda: CNPJ with punctuation; hidden CPF stays hidden; a zero value means no fixed value in the DDA', () => {
+  assert.equal(documentoBr('12345678000199'), '12.345.678/0001-99');
+  assert.equal(documentoBr('CPF oculto'), 'CPF oculto');
+  const reais = (n: number) => `R$ ${n}`;
+  assert.equal(valorDoBoleto(10, reais), 'R$ 10');
+  assert.equal(valorDoBoleto(0, reais), 'sem valor no DDA');
+});
+
+test('dda: the seller (sacador) shows in parentheses when the charge comes from another company', () => {
+  const r = retrato();
+  assert.equal(quemCobra(r.empresas[1].boletos[0]), 'Fornecedor Sintético A (Loja Sintética)');
+  assert.equal(quemCobra(r.empresas[0].boletos[0]), 'Fornecedor Sintético A');
+});
+
+test('dda: lines join the companies, filter by company and by search (accents ignored, CNPJ by digits) and sort by due date', () => {
+  const r = retrato();
+  assert.deepEqual(linhas(r, 'boletos', SEM_FILTROS_DDA).map((x) => x.id), ['a1', 'a2', 'b1', 'a3']);
+  assert.deepEqual(linhas(r, 'boletos', { empresa: 'Empresa B', busca: '' }).map((x) => x.id), ['b1']);
+  assert.deepEqual(linhas(r, 'boletos', { empresa: '', busca: 'agil' }).map((x) => x.id), ['a3']);
+  assert.deepEqual(linhas(r, 'boletos', { empresa: '', busca: '11.222.333' }).map((x) => x.id), ['a3']);
+  assert.deepEqual(linhas(r, 'boletos', { empresa: '', busca: 'loja' }).map((x) => x.id), ['b1']);
+  assert.deepEqual(linhas(r, 'boletos', { empresa: '', busca: 'nf 77' }).map((x) => x.id), ['a2']);
+  assert.deepEqual(linhas(r, 'saiu', SEM_FILTROS_DDA).map((x) => x.id), ['a0']);
+  assert.equal(linhas(r, 'boletos', SEM_FILTROS_DDA)[0].empresa, 'Empresa A');
+});
+
+test('dda: overdue before today; due from today up to today + days', () => {
+  const xs = linhas(retrato(), 'boletos', SEM_FILTROS_DDA);
+  const { vencidos, proximos } = pertoDeVencer(xs, hoje, 7);
+  assert.deepEqual(vencidos.map((x) => x.id), ['a1']);
+  assert.deepEqual(proximos.map((x) => x.id), ['a2', 'b1']);
+  assert.equal(somarDias('2026-12-28', 7), '2027-01-04');
+  assert.equal(somar(xs), 560.15);
+});
+
+test('dda: by supplier, by document, biggest total first, with overdue and the next due date', () => {
+  const g = porFornecedor(linhas(retrato(), 'boletos', SEM_FILTROS_DDA), hoje);
+  assert.deepEqual(g.map((x) => [x.documento, x.quantidade, x.total, x.vencido, x.proximo]), [
+    ['12345678000199', 3, 260.05, 50, '2026-12-22'],
+    ['11222333000144', 1, 300.1, 0, '2027-01-15'],
+  ].sort((a, c) => (c[2] as number) - (a[2] as number)));
+});
+
+test('dda: per-company summary for the cards; late reception when the oldest file is too old', () => {
+  const [a, bb] = resumoEmpresas(retrato(), hoje);
+  assert.deepEqual([a.quantidade, a.total, a.vencidos, a.totalVencidos, a.semana, a.saiu, a.totalSaiu], [3, 550.1, 1, 50, 1, 1, 80]);
+  assert.deepEqual([bb.quantidade, bb.semana, bb.saiu, bb.anterior], [1, 1, 0, null]);
+  assert.equal(atrasado(retrato(), hoje), null);
+  const velho = retrato();
+  velho.empresas[1].dia = '2026-12-15';
+  assert.equal(atrasado(velho, hoje), '2026-12-15');
+});
