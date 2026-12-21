@@ -27,6 +27,20 @@ export type Lancamento = {
 // O mais novo primeiro.
 export const LANCAMENTOS: Lancamento[] = [
   {
+    id: 'mecanica-codigo-analise',
+    data: '2026-12-21',
+    titulo: 'Código das tarefas e Análise Rápida da Mecânica',
+    resumo: 'Cada tarefa do Cronograma Mecânica ganha um código MEC (mês, ano e ordem), a tarefa feita fica travada e a nova aba Análise Rápida mostra o mês em gráficos.',
+    areas: ['mecanica'],
+    rota: '/mecanica/cronograma?aba=analise',
+    commit: 'Cronograma Mecânica: código MEC',
+    passos: [
+      { titulo: 'Código MEC', texto: 'Toda tarefa tem um código como MEC-122601: mês 12, ano 26, a 1ª do mês. Ele aparece na Lista (com ordem pelo título da coluna), na tarefa, no calendário e nas Programadas do mecânico; a busca também acha pelo código.' },
+      { titulo: 'Tarefa travada', texto: 'Depois de Feito, a tarefa não muda mais nenhum campo nem pode ser excluída. Começada pelo mecânico, o veículo não pode mais ser trocado.' },
+      { titulo: 'Análise Rápida', texto: 'A nova aba mostra as manutenções do mês das setas: quantas abertas e feitas, Fábrica x Terceirizado e Preventivas x Corretivas.' },
+    ],
+  },
+  {
     id: 'checklist-avarias',
     data: '2026-12-17',
     titulo: 'Avaria do checklist vira pedido de compra e manutenção agendada',

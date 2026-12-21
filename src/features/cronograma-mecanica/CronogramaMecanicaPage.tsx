@@ -17,6 +17,7 @@ import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import type { RevisaoLida } from '../revisao/domain/documento';
 import { CATEGORIAS } from '../revisao/domain/listas';
 import { diaDe } from '../revisao/domain/registro';
+import AnaliseRapida from './AnaliseRapida';
 import TarefaDialog from './TarefaDialog';
 import { colunasGrupo, colunasLista } from './colunas';
 import { Calendario, Grade } from './componentes';
@@ -28,9 +29,9 @@ import {
   type VeiculoRef,
 } from './tarefasDominio';
 
-type Aba = 'lista' | 'veiculo' | 'status' | 'calendario';
-// Ordem pedida pelo responsável (2026-12-17); no mesmo dia, Lista e Em aberto viraram uma aba só.
-const ABAS: [Aba, string][] = [['lista', 'Lista'], ['veiculo', 'Por veículo'], ['status', 'Por status'], ['calendario', 'Calendário']];
+type Aba = 'lista' | 'veiculo' | 'status' | 'calendario' | 'analise';
+// Ordem pedida pelo responsável (2026-12-17); no mesmo dia, Lista e Em aberto viraram uma aba só; Análise Rápida em 2026-12-21.
+const ABAS: [Aba, string][] = [['lista', 'Lista'], ['veiculo', 'Por veículo'], ['status', 'Por status'], ['calendario', 'Calendário'], ['analise', 'Análise Rápida']];
 const lerAba = (v: string | null): Aba => (ABAS.some(([a]) => a === v) ? (v as Aba) : 'lista');
 
 /** A janela aberta: uma tarefa (nova = null) ou nada. A manutenção sem tarefa abre a página da manutenção. */
@@ -228,6 +229,7 @@ export default function CronogramaMecanicaPage() {
               onAbrir={(g) => abrirGrupo({ status: g.chave as Filtros['status'] })} vazio="Nada neste mês." />
           )}
           {aba === 'calendario' && <Box><Calendario linhas={doMes} mes={mes} hoje={hoje} onAbrir={abrir} /></Box>}
+          {aba === 'analise' && <AnaliseRapida linhas={todas ?? []} mes={mes} hoje={hoje} />}
         </>
       )}
 

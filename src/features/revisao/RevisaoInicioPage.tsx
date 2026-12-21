@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { itemFrotaLabel, type ItemFrotaV2 } from '../../utils/cadastrosV2';
 import { comecarTarefa, desfazerComeco, listarTarefasAbertas } from '../cronograma-mecanica/tarefasDados';
-import { PRIORIDADES, programadasParaComecar, tituloCategoria, type Tarefa } from '../cronograma-mecanica/tarefasDominio';
+import { PRIORIDADES, programadasParaComecar, textoCodigo, tituloCategoria, type Tarefa } from '../cronograma-mecanica/tarefasDominio';
 import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import { catalogoParaCategoria, type CatalogoId } from '../checklist-mecanico/domain/catalogo';
 import { checklistVeiculoDe, listarVeiculosChecklist } from '../checklist-mecanico/data/checklistFirestore';
@@ -313,7 +313,7 @@ function Programadas({ tarefas, veiculos, bloqueada, onAbrir }: {
             <Stack direction="row" spacing={1.5} alignItems="center">
               <EventNoteOutlinedIcon color="action" />
               <Stack sx={{ minWidth: 0 }}>
-                <Typography fontWeight={700}>{t.veiculo?.identificador} · {t.nome}</Typography>
+                <Typography fontWeight={700}>{t.codigo ? `${textoCodigo(t.codigo)} · ` : ''}{t.veiculo?.identificador} · {t.nome}</Typography>
                 <Typography variant="body2" color="text.secondary">
                   {[t.prioridade ? PRIORIDADES[t.prioridade].rotulo : '', tituloCategoria(t.categoria), t.data ? `para ${exibirDia(t.data)}` : '',
                     t.mecanicos.map((m) => m.nome).join(', ')].filter(Boolean).join(' · ') || t.veiculo?.nome}

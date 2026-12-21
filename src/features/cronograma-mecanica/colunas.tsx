@@ -9,6 +9,7 @@ const dia = (d: Dia | null) => texto(d ? exibirDia(d) : '');
 
 /** A Lista (Lista e Em aberto juntas, 2026-12-17): "Feita em" só com os feitos. Todas ordenam pelo título. */
 export const colunasLista = (hoje: Dia, feitos: boolean): Coluna<Linha>[] => [
+  { titulo: 'Código', ordem: 'codigo', largura: '112px', render: (l) => <Typography variant="body2" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{l.codigo || '—'}</Typography> },
   { titulo: 'Tarefa', ordem: 'tarefa', largura: 'minmax(260px, 3fr)', render: (l) => <CelulaTarefa l={l} /> },
   { titulo: 'Status', ordem: 'status', largura: 'minmax(150px, 1.2fr)', render: (l) => <PilulaStatus status={l.status} /> },
   { titulo: 'Prioridade', ordem: 'prioridade', largura: 'minmax(110px, 0.8fr)', render: (l) => <Prioridade p={l.prioridade} /> },

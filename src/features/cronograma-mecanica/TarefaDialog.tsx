@@ -9,7 +9,8 @@ import type { RevisaoLida } from '../revisao/domain/documento';
 import { CATEGORIAS } from '../revisao/domain/listas';
 import { exibirDia, type Dia } from '../revisao/domain/registro';
 import {
-  LIMITES, LOCAIS, LOCAL_IDS, PRIORIDADES, PRIORIDADE_IDS, STATUS, STATUS_IDS, erroDoForm, formDaTarefa, formVazio,
+  LIMITES, LOCAIS, LOCAL_IDS, PRIORIDADES, PRIORIDADE_IDS, STATUS, STATUS_IDS, erroDoForm, formDaTarefa, formVazio, textoCodigo,
+  veiculoTravado,
   type PessoaRef, type Tarefa, type TarefaForm, type VeiculoRef,
 } from './tarefasDominio';
 
@@ -63,7 +64,11 @@ export default function TarefaDialog({ tarefa, manutencao, veiculos, mecanicos, 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<'excluir' | 'desligar' | null>(null);
-  const ler = !podeEditar;
+  // Travas (pedido do responsável, 2026-12-21): a feita (também a que o app já fechou) não muda nada; a começada não troca
+  // o veículo. As Rules conferem as duas.
+  const feita = tarefa?.status === 'feito' || manutencao?.registro.dataRetorno != null;
+  const ler = !podeEditar || feita;
+  const semTrocarVeiculo = !feita && veiculoTravado(tarefa);
   const set = (parte: Partial<TarefaForm>) => setForm((f) => ({ ...f, ...parte }));
   // Quem já está na tarefa (importada do Friday, por exemplo) continua na lista, mesmo sem a credencial.
   const pessoas = [...mecanicos, ...form.mecanicos.filter((m) => !mecanicos.some((x) => x.uid === m.uid))];
@@ -94,20 +99,24 @@ export default function TarefaDialog({ tarefa, manutencao, veiculos, mecanicos, 
       <AppBar position="sticky" color="primary" elevation={0}>
         <Toolbar>
           <IconButton edge="start" color="inherit" aria-label="Fechar" onClick={onFechar} disabled={salvando}><CloseRoundedIcon /></IconButton>
-          <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>{tarefa ? 'Tarefa' : 'Nova tarefa'}</Typography>
+          <Typography variant="h6" sx={{ flex: 1, ml: 1 }}>{tarefa ? `Tarefa${tarefa.codigo ? ` ${textoCodigo(tarefa.codigo)}` : ''}` : 'Nova tarefa'}</Typography>
         </Toolbar>
       </AppBar>
       <Stack spacing={2.5} sx={{ p: 2 }}>
+        {feita && podeEditar && <Alert severity="info">Tarefa feita: nenhum campo pode mais ser alterado.</Alert>}
         <Autocomplete
           options={veiculos}
           value={form.veiculo}
-          disabled={ler}
+          disabled={ler || semTrocarVeiculo}
           groupBy={(v) => (v.categoria === 'EXTRA' ? 'Máquinas' : 'Veículos')}
           onChange={(_, v) => set({ veiculo: v })}
           getOptionLabel={(v) => `${v.identificador} — ${v.nome}`}
           isOptionEqualToValue={(a, b) => a.id === b.id}
           noOptionsText="Nenhum veículo ou máquina encontrado"
-          renderInput={(params) => <TextField {...params} label="Veículo ou máquina" />}
+          renderInput={(params) => (
+            <TextField {...params} label="Veículo ou máquina"
+              helperText={semTrocarVeiculo ? 'Começada pelo mecânico: o veículo não pode mais ser trocado.' : undefined} />
+          )}
         />
         <TextField label="O que fazer" value={form.nome} disabled={ler} onChange={(e) => set({ nome: e.target.value })}
           placeholder="Ex.: baixar câmbio e revisar" multiline slotProps={{ htmlInput: { maxLength: LIMITES.nome } }} />
@@ -117,6 +126,9 @@ export default function TarefaDialog({ tarefa, manutencao, veiculos, mecanicos, 
           desabilitado={ler} onEscolher={(prioridade) => set({ prioridade })} cor={(id) => PRIORIDADES[id].cor} />
         <Escolha titulo="Status" opcoes={STATUS_IDS.map((id) => ({ id, rotulo: STATUS[id].rotulo }))} valor={form.status} limpa={false}
           desabilitado={ler} onEscolher={(status) => status && set({ status })} cor={(id) => STATUS[id].cor} />
+        {!feita && podeEditar && form.status === 'feito' && (
+          <Typography variant="body2" color="warning.main" sx={{ mt: -1.5 }}>Depois de salva como Feito, a tarefa não pode mais ser alterada.</Typography>
+        )}
         <Escolha titulo="Onde" opcoes={LOCAL_IDS.map((id) => ({ id, rotulo: LOCAIS[id] }))} valor={form.local} limpa={false}
           desabilitado={ler} onEscolher={(local) => local && set({ local })} />
         <Box>
@@ -139,7 +151,7 @@ export default function TarefaDialog({ tarefa, manutencao, veiculos, mecanicos, 
 
         {tarefa?.manutencaoId && (
           <Alert severity={manutencao ? 'info' : 'warning'}
-            action={podeEditar && !manutencao ? <Button color="inherit" size="small" onClick={() => setConfirmar('desligar')}>Desfazer</Button> : undefined}>
+            action={podeEditar && !feita && !manutencao ? <Button color="inherit" size="small" onClick={() => setConfirmar('desligar')}>Desfazer</Button> : undefined}>
             {manutencao ? (
               <>
                 Manutenção {manutencao.registro.dataRetorno ? `fechada (voltou em ${exibirDia(manutencao.registro.dataRetorno)})` : 'aberta'}
@@ -181,7 +193,7 @@ export default function TarefaDialog({ tarefa, manutencao, veiculos, mecanicos, 
             {confirmar === 'excluir' ? 'Excluir esta tarefa?' : 'A tarefa volta a ser programada e pode ser começada de novo pelo app. Continuar?'}
           </Alert>
         )}
-        {podeEditar ? (
+        {podeEditar && !feita ? (
           <Stack direction="row" spacing={1} justifyContent="space-between">
             {tarefa && !tarefa.manutencaoId
               ? <Button color="error" disabled={salvando} onClick={() => setConfirmar('excluir')}>Excluir</Button>

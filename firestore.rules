@@ -1339,8 +1339,12 @@ service cloud.firestore {
     function mecanicaTarefa(d) {
       return d.keys().hasOnly(['schemaVersion', 'nome', 'veiculo', 'categoria', 'prioridade', 'status', 'aberta', 'mecanicos',
           'data', 'observacao', 'manutencaoId', 'comecadaEm', 'comecadaPor', 'concluidaEm', 'origem', 'friday', 'criadoEm',
-          'criadoPor', 'atualizadoEm', 'atualizadoPor', 'checklist', 'local'])
+          'criadoPor', 'atualizadoEm', 'atualizadoPor', 'checklist', 'local', 'codigo'])
         && (!('checklist' in d) || mecanicaTarefaChecklist(d.checklist))
+        // Código MEC-MMAANN (2026-12-21): { mes: 'AAAA-MM', numero }; obrigatório na criação, nunca muda (as antigas recebem
+        // pela ferramenta do responsável, que não passa por aqui).
+        && (!('codigo' in d) || (d.codigo is map && d.codigo.keys().hasOnly(['mes', 'numero']) && d.codigo.keys().hasAll(['mes', 'numero'])
+          && d.codigo.mes is string && d.codigo.mes.matches('^[0-9]{4}-[0-9]{2}$') && d.codigo.numero is int && d.codigo.numero >= 1))
         // Onde a manutenção é feita (2026-12-17): opcional; quem não escolheu não grava a chave.
         && (!('local' in d) || d.local in ['fabrica', 'terceirizado'])
         && d.keys().hasAll(['schemaVersion', 'nome', 'veiculo', 'categoria', 'prioridade', 'status', 'aberta', 'mecanicos',
@@ -1385,20 +1389,38 @@ service cloud.firestore {
         );
     }
 
+    // O contador do código, um por mês (AAAA-MM): sobe de um em um, na mesma gravação da tarefa que leva o número.
+    match /mecanica-contadores/{mes} {
+      allow read: if veArea('mecanica');
+      allow create: if editaArea('mecanica') && mes.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['ultimo']) && request.resource.data.ultimo == 1;
+      allow update: if editaArea('mecanica')
+        && request.resource.data.keys().hasOnly(['ultimo']) && request.resource.data.ultimo == resource.data.ultimo + 1;
+      allow delete: if false;
+    }
+    function mecanicaCodigoNovo(c) {
+      let contador = /databases/$(database)/documents/mecanica-contadores/$(c.mes);
+      return getAfter(contador).data.ultimo == c.numero
+        && (exists(contador) ? get(contador).data.ultimo == c.numero - 1 : c.numero == 1);
+    }
+
     match /mecanica-tarefas/{tarefaId} {
       allow read: if veArea('mecanica') || isMecanico();
       allow create: if editaArea('mecanica') && mecanicaTarefa(request.resource.data)
+        && 'codigo' in request.resource.data && mecanicaCodigoNovo(request.resource.data.codigo)
         && request.resource.data.origem == 'web' && request.resource.data.friday == null
         && request.resource.data.manutencaoId == null && request.resource.data.comecadaEm == null
         && request.resource.data.comecadaPor == null
         && comercialPessoa(request.resource.data.criadoPor) && request.resource.data.criadoEm == request.time;
-      allow update: if (editaArea('mecanica') && mecanicaTarefa(request.resource.data)
-          && didNotChange(['criadoPor', 'criadoEm', 'origem', 'friday', 'checklist'])
+      // Travas (2026-12-21): a feita não muda mais nada (nem pelo mecânico); a começada não troca o veículo.
+      allow update: if resource.data.status != 'feito' && ((editaArea('mecanica') && mecanicaTarefa(request.resource.data)
+          && didNotChange(['criadoPor', 'criadoEm', 'origem', 'friday', 'checklist', 'codigo'])
+          && (resource.data.manutencaoId == null || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['veiculo']))
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['manutencaoId', 'comecadaEm', 'comecadaPor'])
             || (request.resource.data.manutencaoId == null && request.resource.data.comecadaEm == null
               && request.resource.data.comecadaPor == null)))
-        || (isManutencaoV2User() && mecanicaTarefaComecar());
-      allow delete: if editaArea('mecanica') && resource.data.manutencaoId == null;
+        || (isManutencaoV2User() && mecanicaTarefaComecar()));
+      allow delete: if editaArea('mecanica') && resource.data.manutencaoId == null && resource.data.status != 'feito';
     }
 
 

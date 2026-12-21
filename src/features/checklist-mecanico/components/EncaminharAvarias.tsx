@@ -14,7 +14,7 @@ import {
 import { criarPedido, pedidosDoChecklist } from '../../compras/pedidos/pedidosDados';
 import { criarTarefa, tarefasDoChecklist } from '../../cronograma-mecanica/tarefasDados';
 import {
-  LOCAIS, LOCAL_IDS, PRIORIDADE_IDS, PRIORIDADES as PRIORIDADES_TAREFA, STATUS as STATUS_TAREFA, erroDoForm,
+  LOCAIS, LOCAL_IDS, PRIORIDADE_IDS, PRIORIDADES as PRIORIDADES_TAREFA, STATUS as STATUS_TAREFA, erroDoForm, textoCodigo,
   type LocalId, type PrioridadeId, type Tarefa, type TarefaForm,
 } from '../../cronograma-mecanica/tarefasDominio';
 import {
@@ -66,7 +66,7 @@ export default function EncaminharAvarias({ checklist }: { checklist: ChecklistD
             {(pedidosDa(a).length > 0 || tarefasDa(a).length > 0) && (
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
                 {pedidosDa(a).map((p) => <Chip key={p.id} size="small" icon={<ShoppingCartOutlinedIcon />} label={`${codigo(p)} · ${STATUS_PEDIDO[p.status].rotulo}`} />)}
-                {tarefasDa(a).map((t) => <Chip key={t.id} size="small" icon={<AssignmentOutlinedIcon />} label={`Manutenção agendada${t.data ? ` ${t.data.slice(8, 10)}/${t.data.slice(5, 7)}` : ''} · ${STATUS_TAREFA[t.status].rotulo}`} />)}
+                {tarefasDa(a).map((t) => <Chip key={t.id} size="small" icon={<AssignmentOutlinedIcon />} label={`${t.codigo ? `${textoCodigo(t.codigo)} · ` : ''}Manutenção agendada${t.data ? ` ${t.data.slice(8, 10)}/${t.data.slice(5, 7)}` : ''} · ${STATUS_TAREFA[t.status].rotulo}`} />)}
               </Stack>
             )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 1.5 }}>

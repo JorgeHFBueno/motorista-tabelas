@@ -5,7 +5,7 @@
 // inteiro. A manutenção aberta sem tarefa entra no cronograma como "não programada". Regras puras (sem Firebase);
 // teste em tests/cronograma-mecanica.test.ts.
 import type { RevisaoLida } from '../revisao/domain/documento';
-import { CATEGORIAS, tituloDe, type CategoriaId } from '../revisao/domain/listas';
+import { CATEGORIAS, tituloDe, type CategoriaId, type RevisaoTipo } from '../revisao/domain/listas';
 import { diaDe, lerDia, type Dia } from '../revisao/domain/registro';
 import { diasDoMes, periodoDaRevisao, type Mes } from './cronogramaMecanicaDominio';
 
@@ -56,6 +56,8 @@ export type SessaoFriday = { inicio: string; fim: string | null; por: string };
 
 export type Tarefa = {
   id: string;
+  /** Código do cronograma (2026-12-21): o mês e o ano de criação e a ordem no mês; null nas que ainda não receberam. */
+  codigo: CodigoTarefa | null;
   nome: string;
   veiculo: VeiculoRef | null;
   categoria: CategoriaId | null;
@@ -83,6 +85,27 @@ export type Tarefa = {
   atualizadoPor: PessoaRef | null;
 };
 
+// ---------------------------------------------------------------- código (MEC-MMAANN)
+
+/** Gravado como `{ mes: 'AAAA-MM', numero }`; na tela, "MEC-" + mês, ano (dois dígitos) e a ordem no mês. */
+export type CodigoTarefa = { mes: string; numero: number };
+
+/**
+ * "MEC-122601": mês 12, ano 26, a primeira do mês (pedido do responsável, 2026-12-21, como o código do CronoLog). A ordem
+ * tem dois dígitos e cresce para três depois de 99.
+ */
+export const textoCodigo = (c: CodigoTarefa) => `MEC-${c.mes.slice(5, 7)}${c.mes.slice(2, 4)}${String(c.numero).padStart(2, '0')}`;
+
+/** O mês (Brasília) em que a tarefa nasce, que escolhe o contador. */
+export const mesDoCodigo = (hoje: Dia) => hoje.slice(0, 7);
+
+const lerCodigo = (v: unknown): CodigoTarefa | null => {
+  const c = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  return typeof c.mes === 'string' && /^\d{4}-\d{2}$/.test(c.mes) && Number.isInteger(c.numero) && (c.numero as number) >= 1
+    ? { mes: c.mes, numero: c.numero as number }
+    : null;
+};
+
 // ---------------------------------------------------------------- leitura do documento
 
 const texto = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -103,6 +126,7 @@ export function tarefaDoDocumento(id: string, d: Record<string, unknown>): Taref
   const f = d.friday == null ? null : mapa(d.friday);
   return {
     id,
+    codigo: lerCodigo(d.codigo),
     nome: texto(d.nome),
     veiculo: typeof v.id === 'string' && v.id
       ? { id: v.id, categoria: texto(v.categoria), identificador: texto(v.identificador), nome: texto(v.nome) }
@@ -199,6 +223,8 @@ export type Linha = {
   chave: string;
   tarefa: Tarefa | null;
   manutencao: RevisaoLida | null;
+  /** "MEC-122601"; vazio na manutenção sem tarefa e nas tarefas ainda sem código. */
+  codigo: string;
   nome: string;
   veiculo: VeiculoRef | null;
   status: StatusExibido;
@@ -214,6 +240,10 @@ export type Linha = {
   /** Dia no calendário: o planejado; sem ele, o início da manutenção. */
   dia: Dia | null;
   concluidaEm: Dia | null;
+  /** Fábrica ou Terceirizado (da tarefa); null sem a escolha e na manutenção sem tarefa. */
+  local: LocalId | null;
+  /** Preventiva ou Corretiva, da manutenção do app; null enquanto não há manutenção. */
+  tipo: RevisaoTipo | null;
 };
 
 const veiculoDaManutencao = (m: RevisaoLida): VeiculoRef => {
@@ -237,6 +267,7 @@ export function montarLinhas(tarefas: readonly Tarefa[], manutencoes: readonly R
       chave: `t-${t.id}`,
       tarefa: t,
       manutencao: m,
+      codigo: t.codigo ? textoCodigo(t.codigo) : '',
       nome: t.nome,
       veiculo: t.veiculo,
       status,
@@ -248,6 +279,8 @@ export function montarLinhas(tarefas: readonly Tarefa[], manutencoes: readonly R
       desde: t.criadoEm ? diaDe(t.criadoEm) : t.data ?? hoje,
       dia: t.data ?? p?.inicio ?? null,
       concluidaEm: status !== 'feito' ? null : t.concluidaEm ?? (fechadaPeloApp ? m!.registro.dataRetorno : null) ?? null,
+      local: t.local,
+      tipo: m?.registro.tipo ?? null,
     };
   });
   for (const m of manutencoes) {
@@ -257,6 +290,7 @@ export function montarLinhas(tarefas: readonly Tarefa[], manutencoes: readonly R
       chave: `m-${m.registro.id}`,
       tarefa: null,
       manutencao: m,
+      codigo: '',
       nome: m.registro.motivo.trim() || 'Manutenção sem motivo',
       veiculo: veiculoDaManutencao(m),
       status: p.aberta ? 'manutencao' : 'feito',
@@ -268,6 +302,8 @@ export function montarLinhas(tarefas: readonly Tarefa[], manutencoes: readonly R
       desde: p.inicio,
       dia: p.inicio,
       concluidaEm: m.registro.dataRetorno,
+      local: null,
+      tipo: m.registro.tipo,
     });
   }
   return linhas;
@@ -313,7 +349,7 @@ export function filtrar(linhas: readonly Linha[], f: Filtros): Linha[] {
     && (!f.prioridade || l.prioridade === f.prioridade)
     && (!f.categoria || l.categoria === f.categoria)
     && (f.programada === 'todas' || l.programada === (f.programada === 'programadas'))
-    && (!termo || semAcento([l.nome, l.veiculo?.identificador ?? '', l.veiculo?.nome ?? '', ...l.mecanicos].join(' ')).includes(termo)));
+    && (!termo || semAcento([l.codigo, l.nome, l.veiculo?.identificador ?? '', l.veiculo?.nome ?? '', ...l.mecanicos].join(' ')).includes(termo)));
 }
 
 /**
@@ -332,7 +368,7 @@ export function diasAberta(l: Linha, hoje: Dia): number {
   return Math.max(0, Math.round((ms(hoje) - ms(l.desde)) / 86_400_000));
 }
 
-export type ColunaOrdem = 'tarefa' | 'status' | 'prioridade' | 'mecanico' | 'data' | 'abertaHa' | 'feitaEm';
+export type ColunaOrdem = 'codigo' | 'tarefa' | 'status' | 'prioridade' | 'mecanico' | 'data' | 'abertaHa' | 'feitaEm';
 /** Ordem escolhida no cabeçalho; null = a padrão. */
 export type Ordem = { coluna: ColunaOrdem; direcao: 'asc' | 'desc' } | null;
 
@@ -352,6 +388,8 @@ function comparaPadrao(a: Linha, b: Linha): number {
 
 function valorDe(l: Linha, coluna: ColunaOrdem, hoje: Dia): string | number | null {
   switch (coluna) {
+    // Pelo mês e depois pela ordem no mês (MEC-012701 vem depois de MEC-122601).
+    case 'codigo': return l.tarefa?.codigo ? `${l.tarefa.codigo.mes}-${String(l.tarefa.codigo.numero).padStart(4, '0')}` : null;
     case 'tarefa': return semAcento(l.nome);
     case 'status': return STATUS_EXIBIDOS.indexOf(l.status);
     case 'prioridade': return l.prioridade ? pesoPrioridade(l.prioridade) : null;
@@ -420,6 +458,53 @@ export function porDia(linhas: readonly Linha[], mes: Mes): Map<Dia, Linha[]> {
 /** "IVK1A23 · baixar câmbio", o texto da pílula. */
 export const tituloCurto = (l: Linha) => (l.veiculo ? `${l.veiculo.identificador} · ${l.nome}` : l.nome);
 export const tituloCategoria = (c: CategoriaId | null) => (c ? tituloDe(CATEGORIAS, c) ?? '' : '');
+
+// ---------------------------------------------------------------- travas (2026-12-21)
+
+/**
+ * Pedido do responsável (2026-12-21): a tarefa feita não muda mais nenhum campo nem é excluída; a começada (ligada a uma
+ * manutenção ainda aberta) não troca o veículo. Também vale para a que o app já fechou e o banco ainda diz aberta.
+ */
+export const tarefaTravada = (l: Pick<Linha, 'status'>) => l.status === 'feito';
+export const veiculoTravado = (t: Pick<Tarefa, 'manutencaoId'> | null) => Boolean(t?.manutencaoId);
+
+// ---------------------------------------------------------------- Análise Rápida (2026-12-21)
+
+export type Contagem<K extends string> = { chave: K | 'sem'; rotulo: string; total: number; cor: string };
+
+export type Analise = {
+  total: number;
+  abertas: number;
+  feitas: number;
+  /** Fábrica, Terceirizado e Não informado (da tarefa; a manutenção sem tarefa não tem). */
+  local: Contagem<LocalId>[];
+  /** Preventiva, Corretiva e Sem tipo (da manutenção do app; a tarefa ainda não começada não tem). */
+  tipo: Contagem<RevisaoTipo>[];
+};
+
+const SEM_COR = '#B8C1CB';
+
+/** As manutenções do mês (as linhas que tocam o mês, as mesmas da Lista com Feitos), contadas para os gráficos. */
+export function analiseDoMes(linhas: readonly Linha[], mes: Mes, hoje: Dia): Analise {
+  const doMes = linhas.filter((l) => tocaMes(l, mes, hoje));
+  const conta = <K extends string>(chave: (l: Linha) => K | null, itens: { chave: K; rotulo: string; cor: string }[], semRotulo: string): Contagem<K>[] => [
+    ...itens.map((i) => ({ ...i, total: doMes.filter((l) => chave(l) === i.chave).length })),
+    { chave: 'sem' as const, rotulo: semRotulo, cor: SEM_COR, total: doMes.filter((l) => chave(l) == null).length },
+  ];
+  return {
+    total: doMes.length,
+    abertas: doMes.filter((l) => l.aberta).length,
+    feitas: doMes.filter((l) => !l.aberta).length,
+    local: conta((l) => l.local, [
+      { chave: 'fabrica', rotulo: LOCAIS.fabrica, cor: '#2F6B98' },
+      { chave: 'terceirizado', rotulo: LOCAIS.terceirizado, cor: '#E07A3C' },
+    ], 'Não informado'),
+    tipo: conta((l) => l.tipo, [
+      { chave: 'preventiva', rotulo: 'Preventiva', cor: '#2E9D6F' },
+      { chave: 'corretiva', rotulo: 'Corretiva', cor: '#D64550' },
+    ], 'Sem tipo'),
+  };
+}
 
 // ---------------------------------------------------------------- /motorista/manutencao
 

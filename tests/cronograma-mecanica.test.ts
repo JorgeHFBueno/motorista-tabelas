@@ -5,7 +5,8 @@ import {
 } from '../src/features/cronograma-mecanica/cronogramaMecanicaDominio';
 import {
   SEM_FILTROS, camposDoForm, diasAberta, erroDoForm, filtrar, formVazio, linhasDaLista, montarLinhas, ordenarLinhas, porDia,
-  porStatus, porVeiculo, programadasParaComecar, proximaOrdem, tarefaDoDocumento, tarefasParaConcluir, tocaMes, type Tarefa,
+  analiseDoMes, mesDoCodigo, porStatus, porVeiculo, programadasParaComecar, proximaOrdem, tarefaDoDocumento, tarefaTravada,
+  tarefasParaConcluir, textoCodigo, tocaMes, veiculoTravado, type Tarefa,
 } from '../src/features/cronograma-mecanica/tarefasDominio';
 import { lerRevisao } from '../src/features/revisao/domain/documento';
 
@@ -217,4 +218,70 @@ test('cronograma-mecanica: Fábrica ou Terceirizado só é gravado quando escolh
   assert.equal(tarefaDoDocumento('t', { nome: 'x', local: 'fabrica' }).local, 'fabrica');
   assert.equal(tarefaDoDocumento('t', { nome: 'x', local: 'outro' }).local, null);
   assert.equal(tarefaDoDocumento('t', { nome: 'x' }).local, null);
+});
+
+test('código MEC-MMAANN: mês, ano, ordem com dois dígitos (três depois de 99), lido do documento e na busca e na ordem', () => {
+  assert.equal(textoCodigo({ mes: '2026-12', numero: 1 }), 'MEC-122601');
+  assert.equal(textoCodigo({ mes: '2027-01', numero: 105 }), 'MEC-0127105');
+  assert.equal(mesDoCodigo('2026-12-21'), '2026-12');
+  assert.deepEqual(tarefa('c', { codigo: { mes: '2026-12', numero: 7 } }).codigo, { mes: '2026-12', numero: 7 });
+  assert.equal(tarefa('c', { codigo: { mes: '12/2026', numero: 7 } }).codigo, null);
+  assert.equal(tarefa('c', { codigo: { mes: '2026-12', numero: 0 } }).codigo, null);
+  const linhas = montarLinhas([
+    tarefa('jan', { codigo: { mes: '2027-01', numero: 1 } }),
+    tarefa('dez9', { codigo: { mes: '2026-12', numero: 9 } }),
+    tarefa('dez10', { codigo: { mes: '2026-12', numero: 10 } }),
+    tarefa('sem'),
+  ], [], HOJE);
+  assert.deepEqual(linhas.map((l) => l.codigo), ['MEC-012701', 'MEC-122609', 'MEC-122610', '']);
+  assert.deepEqual(ordenarLinhas(linhas, { coluna: 'codigo', direcao: 'asc' }, HOJE).map((l) => l.chave), ['t-dez9', 't-dez10', 't-jan', 't-sem']);
+  assert.deepEqual(filtrar(linhas, { ...SEM_FILTROS, busca: 'mec-122610' }).map((l) => l.chave), ['t-dez10']);
+});
+
+test('travas: feita (também a fechada pelo app) não muda; começada não troca o veículo', () => {
+  const linhas = montarLinhas([
+    tarefa('feita', { status: 'feito', aberta: false, concluidaEm: '2026-12-10' }),
+    tarefa('fechada-app', { manutencaoId: 'r1' }),
+    tarefa('comecada', { manutencaoId: 'r2' }),
+    tarefa('livre'),
+  ], [revisao('r1', 'AAA', { entrada: '2026-12-05', retorno: '2026-12-08' }), revisao('r2', 'AAA', { entrada: '2026-12-15' })], HOJE);
+  const por = Object.fromEntries(linhas.map((l) => [l.chave, l]));
+  assert.deepEqual(['t-feita', 't-fechada-app', 't-comecada', 't-livre'].map((k) => tarefaTravada(por[k])), [true, true, false, false]);
+  assert.deepEqual([veiculoTravado(por['t-comecada'].tarefa), veiculoTravado(por['t-livre'].tarefa), veiculoTravado(null)], [true, false, false]);
+});
+
+test('análise rápida: as do mês, Fábrica x Terceirizado e Preventiva x Corretiva', () => {
+  const linhas = montarLinhas([
+    tarefa('fab', { local: 'fabrica', manutencaoId: 'r1' }),
+    tarefa('ter', { local: 'terceirizado' }),
+    tarefa('sem-local', { status: 'feito', aberta: false, concluidaEm: '2026-12-03' }),
+    tarefa('outubro', { status: 'feito', aberta: false, criadoEm: new Date(2026, 9, 1), concluidaEm: '2026-10-05' }),
+  ], [
+    revisao('r1', 'AAA', { entrada: '2026-12-10' }, { tipo: 'corretiva' }),
+    revisao('r9', 'BBB', { entrada: '2026-12-12', retorno: '2026-12-13' }),
+  ], HOJE);
+  const a = analiseDoMes(linhas, '2026-12', HOJE);
+  assert.deepEqual([a.total, a.abertas, a.feitas], [4, 2, 2]);
+  assert.deepEqual(a.local.map((c) => [c.rotulo, c.total]), [['Fábrica', 1], ['Terceirizado', 1], ['Não informado', 2]]);
+  assert.deepEqual(a.tipo.map((c) => [c.rotulo, c.total]), [['Preventiva', 1], ['Corretiva', 1], ['Sem tipo', 2]]);
+  assert.equal(analiseDoMes(linhas, '2026-10', HOJE).total, 1);
+});
+
+test('códigos das tarefas antigas: por mês de criação em Brasília, na ordem de criação, depois do maior já dado', async () => {
+  const { mesBrasilia, numerar } = await import('../tools/codigos-tarefas-mecanica/numerar');
+  assert.equal(mesBrasilia('2026-12-01T02:30:00Z'), '2026-11'); // 23:30 de 30/11 em Brasília
+  const r = numerar([
+    { id: 'b', criadoEm: '2026-12-05T12:00:00Z', codigo: null },
+    { id: 'a', criadoEm: '2026-12-05T12:00:00Z', codigo: null },
+    { id: 'velha', criadoEm: '2026-11-20T12:00:00Z', codigo: null },
+    { id: 'nova', criadoEm: '2026-12-21T12:00:00Z', codigo: { mes: '2026-12', numero: 3 } },
+    { id: 'sem-data', criadoEm: null, codigo: null },
+  ], { '2026-12': 2 });
+  assert.deepEqual(r.codigos, [
+    { id: 'velha', codigo: { mes: '2026-11', numero: 1 } },
+    { id: 'a', codigo: { mes: '2026-12', numero: 4 } },
+    { id: 'b', codigo: { mes: '2026-12', numero: 5 } },
+  ]);
+  assert.deepEqual(r.contadores, { '2026-11': 1, '2026-12': 5 });
+  assert.deepEqual(r.semData, ['sem-data']);
 });

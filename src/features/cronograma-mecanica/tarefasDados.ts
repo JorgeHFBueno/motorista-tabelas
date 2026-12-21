@@ -2,7 +2,7 @@
 // Cronograma Mecânica mostra. Leitura pedida pelo responsável (2026-12-17): as abertas e as do mês; outro mês, quando a
 // pessoa troca. Só consultas de um campo (índices automáticos).
 import {
-  Timestamp, addDoc, collection, deleteDoc, doc, documentId, getDocs, query, serverTimestamp, updateDoc, where, writeBatch,
+  Timestamp, collection, deleteDoc, doc, documentId, getDocs, query, runTransaction, serverTimestamp, updateDoc, where, writeBatch,
   type QueryConstraint,
 } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -10,10 +10,12 @@ import { lerRevisao, type RevisaoLida } from '../revisao/domain/documento';
 import type { Dia } from '../revisao/domain/registro';
 import type { Mes } from './cronogramaMecanicaDominio';
 import {
-  camposDoForm, limitesDoMes, tarefaDoDocumento, type PessoaRef, type Tarefa, type TarefaForm,
+  camposDoForm, limitesDoMes, mesDoCodigo, tarefaDoDocumento, type PessoaRef, type Tarefa, type TarefaForm,
 } from './tarefasDominio';
 
 const TAREFAS = 'mecanica-tarefas';
+/** Um documento por mês (AAAA-MM) com o último número de código dado (2026-12-21). */
+const CONTADORES = 'mecanica-contadores';
 const MANUTENCOES = 'manutencoes-v2';
 
 async function buscar<T>(colecao: string, ler: (id: string, d: Record<string, unknown>) => T, ...filtros: QueryConstraint[]): Promise<Map<string, T>> {
@@ -60,16 +62,31 @@ export async function carregarCronograma(mes: Mes): Promise<{ tarefas: Tarefa[];
 
 const assinatura = (autor: PessoaRef) => ({ atualizadoPor: autor, atualizadoEm: serverTimestamp() });
 
-/** `checklist`: a avaria de onde o mecânico abriu a tarefa (2026-12-17); sem ela, o campo não é gravado. */
+/**
+ * `checklist`: a avaria de onde o mecânico abriu a tarefa (2026-12-17); sem ela, o campo não é gravado. A tarefa nasce com
+ * o código (2026-12-21): o contador do mês (mecanica-contadores/AAAA-MM) sobe um na mesma transação, então duas pessoas
+ * criando ao mesmo tempo não repetem número (como o CronoLog).
+ */
 export async function criarTarefa(form: TarefaForm, autor: PessoaRef, hoje: Dia, checklist: Tarefa['checklist'] = null): Promise<string> {
-  const ref = await addDoc(collection(db, TAREFAS), {
-    schemaVersion: 1,
-    ...camposDoForm(form, hoje, null),
-    manutencaoId: null, comecadaEm: null, comecadaPor: null,
-    origem: 'web', friday: null,
-    ...(checklist ? { checklist } : {}),
-    criadoEm: serverTimestamp(), criadoPor: autor,
-    ...assinatura(autor),
+  const ref = doc(collection(db, TAREFAS));
+  const mes = mesDoCodigo(hoje);
+  const contadorRef = doc(db, CONTADORES, mes);
+  await runTransaction(db, async (transacao) => {
+    const contador = await transacao.get(contadorRef);
+    const ultimo = contador.exists() && typeof contador.data().ultimo === 'number' ? contador.data().ultimo as number : 0;
+    const numero = ultimo + 1;
+    if (contador.exists()) transacao.update(contadorRef, { ultimo: numero });
+    else transacao.set(contadorRef, { ultimo: numero });
+    transacao.set(ref, {
+      schemaVersion: 1,
+      codigo: { mes, numero },
+      ...camposDoForm(form, hoje, null),
+      manutencaoId: null, comecadaEm: null, comecadaPor: null,
+      origem: 'web', friday: null,
+      ...(checklist ? { checklist } : {}),
+      criadoEm: serverTimestamp(), criadoPor: autor,
+      ...assinatura(autor),
+    });
   });
   return ref.id;
 }

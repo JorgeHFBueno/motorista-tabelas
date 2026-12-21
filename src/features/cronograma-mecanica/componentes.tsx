@@ -106,7 +106,7 @@ const NA_CELULA = 4;
 function Pilula({ l, onClick }: { l: Linha; onClick: () => void }) {
   const { cor } = statusInfo(l.status);
   return (
-    <Tooltip title={`${tituloCurto(l)} · ${statusInfo(l.status).rotulo}`}>
+    <Tooltip title={`${l.codigo ? `${l.codigo} · ` : ''}${tituloCurto(l)} · ${statusInfo(l.status).rotulo}`}>
       <Box component="button" type="button" onClick={(e) => { e.stopPropagation(); onClick(); }}
         sx={{
           display: 'block', width: '100%', textAlign: 'left', border: 0, font: 'inherit', fontSize: 11.5, fontWeight: 600, lineHeight: 1.35,
