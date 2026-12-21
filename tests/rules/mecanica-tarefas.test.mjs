@@ -147,3 +147,14 @@ test('[firestore] mecanica-tarefas: a task opened from a checklist damage keeps 
   await assertFails(updateDoc(doc(dbAs('editar'), 'mecanica-tarefas', ref.id), { checklist: { ...checklist, item: 'Outro' }, ...assina('editar') }));
   await assertFails(updateDoc(doc(dbAs('editar'), 'mecanica-tarefas', 't-1'), { checklist, ...assina('editar') }));
 });
+
+test('[firestore] mecanica-tarefas: Fábrica ou Terceirizado is optional and only those two (2026-12-17)', async () => {
+  const col = collection(dbAs('editar'), 'mecanica-tarefas');
+  await assertFails(addDoc(col, nova('editar', { local: 'oficina' })));
+  await assertFails(addDoc(col, nova('editar', { local: null })), 'whoever did not choose does not write the key');
+  const ref = await assertSucceeds(addDoc(col, nova('editar', { local: 'terceirizado' })));
+  await assertSucceeds(updateDoc(doc(dbAs('editar'), 'mecanica-tarefas', ref.id), { local: 'fabrica', ...assina('editar') }));
+  await assertFails(updateDoc(doc(dbAs('editar'), 'mecanica-tarefas', ref.id), { local: 'outro', ...assina('editar') }));
+  await assertSucceeds(updateDoc(doc(dbAs('editar'), 'mecanica-tarefas', 't-2'), { local: 'terceirizado', ...assina('editar') }), 'an old task gets it');
+  await assertFails(updateDoc(doc(dbAs('mecanico'), 'mecanica-tarefas', 't-3'), { local: 'fabrica', ...assina('mecanico') }), 'the mecânico only links');
+});

@@ -46,6 +46,11 @@ const pesoPrioridade = (p: PrioridadeId | null) => (p ? PRIORIDADE_IDS.indexOf(p
 
 export const LIMITES = { nome: 300, observacao: 2000 } as const;
 
+/** Onde a manutenção é feita (2026-12-17, pedido do mecânico): na fábrica ou terceirizada. Ausente nas tarefas antigas. */
+export const LOCAIS = { fabrica: 'Fábrica', terceirizado: 'Terceirizado' } as const;
+export type LocalId = keyof typeof LOCAIS;
+export const LOCAL_IDS = Object.keys(LOCAIS) as LocalId[];
+
 /** Sessão do "Controle de tempo" do Friday (só nas importadas, para consulta). */
 export type SessaoFriday = { inicio: string; fim: string | null; por: string };
 
@@ -56,6 +61,8 @@ export type Tarefa = {
   categoria: CategoriaId | null;
   prioridade: PrioridadeId | null;
   status: StatusId;
+  /** Fábrica ou Terceirizado; null nas tarefas sem a escolha. */
+  local: LocalId | null;
   mecanicos: PessoaRef[];
   /** Dia planejado (opcional). */
   data: Dia | null;
@@ -103,6 +110,7 @@ export function tarefaDoDocumento(id: string, d: Record<string, unknown>): Taref
     categoria: ehCategoria(d.categoria) ? d.categoria : null,
     prioridade: typeof d.prioridade === 'string' && d.prioridade in PRIORIDADES ? (d.prioridade as PrioridadeId) : null,
     status: typeof d.status === 'string' && d.status in STATUS ? (d.status as StatusId) : 'aguardando',
+    local: typeof d.local === 'string' && d.local in LOCAIS ? (d.local as LocalId) : null,
     mecanicos: Array.isArray(d.mecanicos) ? d.mecanicos.map(pessoa).filter((p): p is PessoaRef => p != null) : [],
     data: lerDia(d.data),
     observacao: texto(d.observacao),
@@ -138,17 +146,18 @@ export type TarefaForm = {
   categoria: CategoriaId | null;
   prioridade: PrioridadeId | null;
   status: StatusId;
+  local: LocalId | null;
   mecanicos: PessoaRef[];
   data: string;
   observacao: string;
 };
 
 export const formVazio = (): TarefaForm => ({
-  nome: '', veiculo: null, categoria: null, prioridade: null, status: 'aguardando', mecanicos: [], data: '', observacao: '',
+  nome: '', veiculo: null, categoria: null, prioridade: null, status: 'aguardando', local: null, mecanicos: [], data: '', observacao: '',
 });
 
 export const formDaTarefa = (t: Tarefa): TarefaForm => ({
-  nome: t.nome, veiculo: t.veiculo, categoria: t.categoria, prioridade: t.prioridade, status: t.status,
+  nome: t.nome, veiculo: t.veiculo, categoria: t.categoria, prioridade: t.prioridade, status: t.status, local: t.local,
   mecanicos: t.mecanicos, data: t.data ?? '', observacao: t.observacao,
 });
 
@@ -163,7 +172,8 @@ export function erroDoForm(f: TarefaForm): string | null {
 
 /**
  * Os campos gravados a partir do formulário. `aberta` acompanha o status (índice das abertas); `concluidaEm` é o dia em
- * que passou a Feito (mantido se já estava feita) e volta a nulo quando reabre.
+ * que passou a Feito (mantido se já estava feita) e volta a nulo quando reabre. `local` só vai quando escolhido: a tela
+ * não deixa desfazer a escolha, e as tarefas antigas continuam sem o campo.
  */
 export function camposDoForm(f: TarefaForm, hoje: Dia, antes: Tarefa | null) {
   const feita = f.status === 'feito';
@@ -178,6 +188,7 @@ export function camposDoForm(f: TarefaForm, hoje: Dia, antes: Tarefa | null) {
     data: f.data || null,
     observacao: f.observacao.trim(),
     concluidaEm: feita ? (antes?.concluidaEm ?? hoje) : null,
+    ...(f.local ? { local: f.local } : {}),
   };
 }
 

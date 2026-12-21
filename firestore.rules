@@ -1339,8 +1339,10 @@ service cloud.firestore {
     function mecanicaTarefa(d) {
       return d.keys().hasOnly(['schemaVersion', 'nome', 'veiculo', 'categoria', 'prioridade', 'status', 'aberta', 'mecanicos',
           'data', 'observacao', 'manutencaoId', 'comecadaEm', 'comecadaPor', 'concluidaEm', 'origem', 'friday', 'criadoEm',
-          'criadoPor', 'atualizadoEm', 'atualizadoPor', 'checklist'])
+          'criadoPor', 'atualizadoEm', 'atualizadoPor', 'checklist', 'local'])
         && (!('checklist' in d) || mecanicaTarefaChecklist(d.checklist))
+        // Onde a manutenção é feita (2026-12-17): opcional; quem não escolheu não grava a chave.
+        && (!('local' in d) || d.local in ['fabrica', 'terceirizado'])
         && d.keys().hasAll(['schemaVersion', 'nome', 'veiculo', 'categoria', 'prioridade', 'status', 'aberta', 'mecanicos',
           'data', 'observacao', 'manutencaoId', 'comecadaEm', 'comecadaPor', 'concluidaEm', 'origem', 'friday', 'criadoEm',
           'criadoPor', 'atualizadoEm', 'atualizadoPor'])

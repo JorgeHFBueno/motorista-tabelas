@@ -41,7 +41,7 @@ export default function ChecklistAvariasPage() {
         {checklist && (
           <>
             <Typography color="text.secondary">
-              Para cada avaria, abra um pedido de compra (se precisa de peça) e/ou uma tarefa (para arrumar). Se não for agora,
+              Para cada avaria, abra um pedido de compra (se precisa de peça) e/ou agende a manutenção (para arrumar). Se não for agora,
               dá para fazer depois, no Histórico do checklist.
             </Typography>
             <EncaminharAvarias checklist={checklist} />

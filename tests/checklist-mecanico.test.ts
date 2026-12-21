@@ -22,7 +22,7 @@ import { EnviadorChecklist, esperaApos } from '../src/features/checklist-mecanic
 import { normalizarChecklist } from '../src/services/checklist-normalizer';
 import { assinaturaDepois, podeAssinarDepois, prazoAssinaturaDepois } from '../src/features/checklist-mecanico/domain/assinaturaDepois';
 import {
-  avariasDoChecklist, avariasDoPendente, ligacaoPedido, ligacaoTarefa, pedidoDaAvaria, permissoesDasAvarias, tarefaDaAvaria,
+  avariasDoChecklist, avariasDoPendente, erroDoAgendamento, ligacaoPedido, ligacaoTarefa, pedidoDaAvaria, permissoesDasAvarias, tarefaDaAvaria,
 } from '../src/features/checklist-mecanico/domain/avarias';
 
 const caminhao: ChecklistVeiculo = { id: 'vv1', categoria: 'PLACA', identificador: 'ABC1D23', nome: 'Caminhão 1', medidorUltimo: 125000 };
@@ -624,16 +624,27 @@ test('avarias: a tarefa fica com o mecânico, Aguardando a vez, ou Aguardando pe
   const c = avariasDoPendente(pendente());
   const a = c.avarias[0];
   const eu = { uid: 'uid-mecanico', nome: 'Mecânico' };
-  const t = tarefaDaAvaria(c, a, eu, []);
+  const t = tarefaDaAvaria(c, a, eu, [], '2026-12-17');
   assert.equal(t.nome, `Arrumar ${a.titulo}: Lente quebrada`);
   assert.equal(t.status, 'aguardando');
+  assert.equal(t.data, '2026-12-17', 'agendada para hoje');
+  assert.equal(t.local, null, 'Fábrica ou Terceirizado fica para o mecânico');
   assert.equal(t.prioridade, 'alta');
   assert.deepEqual(t.mecanicos, [eu]);
   assert.equal(t.veiculo?.id, 'vm1');
-  const comPeca = tarefaDaAvaria(c, a, eu, ['PC-0012']);
+  const comPeca = tarefaDaAvaria(c, a, eu, ['PC-0012'], '2026-12-17');
   assert.equal(comPeca.status, 'pecas');
   assert.match(comPeca.observacao, /Peça pedida: PC-0012\./);
-  assert.ok(tarefaDaAvaria(c, { ...a, observacao: 'x'.repeat(400) }, eu, []).nome.length <= 300);
+  assert.ok(tarefaDaAvaria(c, { ...a, observacao: 'x'.repeat(400) }, eu, [], '2026-12-17').nome.length <= 300);
+});
+
+test('avarias: agendar pede a data (hoje ou futura) e Fábrica ou Terceirizado', () => {
+  const hoje = '2026-12-21';
+  assert.match(erroDoAgendamento({ data: '', local: 'fabrica' }, hoje)!, /data/);
+  assert.match(erroDoAgendamento({ data: '2026-12-20', local: 'fabrica' }, hoje)!, /passado/);
+  assert.match(erroDoAgendamento({ data: hoje, local: null }, hoje)!, /Fábrica ou Terceirizado/);
+  assert.equal(erroDoAgendamento({ data: hoje, local: 'fabrica' }, hoje), null);
+  assert.equal(erroDoAgendamento({ data: '2027-01-05', local: 'terceirizado' }, hoje), null);
 });
 
 test('avarias: pedido para quem vê Compras, tarefa para quem edita Mecânica; sem internet, os dois esperam', () => {

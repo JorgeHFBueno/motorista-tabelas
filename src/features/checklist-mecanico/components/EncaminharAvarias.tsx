@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert, Box, Button, Card, CardContent, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem,
-  Snackbar, Stack, TextField, Typography,
+  Snackbar, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
@@ -14,17 +14,18 @@ import {
 import { criarPedido, pedidosDoChecklist } from '../../compras/pedidos/pedidosDados';
 import { criarTarefa, tarefasDoChecklist } from '../../cronograma-mecanica/tarefasDados';
 import {
-  PRIORIDADE_IDS, PRIORIDADES as PRIORIDADES_TAREFA, STATUS as STATUS_TAREFA, erroDoForm, type PrioridadeId, type Tarefa, type TarefaForm,
+  LOCAIS, LOCAL_IDS, PRIORIDADE_IDS, PRIORIDADES as PRIORIDADES_TAREFA, STATUS as STATUS_TAREFA, erroDoForm,
+  type LocalId, type PrioridadeId, type Tarefa, type TarefaForm,
 } from '../../cronograma-mecanica/tarefasDominio';
 import {
-  ligacaoPedido, ligacaoTarefa, origemDaAvaria, pedidoDaAvaria, permissoesDasAvarias, tarefaDaAvaria,
+  erroDoAgendamento, ligacaoPedido, ligacaoTarefa, origemDaAvaria, pedidoDaAvaria, permissoesDasAvarias, tarefaDaAvaria,
   type Avaria, type ChecklistDasAvarias,
 } from '../domain/avarias';
 
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
 
 /**
- * As avarias de um checklist, cada uma com "Abrir pedido de compra" (quem vê a área Compras) e "Abrir tarefa" (quem edita
+ * As avarias de um checklist, cada uma com "Abrir pedido de compra" (quem vê a área Compras) e "Agendar manutenção" (quem edita
  * a área Mecânica), já preenchidos (The Manuscript, 06_REGISTROS_E_CHECKLISTS.md#avarias-do-checklist). Mostra o que cada
  * avaria já virou. Usado ao fim do checklist e no detalhe do histórico. Sem internet, os botões ficam em cinza.
  */
@@ -65,7 +66,7 @@ export default function EncaminharAvarias({ checklist }: { checklist: ChecklistD
             {(pedidosDa(a).length > 0 || tarefasDa(a).length > 0) && (
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
                 {pedidosDa(a).map((p) => <Chip key={p.id} size="small" icon={<ShoppingCartOutlinedIcon />} label={`${codigo(p)} · ${STATUS_PEDIDO[p.status].rotulo}`} />)}
-                {tarefasDa(a).map((t) => <Chip key={t.id} size="small" icon={<AssignmentOutlinedIcon />} label={`Tarefa · ${STATUS_TAREFA[t.status].rotulo}`} />)}
+                {tarefasDa(a).map((t) => <Chip key={t.id} size="small" icon={<AssignmentOutlinedIcon />} label={`Manutenção agendada${t.data ? ` ${t.data.slice(8, 10)}/${t.data.slice(5, 7)}` : ''} · ${STATUS_TAREFA[t.status].rotulo}`} />)}
               </Stack>
             )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mt: 1.5 }}>
@@ -73,7 +74,7 @@ export default function EncaminharAvarias({ checklist }: { checklist: ChecklistD
                 Abrir pedido de compra
               </Button>
               <Button variant="outlined" startIcon={<AssignmentOutlinedIcon />} disabled={permissoes.tarefa != null || !eu} onClick={() => setTarefaDe(a)}>
-                Abrir tarefa
+                Agendar manutenção
               </Button>
             </Stack>
             {[permissoes.pedido, permissoes.tarefa].filter((m, i, l): m is string => m != null && l.indexOf(m) === i).map((m) => (
@@ -99,13 +100,13 @@ export default function EncaminharAvarias({ checklist }: { checklist: ChecklistD
       )}
       {tarefaDe && eu && (
         <TarefaDialog
-          inicial={tarefaDaAvaria(checklist, tarefaDe, eu, pedidosDa(tarefaDe).map(codigo))}
+          inicial={tarefaDaAvaria(checklist, tarefaDe, eu, pedidosDa(tarefaDe).map(codigo), hojeBrasilia())}
           avaria={tarefaDe}
           onFechar={() => setTarefaDe(null)}
           onEnviar={async (form) => {
             await criarTarefa(form, eu, hojeBrasilia(), ligacaoTarefa(checklist, tarefaDe));
             setTarefaDe(null);
-            setAviso('Tarefa aberta no Cronograma Mecânica.');
+            setAviso('Manutenção agendada no Cronograma Mecânica.');
             void carregar();
           }}
         />
@@ -177,16 +178,24 @@ function TarefaDialog({ inicial, avaria, onFechar, onEnviar }: {
 }) {
   const [f, setF] = useState<TarefaForm>(inicial);
   const { enviando, erro, enviar } = useEnvio(async (form: TarefaForm) => {
-    const problema = erroDoForm(form);
+    const problema = erroDoForm(form) ?? erroDoAgendamento(form, hojeBrasilia());
     if (problema) throw new Error(problema);
     await onEnviar(form);
   });
   return (
     <Dialog open onClose={enviando ? undefined : onFechar} fullWidth maxWidth="sm">
-      <DialogTitle>Tarefa: {avaria.titulo}</DialogTitle>
+      <DialogTitle>Agendar manutenção: {avaria.titulo}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <TextField label="O que fazer" value={f.nome} onChange={(e) => setF((x) => ({ ...x, nome: e.target.value }))} multiline minRows={2} autoFocus />
+          <TextField label="Data" type="date" value={f.data} onChange={(e) => setF((x) => ({ ...x, data: e.target.value }))}
+            InputLabelProps={{ shrink: true }} inputProps={{ min: hojeBrasilia() }} helperText="Hoje ou um dia futuro" />
+          <Box>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>Onde</Typography>
+            <ToggleButtonGroup exclusive fullWidth color="primary" value={f.local} onChange={(_, v: LocalId | null) => v && setF((x) => ({ ...x, local: v }))}>
+              {LOCAL_IDS.map((l) => <ToggleButton key={l} value={l}>{LOCAIS[l]}</ToggleButton>)}
+            </ToggleButtonGroup>
+          </Box>
           <TextField select label="Prioridade" value={f.prioridade ?? ''} onChange={(e) => setF((x) => ({ ...x, prioridade: e.target.value as PrioridadeId }))}>
             {PRIORIDADE_IDS.map((p) => <MenuItem key={p} value={p}>{PRIORIDADES_TAREFA[p].rotulo}</MenuItem>)}
           </TextField>
@@ -201,7 +210,7 @@ function TarefaDialog({ inicial, avaria, onFechar, onEnviar }: {
       </DialogContent>
       <DialogActions>
         <Button onClick={onFechar} disabled={enviando}>Cancelar</Button>
-        <Button variant="contained" onClick={() => void enviar(f)} disabled={enviando}>{enviando ? <CircularProgress size={20} color="inherit" /> : 'Abrir tarefa'}</Button>
+        <Button variant="contained" onClick={() => void enviar(f)} disabled={enviando}>{enviando ? <CircularProgress size={20} color="inherit" /> : 'Agendar'}</Button>
       </DialogActions>
     </Dialog>
   );

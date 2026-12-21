@@ -210,3 +210,11 @@ test('importação do Friday: status, prioridade, hora de Brasília e o item int
   // Feita: o dia (em Brasília) da última sessão de tempo; a data planejada vem do Cronograma.
   assert.deepEqual([b.status, b.aberta, b.concluidaEm, b.data, b.veiculo, b.friday.sessoes[0].por], ['feito', false, '2026-12-09', '2026-10-25', null, 'Welinton']);
 });
+
+test('cronograma-mecanica: Fábrica ou Terceirizado só é gravado quando escolhido (2026-12-17)', () => {
+  assert.equal('local' in camposDoForm({ ...formVazio(), nome: 'x' }, HOJE, null), false, 'as tarefas antigas continuam sem a chave');
+  assert.equal(camposDoForm({ ...formVazio(), nome: 'x', local: 'terceirizado' }, HOJE, null).local, 'terceirizado');
+  assert.equal(tarefaDoDocumento('t', { nome: 'x', local: 'fabrica' }).local, 'fabrica');
+  assert.equal(tarefaDoDocumento('t', { nome: 'x', local: 'outro' }).local, null);
+  assert.equal(tarefaDoDocumento('t', { nome: 'x' }).local, null);
+});

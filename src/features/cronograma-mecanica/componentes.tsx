@@ -91,6 +91,7 @@ export function CelulaTarefa({ l }: { l: Linha }) {
       <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.35 }} noWrap>
         {l.veiculo ? `${l.veiculo.identificador} · ${l.veiculo.nome}` : 'Sem veículo'}
         {l.categoria ? ` · ${tituloCategoria(l.categoria)}` : ''}
+        {l.tarefa?.local === 'terceirizado' ? ' · Terceirizado' : ''}
         {!l.programada ? ' · não programada' : ''}
       </Typography>
     </Box>

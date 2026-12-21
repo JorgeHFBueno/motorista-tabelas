@@ -84,10 +84,11 @@ export const ligacaoPedido = (c: ChecklistDasAvarias, a: Avaria): LigacaoPedido 
 export const ligacaoTarefa = (c: ChecklistDasAvarias, a: Avaria): LigacaoTarefa => ({ id: c.id, itemId: a.itemId, item: corta(a.titulo, 200) });
 
 /**
- * A tarefa quase pronta: o próprio mecânico faz, Aguardando a vez (ou Aguardando peças, quando a avaria já tem pedido).
+ * A manutenção agendada (uma tarefa do Cronograma Mecânica) quase pronta: o próprio mecânico faz, para hoje, Aguardando a
+ * vez (ou Aguardando peças, quando a avaria já tem pedido). Fábrica ou Terceirizado fica para o mecânico escolher.
  * `pedidos`: os códigos (PC-…) dos pedidos da mesma avaria.
  */
-export function tarefaDaAvaria(c: ChecklistDasAvarias, a: Avaria, eu: PessoaRef, pedidos: readonly string[], prioridade: PrioridadeId = 'alta'): TarefaForm {
+export function tarefaDaAvaria(c: ChecklistDasAvarias, a: Avaria, eu: PessoaRef, pedidos: readonly string[], hoje: string, prioridade: PrioridadeId = 'alta'): TarefaForm {
   const pecas = pedidos.length > 0;
   return {
     nome: corta(`Arrumar ${a.titulo}${a.observacao ? `: ${a.observacao}` : ''}`, 300),
@@ -95,10 +96,19 @@ export function tarefaDaAvaria(c: ChecklistDasAvarias, a: Avaria, eu: PessoaRef,
     categoria: null,
     prioridade,
     status: pecas ? 'pecas' : 'aguardando',
+    local: null,
     mecanicos: [{ uid: eu.uid, nome: eu.nome }],
-    data: '',
+    data: hoje,
     observacao: corta([`${origemDaAvaria(c, a)}.`, pecas ? `Peça pedida: ${pedidos.join(', ')}.` : ''].filter(Boolean).join(' '), 2000),
   };
+}
+
+/** O que falta para agendar (null = pode): a data (hoje ou futura) e Fábrica ou Terceirizado (2026-12-17). */
+export function erroDoAgendamento(f: Pick<TarefaForm, 'data' | 'local'>, hoje: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) return 'Escolha a data da manutenção.';
+  if (f.data < hoje) return 'A data não pode ser no passado.';
+  if (!f.local) return 'Escolha onde: Fábrica ou Terceirizado.';
+  return null;
 }
 
 /** Pode abrir pedido (vê a área Compras) e tarefa (edita a área Mecânica); o motivo quando não pode. */
@@ -106,6 +116,6 @@ export function permissoesDasAvarias(p: { compras: boolean; editaMecanica: boole
   const semInternet = 'Precisa de internet. Dá para fazer depois, pelo Histórico.';
   return {
     pedido: !p.compras ? 'Sem a área Compras: peça a liberação ao administrador.' : !p.online ? semInternet : null,
-    tarefa: !p.editaMecanica ? 'Só quem edita a área Mecânica abre tarefas.' : !p.online ? semInternet : null,
+    tarefa: !p.editaMecanica ? 'Só quem edita a área Mecânica agenda manutenções.' : !p.online ? semInternet : null,
   };
 }

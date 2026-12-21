@@ -9,7 +9,7 @@ import type { RevisaoLida } from '../revisao/domain/documento';
 import { CATEGORIAS } from '../revisao/domain/listas';
 import { exibirDia, type Dia } from '../revisao/domain/registro';
 import {
-  LIMITES, PRIORIDADES, PRIORIDADE_IDS, STATUS, STATUS_IDS, erroDoForm, formDaTarefa, formVazio,
+  LIMITES, LOCAIS, LOCAL_IDS, PRIORIDADES, PRIORIDADE_IDS, STATUS, STATUS_IDS, erroDoForm, formDaTarefa, formVazio,
   type PessoaRef, type Tarefa, type TarefaForm, type VeiculoRef,
 } from './tarefasDominio';
 
@@ -117,6 +117,8 @@ export default function TarefaDialog({ tarefa, manutencao, veiculos, mecanicos, 
           desabilitado={ler} onEscolher={(prioridade) => set({ prioridade })} cor={(id) => PRIORIDADES[id].cor} />
         <Escolha titulo="Status" opcoes={STATUS_IDS.map((id) => ({ id, rotulo: STATUS[id].rotulo }))} valor={form.status} limpa={false}
           desabilitado={ler} onEscolher={(status) => status && set({ status })} cor={(id) => STATUS[id].cor} />
+        <Escolha titulo="Onde" opcoes={LOCAL_IDS.map((id) => ({ id, rotulo: LOCAIS[id] }))} valor={form.local} limpa={false}
+          desabilitado={ler} onEscolher={(local) => local && set({ local })} />
         <Box>
           <Typography variant="subtitle2" sx={{ mb: 1 }}>Mecânico</Typography>
           {pessoas.length === 0 && <Typography variant="body2" color="text.secondary">Ninguém com a credencial Mecânico.</Typography>}
