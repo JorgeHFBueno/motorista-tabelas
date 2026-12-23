@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  formInicial, lancamentoDoDocumento, linhasLidas, pedidoDoForm, podeLancar, problemaDoForm, roboSumido, textoDoCaminho, type Lancador, type SugestaoLancamento,
+  formInicial, formNotaInicial, lancamentoDoDocumento, linhasLidas, pedidoDaNota, pedidoDoForm, podeDarEntrada, podeLancar, problemaDaNota, problemaDoForm, roboSumido, textoDoCaminho,
+  type EntradaDaNota, type Lancador, type SugestaoLancamento,
 } from '../src/features/escritorio/ddaLancamento';
 import type { LinhaDda } from '../src/features/escritorio/ddaDominio';
 
@@ -50,4 +51,33 @@ test('dda launch: robot out of sight after 30 minutes; read-back rows in checkin
   assert.equal(roboSumido({ grava: true, vistoEm: new Date(0) }, 29 * 60_000), false);
   assert.equal(roboSumido({ grava: true, vistoEm: new Date(0) }, 31 * 60_000), true);
   assert.deepEqual(linhasLidas({ valor: '100,00', nome: 'F', nf: '', outro: 'x' }), [['Fornecedor', 'F'], ['Valor', '100,00']]);
+});
+
+const nota = (extra: Partial<EntradaDaNota> = {}): SugestaoLancamento => s({
+  caminho: 'nota_existe', nota: { numero: '55', onde: 'fiscal' }, modelo: null,
+  entrada: { id: 'n1', numero: '55', emissao: '2026-12-10', valor: 100, natureza: '2', impedimento: '', itens: [], parcelas: [{ vencimento: '2026-12-28', valor: 100 }], ...extra },
+});
+const comNaturezas: Lancador = { ...lancador, naturezas: [{ codigo: '2', nome: '02.COMPRA' }] };
+
+test('dda launch: the invoice can be asked only when nothing blocks it, and the row says what does', () => {
+  assert.equal(podeDarEntrada(b, nota()), true);
+  assert.equal(podeLancar(b, nota()), false, 'never as a loose title');
+  assert.equal(podeDarEntrada(b, nota({ impedimento: 'falta ligar 1 de 2 itens' })), false);
+  for (const x of [s(), s({ caminho: 'nota_existe', nota: { numero: '55', onde: 'erp' } }), undefined]) assert.equal(podeDarEntrada(b, x), false);
+  assert.match(textoDoCaminho(nota({ impedimento: 'falta ligar 1 de 2 itens' })), /Nota 55.*falta ligar/);
+  assert.match(textoDoCaminho(nota()), /pronta para dar entrada/);
+});
+
+test('dda launch: invoice form starts with the usual nature only; first problem; what goes to the Function', () => {
+  const f = formNotaInicial(nota(), undefined, comNaturezas);
+  assert.deepEqual(f, { natureza: '2', centro: '', subcentro: '', dataEntrada: '', cargaChegou: false });
+  assert.equal(formNotaInicial(nota({ natureza: '99' }), undefined, comNaturezas).natureza, '', 'nature out of the list');
+  const ok = { ...f, centro: '5', dataEntrada: '2026-12-20', cargaChegou: true };
+  const problema = (x: Partial<typeof ok>) => problemaDaNota({ ...ok, ...x }, nota(), comNaturezas, '2026-12-23');
+  assert.equal(problema({}), '');
+  for (const [x, m] of [[{ natureza: '' }, /natureza/], [{ centro: '' }, /centro/], [{ centro: '4' }, /obra/], [{ dataEntrada: '' }, /chegou/], [{ dataEntrada: '2026-12-24' }, /depois de hoje/], [{ dataEntrada: '2026-12-09' }, /emissão/], [{ cargaChegou: false }, /chegou/]] as const) assert.match(problema(x), m);
+  assert.deepEqual(pedidoDaNota(ok, nota()), { nota: 'n1', natureza: '2', centro: '5', subcentro: null, dataEntrada: '2026-12-20', cargaChegou: true });
+  const l = lancamentoDoDocumento('b1', { tipo: 'nota', status: 'simulado', versao: 1, dados: { nota: { id: 'n1', numero: '55' }, parcelas: [], natureza: { codigo: '2', nome: 'C' }, centro: { codigo: '4', nome: 'O' }, subcentro: { codigo: '207', nome: 'X' }, dataEntrada: '2026-12-20' } });
+  assert.deepEqual(formNotaInicial(nota(), l, comNaturezas), { natureza: '2', centro: '4', subcentro: '207', dataEntrada: '2026-12-20', cargaChegou: false });
+  assert.equal(formInicial(b, s(), l, lancador).numero, 'NF77/1', 'an invoice request never fills the loose title form');
 });

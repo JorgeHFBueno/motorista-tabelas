@@ -1,6 +1,7 @@
 // Escritório › DDA › Lançar no ERP (2026-12-23; Manuscript 01_FIRESTORE/COLECOES/escritorio-dda.md#lançamento): regras sem Firebase.
 // A pessoa pede o lançamento de um boleto sem título; o robô simula na tela do Elevor (preenche, relê e não grava); a pessoa
-// confere a simulação e aprova; o robô grava e devolve o código do título. Nesta versão, só título a pagar avulso (sem nota).
+// confere a simulação e aprova; o robô grava e devolve o código. Dois tipos: "titulo" (título a pagar avulso, sem nota) e
+// "nota" (entrada da NF-e pelo XML, com as parcelas; a mercadoria já chegou). O `titulo` do documento é o código do título ou da nota.
 // - O que vem do DDA e do ERP (empresa, fornecedor, valor, vencimento) sai do Storage, nunca do cliente.
 // - A aprovação vale para uma versão: mudar qualquer dado volta para a simulação.
 // - Gravação de resultado duvidoso vira "incerto" e nunca é repetida pelo robô: uma pessoa confere no ERP e diz o que houve.
@@ -32,6 +33,27 @@ const limpo = (v: string) => v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/
 
 // ---------------------------------------------------------------- o que o robô manda (PUT /lancador)
 
+const id16 = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
+const positivo = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+const centavos = (v: number) => Math.round(v * 100);
+
+/** A nota do boleto que ainda não está no ERP. Sem `impedimento`, tem de vir completa: é o que a pessoa vê e o robô lança. */
+function conferirEntrada(e: unknown, onde: string) {
+  if (!ehObjeto(e) || !id16(e.id) || !texto(e.numero, 20) || typeof e.impedimento !== 'string' || e.impedimento.length > 300 || !Array.isArray(e.itens) || !Array.isArray(e.parcelas)) {
+    return falha(`${onde}: "entrada" precisa ser null ou { id, numero, emissao, valor, itens, parcelas, natureza, impedimento }.`);
+  }
+  if (e.itens.length > 100 || !e.itens.every((i: unknown) => ehObjeto(i) && texto(i.descricao, 120) && typeof i.quantidade === 'number' && typeof i.unidade === 'string' && i.unidade.length <= 10
+    && typeof i.valor === 'number' && (i.produto === null || codigo(i.produto)))) falha(`${onde}: "entrada.itens" precisa ser uma lista de { descricao, quantidade, unidade, valor, produto (ou null) }.`);
+  if (e.parcelas.length > 60 || !e.parcelas.every((p: unknown) => ehObjeto(p) && data(p.vencimento) && positivo(p.valor))) falha(`${onde}: "entrada.parcelas" precisa ser uma lista de { vencimento, valor }.`);
+  if (e.natureza !== null && !codigo(e.natureza)) falha(`${onde}: "entrada.natureza" precisa ser null ou o código da natureza.`);
+  if (e.emissao !== null && !data(e.emissao)) falha(`${onde}: "entrada.emissao" precisa ser null ou AAAA-MM-DD.`);
+  if (e.valor !== null && !positivo(e.valor)) falha(`${onde}: "entrada.valor" precisa ser null ou um número maior que zero.`);
+  if (e.impedimento) return undefined;
+  if (e.emissao === null || e.valor === null || !e.itens.length || e.itens.some((i: AnyRecord) => i.produto === null)) falha(`${onde}: "entrada" sem impedimento pede emissão, valor e todos os itens com produto.`);
+  if ((e.parcelas as AnyRecord[]).reduce((s, p) => s + centavos(p.valor), 0) !== centavos(e.valor)) falha(`${onde}: as parcelas da "entrada" não somam o valor da nota.`);
+  return undefined;
+}
+
 /** Planos, centros e, por boleto sem título, o caminho do lançamento e a sugestão. Recusa (DdaInvalido) com o primeiro problema. */
 export function conferirLancador(r: unknown) {
   if (!ehObjeto(r)) return falha('O corpo precisa ser o lançador em JSON (um objeto).');
@@ -43,6 +65,8 @@ export function conferirLancador(r: unknown) {
   if (new Set((planos as AnyRecord[]).map((p) => p.conta)).size !== (planos as unknown[]).length) falha('"planos": conta repetida.');
   if (!Array.isArray(centros) || !centros.length || centros.length > 50 || !centros.every((c) => ehObjeto(c) && codigo(c.codigo) && texto(c.nome, 80) && Array.isArray(c.subcentros)
     && c.subcentros.length <= 2000 && c.subcentros.every((s: unknown) => ehObjeto(s) && codigo(s.codigo) && texto(s.nome, 200)))) falha('"centros" precisa ser uma lista de { codigo, nome, subcentros: [{ codigo, nome }] }.');
+  // `naturezas` e a `entrada` dos boletos entraram depois (2026-12-23): o lançador de antes, sem elas, continua valendo.
+  if (r.naturezas !== undefined && !(Array.isArray(r.naturezas) && r.naturezas.length <= 200 && r.naturezas.every((n: unknown) => ehObjeto(n) && codigo(n.codigo) && texto(n.nome, 120)))) falha('"naturezas" precisa ser uma lista de { codigo, nome }.');
   if (!Array.isArray(boletos) || boletos.length > 5000) return falha('"boletos" precisa ser uma lista.');
   const ids = new Set<string>();
   boletos.forEach((b: unknown, i: number) => {
@@ -53,6 +77,11 @@ export function conferirLancador(r: unknown) {
     if (!CAMINHOS.includes(x.caminho)) falha(`${onde}: "caminho" precisa ser um de: ${CAMINHOS.join(', ')}.`);
     if (x.nota !== null && !(ehObjeto(x.nota) && texto(x.nota.numero, 20) && ['fiscal', 'erp'].includes(x.nota.onde))) falha(`${onde}: "nota" precisa ser null ou { numero, onde: "fiscal" ou "erp" }.`);
     if ((x.caminho === 'nota_existe') !== (x.nota !== null)) falha(`${onde}: "nota" vem com o caminho "nota_existe", e só com ele.`);
+    if (x.entrada !== undefined && x.entrada !== null) {
+      if (x.caminho !== 'nota_existe') falha(`${onde}: "entrada" só vem com o caminho "nota_existe".`);
+      conferirEntrada(x.entrada, onde);
+      if (!x.entrada.impedimento && x.fornecedor === null) falha(`${onde}: "entrada" sem impedimento pede o "fornecedor" do ERP.`);
+    }
     if (x.emissao !== null && !data(x.emissao)) falha(`${onde}: "emissao" precisa ser null ou AAAA-MM-DD.`);
     if (x.fornecedor !== null && !(ehObjeto(x.fornecedor) && codigo(x.fornecedor.codigo) && texto(x.fornecedor.nome, 200))) falha(`${onde}: "fornecedor" precisa ser null ou { codigo, nome } do ERP.`);
     if ((x.caminho === 'titulo' || x.caminho === 'nota') && x.fornecedor === null) falha(`${onde}: o caminho "${x.caminho}" pede o "fornecedor" do ERP.`);
@@ -95,6 +124,63 @@ export function boletoParaAvulso(id: unknown, fontes: Fontes) {
   return { empresa, boleto, sugestao, lancador: fontes.lancador };
 }
 
+/** O boleto pode virar entrada de nota agora: sem título, com a NF-e no fiscal, fora do ERP e sem nada impedindo. */
+export function boletoParaNota(id: unknown, fontes: Fontes) {
+  const { empresa, boleto } = boletoSemTitulo(id, fontes.retrato, fontes.conferencia);
+  const sugestao = fontes.lancador?.boletos?.find((b: AnyRecord) => b.id === id) as AnyRecord | undefined;
+  if (!fontes.lancador || !sugestao) return recusa('O robô ainda não preparou este boleto para lançar. Tente depois da próxima rodada.');
+  const nota = sugestao.entrada as AnyRecord | null | undefined;
+  if (!nota || !sugestao.fornecedor) return recusa('O robô não tem a nota deste boleto pronta para dar entrada.');
+  if (nota.impedimento) return recusa(`Ainda não dá para dar entrada na nota ${nota.numero}: ${nota.impedimento}.`);
+  return { empresa, boleto, sugestao, nota, lancador: fontes.lancador };
+}
+
+const centroDe = (lancador: AnyRecord, entrada: AnyRecord) => {
+  const centro = lancador.centros.find((c: AnyRecord) => c.codigo === entrada.centro) as AnyRecord | undefined;
+  if (!centro) return recusa('Escolha o centro de custo.');
+  const subcentro = centro.subcentros.find((s: AnyRecord) => s.codigo === entrada.subcentro) as AnyRecord | undefined;
+  if (centro.subcentros.length && !subcentro) return recusa(`O centro ${centro.nome} pede a obra, a placa ou a máquina.`);
+  return { centro: { codigo: centro.codigo as string, nome: centro.nome as string }, subcentro: subcentro ? { codigo: subcentro.codigo as string, nome: subcentro.nome as string } : null };
+};
+
+export type DadosNota = {
+  nota: { id: string; numero: string; emissao: string; valor: number }; parcelas: { vencimento: string; valor: number }[]; natureza: { codigo: string; nome: string };
+  centro: { codigo: string; nome: string }; subcentro: { codigo: string; nome: string } | null; dataEntrada: string;
+};
+
+/** O pedido de entrada da nota. A pessoa só escolhe natureza, centro e o dia em que a mercadoria chegou; a nota e as parcelas saem do XML e do DDA. `hoje` em Brasília. */
+export function montarNota(id: unknown, entrada: unknown, fontes: Fontes, hoje: string) {
+  const { empresa, boleto, sugestao, nota, lancador } = boletoParaNota(id, fontes);
+  if (!ehObjeto(entrada)) return recusa('Faltam os dados do lançamento.');
+  if (entrada.nota !== nota.id) recusa('A nota deste boleto mudou. Atualize a tela e confira de novo.');
+  if (entrada.cargaChegou !== true) recusa('Confirme que a mercadoria chegou e foi conferida.');
+  if (!data(entrada.dataEntrada) || entrada.dataEntrada > hoje || entrada.dataEntrada < nota.emissao) recusa('A data de entrada vai da emissão da nota até hoje.');
+  const natureza = lancador.naturezas?.find((n: AnyRecord) => n.codigo === entrada.natureza) as AnyRecord | undefined;
+  if (!natureza) return recusa('Escolha a natureza da operação.');
+  const dados: DadosNota = {
+    nota: { id: nota.id, numero: nota.numero, emissao: nota.emissao, valor: nota.valor }, parcelas: nota.parcelas.map((p: AnyRecord) => ({ vencimento: p.vencimento, valor: p.valor })),
+    natureza: { codigo: natureza.codigo, nome: natureza.nome }, ...centroDe(lancador, entrada), dataEntrada: entrada.dataEntrada,
+  };
+  return {
+    schemaVersion: 1, tipo: 'nota' as const, boleto: boleto.id as string, empresa, fornecedor: { codigo: sugestao.fornecedor.codigo as string, nome: sugestao.fornecedor.nome as string },
+    documento: boleto.fornecedor.documento as string, valor: boleto.valor as number, vencimento: boleto.vencimento as string, dados,
+  };
+}
+
+/** Na aprovação: o boleto ainda pode ser lançado do jeito que foi simulado? A nota e as parcelas têm de ser as mesmas. */
+export function conferirAntesDeAprovar(atual: AnyRecord | undefined, id: string, fontes: Fontes) {
+  if (atual?.tipo !== 'nota') { boletoParaAvulso(id, fontes); return; }
+  const { nota } = boletoParaNota(id, fontes);
+  const parcelas = (l: AnyRecord[]) => JSON.stringify(l.map((p) => [p.vencimento, centavos(p.valor)]));
+  if (nota.id !== atual.dados.nota.id || parcelas(nota.parcelas) !== parcelas(atual.dados.parcelas)) recusa('A nota ou as parcelas mudaram depois da simulação. Peça de novo.');
+}
+
+/** Uma nota tem vários boletos, mas entra uma vez só: `outros` são os lançamentos dos outros boletos com a mesma nota. */
+export function notaLivre(outros: readonly AnyRecord[]) {
+  const preso = outros.find((o) => o.status !== 'cancelado' && o.status !== 'erro');
+  if (preso) recusa(`A entrada desta nota já foi pedida por outro boleto dela, o que vence em ${String(preso.vencimento).split('-').reverse().join('/')}.`);
+}
+
 /** O documento do lançamento, sem quem e quando. O cliente só escolhe os `dados`; o resto sai do DDA, da conferência e do ERP. */
 export function montarLancamento(id: unknown, entrada: unknown, fontes: Fontes) {
   const { empresa, boleto, sugestao, lancador } = boletoParaAvulso(id, fontes);
@@ -108,16 +194,12 @@ export function montarLancamento(id: unknown, entrada: unknown, fontes: Fontes) 
   if (!data(entrada.emissao) || entrada.emissao > boleto.vencimento) recusa('A emissão precisa ser uma data até o vencimento.');
   const plano = lancador.planos.find((p: AnyRecord) => p.conta === entrada.plano) as AnyRecord | undefined;
   if (!plano) return recusa('Escolha o plano de contas.');
-  const centro = lancador.centros.find((c: AnyRecord) => c.codigo === entrada.centro) as AnyRecord | undefined;
-  if (!centro) return recusa('Escolha o centro de custo.');
-  const subcentro = centro.subcentros.find((s: AnyRecord) => s.codigo === entrada.subcentro) as AnyRecord | undefined;
-  if (centro.subcentros.length && !subcentro) return recusa(`O centro ${centro.nome} pede a obra, a placa ou a máquina.`);
+  const centro = centroDe(lancador, entrada);
   const historico = typeof entrada.historico === 'string' ? limpo(entrada.historico) : '';
   if (historico.length < 3 || historico.length > 200) recusa('Escreva o histórico (de 3 a 200 caracteres).');
   const dados: DadosLancamento = {
     numero, sequencia: entrada.sequencia, tipoDocumento: entrada.tipoDocumento, emissao: entrada.emissao, historico,
-    plano: { conta: plano.conta, nome: plano.nome }, centro: { codigo: centro.codigo, nome: centro.nome },
-    subcentro: subcentro ? { codigo: subcentro.codigo, nome: subcentro.nome } : null,
+    plano: { conta: plano.conta, nome: plano.nome }, ...centro,
   };
   return {
     schemaVersion: 1, tipo: 'titulo' as const, boleto: boleto.id as string, empresa, fornecedor: { codigo: sugestao.fornecedor.codigo as string, nome: sugestao.fornecedor.nome as string },
@@ -144,14 +226,14 @@ export function podeAprovar(atual: AnyRecord | undefined, versao: unknown, simul
 
 export function podeCancelar(status: StatusLancamento | undefined) {
   if (status === 'pedido' || status === 'simulado' || status === 'erro' || status === 'aprovado') return;
-  recusa(status === 'gravado' ? 'Já foi lançado no ERP: para desfazer, exclua o título lá.' : status === 'incerto' ? 'Confira no ERP e diga o que houve.' : 'Não há o que cancelar agora.');
+  recusa(status === 'gravado' ? 'Já foi lançado no ERP: para desfazer, exclua lá.' : status === 'incerto' ? 'Confira no ERP e diga o que houve.' : 'Não há o que cancelar agora.');
 }
 
-/** Depois de um "incerto", a pessoa olhou no ERP: o código do título que existe, ou null se não foi gravado. */
+/** Depois de um "incerto", a pessoa olhou no ERP: o código do título (ou da nota) que existe, ou null se não foi gravado. */
 export function resolverIncerto(status: StatusLancamento | undefined, titulo: unknown): { status: 'gravado'; titulo: string } | { status: 'cancelado'; titulo: null } {
   if (status !== 'incerto') recusa('Só um lançamento incerto precisa ser resolvido.');
   if (titulo === null) return { status: 'cancelado', titulo: null };
-  if (!codigo(titulo)) return recusa('Informe o código do título no ERP.');
+  if (!codigo(titulo)) return recusa('Informe o código que está no ERP.');
   return { status: 'gravado', titulo };
 }
 
@@ -176,8 +258,9 @@ export function passoDoRobo(atual: AnyRecord, corpo: unknown, aprovadoEmMs: numb
     return { status, simulacao: { lido: s.lido as Record<string, string>, avisos: s.avisos as string[] } };
   }
   if (status === 'gravado') {
-    if (!codigo(corpo.titulo)) falha('"titulo" precisa ser o código do título no ERP.');
-    return { status, titulo: corpo.titulo as string };
+    if (!codigo(corpo.titulo)) falha('"titulo" precisa ser o código do título ou da nota no ERP.');
+    if (corpo.mensagem !== undefined && !texto(corpo.mensagem, 1000)) falha('"mensagem" tem até 1.000 caracteres.');
+    return { status, titulo: corpo.titulo as string, ...(corpo.mensagem ? { mensagem: limpo(corpo.mensagem) } : {}) };
   }
   if (status === 'erro' || status === 'incerto') {
     if (!texto(corpo.mensagem, 1000)) falha('"mensagem" é obrigatória (até 1.000 caracteres).');

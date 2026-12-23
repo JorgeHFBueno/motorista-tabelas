@@ -9,7 +9,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { db } from './firebaseAdmin.js';
 import { editaArea } from './credenciais.js';
 import {
-  LancamentoRecusado, STATUS_DO_ROBO, VALIDADE_MS, boletoParaAvulso, montarLancamento, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
+  LancamentoRecusado, STATUS_DO_ROBO, VALIDADE_MS, conferirAntesDeAprovar, montarLancamento, montarNota, notaLivre, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
   type StatusLancamento,
 } from './escritorioLancamentoDominio.js';
 
@@ -18,6 +18,7 @@ type PessoaRef = { uid: string; nome: string };
 
 export const LANCAMENTOS = 'escritorio-dda-lancamentos';
 const ROBO = db.collection('escritorio-dda-robo').doc('lancador');
+const hojeEmBrasilia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const ms = (v: unknown) => (v instanceof Timestamp ? v.toMillis() : null);
 
 async function lerJson(caminho: string): Promise<AnyRecord | null> {
@@ -37,8 +38,7 @@ async function agir(pessoa: PessoaRef, pedido: AnyRecord): Promise<{ status: Sta
   if (typeof pedido.boleto !== 'string' || !/^[0-9a-f]{16}$/.test(pedido.boleto)) throw new LancamentoRecusado('Boleto inválido.');
   // Pedir e aprovar conferem de novo contra o DDA, a conferência e o lançador de agora: o título ou a nota podem ter aparecido nesse meio-tempo.
   const fontes = acao === 'pedir' || acao === 'aprovar' ? await fontesDoStorage() : null;
-  const base = acao === 'pedir' ? montarLancamento(pedido.boleto, pedido.dados, fontes!) : null;
-  if (acao === 'aprovar') boletoParaAvulso(pedido.boleto, fontes!);
+  const base = acao !== 'pedir' ? null : pedido.tipo === 'nota' ? montarNota(pedido.boleto, pedido.dados, fontes!, hojeEmBrasilia()) : montarLancamento(pedido.boleto, pedido.dados, fontes!);
   const ref = db.collection(LANCAMENTOS).doc(pedido.boleto);
   const agora = FieldValue.serverTimestamp();
   return db.runTransaction(async (t) => {
@@ -48,6 +48,7 @@ async function agir(pessoa: PessoaRef, pedido: AnyRecord): Promise<{ status: Sta
     const versao = Number(atual?.versao ?? 0);
     if (acao === 'pedir') {
       podePedir(status);
+      if (base!.tipo === 'nota') notaLivre((await t.get(db.collection(LANCAMENTOS).where('dados.nota.id', '==', base!.dados.nota.id))).docs.filter((d) => d.id !== ref.id).map((d) => d.data()));
       t.set(ref, {
         ...base!, status: 'pedido', versao: versao + 1, simulacao: null, simuladoEm: null, titulo: null, mensagem: '',
         pedidoPor: pessoa, pedidoEm: agora, aprovadoPor: null, aprovadoEm: null, atualizadoEm: agora,
@@ -55,6 +56,7 @@ async function agir(pessoa: PessoaRef, pedido: AnyRecord): Promise<{ status: Sta
       return { status: 'pedido' as const, versao: versao + 1 };
     }
     if (acao === 'aprovar') {
+      conferirAntesDeAprovar(atual, ref.id, fontes!);
       podeAprovar(atual, pedido.versao, ms(atual?.simuladoEm), Date.now(), robo.data());
       t.update(ref, { status: 'aprovado', aprovadoPor: pessoa, aprovadoEm: agora, atualizadoEm: agora });
       return { status: 'aprovado' as const, versao };
