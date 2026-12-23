@@ -35,6 +35,8 @@ before(async () => {
     await funcionario(identities.inativo, {}, { escritorio: 'editar' }, false);
     const t = Timestamp.fromMillis(1);
     await setDoc(doc(db, D, 'aaaaaaaaaaaaaaaa'), { ...decisao('adm2', { boleto: 'aaaaaaaaaaaaaaaa' }), registradoEm: t, atualizadoEm: t });
+    await setDoc(doc(db, 'escritorio-dda-lancamentos', ID), { status: 'simulado' });
+    await setDoc(doc(db, 'escritorio-dda-robo', 'lancador'), { grava: false });
     await setDoc(doc(db, R, '99888777000166'), { ...regra('adm2', { documento: '99888777000166' }), registradoEm: t, atualizadoEm: t });
   });
 });
@@ -47,6 +49,16 @@ test('[firestore] escritorio-dda: only who edits the escritorio area reads (ver 
     for (const n of ['ver', 'compras', 'inativo']) await assertFails(getDocs(collection(dbAs(n), c)));
   }
   await assertFails(getDoc(doc(dbAs('ver'), D, 'aaaaaaaaaaaaaaaa')));
+});
+
+test('[firestore] escritorio-dda-lancamentos and -robo: who edits reads; only the Functions write', async () => {
+  for (const [c, id] of [['escritorio-dda-lancamentos', ID], ['escritorio-dda-robo', 'lancador']]) {
+    await assertSucceeds(getDoc(doc(dbAs('editar'), c, id)));
+    await assertFails(getDoc(doc(dbAs('ver'), c, id)));
+    await assertFails(updateDoc(doc(dbAs('adm2'), c, id), { status: 'aprovado' }));
+    await assertFails(setDoc(doc(dbAs('editar'), c, 'novo'), { status: 'aprovado' }));
+    await assertFails(deleteDoc(doc(dbAs('adm2'), c, id)));
+  }
 });
 
 test('[firestore] escritorio-dda-decisoes: created signed, with the boleto id; invalid fields are refused', async () => {

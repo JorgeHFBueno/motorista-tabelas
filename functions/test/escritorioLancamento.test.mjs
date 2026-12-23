@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { DdaInvalido } from '../lib/escritorioDominio.js';
+import {
+  LancamentoRecusado, VALIDADE_MS, conferirLancador, montarLancamento, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
+} from '../lib/escritorioLancamentoDominio.js';
+
+// Escritório › DDA › Lançar no ERP (2026-12-23). Dados sintéticos.
+const ID = '0123456789abcdef';
+const OUTRO = 'fedcba9876543210';
+const boleto = (extra = {}) => ({ id: ID, fornecedor: { nome: 'Fornecedor A', documento: '12345678000199' }, sacador: null, valor: 100.5, vencimento: '2026-12-28', numero: '77', ...extra });
+const retrato = (b = {}) => ({ empresas: [{ nome: 'Empresa A', dia: '2026-12-23', boletos: [boleto(b)] }] });
+const conferencia = (situacao = 'sem_titulo', dia = '2026-12-23') => ({ empresas: [{ nome: 'Empresa A', dia, boletos: [{ id: ID, situacao, titulo: null }] }] });
+const item = (extra = {}) => ({ id: ID, caminho: 'titulo', nota: null, emissao: '2026-12-01', fornecedor: { codigo: '10', nome: 'FORNECEDOR A LTDA' }, modelo: { titulo: '9', conta: '3.2.1.02.01', historico: 'FRETE' }, ...extra });
+const lancador = (b = {}, extra = {}) => ({
+  versao: 1, geradoEm: '2026-12-23T12:00:00-03:00', planos: [{ conta: '3.2.1.02.01', nome: 'FRETES' }],
+  centros: [{ codigo: '5', nome: 'FÁBRICA', subcentros: [] }, { codigo: '4', nome: 'OBRAS', subcentros: [{ codigo: '207', nome: 'OBRA X' }] }], boletos: [item(b)], ...extra,
+});
+const dados = (extra = {}) => ({ semNota: true, numero: '77', sequencia: 1, tipoDocumento: 'DEP', emissao: '2026-12-01', plano: '3.2.1.02.01', centro: '5', subcentro: null, historico: 'FRETE  NF 1', ...extra });
+const montar = (d = dados(), f = {}) => montarLancamento(ID, d, { retrato: retrato(), conferencia: conferencia(), lancador: lancador(), ...f });
+const recusado = (motivo) => (e) => e instanceof LancamentoRecusado && motivo.test(e.message);
+
+test('lançador do robô: aceito com contagens; fora do contrato, recusado com o motivo', () => {
+  assert.deepEqual(conferirLancador(lancador()), { versao: 1, geradoEm: '2026-12-23T12:00:00-03:00', planos: 1, centros: 2, boletos: 1 });
+  assert.doesNotThrow(() => conferirLancador(lancador({ caminho: 'nota_existe', nota: { numero: '55', onde: 'fiscal' }, fornecedor: null, modelo: null, emissao: null })));
+  const ruins = [[null, /objeto/], [lancador({}, { versao: 2 }), /versao/], [lancador({}, { geradoEm: '2026-12-23' }), /geradoEm/], [lancador({}, { planos: [] }), /planos/],
+    [lancador({}, { planos: [{ conta: 'x', nome: 'y' }] }), /planos/], [lancador({}, { centros: [{ codigo: '5', nome: 'F' }] }), /centros/], [lancador({ id: 'x' }), /id/],
+    [lancador({ caminho: 'talvez' }), /caminho/], [lancador({ caminho: 'nota_existe' }), /nota/], [lancador({ nota: { numero: '1', onde: 'erp' } }), /nota/], [lancador({ fornecedor: null }), /fornecedor/],
+    [lancador({ emissao: '01/12/2026' }), /emissao/], [lancador({ modelo: { titulo: 'x' } }), /modelo/], [lancador({ modelo: { titulo: '9', conta: null, historico: '1'.repeat(44) } }), /código de barras/],
+    [lancador({}, { boletos: [item(), item()] }), /repetir/]];
+  for (const [r, m] of ruins) assert.throws(() => conferirLancador(r), (e) => e instanceof DdaInvalido && m.test(e.message), String(m));
+});
+
+test('pedido: empresa, fornecedor, valor e vencimento saem do DDA e do ERP, nunca do que a tela mandou', () => {
+  const l = montar({ ...dados(), valor: 1, vencimento: '2030-01-01', fornecedor: { codigo: '999' }, empresa: 'Outra' });
+  assert.deepEqual([l.empresa, l.fornecedor.codigo, l.valor, l.vencimento, l.dados.historico, l.dados.plano.nome, l.dados.subcentro], ['Empresa A', '10', 100.5, '2026-12-28', 'FRETE NF 1', 'FRETES', null]);
+  assert.equal(montar(dados({ centro: '4', subcentro: '207' })).dados.subcentro.nome, 'OBRA X');
+});
+
+test('pedido recusado: boleto fora do DDA, já com título, com nota, sem cadastro, sem valor ou com dado inválido', () => {
+  const casos = [
+    [dados(), { retrato: { empresas: [] } }, /não está mais no DDA/], [dados(), { conferencia: null }, /ainda não foi feita/], [dados(), { conferencia: conferencia('sem_titulo', '2026-12-22') }, /ainda não foi feita/],
+    [dados(), { conferencia: conferencia('certo') }, /achou um título/], [dados(), { lancador: null }, /não preparou/], [dados(), { lancador: lancador({ id: OUTRO }) }, /não preparou/],
+    [dados(), { lancador: lancador({ caminho: 'nota_existe', nota: { numero: '55', onde: 'fiscal' } }) }, /nota 55.*duplicaria/], [dados(), { lancador: lancador({ caminho: 'sem_cadastro', fornecedor: null }) }, /cadastro/],
+    [dados(), { retrato: retrato({ valor: 0 }) }, /valor/], [null, {}, /dados/], [dados({ semNota: false }), {}, /nota fiscal/], [dados({ numero: '' }), {}, /número/], [dados({ numero: '-x' }), {}, /número/], [dados({ numero: '1; rm' }), {}, /número/],
+    [dados({ sequencia: 0 }), {}, /parcela/], [dados({ tipoDocumento: 'X' }), {}, /tipo/], [dados({ emissao: '2026-12-29' }), {}, /emissão/], [dados({ plano: '1.1' }), {}, /plano/], [dados({ centro: '9' }), {}, /centro/],
+    [dados({ centro: '4' }), {}, /obra/], [dados({ historico: ' a ' }), {}, /histórico/],
+  ];
+  for (const [d, f, m] of casos) assert.throws(() => montar(d, f), recusado(m), String(m));
+  assert.throws(() => montarLancamento('x', dados(), {}), recusado(/inválido/));
+});
+
+test('pedir de novo só quando o ERP não pode ter recebido nada', () => {
+  for (const s of [undefined, 'pedido', 'simulado', 'erro', 'cancelado']) assert.doesNotThrow(() => podePedir(s));
+  for (const s of ['simulando', 'aprovado', 'gravando', 'gravado', 'incerto']) assert.throws(() => podePedir(s), LancamentoRecusado, s);
+});
+
+test('aprovar: só a versão simulada, recente, e com a gravação liberada no robô', () => {
+  const l = { status: 'simulado', versao: 3 };
+  assert.doesNotThrow(() => podeAprovar(l, 3, 1000, 2000, { grava: true }));
+  assert.throws(() => podeAprovar({ ...l, status: 'pedido' }, 3, 1000, 2000, { grava: true }), recusado(/simulado/));
+  assert.throws(() => podeAprovar(undefined, 3, 1000, 2000, { grava: true }), recusado(/simulado/));
+  assert.throws(() => podeAprovar(l, 2, 1000, 2000, { grava: true }), recusado(/mudou/));
+  assert.throws(() => podeAprovar(l, 3, 0, VALIDADE_MS + 1, { grava: true }), recusado(/mais de um dia/));
+  assert.throws(() => podeAprovar(l, 3, null, 1, { grava: true }), recusado(/mais de um dia/));
+  for (const r of [undefined, { grava: false }]) assert.throws(() => podeAprovar(l, 3, 1000, 2000, r), recusado(/só simulando/));
+});
+
+test('cancelar e resolver o incerto', () => {
+  for (const s of ['pedido', 'simulado', 'erro', 'aprovado']) assert.doesNotThrow(() => podeCancelar(s));
+  for (const s of [undefined, 'simulando', 'gravando', 'gravado', 'incerto', 'cancelado']) assert.throws(() => podeCancelar(s), LancamentoRecusado, String(s));
+  assert.deepEqual(resolverIncerto('incerto', '123'), { status: 'gravado', titulo: '123' });
+  assert.deepEqual(resolverIncerto('incerto', null), { status: 'cancelado', titulo: null });
+  assert.throws(() => resolverIncerto('incerto', 'abc'), recusado(/código/));
+  assert.throws(() => resolverIncerto('simulado', '1'), recusado(/incerto/));
+});
+
+test('passos do robô: na ordem, na versão que ele leu, e a gravação só com aprovação recente', () => {
+  const p = (status, corpo, aprovado = null, agora = 1000) => passoDoRobo({ status, versao: 2 }, { versao: 2, ...corpo }, aprovado, agora);
+  assert.deepEqual(p('pedido', { status: 'simulando' }), { status: 'simulando' });
+  assert.deepEqual(p('simulando', { status: 'simulado', simulacao: { lido: { valor: '100,50' }, avisos: [] } }).simulacao.lido, { valor: '100,50' });
+  assert.deepEqual(p('simulando', { status: 'erro', mensagem: 'x\ny' }), { status: 'erro', mensagem: 'x y' });
+  assert.deepEqual(p('simulando', { status: 'pedido' }), { status: 'pedido' });
+  assert.deepEqual(p('aprovado', { status: 'gravando' }, 500), { status: 'gravando' });
+  assert.deepEqual(p('gravando', { status: 'gravado', titulo: '18015' }), { status: 'gravado', titulo: '18015' });
+  assert.equal(p('gravando', { status: 'incerto', mensagem: 'tela caiu' }).status, 'incerto');
+  assert.throws(() => p('aprovado', { status: 'gravando' }, 0, VALIDADE_MS + 1), recusado(/mais de um dia/));
+  assert.throws(() => passoDoRobo({ status: 'pedido', versao: 3 }, { status: 'simulando', versao: 2 }, null, 1), recusado(/versão/));
+  for (const [de, para] of [['pedido', 'gravando'], ['simulado', 'gravando'], ['simulado', 'gravado'], ['gravando', 'gravando'], ['gravando', 'pedido'], ['incerto', 'gravando'], ['gravado', 'erro'], ['cancelado', 'simulando']]) {
+    assert.throws(() => p(de, { status: para, mensagem: 'm', titulo: '1' }, 500), recusado(/não passa/), `${de} -> ${para}`);
+  }
+  for (const [de, c, m] of [['simulando', { status: 'simulado' }, /simulacao/], ['simulando', { status: 'simulado', simulacao: { lido: { a: 1 }, avisos: [] } }, /simulacao/], ['gravando', { status: 'gravado', titulo: '' }, /titulo/],
+    ['gravando', { status: 'erro' }, /mensagem/], ['pedido', { status: 'x' }, /status/], ['pedido', { status: 'simulando', valor: 1 }, /valor/]]) assert.throws(() => p(de, c), (e) => e instanceof DdaInvalido && m.test(e.message), String(m));
+});

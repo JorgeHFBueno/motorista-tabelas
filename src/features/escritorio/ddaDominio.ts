@@ -3,11 +3,12 @@
 // para serem testadas. Os boletos em aberto de cada empresa são a lista completa do dia do arquivo; "saiu" são os que estavam no
 // arquivo anterior e não estão no atual (pagos ou baixados). Nunca há código de barras nem linha digitável.
 import { hojeIso } from './controleDominio';
+import type { Lancador } from './ddaLancamento';
 
 export type PessoaDda = { nome: string; documento: string };
 export type BoletoDda = { id: string; fornecedor: PessoaDda; sacador: PessoaDda | null; valor: number; vencimento: string; numero: string };
 export type EmpresaDda = { nome: string; convenio: string; arquivo: string; dia: string; anterior: string | null; boletos: BoletoDda[]; saiu: BoletoDda[] };
-export type RetratoDda = { versao: 1; geradoEm: string; enviadoEm: string; empresas: EmpresaDda[]; conferencia?: ConferenciaErp | null; pessoas?: { uid: string; nome: string }[] };
+export type RetratoDda = { versao: 1; geradoEm: string; enviadoEm: string; empresas: EmpresaDda[]; conferencia?: ConferenciaErp | null; pessoas?: { uid: string; nome: string }[]; lancador?: Lancador | null };
 
 // Conferência com o ERP (2026-12-23): o robô cruza os boletos com os títulos a pagar e os títulos com o extrato do dia.
 export type SituacaoBoleto = 'certo' | 'vencimento_diferente' | 'valor_diferente' | 'outro_cnpj' | 'outra_empresa' | 'ja_baixado' | 'sem_titulo';

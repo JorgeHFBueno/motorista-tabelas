@@ -11,6 +11,7 @@ export { faturamentoNotas, faturamentoResumo } from './faturamento.js';
 export { comprasApi, comprasRetrato } from './compras.js';
 export { comprasPedidoAvisos } from './comprasPedidoAvisos.js';
 export { escritorioApi, escritorioDda } from './escritorio.js';
+export { escritorioDdaLancar } from './escritorioLancamento.js';
 export { resultadoObras, resultadoObrasNotas } from './resultadoObras.js';
 export { dashboardFinanceiro, dashboardHistoricoObra, dashboardSql } from './dashboardFinanceiro.js';
 export { atualizarErpVeiculos, erpVeiculosDiario } from './erpVeiculos.js';
