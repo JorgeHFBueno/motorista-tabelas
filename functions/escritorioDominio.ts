@@ -102,3 +102,80 @@ export function conferirDda(r: unknown) {
 }
 
 export type ResumoDda = ReturnType<typeof conferirDda>;
+
+// ---------------------------------------------------------------- conferência com o ERP (PUT /conferencia, 2026-12-23)
+
+export const VERSAO_CONFERENCIA = 1;
+/** A situação de cada boleto do DDA diante dos títulos a pagar do ERP. */
+export const SITUACOES_BOLETO = ['certo', 'vencimento_diferente', 'valor_diferente', 'outro_cnpj', 'outra_empresa', 'ja_baixado', 'sem_titulo'] as const;
+/** A situação de cada título do ERP diante do extrato do dia. */
+export const SITUACOES_TITULO = ['nao_pago', 'pago_sem_baixa', 'pago_hoje', 'agendado', 'a_vencer'] as const;
+
+const codigo = (v: unknown): v is string => typeof v === 'string' && /^\d{1,12}$/.test(v);
+const numeroDoc = (v: unknown) => texto(v, 30, true);
+
+function contagem(v: unknown, onde: string) {
+  if (!ehObjeto(v) || !Number.isInteger(v.quantidade) || v.quantidade < 0 || !reais(v.valor)) falha(`${onde}: precisa de "quantidade" (inteiro) e "valor" (reais), zero ou mais.`);
+}
+
+/**
+ * Confere a conferência inteira e devolve um resumo só com contagens. Recusa (DdaInvalido) o mesmo que o retrato (44 dígitos
+ * seguidos em qualquer campo inclusive), situação fora da lista, boleto repetido, "sem_titulo" com título e as outras sem ele.
+ */
+export function conferirConferencia(r: unknown) {
+  if (!ehObjeto(r)) return falha('O corpo precisa ser a conferência em JSON (um objeto).');
+  if (r.versao !== VERSAO_CONFERENCIA) falha(`"versao" precisa ser ${VERSAO_CONFERENCIA}.`);
+  if (!comFuso(r.geradoEm)) falha('"geradoEm" precisa ser data e hora com o fuso.');
+  if (/\d{44}/.test(JSON.stringify(r).replace(/[ .]/g, ''))) falha('A conferência não pode ter código de barras nem linha digitável.');
+  if (r.extrato !== null && !(ehObjeto(r.extrato) && data(r.extrato.dia) && comFuso(r.extrato.lidoEm) && Number.isInteger(r.extrato.contas) && r.extrato.contas >= 0)) {
+    falha('"extrato" precisa ser null ou ter "dia" (AAAA-MM-DD), "lidoEm" (com o fuso) e "contas" (inteiro).');
+  }
+  const empresas = r.empresas;
+  if (!Array.isArray(empresas) || !empresas.length || empresas.length > MAXIMO_EMPRESAS) return falha(`"empresas" precisa ser uma lista de 1 a ${MAXIMO_EMPRESAS}.`);
+  const nomes = new Set<string>();
+  let boletos = 0;
+  let certos = 0;
+  let titulos = 0;
+  empresas.forEach((e: unknown, i: number) => {
+    const onde = `empresas[${i}]`;
+    if (!ehObjeto(e) || !texto(e.nome, 80)) falha(`${onde}: precisa de "nome" (até 80 caracteres).`);
+    const x = e as AnyRecord;
+    if (nomes.has(x.nome)) falha(`${onde}: empresa repetida.`);
+    nomes.add(x.nome);
+    if (!data(x.dia)) falha(`${onde}: "dia" (o dia do arquivo do DDA) precisa ser uma data AAAA-MM-DD.`);
+    for (const campo of ['boletos', 'titulos'] as const) {
+      if (!Array.isArray(x[campo]) || x[campo].length > MAXIMO_BOLETOS) falha(`${onde}: "${campo}" precisa ser uma lista (até ${MAXIMO_BOLETOS}).`);
+    }
+    const ids = new Set<string>();
+    x.boletos.forEach((b: unknown, j: number) => {
+      const aqui = `${onde}.boletos[${j}]`;
+      if (!ehObjeto(b) || typeof b.id !== 'string' || !/^[0-9a-f]{16}$/.test(b.id)) falha(`${aqui}: "id" precisa ser o do retrato do DDA (16 caracteres hexadecimais).`);
+      const y = b as AnyRecord;
+      if (ids.has(y.id)) falha(`${aqui}: "id" repetido.`);
+      ids.add(y.id);
+      if (!SITUACOES_BOLETO.includes(y.situacao)) falha(`${aqui}: "situacao" precisa ser uma de: ${SITUACOES_BOLETO.join(', ')}.`);
+      if (y.situacao === 'sem_titulo') { if (y.titulo !== null) falha(`${aqui}: "sem_titulo" precisa vir com "titulo": null.`); }
+      else if (!ehObjeto(y.titulo) || !codigo(y.titulo.codigo) || !numeroDoc(y.titulo.numero) || !reais(y.titulo.valor) || !data(y.titulo.vencimento)) {
+        falha(`${aqui}: "titulo" precisa de codigo (até 12 dígitos), numero (até 30), valor e vencimento.`);
+      }
+      if (y.situacao === 'certo') certos += 1;
+    });
+    x.titulos.forEach((t: unknown, j: number) => {
+      const aqui = `${onde}.titulos[${j}]`;
+      if (!ehObjeto(t) || !codigo(t.codigo) || !numeroDoc(t.numero) || !texto(t.fornecedor, 120) || !reais(t.valor) || !data(t.vencimento)) {
+        falha(`${aqui}: precisa de codigo, numero, fornecedor (até 120), valor e vencimento.`);
+      }
+      const y = t as AnyRecord;
+      if (!SITUACOES_TITULO.includes(y.situacao)) falha(`${aqui}: "situacao" precisa ser uma de: ${SITUACOES_TITULO.join(', ')}.`);
+      if (y.banco !== null && !texto(y.banco, 30)) falha(`${aqui}: "banco" precisa ser null ou um texto de até 30 caracteres.`);
+      if (y.debitoEm !== null && !data(y.debitoEm)) falha(`${aqui}: "debitoEm" precisa ser null ou uma data AAAA-MM-DD.`);
+    });
+    contagem(x.vencidosAntigos, `${onde}.vencidosAntigos`);
+    contagem(x.debitosSemTitulo, `${onde}.debitosSemTitulo`);
+    boletos += x.boletos.length;
+    titulos += x.titulos.length;
+  });
+  return { versao: VERSAO_CONFERENCIA, geradoEm: r.geradoEm as string, empresas: empresas.length, boletos, certos, titulos };
+}
+
+export type ResumoConferencia = ReturnType<typeof conferirConferencia>;

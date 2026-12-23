@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  SEM_FILTROS_DDA, atrasado, documentoBr, linhas, pertoDeVencer, porFornecedor, quemCobra, resumoEmpresas, somar, somarDias, valorDoBoleto,
+  SEM_FILTROS_DDA, atrasado, documentoBr, linhas, pendenciasErp, pertoDeVencer, porFornecedor, quemCobra, resumoEmpresas, somar, somarDias, titulosErp, valorDoBoleto,
   type BoletoDda, type RetratoDda,
 } from '../src/features/escritorio/ddaDominio';
 
@@ -71,6 +71,30 @@ test('dda: by supplier, by document, biggest total first, with overdue and the n
     ['12345678000199', 3, 260.05, 50, '2026-12-22'],
     ['11222333000144', 1, 300.1, 0, '2027-01-15'],
   ].sort((a, c) => (c[2] as number) - (a[2] as number)));
+});
+
+test('dda: ERP check — joined by id only when it was made on the same DDA file; pending groups; titles filtered', () => {
+  const r = retrato();
+  const vazio = { quantidade: 0, valor: 0 };
+  const titulo = { codigo: '9', numero: '77', valor: 201, vencimento: '2026-12-22' };
+  r.conferencia = {
+    versao: 1, geradoEm: '2026-12-22T12:05:00-03:00', extrato: null,
+    empresas: [
+      {
+        nome: 'Empresa A', dia: '2026-12-22', vencidosAntigos: vazio, debitosSemTitulo: vazio,
+        boletos: [{ id: 'a1', situacao: 'certo', titulo }, { id: 'a2', situacao: 'valor_diferente', titulo }, { id: 'a3', situacao: 'sem_titulo', titulo: null }],
+        titulos: [{ ...titulo, fornecedor: 'Concreto Ágil', situacao: 'nao_pago', banco: null, debitoEm: null }],
+      },
+      { nome: 'Empresa B', dia: '2026-12-21', vencidosAntigos: vazio, debitosSemTitulo: vazio, boletos: [{ id: 'b1', situacao: 'certo', titulo }], titulos: [] },
+    ],
+  };
+  const p = pendenciasErp(linhas(r, 'boletos', SEM_FILTROS_DDA));
+  assert.deepEqual(p.grupos.map((g) => [g.situacao, g.itens.map((x) => x.id)]), [['sem_titulo', ['a3']], ['valor_diferente', ['a2']]]);
+  assert.deepEqual([p.certos, p.semConferencia], [1, 1], 'Empresa B: check made on the file of the day before');
+  assert.equal(linhas(r, 'saiu', SEM_FILTROS_DDA)[0].erp, undefined);
+  assert.equal(titulosErp(r.conferencia, { empresa: '', busca: 'agil' }).length, 1);
+  assert.equal(titulosErp(r.conferencia, { empresa: 'Empresa B', busca: '' }).length, 0);
+  assert.equal(pendenciasErp(linhas(retrato(), 'boletos', SEM_FILTROS_DDA)).semConferencia, 4, 'before the first check');
 });
 
 test('dda: per-company summary for the cards; late reception when the oldest file is too old', () => {

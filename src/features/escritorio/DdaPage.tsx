@@ -1,25 +1,27 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
-  Alert, Box, Chip, Container, InputAdornment, Link, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Chip, Container, InputAdornment, Link, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useAuth } from '../../contexts/AuthContext';
 import { veArea } from '../../services/credenciais';
 import LoadingFallback from '../../components/LoadingFallback';
 import { dataBr, hojeIso, prazo, reais } from './controleDominio';
 import { lerDda } from './ddaDados';
 import {
-  SEM_FILTROS_DDA, atrasado, documentoBr, linhas, pertoDeVencer, porFornecedor, quemCobra, resumoEmpresas, somar, valorDoBoleto,
-  type FiltrosDda, type LinhaDda, type RetratoDda,
+  SEM_FILTROS_DDA, SITUACOES_BOLETO, SITUACOES_TITULO, atrasado, documentoBr, linhas, pendenciasErp, pertoDeVencer, porFornecedor, quemCobra,
+  resumoEmpresas, somar, titulosErp, valorDoBoleto, type ConferenciaErp, type FiltrosDda, type LinhaDda, type LinhaTitulo, type RetratoDda, type SituacaoTitulo,
 } from './ddaDominio';
 
 // Escritório › DDA (2026-12-21; The Manuscript, 03_APLICACAO_WEB/25_ESCRITORIO.md#escritoriodda): os boletos que o DDA do Sicredi
 // mostra contra as empresas do grupo, recebidos todo dia pelo robô do Financeiro (Skyline da Nexxera) e enviados pela escritorioApi.
+// A aba Conferência com o ERP (2026-12-23) mostra o cruzamento que o robô faz com os títulos a pagar e o extrato do dia.
 // Só leitura. Só quem edita a área Escritório (a rota, o menu e a Function escritorioDda conferem). Sem código de barras.
-type Aba = 'vencer' | 'lista' | 'fornecedor' | 'saiu';
-const ABAS: [Aba, string][] = [['vencer', 'Perto de vencer'], ['lista', 'Em aberto'], ['fornecedor', 'Por fornecedor'], ['saiu', 'Saíram da lista']];
+type Aba = 'vencer' | 'erp' | 'lista' | 'fornecedor' | 'saiu';
+const ABAS: [Aba, string][] = [['vencer', 'Perto de vencer'], ['erp', 'Conferência com o ERP'], ['lista', 'Em aberto'], ['fornecedor', 'Por fornecedor'], ['saiu', 'Saíram da lista']];
 const num = { textAlign: 'right', whiteSpace: 'nowrap' } as const;
 
 export default function DdaPage() {
@@ -54,7 +56,7 @@ export default function DdaPage() {
               {veCentral && <> Ver na <Link component={RouterLink} to="/automacoes/dda_skyline">Central dos robôs</Link>.</>}
             </Alert>
           )}
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }} sx={{ mt: 2 }}>
+          <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} alignItems={{ lg: 'center' }} sx={{ mt: 2 }}>
             <Tabs value={aba} onChange={(_, v: Aba) => setAba(v)} variant="scrollable" scrollButtons="auto" sx={{ flex: 1, minWidth: 0 }}>
               {ABAS.map(([v, rotulo]) => <Tab key={v} value={v} label={rotulo} />)}
             </Tabs>
@@ -68,6 +70,7 @@ export default function DdaPage() {
               slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
           </Stack>
           {aba === 'vencer' && <PertoDeVencer lista={abertos} hoje={hoje} />}
+          {aba === 'erp' && <Conferencia conferencia={retrato.conferencia ?? null} lista={abertos} filtros={filtros} hoje={hoje} />}
           {aba === 'lista' && <ListaBoletos lista={abertos} hoje={hoje} vazio="Nenhum boleto em aberto com esses filtros." />}
           {aba === 'fornecedor' && <PorFornecedor lista={abertos} hoje={hoje} />}
           {aba === 'saiu' && (
@@ -102,7 +105,7 @@ function Cabecalho({ retrato, hoje, veCentral }: { retrato: RetratoDda; hoje: st
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ mt: 1 }}>
               {e.vencidos > 0 && <Chip size="small" color="error" label={`${e.vencidos} vencido${e.vencidos > 1 ? 's' : ''} · ${reais(e.totalVencidos)}`} />}
               <Chip size="small" variant="outlined" label={`${e.semana} em 7 dias · ${reais(e.totalSemana)}`} />
-              {e.anterior && <Chip size="small" variant="outlined" color="success" label={`${e.saiu} saiu${e.saiu === 1 ? '' : 'ram'} · ${reais(e.totalSaiu)}`} />}
+              {e.anterior && <Chip size="small" variant="outlined" color="success" label={`${e.saiu} ${e.saiu === 1 ? 'saiu' : 'saíram'} da lista · ${reais(e.totalSaiu)}`} />}
             </Stack>
           </Paper>
         ))}
@@ -116,13 +119,16 @@ function Cabecalho({ retrato, hoje, veCentral }: { retrato: RetratoDda; hoje: st
   );
 }
 
-function Fornecedor({ b }: { b: LinhaDda }) {
+function Fornecedor({ b, etiqueta = true }: { b: LinhaDda; etiqueta?: boolean }) {
   return (
     <Box sx={{ minWidth: 0 }}>
       <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap title={quemCobra(b)}>{quemCobra(b)}</Typography>
       <Typography variant="caption" color="text.secondary" component="div" noWrap>
         {documentoBr(b.fornecedor.documento)}{b.numero ? ` · doc. ${b.numero}` : ''}
       </Typography>
+      {etiqueta && b.erp && b.erp.situacao !== 'certo' && (
+        <Chip size="small" variant="outlined" color="warning" label={SITUACOES_BOLETO[b.erp.situacao].rotulo} sx={{ mt: 0.25 }} />
+      )}
     </Box>
   );
 }
@@ -167,6 +173,120 @@ function PertoDeVencer({ lista, hoje }: { lista: readonly LinhaDda[]; hoje: stri
         "Vencido" é o que ainda estava no arquivo do dia depois do vencimento: o DDA não diz se já foi pago por outro meio.
       </Typography>
     </Box>
+  );
+}
+
+/** O horário ISO do robô em Brasília: "23/12/2026 às 12:05". */
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' às ');
+
+function Conferencia({ conferencia, lista, filtros, hoje }: { conferencia: ConferenciaErp | null; lista: readonly LinhaDda[]; filtros: FiltrosDda; hoje: string }) {
+  const { grupos, certos, semConferencia } = useMemo(() => pendenciasErp(lista), [lista]);
+  const titulos = useMemo(() => (conferencia ? titulosErp(conferencia, filtros) : []), [conferencia, filtros]);
+  if (!conferencia) return <Alert severity="info" sx={{ mt: 2 }}>Ainda não há conferência com o ERP: o robô envia depois da próxima recepção do DDA.</Alert>;
+  const { extrato } = conferencia;
+  const empresas = conferencia.empresas.filter((e) => !filtros.empresa || e.nome === filtros.empresa);
+  const antigos = empresas.reduce((s, e) => ({ q: s.q + e.vencidosAntigos.quantidade, v: s.v + e.vencidosAntigos.valor }), { q: 0, v: 0 });
+  const debitos = empresas.reduce((s, e) => ({ q: s.q + e.debitosSemTitulo.quantidade, v: s.v + e.debitosSemTitulo.valor }), { q: 0, v: 0 });
+  const doTipo = (s: SituacaoTitulo) => titulos.filter((t) => t.situacao === s);
+  return (
+    <Box sx={{ mt: 2 }}>
+      <Typography variant="body2" color="text.secondary">
+        Conferido em {quando(conferencia.geradoEm)}. {certos} de {lista.length} boletos com título certo no ERP (mesmo CNPJ, valor e vencimento).
+        {semConferencia > 0 && ` ${semConferencia} ainda sem conferência.`}
+      </Typography>
+
+      <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>Boletos a conferir</Typography>
+      {grupos.length === 0 && <Typography variant="body2" color="text.secondary">Nenhum boleto com pendência nesses filtros.</Typography>}
+      {grupos.map(({ situacao, itens }) => (
+        <Accordion key={situacao} variant="outlined" disableGutters defaultExpanded={situacao !== 'outro_cnpj'}>
+          <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+            <Box>
+              <Typography sx={{ fontWeight: 700 }}>{SITUACOES_BOLETO[situacao].rotulo} · {itens.length} · {reais(somar(itens))}</Typography>
+              <Typography variant="caption" color="text.secondary">{SITUACOES_BOLETO[situacao].dica}</Typography>
+            </Box>
+          </AccordionSummary>
+          <AccordionDetails sx={{ p: 0, overflowX: 'auto' }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  {['Vencimento', 'Fornecedor', 'Empresa', 'Boleto', ...(situacao === 'sem_titulo' ? [] : ['Título no ERP'])].map((t) => (
+                    <TableCell key={t} sx={{ fontWeight: 700, ...(t === 'Boleto' ? { textAlign: 'right' } : {}) }}>{t}</TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {itens.map((b) => (
+                  <TableRow key={`${b.empresa}-${b.id}`} hover>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {dataBr(b.vencimento)}
+                      <Typography variant="caption" component="div" color={b.vencimento < hoje ? 'error.main' : 'text.secondary'}>{prazo(b.vencimento, hoje)}</Typography>
+                    </TableCell>
+                    <TableCell sx={{ maxWidth: 380 }}><Fornecedor b={b} etiqueta={false} /></TableCell>
+                    <TableCell>{b.empresa}</TableCell>
+                    <TableCell sx={num}>{valorDoBoleto(b.valor, reais)}</TableCell>
+                    {situacao !== 'sem_titulo' && (
+                      <TableCell>
+                        {b.erp?.titulo && (
+                          <>
+                            {b.erp.titulo.codigo}{b.erp.titulo.numero ? ` · nº ${b.erp.titulo.numero}` : ''}
+                            <Typography variant="caption" color="text.secondary" component="div">{reais(b.erp.titulo.valor)} · vence {dataBr(b.erp.titulo.vencimento)}</Typography>
+                          </>
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </AccordionDetails>
+        </Accordion>
+      ))}
+
+      <Typography variant="h6" sx={{ mt: 3 }}>Títulos do ERP e o extrato do banco</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        {extrato ? `Extrato de ${dataBr(extrato.dia)}, lido em ${quando(extrato.lidoEm)}. Vencidos dos 10 dias anteriores e o que vence em até 3 dias.`
+          : 'Sem extrato recente: os títulos não foram conferidos com o banco.'}
+      </Typography>
+      {(['nao_pago', 'pago_sem_baixa', 'a_vencer', 'agendado', 'pago_hoje'] as const).map((s) => (
+        <GrupoTitulos key={s} titulo={SITUACOES_TITULO[s]} itens={doTipo(s)} aberto={s !== 'agendado' && s !== 'pago_hoje'} />
+      ))}
+      {extrato && titulos.length === 0 && <Typography variant="body2" color="text.secondary">Nenhum título nesses filtros.</Typography>}
+      <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+        {antigos.q > 0 && `Há ${antigos.q} título(s) em aberto no ERP vencidos há mais de 10 dias (${reais(antigos.v)}). `}
+        {debitos.q > 0 && `${debitos.q} débito(s) do extrato sem título igual (${reais(debitos.v)}). `}
+        A conferência só lê: nada é lançado, baixado ou pago por aqui.
+      </Typography>
+    </Box>
+  );
+}
+
+function GrupoTitulos({ titulo, itens, aberto }: { titulo: string; itens: readonly LinhaTitulo[]; aberto: boolean }) {
+  if (!itens.length) return null;
+  return (
+    <Accordion variant="outlined" disableGutters defaultExpanded={aberto}>
+      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+        <Typography sx={{ fontWeight: 700 }}>{titulo} · {itens.length} · {reais(somar(itens))}</Typography>
+      </AccordionSummary>
+      <AccordionDetails sx={{ p: 0, overflowX: 'auto' }}>
+        <Table size="small">
+          <TableBody>
+            {itens.map((t) => (
+              <TableRow key={`${t.empresa}-${t.codigo}`} hover>
+                <TableCell sx={{ whiteSpace: 'nowrap' }}>{dataBr(t.vencimento)}</TableCell>
+                <TableCell>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{t.fornecedor}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    título {t.codigo}{t.numero ? ` · nº ${t.numero}` : ''}{t.debitoEm ? ` · ${t.banco ?? 'banco'} em ${dataBr(t.debitoEm)}` : ''}
+                  </Typography>
+                </TableCell>
+                <TableCell>{t.empresa}</TableCell>
+                <TableCell sx={num}>{reais(t.valor)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </AccordionDetails>
+    </Accordion>
   );
 }
 
