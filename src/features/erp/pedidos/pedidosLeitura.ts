@@ -3,6 +3,7 @@ import { documentId, where } from 'firebase/firestore';
 import type { TituloErp } from '../financeiro/titulosRegras';
 import { avisoCheio, buscarErp, usePesquisa } from '../leituraErp';
 import { buscarNotasDosPedidos } from '../notas/notasErp';
+import { carteiraDaCarga } from './expedicoesForm';
 import { saldoDoItem, type ExpedicaoErp, type PedidoErp } from './pedidosErp';
 
 // Leitura dos Pedidos e da Expedição do ERP com dados reais (2026-12-23): o que as fichas e os relatórios leem além dos índices.
@@ -18,6 +19,14 @@ export const lerPorCodigos = async <T>(colecao: string, codigos: string[]): Prom
 export async function lerReservado({ produto, pedidos }: { produto: string; pedidos: string }) {
   const lista = await lerPorCodigos<PedidoErp>('erp-pedidos', pedidos ? pedidos.split(',') : []);
   return { produto, quantidade: lista.flatMap((p) => p.itens ?? []).filter((i) => i.produto === produto).reduce((s, i) => s + saldoDoItem(i), 0) };
+}
+
+/** Quantos pedidos uma pesquisa da carteira lê: o máximo de valores de um `array-contains-any`. */
+export const PEDIDOS_POR_CARTEIRA = 30;
+/** O que falta entregar destes pedidos (até 30), descontadas as outras cargas abertas; `menos` é a carga que está na tela. */
+export async function lerCarteira({ pedidos, menos }: { pedidos: string[]; menos?: string }) {
+  const [docs, cargas] = await Promise.all([lerPorCodigos<PedidoErp>('erp-pedidos', pedidos), buscarErp<ExpedicaoErp>('erp-expedicoes', [where('pedidos', 'array-contains-any', pedidos)])]);
+  return carteiraDaCarga(docs.sort((a, b) => Number(b.codigo) - Number(a.codigo)), cargas.lista.filter((c) => c.codigo !== menos));
 }
 
 /** As cargas do pedido, as notas dos itens dele e os títulos dessas notas (o Elevor não liga nenhum título direto ao pedido). */

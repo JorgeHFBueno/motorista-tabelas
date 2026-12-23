@@ -8,7 +8,7 @@ import Paginacao from '../Paginacao';
 import { useCatalogos } from '../cadastros/catalogosErp';
 import { Linha, Opcoes } from '../estoques/campos';
 import { data, num } from '../estoques/estoquesExemplo';
-import { AVISO_REAL, useIndiceErp, usePessoasPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, useIndiceErp, usePessoasPorCodigo } from '../leituraErp';
 import {
   FILTRO_EXPEDICOES_ERP, filtrarExpedicoesErp, nomeEm, nomesDoCatalogo, STATUS_EXPEDICAO, statusEmOrdem, type EntradaExpedicao, type EntradaPedido, type ExpedicaoErp,
   type FiltroExpedicoesErp,
@@ -45,7 +45,7 @@ export default function ErpExpedicoesPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <form className="form ficha-elevor expedicoes-filtros" onSubmit={(e) => { e.preventDefault(); setAplicado(f); setPagina(0); }}>
         <Linha rotulo="Empresa:">
           <select className="campo exp-largo" aria-label="Empresa" value={f.empresa} onChange={(e) => escolher('empresa')(e.target.value)}>

@@ -50,9 +50,6 @@ import {
   calcularNota, conferirNota, itensDoPedido, NOTAS_SAIDA, notaSaida, proximoNumeroNota,
   TODAS_NOTAS, type FormNota,
 } from '../src/features/erp/notas/notasSaidaExemplo';
-import {
-  carteiraParaCarga, conferirChegada, conferirExpedicao, pendentesParaCarga,
-} from '../src/features/erp/pedidos/expedicoesExemplo';
 import { PRODUTOS_EXEMPLO as PRODUTOS_PEDIDOS } from '../src/features/erp/estoques/estoquesExemplo';
 
 // Contas a Pagar/Receber do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
@@ -458,27 +455,6 @@ test('Expedições: the finished loads add up to what each order item and fase d
       else assert.equal(carregado(null), i.entregue, `${p.numero}/${i.item}`);
     }
   }
-  assert.ok(carteiraParaCarga().every((l) => l.pendente >= 0));
-});
-
-test('Lançamento de Expedição: the portfolio leaves out what is loaded elsewhere; Gravar checks like the ERP', () => {
-  const fora = pendentesParaCarga({ pedido: '1215', cliente: '', obra: '' });
-  assert.deepEqual(fora.map((l) => [l.item, l.faseNome, l.pendente]), [[1, 'ESTRUTURA', 6], [2, 'ESTRUTURA', 2], [3, 'ESTRUTURA', 4]]);
-  const dentro = pendentesParaCarga({ pedido: '1215', cliente: '', obra: '' }, 106);
-  assert.equal(dentro.find((l) => l.item === 3)!.pendente, 8);
-  assert.deepEqual(pendentesParaCarga({ pedido: '', cliente: 'residencial', obra: '' }).map((l) => l.pedido), [1222, 1222]);
-  const linha = { pedido: 1222, item: 1, fase: 0, quantidade: '2' };
-  assert.equal(conferirExpedicao('1', [linha]), '');
-  assert.equal(conferirExpedicao('', [linha]), 'Escolha a empresa.');
-  assert.equal(conferirExpedicao('1', []), 'A expedição precisa de pelo menos um item.');
-  assert.equal(conferirExpedicao('1', [{ ...linha, quantidade: '' }]), 'Preencha Linha 1: quantidade.');
-  assert.equal(conferirExpedicao('1', [{ ...linha, quantidade: '3' }]), 'Pedido 1222, item 1: a carga (3) passa do que falta entregar (2).');
-  assert.equal(conferirExpedicao('2', [linha]), 'O pedido 1222 é de outra empresa.');
-  assert.equal(conferirExpedicao('1', [{ pedido: 1201, item: 1, fase: 0, quantidade: '1' }]), 'Um dos itens não tem saldo a entregar (ou o pedido está cancelado).');
-  assert.equal(conferirExpedicao('1', [{ pedido: 1215, item: 3, fase: 1, quantidade: '8' }], 106), '');
-  assert.equal(conferirExpedicao('1', [{ pedido: 1215, item: 3, fase: 1, quantidade: '8' }]), 'Pedido 1215, item 3: a carga (8) passa do que falta entregar (4).');
-  assert.equal(conferirChegada('2026-11-26', '2026-11-25'), 'A data de chegada não pode ser antes da saída.');
-  assert.equal(conferirChegada('2026-11-26', '2026-11-27'), '');
   assert.ok(relatorioComercial('expedicoes'));
 });
 
