@@ -39,7 +39,7 @@ const pos = (produtoCodigo: string, saldo: number, resto: Partial<EntradaEstoque
 });
 
 test('os períodos abrem dentro do backup', () => {
-  assert.deepEqual([FILTROS_KARDEX.de, FILTROS_KARDEX.ate], ['2025-03-18', '2026-03-18']);
+  assert.deepEqual([FILTROS_KARDEX.de, FILTROS_KARDEX.ate], ['2025-03-18', '']);
   assert.equal(mesesAntes('2026-03-31', 1), '2026-02-28');
   assert.equal(mesesAntes('2026-01-15', -3), '2026-04-15');
   for (const def of RELATORIOS_ESTOQUE) {
@@ -99,7 +99,7 @@ test('Kardex sem produto: só até 3 meses', () => {
   assert.equal(problemaDoKardex({ ...FILTROS_KARDEX, produto: '10006' }), '');
   assert.match(problemaDoKardex(FILTROS_KARDEX), /até 3 meses/);
   assert.match(problemaDoKardex({ ...FILTROS_KARDEX, de: '' }), /até 3 meses/);
-  assert.equal(problemaDoKardex({ ...FILTROS_KARDEX, de: '2025-12-18' }), '');
+  assert.equal(problemaDoKardex({ ...FILTROS_KARDEX, de: '2025-12-18', ate: '2026-03-18' }), '');
   assert.match(problemaDoKardex({ ...FILTROS_KARDEX, produto: '10006', de: '2026-03-01', ate: '2026-02-01' }), /maior/);
 });
 
@@ -151,6 +151,7 @@ test('contagens: filtro, status sem interpretar o código e comparação com a p
   assert.deepEqual(filtrarContagens(contagens, f).map((c) => c.codigo), ['10', '2']);
   assert.deepEqual(filtrarContagens(contagens, { ...f, ate: '2024-12-31', usuario: '21' }).map((c) => c.codigo), ['2']);
   assert.equal(statusDaContagem('0'), 'Código 0 do Elevor');
+  assert.deepEqual([statusDaContagem('0', '17'), statusDaContagem('0', '1000000'), statusDaContagem('3', '1000000')], ['Código 0 do Elevor', 'Aberto', 'Estoque Atualizado']);
   assert.deepEqual(compararContagem(contagens[0], POSICAO).map((l) => [l.produto, l.quantidade, l.sistema, l.diferenca]), [['10006', 65, 65, 0], ['10014', 0, 10, -10]]);
   assert.deepEqual(compararContagem(contagens[1], POSICAO), []);
 });

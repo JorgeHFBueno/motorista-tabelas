@@ -2,7 +2,7 @@ import { DIA_DOS_DADOS } from '../diaDosDados';
 import type { EntradaEstoque } from '../leituraErp';
 import type { EntradaPessoa } from '../pessoas/pessoasRegras';
 import { gruposDentro, TIPOS_ESTOQUE, type EntradaProduto } from '../produtos/produtosRegras';
-import { data } from './estoquesExemplo';
+import { hoje } from './estoquesExemplo';
 
 // Regras puras dos Estoques do ERP com dados reais (2026-12-23; The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md), sem Firebase, para
 // os testes (tests/erp-estoques-real.test.ts): o movimento do Kardex (erp-kardex), a posição (erp-indices/estoque-0..3), a contagem
@@ -19,7 +19,7 @@ export type MovimentoKardex = {
   origem?: { tipo?: string; codigo?: string; numero?: string }; saldoInformado?: number; pessoa?: string; observacao?: string; usuarioElevor?: string;
 };
 export type ContagemErp = {
-  codigo: string; empresa: string; data: string; status?: string; tipoEstoque: string; usuarioElevor?: string;
+  codigo: string; empresa: string; data: string; status?: string; tipoEstoque: string; terceiro?: string; usuarioElevor?: string; movimentos?: string[];
   itens?: Array<{ produto: string; quantidade?: number; data?: string }>;
 };
 
@@ -97,13 +97,13 @@ export const linkDaOrigem = (m: MovimentoKardex) => (!m.origem?.codigo ? '' : m.
 
 export type FiltrosKardex = { empresa: string; grupo: string; produto: string; marca: string; de: string; ate: string; tipoEstoque: string; tipo: '' | TipoMovimentoErp };
 /** Os últimos 12 meses do backup. */
-export const FILTROS_KARDEX: FiltrosKardex = { empresa: '', grupo: '', produto: '', marca: '', de: mesesAntes(DIA_DOS_DADOS, 12), ate: DIA_DOS_DADOS, tipoEstoque: '1', tipo: '' };
+export const FILTROS_KARDEX: FiltrosKardex = { empresa: '', grupo: '', produto: '', marca: '', de: mesesAntes(DIA_DOS_DADOS, 12), ate: '', tipoEstoque: '1', tipo: '' };
 
 /** O problema da pesquisa ('' quando pode): sem produto, só um período de até 3 meses (cerca de 1.500 movimentos por mês). */
 export function problemaDoKardex(f: FiltrosKardex): string {
   if (f.de && f.ate && f.de > f.ate) return 'A data inicial é maior que a final.';
   if (f.produto) return '';
-  return !f.de || (f.ate || DIA_DOS_DADOS) > mesesAntes(f.de, -3) ? 'Escolha o produto, ou um período de até 3 meses para ver todos os do filtro.' : '';
+  return !f.de || (f.ate || hoje()) > mesesAntes(f.de, -3) ? 'Escolha o produto, ou um período de até 3 meses para ver todos os do filtro.' : '';
 }
 
 export type BlocoKardex = {
@@ -231,11 +231,15 @@ export function linhasConferencia(
 
 // ---------------- Contagens
 
+/** O primeiro código dos movimentos e das contagens que nascem no ERP. */
+export const PRIMEIRO_DO_ERP = 1_000_000;
+export const doErp = (codigo: string) => Number(codigo) >= PRIMEIRO_DO_ERP;
 /**
  * O status da contagem é um código do Elevor (3 em 14, 0 em 3). A tela dele lista Aberto, Enviado, Listado Divergentes e Estoque
- * Atualizado, o que sugere 0 = Aberto e 3 = Estoque Atualizado, mas nada confirma a ordem: a tela mostra o código.
+ * Atualizado, o que sugere 0 = Aberto e 3 = Estoque Atualizado, mas nada confirma a ordem: nas dele, a tela mostra o código. A contagem que
+ * nasce no ERP usa os mesmos dois códigos, com esse significado.
  */
-export const statusDaContagem = (status: string | undefined) => (status ? `Código ${status} do Elevor` : '');
+export const statusDaContagem = (status: string | undefined, codigo = '') => (!status ? '' : !doErp(codigo) ? `Código ${status} do Elevor` : status === '0' ? 'Aberto' : 'Estoque Atualizado');
 export const AJUDA_STATUS = 'O Elevor guarda só o código. As opções da tela dele são Aberto, Enviado, Listado Divergentes e Estoque Atualizado; a ligação de cada código com elas ainda não foi confirmada.';
 
 export type FiltrosContagens = { empresa: string; codigo: string; de: string; ate: string; usuario: string };
@@ -243,7 +247,7 @@ export const filtrarContagens = (lista: ContagemErp[], f: FiltrosContagens) => l
   && (!f.codigo.trim() || c.codigo === f.codigo.trim()) && (!f.de || c.data >= f.de) && (!f.ate || c.data <= f.ate)
   && (!f.usuario.trim() || c.usuarioElevor === f.usuario.trim())).sort((a, b) => Number(b.codigo) - Number(a.codigo));
 
-export const TITULO_COMPARACAO = `comparados com a posição atual (backup de ${data(DIA_DOS_DADOS)}), e não com o saldo do dia da contagem`;
+export const TITULO_COMPARACAO = 'comparados com a posição atual, e não com o saldo do dia da contagem';
 /** O contado (somado por produto) contra a posição atual da mesma empresa e tipo de estoque. */
 export function compararContagem(c: ContagemErp, posicao: EntradaEstoque[]) {
   const contado = new Map<string, number>();

@@ -16,6 +16,8 @@ export type EntradaProduto = {
   codigo: string; descricao: string; reduzida: string; referencia: string; ncm: string; unidade: string; grupo: string; marca: string;
   tipo: TipoProduto; ativo: boolean; custo: number; preco: number; estoque: number;
 };
+/** O produto digitado: o código, ou a escolha da lista ("código - descrição"). Uma parte da descrição ainda não é um produto. */
+export const produtoDigitado = (valor: string, produtos: Map<string, EntradaProduto>) => produtos.get(/^\s*(\d+)\s*(?:-|$)/.exec(valor)?.[1] ?? '');
 /** Uma entrada do índice das formulações (erp-indices/formulacoes): o produto e os componentes de todas as fórmulas dele. */
 export type EntradaFormulacoes = { produto: string; componentes: string[] };
 /** Os tipos de estoque do Elevor (o 3 vem sempre com o cliente). */

@@ -45,7 +45,7 @@ import {
 import { relatorioComercial } from '../src/features/erp/pedidos/relatoriosComercial';
 import { EXPEDICOES_EXEMPLO } from '../src/features/erp/pedidos/expedicoesDados';
 import {
-  aberta, conferirOp, emProducao, OPS_EXEMPLO, STATUS_INICIAL,
+  aberta, emProducao, OPS_EXEMPLO,
 } from '../src/features/erp/producao/producaoExemplo';
 import { painelGerencial } from '../src/features/erp/gerencial/gerencialExemplo';
 import {
@@ -581,16 +581,9 @@ test('Produção: open OPs add up to each part\'s "Em Produção"; finished OPs 
   const op515 = OPS_EXEMPLO.find((o) => o.numero === 515)!;
   assert.deepEqual(op515.componentes.map((c) => [c.produto, c.previsto]), [[1001, 2280], [1002, 2.7], [1003, 3.9], [1010, 360]]);
   assert.ok(OPS_EXEMPLO.filter((o) => o.estoqueAtualizado).every((o) => o.fechamento));
-  assert.equal(STATUS_INICIAL.descricao, 'Programada');
 });
 
-test('Produção nova: Gravar checks like the ERP', () => {
-  const ok = { empresa: '1', produto: '2001', quantidade: '2', componentes: [{ quantidade: '760' }], gradeVelha: false };
-  assert.equal(conferirOp(ok), '');
-  assert.equal(conferirOp({ ...ok, produto: '' }), 'Escolha o produto a produzir.');
-  assert.equal(conferirOp({ ...ok, quantidade: '' }), 'Preencha Quantidade.');
-  assert.equal(conferirOp({ ...ok, componentes: [{ quantidade: '-1' }] }), 'Componente 1: quantidade: no mínimo 0.');
-  assert.ok(conferirOp({ ...ok, gradeVelha: true }).startsWith('Produto, formulação'));
+test('Painel Gerencial: the open and late sample OPs', () => {
   const gerencial = painelGerencial('', '2026-12-02');
   assert.deepEqual([gerencial.producao.abertas, gerencial.producao.atrasadas, gerencial.producao.finalizadasMes], [4, 1, 0]);
 });

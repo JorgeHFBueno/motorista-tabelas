@@ -1,7 +1,7 @@
 import { orderBy, where } from 'firebase/firestore';
 import { FIM_DO_MES as ATE, INICIO_DO_MES as DE } from '../diaDosDados';
 import type { FiltroRel, RelatorioDef, Valores } from '../estoques/relatoriosEstoque';
-import { AVISO_REAL, avisoCheio, buscarErp, buscarPorPeriodo, lerDocumentoErp, lerItens, lerPosicaoEstoque } from '../leituraErp';
+import { AVISO_GRAVA, avisoCheio, buscarErp, buscarPorPeriodo, lerDocumentoErp, lerItens, lerPosicaoEstoque } from '../leituraErp';
 import { PARTES_INDICE, type EntradaFormulacoes, type EntradaProduto, type ProdutoErp } from '../produtos/produtosRegras';
 import { linhasDeComponentes, linhasDeConsumo, linhasDeProducoes, statusDoCatalogo, type ProducaoErp } from './producaoRegras';
 
@@ -28,7 +28,7 @@ const custos = (f: Valores) => f.ocultar_custos !== 'true';
 const CAMPO_PERIODO: Record<string, string> = { abertura: 'abertura', previsao: 'previsao', estoque: 'estoqueAtualizadoEm', fechamento: 'fechamento' };
 
 const RELATORIO_PRODUCOES: RelatorioDef = {
-  id: 'producoes', titulo: 'Relatório de Produções', elevor: 'RL_Producoes.aspx', aviso: AVISO_REAL,
+  id: 'producoes', titulo: 'Relatório de Produções', elevor: 'RL_Producoes.aspx', aviso: AVISO_GRAVA,
   ajuda: 'Sintética junta as OPs por produto. Resumo de Componentes lista o consumo somado dos componentes das OPs filtradas. Sem período, lê todas as OPs (cerca de 1.100).',
   filtros: [
     EMPRESA,
@@ -71,7 +71,7 @@ const RELATORIO_PRODUCOES: RelatorioDef = {
 // ---------------- Relatório de Produtos/Componentes ----------------
 
 const PRODUTOS_COMPONENTES: RelatorioDef = {
-  id: 'produtos-componentes', titulo: 'Relatório de Produtos/Componentes', elevor: 'RL_ProducoesProdutosComponentes.aspx', aviso: AVISO_REAL,
+  id: 'produtos-componentes', titulo: 'Relatório de Produtos/Componentes', elevor: 'RL_ProducoesProdutosComponentes.aspx', aviso: AVISO_GRAVA,
   ajuda: `Composição (fórmula padrão) de cada produto com o custo dos componentes na empresa escolhida. Escolha o grupo, o produto ou o componente: a fórmula fica no cadastro de cada produto, e o relatório lê até ${MAXIMO_PRODUTOS}. Componente: mostra só a linha desse componente em cada produto que o usa.`,
   filtros: [
     { ...EMPRESA, obrigatorio: true, padrao: '1', largura: 300 },
@@ -103,7 +103,7 @@ const PRODUTOS_COMPONENTES: RelatorioDef = {
 // ---------------- Consumo Previsto × Real ----------------
 
 const CONSUMO_PREVISTO_REAL: RelatorioDef = {
-  id: 'consumo-previsto-real', titulo: 'Consumo Previsto × Real', elevor: '(só do ERP)', aviso: AVISO_REAL,
+  id: 'consumo-previsto-real', titulo: 'Consumo Previsto × Real', elevor: '(só do ERP)', aviso: AVISO_GRAVA,
   ajuda: 'OPs com estoque atualizado no período (pelo fechamento): o previsto pela fórmula de hoje, com a perda, contra o que saiu do estoque. Se a fórmula mudou depois da OP, o previsto também muda.',
   filtros: [EMPRESA, { nome: 'de', rotulo: 'Fechamento', tipo: 'data', padrao: DE, par: 'ate' }, { nome: 'ate', rotulo: 'a', tipo: 'data', padrao: ATE }],
   colunas: [

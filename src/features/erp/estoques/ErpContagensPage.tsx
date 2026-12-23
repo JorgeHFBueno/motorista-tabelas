@@ -5,7 +5,7 @@ import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import '../erpElevor.css';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
-import { AVISO_REAL, lerPosicaoEstoque, usePesquisa, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, lerPosicaoEstoque, usePesquisa, useProdutosPorCodigo } from '../leituraErp';
 import { TIPOS_ESTOQUE } from '../produtos/produtosRegras';
 import { Linha, TabelaDivergencias } from './campos';
 import { data } from './estoquesExemplo';
@@ -52,7 +52,7 @@ export default function ErpContagensPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <form className="relatorio-elevor" onSubmit={(e) => { e.preventDefault(); setAplicado(form); setMarcadas([]); setMostrarLista(false); setMensagem(''); }}>
         <Linha rotulo="Empresa:" id="contagens-empresa">
           <select id="contagens-empresa" className="campo cheio" {...campo('empresa')}>
@@ -71,8 +71,8 @@ export default function ErpContagensPage() {
           <button className="btn" type="button" onClick={() => navigate('/erp/estoques/contagens/nova')}><AddCircleOutlineIcon /> Novo</button>
           <button className="btn" type="button" disabled={comparacao.carregando} title="Compara com a posição de estoque atual" onClick={() => listar(false)}>Listar não Divergentes</button>
           <button className="btn" type="button" disabled={comparacao.carregando} title="Compara com a posição de estoque atual" onClick={() => listar(true)}>Listar Divergentes</button>
-          <button className="btn" type="button" disabled title="A gravação do módulo ainda não foi ligada.">Atualizar Estoque</button>
-          <button className="btn" type="button" disabled title="A gravação do módulo ainda não foi ligada.">Faturar Selecionados</button>
+          <button className="btn" type="button" disabled title="Abra a contagem: o estoque se atualiza nela, uma de cada vez.">Atualizar Estoque</button>
+          <button className="btn" type="button" disabled title="Depende das notas, que ainda não gravam.">Faturar Selecionados</button>
         </div>
       </form>
 
@@ -99,7 +99,7 @@ export default function ErpContagensPage() {
                 <td>{empresas.get(c.empresa) ?? c.empresa}</td>
                 <td>{TIPOS_ESTOQUE[c.tipoEstoque] ?? c.tipoEstoque}</td>
                 <td className="num">{c.itens?.length ?? 0}</td>
-                <td title={AJUDA_STATUS}>{statusDaContagem(c.status)}</td>
+                <td title={AJUDA_STATUS}>{statusDaContagem(c.status, c.codigo)}</td>
                 <td className="icone-linha"><Link to={`/erp/estoques/contagens/${c.codigo}`} title="Abrir"><AssignmentOutlinedIcon /></Link></td>
               </tr>
             ))}

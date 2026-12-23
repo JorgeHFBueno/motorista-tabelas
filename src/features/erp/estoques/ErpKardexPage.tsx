@@ -4,7 +4,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import '../erpElevor.css';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
 import { caminhosDosGrupos } from '../cadastros/definicoesCadastros';
-import { AVISO_REAL, avisoCheio, usePesquisa, usePessoasPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, avisoCheio, usePesquisa, usePessoasPorCodigo } from '../leituraErp';
 import Paginacao from '../Paginacao';
 import { useIndiceProdutos } from '../produtos/produtosErp';
 import { TIPOS_ESTOQUE, type EntradaProduto } from '../produtos/produtosRegras';
@@ -123,7 +123,7 @@ export default function ErpKardexPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <Filtros inicial={inicial} produtos={indice.entradas} empresas={empresas} grupos={grupos} caminhos={caminhosDosGrupos(grupos)} ocupado={carregando} onGerar={gerar} />
 
       {(erro || indice.erro) && <div className="mensagem erro">{erro || indice.erro}</div>}

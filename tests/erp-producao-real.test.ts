@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  FILTRO_PRODUCAO, filtrarOps, linhasDeComponentes, linhasDeConsumo, linhasDeProducoes, painelOps, previstoDaOp, statusDoCatalogo,
+  conferirForm, custoDoForm, FILTRO_PRODUCAO, filtrarOps, linhasDeComponentes, linhasDeConsumo, linhasDeProducoes, painelOps, previstoDaOp, statusDoCatalogo,
   type EntradaProducao, type ProducaoErp, type ProdutoBasico,
 } from '../src/features/erp/producao/producaoRegras';
 
@@ -62,4 +62,15 @@ test('Relatórios: analytical, synthetic, component summary, formula costs and c
   assert.deepEqual(linhasDeComponentes([{ codigo: '100', formulacoes: formula }], produtos, new Map([['10', 1]]), { tipo_custo: 'medio' }).map((l) => [l.componente, l.custo_unit, l.custo]), [['10 - CIMENTO', 1, 44]]);
   const consumo = linhasDeConsumo(ops, new Map([['100', formula]]), produtos);
   assert.deepEqual(consumo.map((l) => [l.componente, l.previsto, l.real, l.valor_diferenca]), [['20 - AÇO CA-50', 0, 2, 10], ['10 - CIMENTO', 132, 140, 8]]);
+});
+
+test('Lançamento de Produção: what is missing before sending, and the cost at the average of the company', () => {
+  const c = (quantidade: string) => ({ chave: 'a', produto: '10', quantidade, previsto: null });
+  const f = { empresa: '1', produto: '100', quantidade: '1.234,5', componentes: [c('2,5')], gradeVelha: false };
+  assert.equal(conferirForm(f), '');
+  assert.equal(conferirForm({ ...f, componentes: [c('0')] }), '', 'zero is allowed: the component was not used');
+  assert.match(conferirForm({ ...f, quantidade: '0' }), /quantidade a produzir/);
+  assert.match(conferirForm({ ...f, componentes: [c('1'), c('')] }), /Componente 2/);
+  assert.match(conferirForm({ ...f, gradeVelha: true }), /Carregar Componentes de novo/);
+  assert.equal(custoDoForm([c('2,5'), { ...c('4'), produto: '99' }], new Map([['10', { custoMedio: 3 }]])), 7.5);
 });

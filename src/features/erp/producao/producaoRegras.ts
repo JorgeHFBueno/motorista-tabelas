@@ -1,3 +1,4 @@
+import { lerNumero } from '../estoques/estoquesExemplo';
 import type { LinhaRel, Valores } from '../estoques/relatoriosEstoque';
 import type { FormulacaoProduto } from '../produtos/produtosRegras';
 
@@ -11,6 +12,8 @@ export type ProducaoErp = {
   situacao: 'normal' | 'cancelada'; motivoCancelamento?: string; abertura?: string; previsao?: string; fechamento?: string; estoqueAtualizado: boolean;
   estoqueAtualizadoEm?: string; tipoEstoqueProduto: string; tipoEstoqueComponentes: string; funcionario?: string; observacao?: string;
   componentes: ComponenteErp[]; pedidos: Array<{ pedido: string; item: number }>;
+  /** Só nas que vieram do Elevor. */
+  importadoEm?: unknown;
 };
 /** Uma OP em erp-indices/producoes. */
 export type EntradaProducao = {
@@ -67,6 +70,22 @@ export function previstoDaOp(o: Pick<ProducaoErp, 'formulacao' | 'quantidade'>, 
   for (const i of formula?.itens ?? []) previsto.set(i.componente, r4((previsto.get(i.componente) ?? 0) + i.quantidade * o.quantidade * (1 + (i.perda || 0) / 100)));
   return previsto;
 }
+
+// ---------------- Lançamento de Produção
+
+export type LinhaComponente = { chave: string; produto: string; quantidade: string; previsto: number | null };
+/** O que falta no formulário antes de mandar para a Function (que confere tudo de novo). */
+export function conferirForm(f: { empresa: string; produto: string; quantidade: string; componentes: LinhaComponente[]; gradeVelha: boolean }): string {
+  if (!f.empresa) return 'Escolha a empresa.';
+  if (!f.produto) return 'Escolha o produto a produzir.';
+  if (!((lerNumero(f.quantidade) ?? 0) > 0)) return 'Informe a quantidade a produzir.';
+  if (f.gradeVelha) return 'O produto, a formulação ou a quantidade mudou depois de carregar: clique em Carregar Componentes de novo.';
+  const k = f.componentes.findIndex((c) => !((lerNumero(c.quantidade) ?? -1) >= 0));
+  return k >= 0 ? `Componente ${k + 1}: informe a quantidade (0 se não usou).` : '';
+}
+/** O custo dos componentes pelo custo médio de hoje na empresa. */
+export const custoDoForm = (componentes: LinhaComponente[], saldos: Map<string, { custoMedio: number }>) =>
+  r4(componentes.reduce((s, c) => s + (lerNumero(c.quantidade) ?? 0) * (saldos.get(c.produto)?.custoMedio ?? 0), 0));
 
 // ---------------- Contas dos relatórios
 

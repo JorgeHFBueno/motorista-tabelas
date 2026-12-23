@@ -8,12 +8,12 @@ import SearchIcon from '@mui/icons-material/Search';
 import '../erpElevor.css';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
 import { caminhosDosGrupos } from '../cadastros/definicoesCadastros';
-import { AVISO_REAL, avisoCheio, DIA_DOS_DADOS, usePesquisa, usePessoasPorCodigo, usePosicaoEstoque } from '../leituraErp';
+import { AVISO_GRAVA, avisoCheio, usePesquisa, usePessoasPorCodigo, usePosicaoEstoque } from '../leituraErp';
 import Paginacao from '../Paginacao';
 import { useIndiceFormulacoes, useIndiceProdutos } from '../produtos/produtosErp';
 import { comComponente, TIPOS, TIPOS_ESTOQUE } from '../produtos/produtosRegras';
 import { EtiquetaTipo, Linha, Opcoes } from './campos';
-import { data, largura, moeda, num } from './estoquesExemplo';
+import { data, hoje, largura, moeda, num } from './estoquesExemplo';
 import { buscarDepoisDe } from './estoquesErp';
 import {
   LIMITE_MOVIMENTOS, linhasConferencia, nomesDeEmpresas, nomeTerceiro, posicaoNaData, SEM_POSICAO, type FiltrosConferencia, type FiltroTexto, type LinhaEstoque,
@@ -91,8 +91,8 @@ const VARIOS = (
 const desligado = (id: string, rotulo: string, px: number, motivo: string) => (
   <Linha rotulo={rotulo} id={id}><input id={id} className="campo" style={largura(px)} disabled title={motivo} /></Linha>
 );
-/** A posição numa data só vale com a empresa escolhida e antes do dia do backup. */
-const diaPassado = (f: Filtros) => (f.empresa && f.dia && f.dia < DIA_DOS_DADOS ? f.dia : '');
+/** A posição numa data só vale com a empresa escolhida e antes de hoje. */
+const diaPassado = (f: Filtros) => (f.empresa && f.dia && f.dia < hoje() ? f.dia : '');
 
 function FormFiltros({ empresas, caminhos, onGerar }: { empresas: Map<string, string>; caminhos: Map<string, string>; onGerar: (f: Filtros) => void }) {
   const navigate = useNavigate();
@@ -142,9 +142,9 @@ function FormFiltros({ empresas, caminhos, onGerar }: { empresas: Map<string, st
         </select>
       </Linha>
       <Linha rotulo="Posição em:" id="conf-dia">
-        <input id="conf-dia" type="date" className="campo" max={DIA_DOS_DADOS} disabled={!form.empresa}
+        <input id="conf-dia" type="date" className="campo" max={hoje()} disabled={!form.empresa}
           title={form.empresa ? 'Vazio: a posição atual' : 'Escolha a empresa: a posição numa data lê os movimentos dela depois do dia.'} {...campo('dia')} />
-        <span className="fc-ajuda rel-ajuda-campo" title={`Vazio: a posição do backup (${data(DIA_DOS_DADOS)}). Numa data anterior, os saldos vêm do Kardex da empresa; o custo médio é o atual.`}>
+        <span className="fc-ajuda rel-ajuda-campo" title="Vazio: a posição de agora. Numa data anterior, os saldos vêm do Kardex da empresa; o custo médio é o atual.">
           <HelpOutlineIcon />
         </span>
       </Linha>
@@ -241,7 +241,7 @@ export default function ErpConferenciaEstoquesPage() {
   useEffect(() => { if (dia) pesquisar({ empresa: aplicado.empresa, dia }); }, [dia, aplicado.empresa, pesquisar]);
   const movimentos = dia && !lendoDepois && depois?.empresa === aplicado.empresa && depois.dia === dia ? depois : null;
   const erro = erroPosicao || erroProdutos || (dia ? erroDepois : '')
-    || (movimentos?.cheio ? `${avisoCheio(true, LIMITE_MOVIMENTOS)} Para a posição numa data, escolha um dia mais perto de ${data(DIA_DOS_DADOS)}.` : '');
+    || (movimentos?.cheio ? `${avisoCheio(true, LIMITE_MOVIMENTOS)} Para a posição numa data, escolha um dia mais recente.` : '');
   const carregando = lendoPosicao || lendoProdutos || lendoFormulacoes || (Boolean(dia) && !movimentos);
 
   // Sem useMemo: a tela só refaz a conta ao Gerar, ao trocar de página e quando chegam dados (o formulário tem o próprio estado).
@@ -255,7 +255,7 @@ export default function ErpConferenciaEstoquesPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <FormFiltros empresas={empresas} caminhos={caminhos} onGerar={(f) => { setAplicado(f); setPagina(0); }} />
 
       {erro && <div className="mensagem erro">{erro}</div>}
@@ -264,7 +264,7 @@ export default function ErpConferenciaEstoquesPage() {
         <span><b>{linhas.length.toLocaleString('pt-BR')}</b> saldos</span>
         <span><b className={negativos ? 'negativo' : undefined}>{negativos.toLocaleString('pt-BR')}</b> negativos</span>
         <span>Valor do estoque positivo (custo médio): <b>R$ {moeda(valor)}</b></span>
-        <span className="muted">Posição em {data(dia || DIA_DOS_DADOS)}{dia && ', com o custo médio atual'}</span>
+        <span className="muted">Posição em {data(dia || hoje())}{dia && ', com o custo médio atual'}</span>
       </div>
       <table className="grade">
         <thead>
