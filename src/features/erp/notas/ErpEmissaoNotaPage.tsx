@@ -6,11 +6,12 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { data, EMPRESAS, hoje, moeda, num, precoNaTabela, produtoExemplo, PRODUTOS_EXEMPLO, saldoEm, TABELAS_PRECO } from '../estoques/estoquesExemplo';
 import { CONTAS_BANCARIAS_EXEMPLO } from '../financeiro/contasBancariasExemplo';
+import { AVISO_FORMULARIO } from '../leituraErp';
 import { CLIENTES_PEDIDO, MODALIDADES_FRETE, TRANSPORTADORES, VENDEDORES } from '../pedidos/pedidosExemplo';
 import { PESSOAS_EXEMPLO, UFS } from '../pessoas/pessoasExemplo';
 import { NATUREZAS } from './notasExemplo';
 import {
-  AVISO_NOTAS_SAIDA, CAB_NOTA, calcularNota, conferirNota, FORMAS_NOTA, formasPermitidas, itensDoPedido, notaSaida, PLANOS_NOTA, PRESENCA, proximoNumeroNota,
+  CAB_NOTA, calcularNota, conferirNota, FORMAS_NOTA, formasPermitidas, itensDoPedido, notaSaida, PLANOS_NOTA, PRESENCA, proximoNumeroNota,
   serieDa, valoresNatureza, vencimentoDaForma, type FormNota, type ItemNotaForm, type NotaSaida, type PagNotaForm,
 } from './notasSaidaExemplo';
 
@@ -139,7 +140,7 @@ function Emissao({ salva }: { salva: NotaSaida | null }) {
 
   return (
     <div className="erp-elevor emissao-nota">
-      <div className="erp-aviso">{AVISO_NOTAS_SAIDA}</div>
+      <div className="erp-aviso">{AVISO_FORMULARIO}</div>
       <div className="abas emissao-abas" role="tablist" aria-label="Abas da nota">
         {ABAS.map(([id, rotulo]) => <button key={id} type="button" role="tab" aria-selected={aba === id} className={`aba${aba === id ? ' ativa' : ''}`} onClick={() => setAba(id)}>{rotulo}</button>)}
       </div>

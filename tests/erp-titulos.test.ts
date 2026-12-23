@@ -7,8 +7,6 @@ import {
 import {
   CONTAS_BANCO, extrato, filtrarProjecoes, FILTRO_PROJECOES, MOVIMENTOS_BANCO, PROJECOES_EXEMPLO, saldoDaConta, saldosEm,
 } from '../src/features/erp/financeiro/fluxoExemplo';
-import { relatorioEstoque } from '../src/features/erp/estoques/relatoriosEstoque';
-import { SALDOS as SALDOS_ESTOQUE } from '../src/features/erp/estoques/estoquesExemplo';
 import {
   CONCILIACOES_INICIAIS, CONTAS_CONCILIACAO, EXTRATO_BANCO, lerOfx, montarGrade, situacaoDoDia,
 } from '../src/features/erp/financeiro/conciliacaoExemplo';
@@ -42,21 +40,20 @@ import { camposDe, conferirCadastro, defDoCatalogo, filtrarCadastro, filtroInici
 import { CADASTROS_SIMPLES, cadastroSimples } from '../src/features/erp/cadastros/definicoesCadastros';
 import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
 import {
-  conferirPedido, faturado, FILTRO_PEDIDOS, filtrarPedidos, painelPedidos, PEDIDOS_EXEMPLO, pendente, saldoParaPedido, STATUS_PEDIDO, valorPedido,
+  conferirPedido, PEDIDOS_EXEMPLO, saldoParaPedido, valorPedido,
 } from '../src/features/erp/pedidos/pedidosExemplo';
-import { carteiraEntregar, relatorioComercial, relatorioComissoes, relatorioExpedicoes, relatorioPedidos } from '../src/features/erp/pedidos/relatoriosComercial';
+import { relatorioComercial } from '../src/features/erp/pedidos/relatoriosComercial';
 import { EXPEDICOES_EXEMPLO } from '../src/features/erp/pedidos/expedicoesDados';
 import {
-  aberta, conferirOp, emProducao, FILTRO_PRODUCOES, filtrarProducoes, OPS_EXEMPLO, painelProducoes, STATUS_INICIAL,
+  aberta, conferirOp, emProducao, OPS_EXEMPLO, STATUS_INICIAL,
 } from '../src/features/erp/producao/producaoExemplo';
-import { consumoPrevistoReal, produtosComponentes, relatorioProducoes } from '../src/features/erp/producao/relatoriosProducao';
 import { painelGerencial } from '../src/features/erp/gerencial/gerencialExemplo';
 import {
-  calcularNota, conferirConfirmacao, conferirNota, controleEntregas, FILTRO_ENTREGAS, itensDoPedido, notasEmTransito, NOTAS_SAIDA, notaSaida, proximoNumeroNota,
-  relacaoCanhotos, TODAS_NOTAS, type FormNota,
+  calcularNota, conferirNota, itensDoPedido, NOTAS_SAIDA, notaSaida, proximoNumeroNota,
+  TODAS_NOTAS, type FormNota,
 } from '../src/features/erp/notas/notasSaidaExemplo';
 import {
-  carteiraParaCarga, conferirChegada, conferirExpedicao, FILTRO_EXPEDICOES, filtrarExpedicoes, pendentesParaCarga, totaisDaExpedicao,
+  carteiraParaCarga, conferirChegada, conferirExpedicao, pendentesParaCarga,
 } from '../src/features/erp/pedidos/expedicoesExemplo';
 import { PRODUTOS_EXEMPLO as PRODUTOS_PEDIDOS } from '../src/features/erp/estoques/estoquesExemplo';
 
@@ -437,27 +434,6 @@ test('Pedidos: the open sale items add up to each part\'s "a entregar" and the o
   for (const p of PEDIDOS_EXEMPLO) for (const i of p.itens) assert.ok(i.fases.reduce((s, f) => s + f.quantidade, 0) <= i.quantidade, `${p.numero}/${i.item}`);
 });
 
-test('Consulta de Pedidos: opens on Venda, Normal and Pendentes; faturados, cancelled, compras and filters', () => {
-  assert.deepEqual(filtrarPedidos(FILTRO_PEDIDOS).map((p) => p.numero), [1226, 1222, 1215]);
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, opcao: 'faturados', tipo: '' }).map((p) => p.numero), [1210, 1201]);
-  assert.ok(PEDIDOS_EXEMPLO.filter(faturado).every((p) => p.notas.length || !pendente(p)));
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, situacao: 'cancelado', opcao: '' }).map((p) => p.numero), [1219]);
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, tipo: 'C', opcao: '' }).map((p) => p.numero), [1231, 1228, 1210]);
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, cliente: 'residencial' }).map((p) => p.numero), [1222]);
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, produto: '2001' }).map((p) => p.numero), [1226, 1215]);
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, tipo: '', opcao: '', vendas: '1' }).map((p) => p.numero), [1226, 1222, 1215, 1201]);
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, periodo: 'entrega', de: '2026-12-01', ate: '2026-12-31' }).map((p) => p.numero), [1226, 1215]);
-});
-
-test('Painel de Pedidos: one column per status shown on the panel, in description order; cancelled and invoiced orders stay out', () => {
-  const { colunas, cartoes } = painelPedidos({ empresa: '', vendedor: '', centro: '' }, '2026-12-02');
-  assert.deepEqual(colunas.map((c) => c.descricao), ['01-Orçamento', '02-Aberto', '03-Em Produção', '04-Liberado para Faturamento']);
-  assert.deepEqual(cartoes.map((c) => c.pedido.numero), [1231, 1228, 1226, 1222, 1215]);
-  assert.equal(cartoes.find((c) => c.pedido.numero === 1215)!.dias, 43);
-  assert.deepEqual(painelPedidos({ empresa: '', vendedor: '', centro: '1' }).cartoes.map((c) => c.pedido.numero), [1231, 1228]);
-  assert.deepEqual(painelPedidos({ empresa: '', vendedor: 'Ana Exemplo', centro: '' }).cartoes.map((c) => c.pedido.numero), [1226, 1215]);
-});
-
 test('Novo Pedido: Disponível = estoque minus the open sales in statuses that reserve stock; Gravar checks like the ERP', () => {
   const s = saldoParaPedido(2003, 1);
   assert.equal(s.estoque - s.disponivel, 12);
@@ -478,33 +454,20 @@ test('Novo Pedido: Disponível = estoque minus the open sales in statuses that r
   assert.equal(conferirPedido({ ...base, cab: { ...base.cab, formaModo: 'S' }, pags: [{ valor: '0' }] }), '');
 });
 
-test('Relatório de Pedidos and Carteira a Entregar: open items by client, synthetic totals, components, and the open portfolio by obra and fase', () => {
-  const def = relatorioComercial('pedidos')!;
-  const f = { tipo: 'V', situacao: 'normal', faturamento: 'pendentes', tipo_analise: 'analitica', quebra: 'cliente', periodo: 'data', de: '2026-01-01', ate: '2026-12-31' };
-  const linhas = relatorioPedidos(f);
-  assert.deepEqual([...new Set(linhas.map((l) => l.numero))], [1222, 1215, 1226]);
-  assert.equal(def.quebra instanceof Function ? def.quebra(f) : def.quebra, 'grupo');
-  const sint = relatorioPedidos({ ...f, tipo_analise: 'sintetica' });
-  assert.deepEqual(sint.map((l) => l.item_grupo), ['Condomínio Residencial Exemplo', 'Construtora Exemplo Ltda']);
-  assert.equal(sint.reduce((s, l) => s + Number(l.saldo), 0), 24);
-  const comp = relatorioPedidos({ ...f, quebra: 'componentes', numero: '1226' });
-  assert.deepEqual(comp.map((l) => [l.grupo, l.quantidade]), [['1001 - CIMENTO CP V ARI', 760], ['1002 - AREIA MÉDIA LAVADA', 0.9], ['1003 - BRITA 1', 1.3], ['1010 - AÇO CA-50 10MM', 120]]);
-  const carteira = carteiraEntregar({});
-  assert.equal(carteira.reduce((s, l) => s + Number(l.falta), 0), 24);
-  assert.deepEqual([...new Set(carteira.map((l) => l.obra))], ['OBRA CENTRO', 'RESIDENCIAL EXEMPLO']);
-  assert.equal(carteira.filter((l) => l.fase === 'ESTRUTURA').length, carteira.length);
-  assert.equal(carteiraEntregar({ ate: '2026-12-05' }).reduce((s, l) => s + Number(l.falta), 0), 2);
-});
-
-test('Configurador de Status: every order status is registered, active by default, with its previous and next statuses', () => {
-  const def = cadastroSimples('status-pedido')!;
-  for (const p of PEDIDOS_EXEMPLO) assert.ok(def.registros.some((r) => r.id === p.status), String(p.numero));
-  assert.equal(filtrarCadastro(def, filtroInicial(def)).length, STATUS_PEDIDO.length);
-  assert.deepEqual(def.registros.find((r) => r.id === 3)!.listas, { anteriores: [['2', '02-Aberto']], posteriores: [['4', '04-Liberado para Faturamento']] });
-  assert.equal(def.registros.find((r) => r.id === 1)!.valores['Mostrar Painel'], 'Sim');
-  assert.equal(conferirCadastro(def, { ...def.novo, Descrição: '' }), 'Informe Descrição.');
-  assert.equal(conferirCadastro(def, { ...def.novo, Descrição: '06-Entregue' }), '');
-  assert.equal(new Set(camposDe(def).map((c) => c.rotulo)).size, camposDe(def).length);
+test('Configuradores de Status: real catalogs, read-only, boxes from booleans and the order of the panel', () => {
+  const pedido = defDoCatalogo(cadastroSimples('status-pedido')!, [
+    { codigo: '2', descricao: 'Finalizado' }, { codigo: '0', descricao: '02-Aberto', mostrarPainel: true }, { codigo: '9', descricao: '01-Orçamento', naoPermiteExpedicao: true },
+  ]);
+  assert.equal(pedido.real!.soConsulta, true);
+  assert.deepEqual(filtrarCadastro(pedido, filtroInicial(pedido)).map((r) => r.id), ['9', '0', '2'], 'the status with code 0 is there');
+  assert.equal(pedido.registros.find((r) => r.id === '0')!.valores['Mostrar Painel'], 'Sim');
+  assert.equal(pedido.registros.find((r) => r.id === '9')!.valores['Mostrar Painel'], '');
+  assert.equal(new Set(camposDe(pedido).map((c) => c.rotulo)).size, camposDe(pedido).length);
+  const producao = defDoCatalogo(cadastroSimples('status-producao')!, [
+    { codigo: '1', descricao: 'Finalizado', sequencia: 12, atualizaEstoque: true }, { codigo: '0', descricao: 'Aberto', sequencia: 1, painel: true },
+  ]);
+  assert.deepEqual(filtrarCadastro(producao, filtroInicial(producao)).map((r) => r.id), ['0', '1']);
+  assert.equal(producao.registros.find((r) => r.id === '1')!.valores['Atualiza estoque'], 'Sim');
 });
 
 test('Expedições: the finished loads add up to what each order item and fase delivered; the open load is "Em carga" in the Carteira', () => {
@@ -517,25 +480,7 @@ test('Expedições: the finished loads add up to what each order item and fase d
       else assert.equal(carregado(null), i.entregue, `${p.numero}/${i.item}`);
     }
   }
-  const carteira = carteiraEntregar({});
-  assert.equal(carteira.reduce((s, l) => s + Number(l.em_carga), 0), 6);
-  assert.equal(carteira.find((l) => l.numero === 1215 && String(l.produto).startsWith('2003'))!.em_carga, 4);
   assert.ok(carteiraParaCarga().every((l) => l.pendente >= 0));
-});
-
-test('Consulta de Expedições: opens on Aberto; finished, transporter, order status, product, plate and document filters', () => {
-  assert.deepEqual(filtrarExpedicoes(FILTRO_EXPEDICOES).map((x) => x.numero), [106]);
-  const todas = { ...FILTRO_EXPEDICOES, status: '' };
-  assert.deepEqual(filtrarExpedicoes({ ...todas, status: 'finalizada' }).map((x) => x.numero), [105, 104, 103, 102, 101]);
-  assert.deepEqual(filtrarExpedicoes({ ...todas, statusPedido: '5' }).map((x) => x.numero), [102, 101]);
-  assert.deepEqual(filtrarExpedicoes({ ...todas, produto: 'laje' }).map((x) => x.numero), [106, 105, 104]);
-  assert.deepEqual(filtrarExpedicoes({ ...todas, identificacao: 'def-2g' }).map((x) => x.numero), [105, 103]);
-  assert.deepEqual(filtrarExpedicoes({ ...todas, documento: '4525' }).map((x) => x.numero), [102, 101]);
-  assert.deepEqual(filtrarExpedicoes({ ...todas, periodo: 'saida', de: '2026-11-26', ate: '2026-11-30' }).map((x) => x.numero), [105]);
-  const t = totaisDaExpedicao(EXPEDICOES_EXEMPLO.find((x) => x.numero === 106)!);
-  assert.deepEqual([t.quantidade, t.peso, t.pedidos], [6, 4 * 3300 + 2 * 1350, [1215, 1226]]);
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, expedicao: '106' }).map((p) => p.numero), [1226, 1215]);
-  assert.deepEqual(filtrarPedidos({ ...FILTRO_PEDIDOS, tipo: '', opcao: '', transportador: '1102' }).map((p) => p.numero), [1226, 1215, 1201]);
 });
 
 test('Lançamento de Expedição: the portfolio leaves out what is loaded elsewhere; Gravar checks like the ERP', () => {
@@ -556,9 +501,6 @@ test('Lançamento de Expedição: the portfolio leaves out what is loaded elsewh
   assert.equal(conferirExpedicao('1', [{ pedido: 1215, item: 3, fase: 1, quantidade: '8' }]), 'Pedido 1215, item 3: a carga (8) passa do que falta entregar (4).');
   assert.equal(conferirChegada('2026-11-26', '2026-11-25'), 'A data de chegada não pode ser antes da saída.');
   assert.equal(conferirChegada('2026-11-26', '2026-11-27'), '');
-  const rel = relatorioExpedicoes({ de: '2026-11-01', ate: '2026-11-30' });
-  assert.deepEqual(rel.map((l) => [l.numero, l.pedidos, l.quantidade]), [[103, '1215', 10], [104, '1215', 6], [105, '1215', 6]]);
-  assert.equal(rel[1].peso_kg, 6 * 3300);
   assert.ok(relatorioComercial('expedicoes'));
 });
 
@@ -601,24 +543,6 @@ test('Emissão de Nota Fiscal: Gravar checks like the ERP; the order load brings
   assert.equal(conferirNota(comPedido, 4525), '');
 });
 
-test('Controle de Entregas, Notas em Trânsito and Relação de Canhotos follow the orders, loads and confirmations', () => {
-  const nao = controleEntregas(FILTRO_ENTREGAS);
-  assert.deepEqual(nao.map((l) => l.numero), [4526, 4524, 4523]);
-  const sim = controleEntregas({ ...FILTRO_ENTREGAS, tipo: 'entregues' });
-  assert.ok(sim.some((l) => l.numero === 4525 && !l.entrega && l.entregueDoc), 'billed order fully delivered');
-  assert.equal(sim.find((l) => l.numero === 4511)!.entrega!.recebedor, 'Engenheiro da obra');
-  assert.deepEqual(controleEntregas({ ...FILTRO_ENTREGAS, documento: 'pedido' }).map((l) => [l.numero, l.saldo]), [[1226, 2], [1222, 6], [1215, 16]]);
-  assert.deepEqual(controleEntregas({ ...FILTRO_ENTREGAS, documento: 'pedido', tipo: 'entregues' }).map((l) => [l.numero, l.notas]), [[1201, '4525']]);
-  assert.deepEqual(controleEntregas({ ...FILTRO_ENTREGAS, tipo: 'entregues', transportador: '1102' }).map((l) => l.numero), [4525]);
-  assert.equal(conferirConfirmacao(4511, '', '2026-12-02T10:00'), 'A entrega desta nota já foi confirmada.');
-  assert.equal(conferirConfirmacao(4526, '2026-12-03T10:00', '2026-12-02T10:00'), 'A data da entrega não pode ser no futuro.');
-  assert.equal(conferirConfirmacao(4526, '2026-12-01T10:00', '2026-12-02T10:00'), '');
-  assert.deepEqual(notasEmTransito('', '2026-12-02').map((l) => [l.expedicao, l.nota, l.pedidos, l.dias]), [[105, null, '1215', 6]]);
-  const canhotos = relacaoCanhotos({ agrupar: 'true', vendas: 'true', tipo_impressao: 'canhotos' });
-  assert.deepEqual(canhotos.map((l) => [l.numero, l.grupo_transportador]), [[4525, 'Transportes Demonstração Ltda'], [4526, '(sem transportador)']]);
-  assert.equal(relacaoCanhotos({ numero: '4501, 4525' }).length, 2);
-});
-
 test('Tabelas de Preços: Percentual only has a minimum; Gravar checks like the ERP', () => {
   const def = defDoCatalogo(cadastroSimples('tabelas-preco')!, [{ codigo: '1', descricao: 'PREÇO VENDA', ativo: '1', percentual: '0' }, { codigo: '2', descricao: 'BALCÃO', ativo: '', percentual: '5.5' }]);
   assert.equal(filtrarCadastro(def, { ...filtroInicial(def), texto: 'balcao' }).length, 1);
@@ -627,18 +551,6 @@ test('Tabelas de Preços: Percentual only has a minimum; Gravar checks like the 
   assert.equal(conferirCadastro(def, { Descrição: 'TABELA REVENDA', Percentual: '500' }), '');
   assert.equal(conferirCadastro(def, { Descrição: 'TABELA REVENDA', 'Desconto Máximo (%)': '120' }), 'Desconto Máximo (%): um número de 0 a 100.');
   assert.equal(conferirCadastro(def, { Descrição: '' }), 'Informe Descrição.');
-});
-
-test('Relatório de Comissões: pending = open order títulos by due date at the seller percentage; released = received (none yet)', () => {
-  const base = { tipo: 'pendente', analise: 'analitica', agrupamento: 'vendedor', de: '2026-12-01', ate: '2027-01-31' };
-  const pend = relatorioComissoes(base);
-  assert.deepEqual(pend.map((l) => [l.titulo, l.vendedor, l.recebido, l.percentual, l.comissao]), [['NF 4525/1', 'Ana Exemplo', 21667.5, 2.5, 541.69], ['NF 4525/2', 'Ana Exemplo', 21667.5, 2.5, 541.69]]);
-  assert.equal(relatorioComissoes({ ...base, ate: '2026-12-31' }).length, 1);
-  assert.deepEqual(relatorioComissoes({ ...base, analise: 'sintetica' }).map((l) => [l.vendedor_nome, l.recebido, l.comissao]), [['Ana Exemplo', 43335, 1083.38]]);
-  assert.equal(relatorioComissoes({ ...base, vendedor: 'Carlos Modelo' }).length, 0);
-  assert.equal(relatorioComissoes({ ...base, documento: 'NF 4526' }).length, 0, 'the avulsa note has no order');
-  assert.equal(relatorioComissoes({ ...base, tipo: 'liberada' }).length, 0);
-  assert.ok(relatorioComercial('comissoes'));
 });
 
 test('Painel Gerencial: bank balance, overdue, next 7 days, the last 6 months and the operation numbers come from the samples', () => {
@@ -672,14 +584,7 @@ test('Produção: open OPs add up to each part\'s "Em Produção"; finished OPs 
   assert.equal(STATUS_INICIAL.descricao, 'Programada');
 });
 
-test('Consulta and Painel de Produções; Gravar checks like the ERP', () => {
-  assert.deepEqual(filtrarProducoes(FILTRO_PRODUCOES).map((o) => o.numero), [519, 518, 516, 515, 513, 512, 511, 510, 502, 501]);
-  assert.deepEqual(filtrarProducoes({ ...FILTRO_PRODUCOES, situacao: 'cancelada' }).map((o) => o.numero), [514]);
-  assert.deepEqual(filtrarProducoes({ ...FILTRO_PRODUCOES, pedido: '1215', status: '3' }).map((o) => o.numero), [513, 512, 511, 510]);
-  assert.deepEqual(filtrarProducoes({ ...FILTRO_PRODUCOES, periodo: 'previsao', de: '2026-12-01', ate: '2026-12-31' }).map((o) => o.numero), [518, 516, 515]);
-  const painel = painelProducoes('', '2026-12-02');
-  assert.deepEqual(painel.colunas.map((c) => [c.status.descricao, c.ops, c.quantidade]), [['Programada', 2, 6], ['Em Produção', 2, 12]]);
-  assert.equal(painel.cartoes.find((c) => c.op.numero === 519)!.cliente, '');
+test('Produção nova: Gravar checks like the ERP', () => {
   const ok = { empresa: '1', produto: '2001', quantidade: '2', componentes: [{ quantidade: '760' }], gradeVelha: false };
   assert.equal(conferirOp(ok), '');
   assert.equal(conferirOp({ ...ok, produto: '' }), 'Escolha o produto a produzir.');
@@ -688,21 +593,6 @@ test('Consulta and Painel de Produções; Gravar checks like the ERP', () => {
   assert.ok(conferirOp({ ...ok, gradeVelha: true }).startsWith('Produto, formulação'));
   const gerencial = painelGerencial('', '2026-12-02');
   assert.deepEqual([gerencial.producao.abertas, gerencial.producao.atrasadas, gerencial.producao.finalizadasMes], [4, 1, 0]);
-});
-
-test('Relatórios da Produção: OPs by period, synthetic and component summary; formula costs; consumption previsto × real', () => {
-  const nov = relatorioProducoes({ de: '2026-11-01', ate: '2026-11-30', periodo: 'fechamento', situacao: 'normal', analise: 'analitica' });
-  assert.deepEqual(nov.map((l) => l.numero), [510, 511, 512, 513]);
-  const sint = relatorioProducoes({ situacao: 'normal', analise: 'sintetica', periodo: 'abertura' });
-  assert.equal(sint.reduce((s, l) => s + Number(l.ops), 0), 10);
-  const resumo = relatorioProducoes({ situacao: 'normal', resumo_componentes: 'true', periodo: 'abertura' });
-  assert.ok(resumo.some((l) => String(l.produto).startsWith('1012')));
-  const pc = produtosComponentes({ empresa: '1', tipo_custo: 'atual', produto: '2001' });
-  assert.deepEqual(pc.map((l) => [l.componente, l.custo]), [['1001 - CIMENTO CP V ARI', 323], ['1002 - AREIA MÉDIA LAVADA', 54], ['1003 - BRITA 1', 91], ['1010 - AÇO CA-50 10MM', 474]]);
-  const consumo = consumoPrevistoReal({ de: '2026-09-01', ate: '2026-11-30' });
-  const cimento = consumo.find((l) => String(l.componente).startsWith('1001'))!;
-  assert.ok(Number(cimento.real) > Number(cimento.previsto));
-  assert.equal(consumoPrevistoReal({ de: '2026-12-01', ate: '2026-12-31' }).length, 0);
 });
 
 test('Configurações: the highest level among the profiles of a user wins, admins can do everything, sample data is consistent', () => {
@@ -758,19 +648,6 @@ test('Fichas novas: Projeções (catálogo real, consulta própria) e as regras 
   assert.equal(conferirCadastro(regras, { ...valores, 'Plano de contas': '' }), 'Informe Plano de contas.');
   const ignorar = defDoCatalogo(cadastroSimples('regras-conciliacao-ignorar')!, undefined, outros);
   assert.equal(ignorar.registros.length, 0);
-});
-
-test('Relatório de Kardex: o saldo depois do último movimento de cada produto é o saldo do estoque; entradas e saídas positivas', () => {
-  const def = relatorioEstoque('kardex')!;
-  const linhas = def.gerar({ empresa: '1', tipoEstoque: '1', tipo: 'todas', de: '', ate: '' });
-  assert.ok(linhas.length > 0);
-  assert.ok(linhas.every((l) => (l.entrada === null) !== (l.saida === null) && Number(l.entrada ?? l.saida) >= 0));
-  for (const s of SALDOS_ESTOQUE.filter((x) => x.empresa === 1 && x.tipoEstoque === 1)) {
-    const doProduto = linhas.filter((l) => String(l.produto).startsWith(`${s.produto.codigo} - `));
-    assert.equal(doProduto[doProduto.length - 1].saldo_apos, s.saldo, s.produto.descricao);
-  }
-  const acertos = def.gerar({ empresa: '', tipoEstoque: '1', tipo: 'acerto', de: '', ate: '' });
-  assert.ok(acertos.length > 0 && acertos.every((l) => l.origem === 'Acerto' || String(l.origem).startsWith('Contagem')));
 });
 
 test('Catálogo real de Grupos: the tree path, parent and family options from the codes; Gravar sends only the codes', () => {

@@ -1,8 +1,6 @@
 import type { Campo, Item } from '../camposFicha';
 import { UFS } from '../pessoas/pessoasExemplo';
-import { MARCAS_STATUS, STATUS_PEDIDO } from '../pedidos/pedidosExemplo';
-import { STATUS_PRODUCAO } from '../producao/producaoExemplo';
-import type { DefCadastro, Registro, Valores } from './cadastroSimples';
+import type { DefCadastro, Registro } from './cadastroSimples';
 
 // As definições dos cadastros simples do ERP (2026-11-30), copiadas dos cadastros do ERP do Samuel (server/src/erp/cadastros/gerais.ts
 // e fiscal.ts) e dos mapas do Elevor. Com dados reais (`real`, erp-catalogos): Grupos de Produtos, Unidades, Marcas, Cidades, Naturezas
@@ -11,14 +9,12 @@ import type { DefCadastro, Registro, Valores } from './cadastroSimples';
 // em 2026-12-08 (vazia no Elevor). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const AVISO_REAL = 'Dados reais, vindos do Elevor (backup de 18/03/2026). Até a virada do módulo, o que for alterado aqui é teste e será substituído na puxada real.';
-const AVISO = (oque: string) => `Demonstração: ${oque}, e nada é gravado. Os dados reais virão do Elevor.`;
 const t = (rotulo: string, largura: Campo['largura'] = 'medio', extra: Partial<Campo> = {}): Campo => ({ rotulo, largura, ...extra });
 const op = (rotulo: string, opcoes: string[], largura: Campo['largura'] = 'medio', extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'opcoes', opcoes, largura, ...extra });
 const rd = (rotulo: string, opcoes: string[], extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'radio', opcoes, ...extra });
 const cx = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'caixa', ...extra });
 const pc = (rotulo: string, extra: Partial<Campo> = {}): Campo => ({ rotulo, tipo: 'percentual', largura: 'curto', ...extra });
 const ATIVO = cx('Ativo');
-const reg = (id: number, valores: Valores): Registro => ({ id, valores });
 const porTexto = (campo: string) => (a: Registro, b: Registro) => (a.valores[campo] ?? '').localeCompare(b.valores[campo] ?? '', 'pt-BR');
 const porId = (a: Registro, b: Registro) => Number(a.id) - Number(b.id);
 const v = (campo: string) => (r: Registro) => r.valores[campo] ?? '';
@@ -461,61 +457,61 @@ const vendedores: DefCadastro = {
   },
 };
 
-// ---------------- Configurador de Status de Pedidos (2026-12-02) ----------------
-// O status_pedido do ERP do Samuel (cadastros/comercial.ts; CL_PedidosStatus do Elevor): Descrição, Texto, Situação e Mensagem Pedidos no
-// alto e as abas Configurações Gerais, Financeiro, Validações e Controle de Status, com os status de exemplo dos pedidos.
-const TIPOS_CONTROLE = ['Status Cadastrado', 'Comando SQL'];
+// ---------------- Configurador de Status de Pedidos (2026-12-02; dados reais em 2026-12-23) ----------------
+// CL_PedidosStatus do Elevor, sobre erp-catalogos/status-pedido, só para consulta. No Elevor nenhum status tem anterior nem posterior, e a
+// tabela não tem situação nem "Integra com Motor de Crédito": a aba Controle de Status volta com a gravação do módulo.
+const AVISO_SO_CONSULTA = 'Dados reais, vindos do Elevor (backup de 18/03/2026), só para consulta: a gravação deste módulo ainda não foi ligada.';
 const pares = (rotulos: string[]) => rotulos.map((r, i) => cx(r, i % 2 ? { junto: true } : {}));
-const listaStatus = (rotulo: string, inicial: string) => ({
-  lista: rotulo, inicial, botao: 'Incluir', semCabecalho: true as const, colunas: [{ rotulo: 'Código' }, { rotulo: 'Status', opcoes: STATUS_PEDIDO.map((s) => s.descricao) }],
-});
-const SQL_GUARDADO = 'Só vale com o tipo "Comando SQL". O ERP guarda o comando, mas ainda não o executa.';
-const linhasStatus = (ids: number[]) => ids.map((i) => [String(i), STATUS_PEDIDO.find((s) => s.id === i)?.descricao ?? '']);
+const CODIGO_FIXO = t('Código', 'curto', { desabilitado: true });
+const MARCAS_PEDIDO: Record<'gerais' | 'financeiro' | 'validacoes', Record<string, string>> = {
+  gerais: {
+    'Atualiza Estoque Disponível': 'atualizaDisponivel', 'Não Permite Gerar Expedição': 'naoPermiteExpedicao', 'Não Validar Preço Mínimo/Desconto Máximo': 'naoValidarPrecoMinimo',
+    'Não Imprimir Referência': 'naoImprimirReferencia', 'Mostrar Painel': 'mostrarPainel', 'Incluir Assinatura do Responsável na Impressão': 'assinaturaResponsavel',
+    'Mostrar PDV': 'mostrarPdv', 'Não Obrigar Separação Para Faturamento': 'naoObrigarSeparacao', 'Não Validar Cliente Devedor': 'naoValidarDevedor',
+    'Não Considerar no Limite de Crédito': 'naoConsiderarLimiteCredito', 'Liberado para Faturamento': 'liberadoFaturamento', 'QR Code Pix': 'qrCodePix',
+  },
+  financeiro: {
+    'Permitir Gerar Financeiro Pelas Formas de Pagamento': 'gerarFinanceiro', 'Listar no Fluxo de Caixa': 'listarFluxoCaixa', 'Permite Gerar Crédito/Adiantamento': 'gerarCredito',
+    'Listar no Relatório de Contas a Pagar/Receber': 'listarContasPagarReceber',
+  },
+  validacoes: { 'Validar Valor Pedido Mínimo': 'validarPedidoMinimo' },
+};
 const statusPedido: DefCadastro = {
   id: 'status-pedido', titulo: 'Configurador Status de Pedidos', tituloFicha: 'Configurador Status de Pedidos', singular: 'status', elevor: 'CL_PedidosStatus',
-  negrito: true, aviso: AVISO('os status são os dos pedidos de exemplo'),
-  ajuda: 'A ordem dos status segue a descrição: comece com número (01-, 02-...) para o painel ficar na ordem do processo.',
-  pesquisa: { rotulo: 'Pesquisar:', campos: ['Descrição', 'Texto'], largura: 642 }, situacao: { padrao: 'sim', campo: 'Situação', ativo: 'Ativo' },
+  negrito: true, aviso: AVISO_SO_CONSULTA,
+  ajuda: 'A ordem dos status segue a descrição: comece com número (01-, 02-...) para o painel ficar na ordem do processo. No Elevor nenhum status tem anterior nem posterior: qualquer troca vale.',
+  pesquisa: { rotulo: 'Pesquisar:', campos: ['Descrição', 'Texto'], largura: 642 },
   colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }, { rotulo: 'Texto', valor: v('Texto') }],
-  topo: [t('Descrição', 'cheio'), { rotulo: 'Texto', tipo: 'longo' }, rd('Situação', ['Ativo', 'Inativo']), { rotulo: 'Mensagem Pedidos', tipo: 'longo' }],
+  real: {
+    catalogo: 'status-pedido', chave: 'Código', soConsulta: true,
+    campos: { Código: 'codigo', Descrição: 'descricao', Texto: 'texto', 'Mensagem Pedidos': 'mensagem', ...MARCAS_PEDIDO.gerais, ...MARCAS_PEDIDO.financeiro, ...MARCAS_PEDIDO.validacoes },
+  },
+  topo: [CODIGO_FIXO, t('Descrição', 'cheio'), { rotulo: 'Texto', tipo: 'longo' }, { rotulo: 'Mensagem Pedidos', tipo: 'longo' }],
   abas: [
-    ['Configurações Gerais', pares(MARCAS_STATUS.gerais)],
-    ['Financeiro', MARCAS_STATUS.financeiro.map((r) => cx(r))],
-    ['Validações', MARCAS_STATUS.validacoes.map((r) => cx(r))],
-    ['Controle de Status', [
-      rd('Tipo do Status Anterior', TIPOS_CONTROLE, { secao: 'Status Anterior' }), listaStatus('Status Anterior', 'anteriores'),
-      { rotulo: 'Comando SQL do Status Anterior', tipo: 'longo', ajuda: SQL_GUARDADO },
-      rd('Tipo do Status Posterior', TIPOS_CONTROLE, { secao: 'Status Posterior' }), listaStatus('Status Posterior', 'posteriores'),
-      { rotulo: 'Comando SQL do Status Posterior', tipo: 'longo', ajuda: SQL_GUARDADO },
-    ]],
+    ['Configurações Gerais', pares(Object.keys(MARCAS_PEDIDO.gerais))],
+    ['Financeiro', Object.keys(MARCAS_PEDIDO.financeiro).map((r) => cx(r))],
+    ['Validações', Object.keys(MARCAS_PEDIDO.validacoes).map((r) => cx(r))],
   ],
-  novo: { Situação: 'Ativo', 'Tipo do Status Anterior': TIPOS_CONTROLE[0], 'Tipo do Status Posterior': TIPOS_CONTROLE[0] },
-  registros: STATUS_PEDIDO.map((s) => ({
-    id: s.id, listas: { anteriores: linhasStatus(s.anteriores), posteriores: linhasStatus(s.posteriores) },
-    valores: {
-      Descrição: s.descricao, Texto: s.texto, Situação: s.ativo ? 'Ativo' : 'Inativo', 'Mensagem Pedidos': s.mensagem,
-      'Tipo do Status Anterior': TIPOS_CONTROLE[0], 'Tipo do Status Posterior': TIPOS_CONTROLE[0], ...Object.fromEntries(s.marcas.map((m) => [m, 'Sim'])),
-    },
-  })),
-  ordem: porId, obrigatorios: ['Descrição', 'Tipo do Status Anterior', 'Tipo do Status Posterior'],
-  tamanhos: { Descrição: 60, Texto: 1000, 'Mensagem Pedidos': 2000, 'Comando SQL do Status Anterior': 4000, 'Comando SQL do Status Posterior': 4000 },
+  novo: {}, registros: [], ordem: porTexto('Descrição'), obrigatorios: ['Descrição'], tamanhos: { Descrição: 60, Texto: 1000, 'Mensagem Pedidos': 2000 },
 };
 
-// ---------------- Configurador de Status de Produção (2026-12-02) ----------------
-// O status_producao do ERP do Samuel (cadastros/comercial.ts; CD_ProducoesStatus do Elevor): só Novo na consulta, sem pesquisa nem situação;
-// a OP nova começa no primeiro status (pela sequência) que não finaliza nem atualiza estoque.
+// ---------------- Configurador de Status de Produção (2026-12-02; dados reais em 2026-12-23) ----------------
+// CD_ProducoesStatus do Elevor, sobre erp-catalogos/status-producao, só para consulta. A sequência sai do número no nome: a do Elevor está vazia.
 const statusProducaoDef: DefCadastro = {
   id: 'status-producao', titulo: 'Configurador de Status', tituloFicha: 'Configurador de Status', singular: 'status', elevor: 'CD_ProducoesStatus',
-  aviso: AVISO('os status são os das ordens de produção de exemplo'),
+  aviso: AVISO_SO_CONSULTA,
   ajuda: 'Ao entrar num status que "atualiza estoque", a OP dá saída nos componentes e entrada no produto (uma vez só); ao sair dele, estorna.',
   pesquisa: null, colunas: [{ rotulo: 'Código', valor: codigo, num: true, link: true }, { rotulo: 'Descrição', valor: v('Descrição'), link: true }],
-  campos: [t('Descrição', 'cheio'), t('Sequência', 'curto', { tipo: 'numero' }), cx('Atualiza estoque'), cx('Finaliza a OP'), cx('Listar no Painel de Produções'), ATIVO],
-  novo: { Ativo: 'Sim' },
-  registros: STATUS_PRODUCAO.map((s) => reg(s.id, {
-    Descrição: s.descricao, Sequência: String(s.sequencia), 'Atualiza estoque': s.atualizaEstoque ? 'Sim' : '', 'Finaliza a OP': s.finalizado ? 'Sim' : '',
-    'Listar no Painel de Produções': s.painel ? 'Sim' : '', Ativo: s.ativo ? 'Sim' : '',
-  })),
-  ordem: (a, b) => Number(a.valores.Sequência || 999) - Number(b.valores.Sequência || 999) || porTexto('Descrição')(a, b),
+  real: {
+    catalogo: 'status-producao', chave: 'Código', soConsulta: true,
+    campos: {
+      Código: 'codigo', Descrição: 'descricao', Sequência: 'sequencia', 'Atualiza estoque': 'atualizaEstoque', 'Finaliza a OP': 'finalizado',
+      'Listar no Painel de Produções': 'painel', 'Reserva os componentes': 'reservaComponentes', 'Conta o produto como disponível': 'reservaProduto',
+    },
+  },
+  campos: [CODIGO_FIXO, t('Descrição', 'cheio'), t('Sequência', 'curto', { tipo: 'numero' }), cx('Atualiza estoque'), cx('Finaliza a OP'), cx('Listar no Painel de Produções'),
+    cx('Reserva os componentes'), cx('Conta o produto como disponível')],
+  novo: {}, registros: [], ordem: (a, b) => Number(a.valores.Sequência || 999) - Number(b.valores.Sequência || 999),
   obrigatorios: ['Descrição'], tamanhos: { Descrição: 60 }, faixas: { Sequência: [0, 999] },
 };
 

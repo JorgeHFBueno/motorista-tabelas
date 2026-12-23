@@ -1,17 +1,17 @@
 import { cadastroSimples } from '../cadastros/definicoesCadastros';
 import { EMPRESAS, precoNaTabela, produtoExemplo } from '../estoques/estoquesExemplo';
 import { PLANO_CONTAS_EXEMPLO } from '../financeiro/planoContasExemplo';
-import { EXPEDICOES_EXEMPLO, expedicoesDoPedido } from '../pedidos/expedicoesDados';
-import { lerValor, pedidoExemplo, PEDIDOS_EXEMPLO, totalItem, valorPedido, type PedidoExemplo } from '../pedidos/pedidosExemplo';
+import { lerValor, pedidoExemplo, totalItem, valorPedido, type PedidoExemplo } from '../pedidos/pedidosExemplo';
 import { PESSOAS_EXEMPLO } from '../pessoas/pessoasExemplo';
-import { chaveNfe, naturezaExemplo, NATUREZAS, NOTAS_EXEMPLO, type NotaExemplo } from './notasExemplo';
+import { chaveNfe, NATUREZAS, NOTAS_EXEMPLO, type NotaExemplo } from './notasExemplo';
 
 // Notas de saída do ERP em demonstração (2026-12-02): Emissão de Nota Fiscal (CD_Notas), Controle de Entregas (CL_NotasEntregas), Notas
 // em Trânsito (CL_NotasEmTransito) e Relação de Canhotos (RL_RelacaoCanhotos), como o ERP do Samuel (web/src/erp/fiscal/EmissaoNota.tsx e
 // Entregas.tsx, server/src/erp/rotas_notas_saida.ts, rotas_notas_entregas.ts e nfe.ts, relatorios/comercial.ts). Decisão do Samuel: o ERP só
 // lança e grava a nota de saída; a transmissão à SEFAZ fica com o emissor de notas. As notas emitidas de exemplo são a 4525 (faturamento
 // do pedido 1201, depois das cargas 101 e 102) e a 4526 (venda avulsa, sem pedido); as notas de saída da Consulta de Notas (remessas para
-// obra, do Kardex) também entram nas entregas e nos canhotos. Nada é gravado. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// obra, do Kardex) também entram nas entregas e nos canhotos. Nada é gravado. Desde 2026-12-23 o Controle de Entregas e as Notas em Trânsito
+// leem os dados reais (notasRegras.ts); as funções de exemplo delas ficam para os testes. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export const AVISO_NOTAS_SAIDA = 'Demonstração: as notas são exemplos ligados aos pedidos e às expedições de exemplo, e nada é gravado. A transmissão à SEFAZ fica com o emissor de notas.';
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
@@ -269,143 +269,8 @@ export function comoNotaExemplo(n: NotaSaida): NotaExemplo {
 /** As notas da Consulta de Notas com as emitidas no ERP, da maior para a menor. */
 export const TODAS_NOTAS: NotaExemplo[] = [...NOTAS_EXEMPLO, ...NOTAS_SAIDA.map(comoNotaExemplo)].sort((a, b) => b.numero - a.numero);
 export const ehEmitida = (numero: number) => NOTAS_SAIDA.some((n) => n.numero === numero);
-/** Onde a nota abre: a emitida no ERP abre na Emissão; as outras, no detalhe da nota. */
-export const linkNota = (numero: number) => (ehEmitida(numero) ? `/erp/notas/emissao/${numero}` : `/erp/notas/${numero}`);
-
-// ---------------- Controle de Entregas (CL_NotasEntregas) ----------------
-
-/** Entregas confirmadas no Controle de Entregas (data/hora e recebedor), pelas notas de saída de exemplo. */
-export const ENTREGAS_CONFIRMADAS: Record<number, { em: string; recebedor: string; por: string }> = {
-  4509: { em: '2026-10-09T16:20', recebedor: 'Almoxarife da obra', por: 'EXPEDIÇÃO' }, 4510: { em: '2026-10-09T16:20', recebedor: 'Almoxarife da obra', por: 'EXPEDIÇÃO' },
-  4511: { em: '2026-10-20T11:05', recebedor: 'Engenheiro da obra', por: 'EXPEDIÇÃO' }, 4512: { em: '2026-10-20T11:05', recebedor: 'Engenheiro da obra', por: 'EXPEDIÇÃO' },
-  4521: { em: '2026-11-06T15:40', recebedor: '', por: 'FINANCEIRO' }, 4522: { em: '2026-11-06T15:40', recebedor: '', por: 'FINANCEIRO' },
-};
-
-export type LinhaEntrega = {
-  chave: string; nota: number | null; pedido: number | null; numero: number; serie: string; data: string; empresa: number; pessoaCodigo: number | null; pessoa: string;
-  vendedor: string; notas: string; valor: number; quantidade: number; entregue: number; saldo: number; expedicoes: string; transportador: string; saida: string;
-  chegada: string; entrega: { em: string; recebedor: string; por: string } | null; entregueDoc: boolean;
-};
-const qtdPedido = (p: PedidoExemplo) => ({ quantidade: p.itens.reduce((s, i) => s + i.quantidade, 0), entregue: p.itens.reduce((s, i) => s + Math.min(i.entregue, i.quantidade), 0) });
-const transportadorNome = (codigo: number | null) => PESSOAS_EXEMPLO.find((p) => p.codigo === codigo)?.nome ?? '';
-/** Cargas do documento (pelo pedido): números, transportadores, a última saída (finalizadas) e a última chegada. */
-function cargas(pedido: number | null) {
-  const xs = pedido ? expedicoesDoPedido(pedido) : [];
-  const max = (v: string[]) => v.filter(Boolean).sort().pop() ?? '';
-  return {
-    expedicoes: xs.map((x) => x.numero).join(', '), transportador: [...new Set(xs.map((x) => transportadorNome(x.transportador)).filter(Boolean))].join(', '),
-    saida: max(xs.filter((x) => x.status === 'finalizada').map((x) => x.dataSaida)), chegada: max(xs.map((x) => x.dataChegada)), transportadores: xs.map((x) => x.transportador),
-  };
-}
-/** As notas de saída não canceladas: as remessas da Consulta de Notas e as emitidas no ERP. */
-export const NOTAS_DE_SAIDA = TODAS_NOTAS.filter((n) => n.tipo === 'S' && n.situacao !== 'cancelada');
-const pedidoDaNota = (numero: number) => { const e = notaSaida(numero); return e?.cab.pedido ? Number(e.cab.pedido) : null; };
-
-export const FILTRO_ENTREGAS = { empresa: '', pessoa: '', vendedor: '', numeros: [] as string[], documento: 'nota', transportador: '', de: '', ate: '', tipo: 'nao_entregues' };
-export type FiltroEntregas = typeof FILTRO_ENTREGAS;
-/** A consulta do ERP do Samuel: nota de saída (com ou sem pedido) ou pedido de venda; entregue = entrega confirmada ou pedido todo entregue. */
-export function controleEntregas(f: FiltroEntregas): LinhaEntrega[] {
-  const docs: LinhaEntrega[] = f.documento === 'pedido'
-    ? PEDIDOS_EXEMPLO.filter((p) => p.tipo === 'V' && p.situacao === 'normal').map((p) => {
-      const q = qtdPedido(p);
-      const c = cargas(p.numero);
-      const pe = PESSOAS_EXEMPLO.find((x) => x.codigo === p.cliente);
-      return {
-        chave: `p${p.numero}`, nota: null, pedido: p.numero, numero: p.numero, serie: '', data: p.data, empresa: p.empresa, pessoaCodigo: pe?.codigo ?? null, pessoa: pe?.nome ?? '',
-        vendedor: p.vendedor, notas: NOTAS_SAIDA.filter((n) => n.cab.pedido === String(p.numero)).map((n) => n.numero).join(', '), valor: valorPedido(p),
-        quantidade: q.quantidade, entregue: q.entregue, saldo: q.quantidade - q.entregue, ...c, entrega: null, entregueDoc: q.entregue >= q.quantidade,
-      };
-    })
-    : NOTAS_DE_SAIDA.map((n) => {
-      const pedido = pedidoDaNota(n.numero);
-      const p = pedido ? pedidoExemplo(pedido) : null;
-      const q = p ? qtdPedido(p) : null;
-      const qn = n.itens.reduce((s, i) => s + i.quantidade, 0);
-      const entrega = ENTREGAS_CONFIRMADAS[n.numero] ?? null;
-      const c = cargas(pedido);
-      return {
-        chave: `n${n.numero}`, nota: n.numero, pedido, numero: n.numero, serie: n.serie, data: n.emissao, empresa: n.empresa, pessoaCodigo: n.pessoaCodigo, pessoa: n.pessoa,
-        vendedor: notaSaida(n.numero)?.cab.vendedor || p?.vendedor || '', notas: '', valor: n.totais.total,
-        quantidade: q ? q.quantidade : qn, entregue: q ? q.entregue : entrega ? qn : 0, saldo: q ? q.quantidade - q.entregue : entrega ? 0 : qn,
-        ...c, entrega, entregueDoc: !!entrega || (!!q && q.entregue >= q.quantidade),
-      };
-    });
-  const numeros = f.numeros.map(Number);
-  return docs.filter((d) => (!f.empresa || d.empresa === Number(f.empresa)) && (!f.pessoa || String(d.pessoaCodigo) === f.pessoa) && (!f.vendedor || d.vendedor === f.vendedor)
-    && (!numeros.length || numeros.includes(d.numero)) && (!f.transportador || cargas(d.pedido).transportadores.includes(Number(f.transportador)))
-    && (!f.de || d.data >= f.de) && (!f.ate || d.data <= f.ate) && (f.tipo === 'entregues' ? d.entregueDoc : !d.entregueDoc))
-    .sort((a, b) => b.data.localeCompare(a.data) || b.numero - a.numero);
-}
-/** Os itens da linha (do pedido; nota sem pedido, os da nota) e as expedições dela. */
-export function itensDaEntrega(l: LinhaEntrega) {
-  if (l.pedido) {
-    const p = pedidoExemplo(l.pedido)!;
-    return { itens: p.itens.map((i) => ({ item: i.item, produto: i.produto, quantidade: i.quantidade, entregue: i.entregue, saldo: i.quantidade - i.entregue })), expedicoes: expedicoesDoPedido(p.numero) };
-  }
-  const n = TODAS_NOTAS.find((x) => x.numero === l.nota)!;
-  return { itens: n.itens.map((i) => ({ item: i.item, produto: i.produto, quantidade: i.quantidade, entregue: l.entrega ? i.quantidade : 0, saldo: l.entrega ? 0 : i.quantidade })), expedicoes: [] };
-}
-/** Confirmar Entrega: só nota de saída sem confirmação; a data/hora não pode ser no futuro. */
-export function conferirConfirmacao(nota: number, dataHora: string, agora: string): string {
-  if (ENTREGAS_CONFIRMADAS[nota]) return 'A entrega desta nota já foi confirmada.';
-  if (dataHora && !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(dataHora)) return 'Data da entrega inválida.';
-  if (dataHora && dataHora > agora) return 'A data da entrega não pode ser no futuro.';
-  return '';
-}
-
-// ---------------- Notas em Trânsito (CL_NotasEmTransito) ----------------
-
-export type LinhaTransito = {
-  nota: number | null; serie: string; emissao: string; pessoaCodigo: number | null; pessoa: string; cidade: string; valor: number | null; pedidos: string; pedido: number | null;
-  expedicao: number; saida: string; dias: number; transportador: string; placa: string; empresa: string;
-};
-/** Em trânsito: carga finalizada, com saída e sem chegada; uma linha por nota da carga (a nota de saída do pedido) ou "sem nota". */
-export function notasEmTransito(empresa: string, dia: string): LinhaTransito[] {
-  const dias = (de: string) => Math.round((Date.parse(`${dia}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86400000);
-  return EXPEDICOES_EXEMPLO.filter((x) => x.status === 'finalizada' && x.dataSaida && !x.dataChegada && (!empresa || x.empresa === Number(empresa)))
-    .sort((a, b) => a.dataSaida.localeCompare(b.dataSaida) || a.numero - b.numero)
-    .flatMap((x) => {
-      const pedidos = [...new Set(x.itens.map((i) => i.pedido))];
-      const base = { expedicao: x.numero, saida: x.dataSaida, dias: dias(x.dataSaida), transportador: transportadorNome(x.transportador), placa: x.placa,
-        empresa: EMPRESAS.find((e) => e.id === x.empresa)?.nome ?? '' };
-      return pedidos.flatMap((pn): LinhaTransito[] => {
-        const p = pedidoExemplo(pn)!;
-        const pe = PESSOAS_EXEMPLO.find((c) => c.codigo === p.cliente);
-        const notas = NOTAS_SAIDA.filter((n) => n.cab.pedido === String(pn));
-        const comum = { pessoaCodigo: pe?.codigo ?? null, pessoa: pe?.nome ?? '', cidade: pe ? `${pe.cidade} / ${pe.uf}` : '', pedidos: String(pn), pedido: pn, ...base };
-        if (!notas.length) return [{ nota: null, serie: '', emissao: '', valor: null, ...comum }];
-        return notas.map((n) => { const ne = comoNotaExemplo(n); return { nota: n.numero, serie: ne.serie, emissao: ne.emissao, valor: ne.totais.total, ...comum }; });
-      });
-    });
-}
-
-// ---------------- Relação de Canhotos (RL_RelacaoCanhotos) ----------------
-
-/** Notas não canceladas do período (entradas e saídas, como o ERP), agrupadas pelo transportador das cargas do pedido da nota. */
-export function relacaoCanhotos(f: Record<string, string>) {
-  const numeros = (f.numero ?? '').split(/[\s,;]+/).filter((x) => /^\d{1,15}$/.test(x)).map(Number);
-  return TODAS_NOTAS.filter((n) => {
-    if (n.situacao === 'cancelada') return false;
-    const nat = naturezaExemplo(n.natureza);
-    const pedido = pedidoDaNota(n.numero);
-    const compra = nat ? nat.compra : n.tipo === 'E';
-    const venda = nat ? nat.venda : n.tipo === 'S';
-    return (!f.empresa || n.empresa === Number(f.empresa)) && (!f.cliente || n.pessoa === f.cliente) && (!f.de || n.emissao >= f.de) && (!f.ate || n.emissao <= f.ate)
-      && (!f.natureza || n.natureza === Number(f.natureza)) && (!f.vendedor || (!!pedido && pedidoExemplo(pedido)?.vendedor === f.vendedor))
-      && (!f.transportador || cargas(pedido).transportadores.includes(Number(f.transportador)))
-      && (!(f.numero ?? '').trim() || numeros.includes(n.numero))
-      && (!(f.compras === 'true' && f.vendas !== 'true') || compra) && (!(f.vendas === 'true' && f.compras !== 'true') || venda);
-  }).sort((a, b) => a.emissao.localeCompare(b.emissao) || a.numero - b.numero).map((n) => {
-    const pe = PESSOAS_EXEMPLO.find((p) => p.nome === n.pessoa);
-    const transp = cargas(pedidoDaNota(n.numero)).transportador;
-    return {
-      grupo_transportador: f.agrupar === 'true' ? transp || '(sem transportador)' : null, id: n.numero, numero: n.numero, serie: n.serie, emissao: n.emissao,
-      pessoa: `${n.pessoa}${n.pessoaCodigo ? ` (${n.pessoaCodigo})` : ''}`, endereco: [pe?.endereco, pe?.numero, pe?.complemento].filter(Boolean).join(', '),
-      bairro: pe?.bairro ?? '', cidade: pe ? `${pe.cidade} / ${pe.uf}` : `${n.cidade} / ${n.uf}`, cep: pe?.cep ?? '', transportador: f.agrupar === 'true' ? null : transp,
-      valor: n.totais.total, recebimento: '', assinatura: '',
-    };
-  });
-}
+/** Onde a nota de exemplo abre: a emitida, na Emissão; as outras, só na Consulta, porque /erp/notas/{código} é a nota real (2026-12-23). */
+export const linkNota = (numero: number) => (ehEmitida(numero) ? `/erp/notas/emissao/${numero}` : '/erp/notas');
 
 // ---------------- títulos dos pedidos (para o Relatório de Comissões) ----------------
 

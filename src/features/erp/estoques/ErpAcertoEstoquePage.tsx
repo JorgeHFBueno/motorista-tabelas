@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import '../erpElevor.css';
+import { AVISO_FORMULARIO } from '../leituraErp';
 import { Linha, Opcoes } from './campos';
 import {
-  AVISO_ESTOQUES, custoMedioAtual, EMPRESAS, lerNumero, moeda, MOTIVOS_ACERTO, num, PRODUTOS_EXEMPLO, produtoExemplo, saldoEm, TIPOS_ESTOQUE,
+  custoMedioAtual, EMPRESAS, lerNumero, moeda, MOTIVOS_ACERTO, num, PRODUTOS_EXEMPLO, produtoExemplo, saldoEm, TIPOS_ESTOQUE,
 } from './estoquesExemplo';
 
 // /erp/estoques/acerto: Acerto de Estoque avulso, como o do ERP do Samuel (no Elevor o acerto sai da contagem): informa o
 // saldo contado (o ERP lança a diferença) ou soma/tira uma quantidade; sempre com motivo. No ERP vira um movimento
-// "acerto" no Kardex; o custo unitário só vale quando o acerto aumenta o saldo. Demonstração: nada é gravado.
+// "acerto" no Kardex; o custo unitário só vale quando o acerto aumenta o saldo. Demonstração, com
+// produtos e saldos de exemplo (sem o atalho para o Kardex, que é real desde 2026-12-23): nada é gravado.
 
 export default function ErpAcertoEstoquePage() {
   const [f, setF] = useState({ empresa: '1', tipoEstoque: '1', produto: '', modo: 'saldo', quantidade: '', custo: '', motivo: '', observacao: '' });
@@ -31,7 +33,7 @@ export default function ErpAcertoEstoquePage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_ESTOQUES}</div>
+      <div className="erp-aviso">{AVISO_FORMULARIO}</div>
       <form className="ficha-elevor" onSubmit={(e) => { e.preventDefault(); gravar(); }}>
         <Linha rotulo="Empresa:" id="acerto-empresa">
           <select id="acerto-empresa" className="campo cheio" {...campo('empresa')}>
@@ -51,8 +53,7 @@ export default function ErpAcertoEstoquePage() {
         {produto && (
           <Linha rotulo="Saldo atual:">
             <span>
-              <b className={saldo < 0 ? 'negativo' : undefined}>{num(saldo)}</b> {produto.unidade} · custo médio {moeda(medio) || '—'}{' '}
-              <Link to={`/erp/estoques/kardex?produto=${produto.codigo}&empresa=${f.empresa}`}>ver Kardex</Link>
+              <b className={saldo < 0 ? 'negativo' : undefined}>{num(saldo)}</b> {produto.unidade} · custo médio {moeda(medio) || '—'}
             </span>
           </Linha>
         )}

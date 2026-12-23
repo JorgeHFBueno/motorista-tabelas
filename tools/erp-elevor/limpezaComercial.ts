@@ -53,6 +53,12 @@ export function camposDe(tabela: string, linha: Linha, doc: Doc = {}): Doc {
   return doc;
 }
 
+/** O mapa que a ficha já põe dentro de `chave` (xml.cfop, futura.quantidade), aberto: quem chama escolhe onde ele fica. */
+export function semPrefixo(doc: Doc, chave: string): Doc {
+  const { [chave]: dentro, ...resto } = doc;
+  return { ...(dentro as Doc | undefined), ...resto };
+}
+
 /** Elevor (a posição na lista) → código da NF-e. */
 const FRETE: Record<string, string> = { 1: '0', 2: '1', 3: '2', 4: '3', 5: '4', 9: '9' };
 export const freteNFe = (v: unknown) => FRETE[String(v ?? '')] ?? '';
@@ -133,18 +139,18 @@ export function notasDoElevor(f: FontesNotas, decifrar: Decifrar, avisar: Avisar
       }
       const imposto = impostoPorItem.get(codigo(i.Cod));
       if (imposto) {
-        item.xml = camposDe('TAB_NotasItensImpostosEntrada', imposto);
+        item.xml = semPrefixo(camposDe('TAB_NotasItensImpostosEntrada', imposto), 'xml');
         por(item.xml as Doc, 'fator', numero(imposto.FatorConversao) || undefined);
       }
       const futuras = futuraPorItem.get(codigo(i.Cod)) ?? [];
       if (futuras.length) {
-        item.futura = futuras.map((v) => camposDe('TAB_ProdutosVendaCompraFutura', v, {
+        item.futura = futuras.map((v) => semPrefixo(camposDe('TAB_ProdutosVendaCompraFutura', v, {
           tipo: String(v.Tipo ?? ''), situacao: String(v.Situacao ?? ''),
           movimentos: (movPorFutura.get(codigo(v.Cod)) ?? []).map((m) => camposDe('TAB_ProdutosVendaCompraFuturaMovimentacao', m, {
             nota: codigo(m.CodNotas), item: codigo(m.CodNotasItens), data: dia(m.DataEmissao), tipo: String(m.Tipo ?? ''),
             quantidade: numero(m.Quantidade), situacao: String(m.Situacao ?? ''),
           })),
-        }));
+        }), 'futura'));
       }
       return item;
     });
@@ -220,7 +226,7 @@ export function notasDoElevor(f: FontesNotas, decifrar: Decifrar, avisar: Avisar
         descarregamentos: (descarreg.get(c) ?? []).map((x) => codigo(x.CodCidades)),
         documentos: (documentos.get(c) ?? []).map((x) => ({ tipo: String(x.Tipo ?? ''), chave: chave44(x.ChaveAcesso), pesoBruto: numero(x.PesoBruto), valor: numero(x.Valor) })),
         percurso: (percurso.get(c) ?? []).map((x) => String(x.UF ?? '')),
-        seguro: (seguro.get(c) ?? []).map((x) => camposDe('TAB_MDFeSeguroCarga', x)),
+        seguro: (seguro.get(c) ?? []).map((x) => semPrefixo(camposDe('TAB_MDFeSeguroCarga', x), 'seguro')),
         veiculos: (veiculos.get(c) ?? []).map((v) => ({
           tipo: String(v.Tipo ?? ''), placa: texto(v.Placa), tara: numero(v.Tara), rodado: String(v.TipoRodado ?? ''), carroceria: String(v.TipoCarroceria ?? ''),
           uf: texto(v.UFLicenciamento), capacidade: numero(v.Capacidade), renavam: texto(v.Renavam),
@@ -450,6 +456,33 @@ export function estoqueDoElevor(f: FontesEstoque, avisar: Avisar): Record<string
     };
   }
   return documentos;
+}
+
+/** Em quantos documentos a posição de estoque se divide (PARTES_INDICE_ESTOQUE, em src/features/erp/leituraErp.ts). */
+export const PARTES_POSICAO = 4;
+/**
+ * erp-produtos.estoques → erp-indices/estoque-0..3: a posição de todos os produtos em 4 leituras, para a Conferência e os relatórios. Só
+ * as linhas com saldo, mínimo ou máximo. Roda depois da limpeza de Produtos; as Functions de estoque vão manter as duas juntas.
+ */
+export function posicaoDosProdutos(produtos: Linha[]): Record<string, Doc> {
+  const partes: Doc[][] = Array.from({ length: PARTES_POSICAO }, () => []);
+  for (const p of [...produtos].sort((a, b) => numero(a.codigo) - numero(b.codigo))) {
+    for (const e of (p.estoques ?? []) as Doc[]) {
+      if (numero(e.saldo) || numero(e.minimo) || numero(e.maximo)) partes[numero(p.codigo) % PARTES_POSICAO].push({ produto: String(p.codigo), ...e });
+    }
+  }
+  return Object.fromEntries(partes.map((itens, n) => [`erp-indices/estoque-${n}`, { itens }]));
+}
+export function conferirPosicao(produtos: Linha[], docs: Record<string, Doc>): string[] {
+  const itens = Object.values(docs).flatMap((d) => d.itens as Doc[]);
+  const linhas = produtos.flatMap((p) => (p.estoques ?? []) as Doc[]);
+  const soma = (l: Doc[]) => r4(l.reduce((s, e) => s + numero(e.saldo), 0));
+  const maior = Math.max(...Object.values(docs).map((d) => Buffer.byteLength(JSON.stringify(d))));
+  return [
+    `${itens.filter((e) => numero(e.saldo)).length === linhas.filter((e) => numero(e.saldo)).length ? 'ok' : 'DIFERENÇA'} linhas com saldo: ${itens.filter((e) => numero(e.saldo)).length}`,
+    `${soma(itens) === soma(linhas) ? 'ok' : 'DIFERENÇA'} soma dos saldos: ${soma(itens)} × ${soma(linhas)}`,
+    `${maior < 900_000 ? 'ok' : 'DIFERENÇA'} maior parte: ${maior} bytes`,
+  ];
 }
 
 /** Confere a conversão com a soma direta do Elevor. */

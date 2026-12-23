@@ -2,17 +2,15 @@ import { custoMedioAtual, EMPRESAS, produtoExemplo, saldoEm } from '../estoques/
 import { obraDoPedido, pedidoExemplo, pessoaDoPedido } from '../pedidos/pedidosExemplo';
 import { PESSOAS_EXEMPLO } from '../pessoas/pessoasExemplo';
 
-// Produção (MRP) do ERP em demonstração (2026-12-02): Lançamento de Produção (CD_Producoes), Consulta de Produções (CL_Producoes), Painel de
+// Produção (MRP) do ERP em demonstração (2026-12-02; desde 2026-12-23 só o formulário da OP nova, o Painel Gerencial e o formulário do pedido usam estes exemplos; as telas de consulta leem erp-producoes): Lançamento de Produção (CD_Producoes), Consulta de Produções (CL_Producoes), Painel de
 // Produções, Configurador de Status (status_producao) e os relatórios de Produções, Produtos/Componentes e Consumo Previsto × Real, como o
 // ERP do Samuel (web/src/erp/producao/*.tsx, server/src/erp/rotas_producao.ts e producao.ts, relatorios/estoque.ts). As OPs de exemplo
 // fecham com as outras telas: as concluídas cobrem o que os pedidos já entregaram, e as abertas somam o "Em Produção" das peças na
 // Conferência de Estoques (pilar 6, viga 2, laje 10). O Kardex de exemplo não tem os movimentos das OPs. Nada é gravado.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-export const AVISO_PRODUCAO = 'Demonstração: as ordens de produção são exemplos ligados aos pedidos de exemplo, e nada é gravado. Os dados reais virão do Elevor.';
 const r2 = (v: number) => Math.round(v * 100) / 100;
 const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
-const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // ---------------- status (Configurador de Status de Produção) ----------------
 
@@ -88,7 +86,6 @@ export const OPS_EXEMPLO: OrdemProducao[] = [
   op({ numero: 518, produto: LAJE, quantidade: 4, status: PROGRAMADA, abertura: '2026-11-27', previsao: '2026-12-20', pedidos: [{ pedido: 1222, item: 2, quantidade: 4 }] }),
   op({ numero: 519, produto: LAJE, quantidade: 6, status: EM_PRODUCAO, abertura: '2026-11-28', previsao: '2026-11-30', observacao: 'Reposição de estoque.' }),
 ];
-export const opExemplo = (numero: string | number | undefined) => OPS_EXEMPLO.find((o) => String(o.numero) === String(numero)) ?? null;
 export const proximoNumeroOp = () => Math.max(0, ...OPS_EXEMPLO.map((o) => o.numero)) + 1;
 export const aberta = (o: OrdemProducao) => o.situacao === 'normal' && !statusProducao(o.status)?.finalizado;
 export const custoDaOp = (o: Pick<OrdemProducao, 'componentes'>) => r2(o.componentes.reduce((s, c) => s + c.quantidade * c.custoMedio, 0));
@@ -97,39 +94,6 @@ export const clienteDaOp = (o: OrdemProducao) => PESSOAS_EXEMPLO.find((p) => p.c
 export const opsDoPedido = (pedido: number, item?: number) => OPS_EXEMPLO.filter((o) => o.pedidos.some((p) => p.pedido === pedido && (item === undefined || p.item === item)));
 /** Em produção (OPs não canceladas e não finalizadas) por produto: o "Em Produção" da Conferência de Estoques. */
 export const emProducao = (produto: number) => OPS_EXEMPLO.filter((o) => aberta(o) && o.produto === produto).reduce((s, o) => s + o.quantidade, 0);
-
-// ---------------- Consulta de Produções (CL_Producoes) ----------------
-
-export const FILTRO_PRODUCOES = { empresa: '', numero: '', controle: '', pedido: '', cliente: '', produto: '', status: '', de: '', ate: '', periodo: 'abertura', situacao: 'normal' };
-export type FiltroProducoes = typeof FILTRO_PRODUCOES;
-/** A consulta do ERP do Samuel (GET /api/erp/producoes) sobre as OPs de exemplo, da maior para a menor. */
-export function filtrarProducoes(f: FiltroProducoes) {
-  const contem = (t: string, parte: string) => semAcento(t).includes(semAcento(parte.trim()));
-  return OPS_EXEMPLO.filter((o) => {
-    const pr = produtoExemplo(o.produto)!;
-    const c = clienteDaOp(o);
-    const data = f.periodo === 'fechamento' ? o.fechamento : f.periodo === 'previsao' ? o.previsao : o.abertura;
-    return (!f.empresa || o.empresa === Number(f.empresa)) && (!f.numero.trim() || String(o.numero) === f.numero.trim())
-      // Número/Controle O.S.: o ERP não guarda o controle da O.S. do Elevor; procura no número e na observação.
-      && (!f.controle.trim() || contem(`${o.numero} ${o.observacao}`, f.controle))
-      && (!f.pedido.trim() || o.pedidos.some((p) => String(p.pedido) === f.pedido.trim())) && (!f.cliente.trim() || (!!c && contem(c.nome, f.cliente)))
-      && (!f.produto.trim() || String(pr.codigo) === f.produto.trim() || contem(pr.descricao, f.produto)) && (!f.status || o.status === Number(f.status))
-      && (f.situacao === 'ambas' || !f.situacao || o.situacao === f.situacao) && (!f.de || (!!data && data >= f.de)) && (!f.ate || (!!data && data <= f.ate));
-  }).sort((a, b) => b.numero - a.numero);
-}
-
-// ---------------- Painel de Produções ----------------
-
-/** Uma coluna por status do painel (com a quantidade e o número de OPs), um cartão por OP em aberto (não cancelada nem finalizada). */
-export function painelProducoes(empresa: string, dia: string) {
-  const dias = (de: string) => Math.round((Date.parse(`${dia}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86400000);
-  const cartoes = OPS_EXEMPLO.filter((o) => aberta(o) && (!empresa || o.empresa === Number(empresa))).sort((a, b) => a.numero - b.numero).map((o) => ({
-    op: o, cliente: clienteDaOp(o)?.nome ?? '', pedidos: [...new Set(o.pedidos.map((p) => p.pedido))].join(', '), dias: dias(o.abertura),
-  }));
-  const colunas = STATUS_PRODUCAO.filter((s) => s.painel || cartoes.some((c) => c.op.status === s.id)).sort((a, b) => a.sequencia - b.sequencia)
-    .map((s) => ({ status: s, ops: cartoes.filter((c) => c.op.status === s.id).length, quantidade: cartoes.filter((c) => c.op.status === s.id).reduce((t, c) => t + c.op.quantidade, 0) }));
-  return { colunas, cartoes };
-}
 
 // ---------------- Lançamento de Produção (CD_Producoes) ----------------
 

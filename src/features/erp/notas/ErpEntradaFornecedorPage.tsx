@@ -4,9 +4,10 @@ import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { data, EMPRESAS, hoje, lerNumero, moeda, num, produtoExemplo, PRODUTOS_EXEMPLO } from '../estoques/estoquesExemplo';
+import { AVISO_FORMULARIO } from '../leituraErp';
 import { lerNfe, type Nfe } from './nfeXml';
 import {
-  AVISO_NOTAS, BANCOS, CENTROS_CUSTO, fornecedorDoEmitente, nfeDeExemplo, NATUREZAS, NOTAS_EXEMPLO, PLANOS_CONTAS, produtoDoItem, TIPOS_DOCUMENTO,
+  BANCOS, CENTROS_CUSTO, fornecedorDoEmitente, nfeDeExemplo, NATUREZAS, NOTAS_EXEMPLO, PLANOS_CONTAS, produtoDoItem, TIPOS_DOCUMENTO,
 } from './notasExemplo';
 
 // /erp/notas/entrada: Entrada de Fornecedor na disposição da CD_EntradaFornecedor do Elevor, como o ERP do Samuel a fez
@@ -102,7 +103,7 @@ export default function ErpEntradaFornecedorPage() {
 
   return (
     <div className="erp-elevor ficha-entrada">
-      <div className="erp-aviso">{AVISO_NOTAS}</div>
+      <div className="erp-aviso">{AVISO_FORMULARIO}</div>
       <div className="abas" role="tablist">
         {ABAS.map((a) => (
           <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} className={`aba${aba === a.id ? ' ativa' : ''}`} onClick={() => setAba(a.id)}>{a.rotulo}</button>
@@ -110,7 +111,7 @@ export default function ErpEntradaFornecedorPage() {
       </div>
       {erro && <div className="mensagem erro">{erro}</div>}
       {aviso && <div className="mensagem">{aviso}</div>}
-      {existente && <div className="mensagem erro">Esta nota já foi lançada: <Link to={`/erp/notas/${existente.numero}`}>abrir a nota {existente.numero}</Link>.</div>}
+      {existente && <div className="mensagem erro">Esta nota já foi lançada (nota de exemplo {existente.numero}).</div>}
 
       {aba === 'nota' && (
         <div className="entrada-nota">

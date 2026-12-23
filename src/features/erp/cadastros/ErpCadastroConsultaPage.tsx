@@ -28,7 +28,7 @@ function Consulta({ def, carregando, erro }: { def: DefCadastro; carregando: boo
   const botoes = (
     <div className="cc-botoes">
       {(def.pesquisa || def.filtroCodigo || def.filtros?.length) && <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>}
-      <button className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}/novo`)}><AddCircleOutlineIcon /> Novo</button>
+      {!def.real?.soConsulta && <button className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}/novo`)}><AddCircleOutlineIcon /> Novo</button>}
     </div>
   );
   const filtro = (fl: NonNullable<DefCadastro['filtros']>[number]) => {

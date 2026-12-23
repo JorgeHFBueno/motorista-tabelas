@@ -1,7 +1,7 @@
-// Estoques do ERP (2026-11-24): telas de demonstração, sem gravação. Produtos, movimentos (Kardex), saldos e contagens
-// abaixo são exemplos para ver as telas funcionando; os dados reais virão do Elevor, pela API, e a gravação, em coleções
-// `erp-`, chega quando a persistência for ligada. Telas e regras copiadas do ERP do Samuel (RL_Estoques, RL_Kardex,
-// CL_Volumes e CD_Volumes do Elevor). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// Dados de exemplo dos Estoques do ERP (2026-11-24). As telas e os relatórios de Estoques leem os dados reais desde 2026-12-23
+// (estoquesErp.ts e estoquesRegras.ts); os produtos, movimentos (Kardex) e saldos daqui seguem nos formulários em demonstração (Acerto de
+// Estoque e Nova Contagem) e nas demonstrações dos outros módulos. Os formatos (num, moeda, data...) são de todas as telas do ERP.
+// The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export const AVISO_ESTOQUES = 'Demonstração: produtos, saldos e movimentos são exemplos e nada é gravado. Os dados reais virão do Elevor.';
 
@@ -298,28 +298,9 @@ export const custoMedioAtual = (empresa: number, tipoEstoque: number, produto: n
 export const STATUS_CONTAGEM = ['Aberto', 'Enviado', 'Listado Divergentes', 'Estoque Atualizado'] as const;
 export type StatusContagem = (typeof STATUS_CONTAGEM)[number];
 export type ItemContagem = { produto: number; quantidade: number; data: string };
-export type ContagemExemplo = { codigo: number; empresa: number; tipoEstoque: number; data: string; status: StatusContagem; usuario: string; itens: ItemContagem[] };
-export const USUARIOS_CONTAGEM = ['ALMOXARIFADO', 'FINANCEIRO'];
-
-// Itens contados = saldo do sistema no dia, mais a diferença encontrada.
-const contados = (empresa: number, dia: string, diferencas: Array<[number, number]>): ItemContagem[] => diferencas.map(([produto, diferenca]) => ({
-  produto, data: dia, quantidade: Math.round((saldoEm(empresa, 1, produto, dia) + diferenca) * 10) / 10,
-}));
-
-export const CONTAGENS_EXEMPLO: ContagemExemplo[] = [
-  { codigo: 12, empresa: 1, tipoEstoque: 1, data: CONTAGEM_ATUALIZADA.data, status: 'Estoque Atualizado', usuario: 'ALMOXARIFADO',
-    itens: contados(1, CONTAGEM_ATUALIZADA.data, CONTAGEM_ATUALIZADA.produtos.map((p) => [p, 0])) },
-  { codigo: 14, empresa: 2, tipoEstoque: 1, data: '2026-11-18', status: 'Enviado', usuario: 'FINANCEIRO',
-    itens: contados(2, '2026-11-18', [[1001, 0], [1002, -1.5], [3002, 0]]) },
-  { codigo: 15, empresa: 1, tipoEstoque: 1, data: '2026-11-21', status: 'Listado Divergentes', usuario: 'FINANCEIRO',
-    itens: contados(1, '2026-11-21', [[1011, -35], [1012, 0], [1013, 12], [3001, -4]]) },
-  { codigo: 16, empresa: 1, tipoEstoque: 1, data: '2026-11-24', status: 'Aberto', usuario: 'ALMOXARIFADO',
-    itens: contados(1, '2026-11-24', [[3002, -2], [3003, 0], [3004, -1]]) },
-];
-export const contagemExemplo = (codigo: string | undefined) => CONTAGENS_EXEMPLO.find((c) => String(c.codigo) === codigo) ?? null;
 
 /** Itens da contagem com o saldo do sistema na data e a diferença (contado − sistema). */
-export function divergencias(c: Pick<ContagemExemplo, 'empresa' | 'tipoEstoque' | 'data' | 'itens'>) {
+export function divergencias(c: { empresa: number; tipoEstoque: number; data: string; itens: ItemContagem[] }) {
   return c.itens.map((i) => {
     const sistema = saldoEm(c.empresa, c.tipoEstoque, i.produto, c.data);
     return { ...i, sistema, diferenca: Math.round((i.quantidade - sistema) * 10000) / 10000 };

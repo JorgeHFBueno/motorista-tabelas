@@ -29,7 +29,6 @@ export const EXPEDICOES_EXEMPLO: ExpedicaoExemplo[] = [
     placa: 'ABC1D23', ufPlaca: 'RS', observacao: 'Cobertura da Obra Centro.', itens: [l(1215, 3, 1, 4), l(1226, 1, 0, 2)],
   },
 ];
-export const expedicaoExemplo = (numero: string | number | undefined) => EXPEDICOES_EXEMPLO.find((x) => String(x.numero) === String(numero)) ?? null;
 
 /** O que está em carga (expedições abertas, menos a `excluir`) para o item do pedido (e a fase, quando o item tem fases). */
 export const emCarga = (pedido: number, item: number, fase: number | null, excluir?: number) => EXPEDICOES_EXEMPLO

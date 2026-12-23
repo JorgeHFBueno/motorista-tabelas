@@ -7,7 +7,7 @@ import { FAMILIAS_GRUPO, LIMPEZAS, MARCAS_UNIFICADAS, gruposDoElevor, mapaDeMarc
 import { codigoComDigito, digitoVerificador, itemLC116, textoDoHtml } from '../tools/erp-elevor/limpezaProdutos';
 import { cidadesDoElevor, cnpjValido, cpfValido, emailsDe, nascimentoLimpo, pessoasDoElevor, rgLimpo, soFuncionario, telefonesDe } from '../tools/erp-elevor/limpezaPessoas';
 import { conferirFinanceiro, consertarTexto, dataCorrigida, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from '../tools/erp-elevor/limpezaFinanceiro';
-import { camposDe, dataBr, freteNFe, kardexDoElevor, sentidoNota } from '../tools/erp-elevor/limpezaComercial';
+import { camposDe, dataBr, freteNFe, kardexDoElevor, semPrefixo, sentidoNota } from '../tools/erp-elevor/limpezaComercial';
 import { conferirProducao, producaoDoElevor, statusProducaoDoElevor } from '../tools/erp-elevor/limpezaProducao';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
@@ -558,6 +558,7 @@ test('limpeza Comercial: frete pelos códigos da NF-e, datas do Elevor em dd/mm/
 test('limpeza Comercial: as colunas comuns vão aninhadas, sem vazio nem zero, e não trocam o que a regra própria pôs', () => {
   const doc = camposDe('TAB_Notas', { PlacaTransportador: ' ABC1D23 ', ValorFrete: 0, ValorContabil: '10.5', CodEmpresas: 2, CodVendedor: 0 }, { valorTotal: 99 });
   assert.deepEqual(doc, { valorTotal: 99, empresa: '2', transporte: { placa: 'ABC1D23' } });
+  assert.deepEqual(semPrefixo(camposDe('TAB_NotasItensImpostosEntrada', { CFOP: '6101' }), 'xml'), { cfop: '6101' }, 'o xml do item não se repete dentro dele');
 });
 
 test('limpeza Comercial: o Kardex refaz o saldo pela data, o acerto vira a diferença e o saldo final é o do Elevor', () => {

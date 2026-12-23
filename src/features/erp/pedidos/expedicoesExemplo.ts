@@ -1,7 +1,7 @@
 import { produtoExemplo } from '../estoques/estoquesExemplo';
 import { FASES_EXEMPLO } from '../obras/obrasExemplo';
 import { emCarga, EXPEDICOES_EXEMPLO, type ExpedicaoExemplo } from './expedicoesDados';
-import { lerValor, obraDoPedido, pedidoExemplo, PEDIDOS_EXEMPLO, pessoaDoPedido } from './pedidosExemplo';
+import { lerValor, obraDoPedido, PEDIDOS_EXEMPLO, pessoaDoPedido } from './pedidosExemplo';
 
 // Expedição do ERP em demonstração (2026-12-02): Consulta de Expedições (CL_Expedicao), Lançamento de Expedição (CD_Expedicao) e o
 // Relatório de Expedições, como o ERP do Samuel (web/src/erp/expedicao/*.tsx, server/src/erp/rotas_expedicao.ts e a consulta em
@@ -9,12 +9,10 @@ import { lerValor, obraDoPedido, pedidoExemplo, PEDIDOS_EXEMPLO, pessoaDoPedido 
 // marca o entregue e dá saída no estoque, Reabrir desfaz. Aqui as cargas são as de expedicoesDados.ts e nada é gravado.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-export const AVISO_EXPEDICOES = 'Demonstração: as expedições são exemplos ligados aos pedidos de exemplo, e nada é gravado. Os dados reais virão do Elevor.';
 /** Tipo de Frete da expedição no ERP do Samuel (TIPO_FRETE). */
 export const TIPOS_FRETE: Array<[string, string]> = [['1', 'CIF (remetente)'], ['2', 'FOB (destinatário)'], ['3', 'Terceiros'], ['4', 'Próprio (remetente)'],
   ['5', 'Próprio (destinatário)'], ['9', 'Sem transporte']];
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const r2 = (v: number) => Math.round(v * 100) / 100;
 const mil = (v: number) => v.toLocaleString('pt-BR');
 
 /** Uma linha da carteira ou da carga: o item do pedido (ou a fase dele) com cliente, obra, fase e produto. */
@@ -58,40 +56,6 @@ export function linhasDaExpedicao(x: ExpedicaoExemplo): Array<LinhaCarteira & { 
   const carteira = carteiraParaCarga();
   return x.itens.map((i) => ({ ...carteira.find((l) => l.chave === chaveLinha(i.pedido, i.item, i.fase))!, carga: i.quantidade }));
 }
-export const totaisDaExpedicao = (x: ExpedicaoExemplo) => {
-  const linhas = linhasDaExpedicao(x);
-  return {
-    quantidade: linhas.reduce((s, l) => s + l.carga, 0), peso: r2(linhas.reduce((s, l) => s + l.carga * l.peso, 0)),
-    valor: r2(linhas.reduce((s, l) => s + l.carga * l.valorUnitario, 0)), pedidos: [...new Set(linhas.map((l) => l.pedido))],
-    obras: [...new Set(linhas.map((l) => l.obra).filter(Boolean))],
-  };
-};
-
-// ---------------- Consulta de Expedições (CL_Expedicao) ----------------
-
-export const FILTRO_EXPEDICOES = {
-  empresa: '', numero: '', documento: '', de: '', ate: '', periodo: 'data', status: 'aberta', statusPedido: '', transportador: '', produto: '', identificacao: '',
-};
-export type FiltroExpedicoes = typeof FILTRO_EXPEDICOES;
-
-/** A consulta do ERP do Samuel (GET /api/erp/expedicoes) sobre as cargas de exemplo, da maior para a menor. */
-export function filtrarExpedicoes(f: FiltroExpedicoes) {
-  return EXPEDICOES_EXEMPLO.filter((x) => {
-    const pedidos = [...new Set(x.itens.map((i) => i.pedido))].map((n) => pedidoExemplo(n)!);
-    const data = f.periodo === 'saida' ? x.dataSaida : x.data;
-    const produtos = x.itens.map((i) => pedidoExemplo(i.pedido)!.itens.find((it) => it.item === i.item)!.produto).map((c) => produtoExemplo(c)!);
-    return (!f.empresa || x.empresa === Number(f.empresa)) && (!f.numero.trim() || String(x.numero) === f.numero.trim())
-      && (!f.status || x.status === f.status) && (!f.transportador || x.transportador === Number(f.transportador))
-      && (!f.statusPedido || pedidos.some((p) => p.status === Number(f.statusPedido)))
-      // Número do Documento: a nota de saída dos pedidos da carga.
-      && (!f.documento.trim() || pedidos.some((p) => p.notas.map(String).includes(f.documento.trim())))
-      && (!f.produto.trim() || produtos.some((p) => String(p.codigo) === f.produto.trim() || semAcento(p.descricao).includes(semAcento(f.produto.trim()))))
-      // Identificação: a placa (sem espaço nem traço).
-      && (!f.identificacao.trim() || semAcento(x.placa).includes(semAcento(f.identificacao.trim().replace(/[\s-]/g, ''))))
-      && (!f.de || (!!data && data >= f.de)) && (!f.ate || (!!data && data <= f.ate));
-  }).sort((a, b) => b.numero - a.numero);
-}
-
 // ---------------- Lançamento de Expedição (CD_Expedicao) ----------------
 
 export const proximoNumeroExpedicao = () => Math.max(0, ...EXPEDICOES_EXEMPLO.map((x) => x.numero)) + 1;
