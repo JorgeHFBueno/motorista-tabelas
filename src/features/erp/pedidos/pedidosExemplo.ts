@@ -1,9 +1,8 @@
-import { EMPRESAS, GRUPOS, hoje, precoNaTabela, produtoExemplo, PRODUTOS_EXEMPLO, saldoEm } from '../estoques/estoquesExemplo';
+import { EMPRESAS, precoNaTabela, produtoExemplo, PRODUTOS_EXEMPLO, saldoEm } from '../estoques/estoquesExemplo';
 import { CENTROS_EXEMPLO } from '../financeiro/centrosCustoExemplo';
-import { NATUREZAS, naturezaExemplo } from '../notas/notasExemplo';
+import { NATUREZAS } from '../notas/notasExemplo';
 import { FASES_EXEMPLO, OBRAS_EXEMPLO } from '../obras/obrasExemplo';
 import { PESSOAS_EXEMPLO, VENDEDORES_EXEMPLO } from '../pessoas/pessoasExemplo';
-import { expedicoesDoPedido } from './expedicoesDados';
 
 // Pedidos do ERP em demonstração (2026-12-02): Novo Pedido (CD_Pedidos), Consulta de Pedidos (CL_Pedidos), Painel de Pedidos
 // (CL_PedidosPainel), Configurador de Status (CL_PedidosStatus) e os relatórios de Pedidos e Carteira a Entregar, copiados do ERP
@@ -13,24 +12,13 @@ import { expedicoesDoPedido } from './expedicoesDados';
 // "a entregar" das peças (e o "a receber" do cimento e do aditivo) na ficha do produto é o saldo destes pedidos. O entregue é a soma
 // das expedições finalizadas de exemplo (expedicoesDados.ts); não há OP nem nota de saída na demonstração, e as notas faturadas vêm
 // prontas no exemplo.
-// Demonstração: Gravar confere como o ERP e só avisa. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// Demonstração: Gravar confere como o ERP e só avisa. Desde 2026-12-23 as consultas, o painel, as fichas e os relatórios leem os dados reais
+// (pedidosErp.ts); os exemplos servem aos formulários de Novo e às telas que ainda são de demonstração. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
-export const AVISO_PEDIDOS = 'Demonstração: os pedidos são exemplos e nada é gravado. Os dados reais virão do Elevor.';
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
-const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const dias = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / 86400000);
 
 // ---------------- status (Configurador de Status de Pedidos) ----------------
 
-/** Marcas da ficha do status (abas Configurações Gerais, Financeiro e Validações), pelos rótulos do ERP do Samuel. */
-export const MARCAS_STATUS = {
-  gerais: ['Atualiza Estoque Disponível', 'Não Permite Gerar Expedição', 'Não Validar Preço Mínimo/Desconto Máximo', 'Não Imprimir Referência', 'Mostrar Painel',
-    'Incluir Assinatura do Responsável na Impressão', 'Mostrar PDV', 'Não Obrigar Separação Para Faturamento', 'Não Validar Cliente Devedor',
-    'Não Considerar no Limite de Crédito', 'Liberado para Faturamento', 'QR Code Pix', 'Integra com Motor de Crédito'],
-  financeiro: ['Permitir Gerar Financeiro Pelas Formas de Pagamento', 'Listar no Fluxo de Caixa', 'Permite Gerar Crédito/Adiantamento',
-    'Listar no Relatório de Contas a Pagar/Receber'],
-  validacoes: ['Validar Valor Pedido Mínimo'],
-};
 export type StatusPedido = { id: number; descricao: string; texto: string; ativo: boolean; mensagem: string; marcas: string[]; anteriores: number[]; posteriores: number[] };
 const PAINEL = 'Mostrar Painel';
 const RESERVA = 'Atualiza Estoque Disponível';
@@ -173,54 +161,6 @@ export const faturado = (p: PedidoExemplo) => p.notas.length > 0 || !pendente(p)
 export const pessoaDoPedido = (p: Pick<PedidoExemplo, 'cliente'>) => PESSOAS_EXEMPLO.find((x) => x.codigo === p.cliente) ?? null;
 export const obraDoPedido = (p: Pick<PedidoExemplo, 'obra'>) => OBRAS_EXEMPLO.find((o) => o.id === p.obra) ?? null;
 
-// ---------------- Consulta de Pedidos (CL_Pedidos) ----------------
-
-export const FILTRO_PEDIDOS = {
-  empresa: '', numero: '', numeroOrigem: '', cliente: '', vendedor: '', status: '', de: '', ate: '', periodo: 'data', tipo: 'V', situacao: 'normal',
-  opcao: 'pendentes', uf: '', cidade: '', observacao: '', grupo: '', produto: '', centro: '', natureza: '', compras: '', vendas: '',
-  /** Pelas expedições do pedido: o número da carga e o transportador dela. */
-  expedicao: '', transportador: '',
-};
-export type FiltroPedidos = typeof FILTRO_PEDIDOS;
-
-/** A consulta do ERP do Samuel (GET /api/erp/pedidos) sobre os pedidos de exemplo, do número maior para o menor. */
-export function filtrarPedidos(f: FiltroPedidos) {
-  const contem = (texto: string, parte: string) => semAcento(texto).includes(semAcento(parte.trim()));
-  return PEDIDOS_EXEMPLO.filter((p) => {
-    const c = pessoaDoPedido(p);
-    const n = p.natureza ? naturezaExemplo(p.natureza) : undefined;
-    const data = f.periodo === 'entrega' ? p.dataEntrega : p.data;
-    const produtos = p.itens.map((i) => produtoExemplo(i.produto)!);
-    return (!f.empresa || p.empresa === Number(f.empresa)) && (!f.numero.trim() || String(p.numero) === f.numero.trim())
-      && (!f.numeroOrigem.trim() || contem(p.numeroOrigem, f.numeroOrigem))
-      && (!f.cliente.trim() || (!!c && (contem(c.nome, f.cliente) || contem(c.fantasia, f.cliente))))
-      && (!f.vendedor || p.vendedor === f.vendedor) && (!f.status || p.status === Number(f.status)) && (!f.tipo || p.tipo === f.tipo)
-      && (!f.situacao || p.situacao === f.situacao)
-      && (f.opcao !== 'pendentes' || pendente(p)) && (f.opcao !== 'faturados' || faturado(p))
-      && (!f.uf || c?.uf === f.uf) && (!f.cidade.trim() || (!!c && contem(c.cidade, f.cidade)))
-      && (!f.observacao.trim() || contem(p.observacoes, f.observacao))
-      && (!f.grupo || produtos.some((x) => x.grupo === f.grupo))
-      && (!f.produto.trim() || produtos.some((x) => String(x.codigo) === f.produto.trim() || contem(x.descricao, f.produto)))
-      && (!f.centro || p.centro === Number(f.centro)) && (!f.natureza || p.natureza === Number(f.natureza))
-      && (!(f.compras && !f.vendas) || !!n?.compra) && (!(f.vendas && !f.compras) || !!n?.venda)
-      && (!f.de || (!!data && data >= f.de)) && (!f.ate || (!!data && data <= f.ate))
-      && (!f.expedicao.trim() || expedicoesDoPedido(p.numero).some((x) => String(x.numero) === f.expedicao.trim()))
-      && (!f.transportador || expedicoesDoPedido(p.numero).some((x) => x.transportador === Number(f.transportador)));
-  }).sort((a, b) => b.numero - a.numero);
-}
-
-// ---------------- Painel de Pedidos (CL_PedidosPainel) ----------------
-
-/** Uma coluna por status marcado "Mostrar Painel" (pela descrição) e um cartão por pedido não cancelado nesses status. */
-export function painelPedidos(f: { empresa: string; vendedor: string; centro: string }, dia = hoje()) {
-  const colunas = STATUS_PEDIDO.filter((s) => s.marcas.includes(PAINEL)).sort((a, b) => a.descricao.localeCompare(b.descricao, 'pt-BR'));
-  const cartoes = PEDIDOS_EXEMPLO.filter((p) => p.situacao === 'normal' && colunas.some((s) => s.id === p.status)
-    && (!f.empresa || p.empresa === Number(f.empresa)) && (!f.vendedor || p.vendedor === f.vendedor) && (!f.centro || p.centro === Number(f.centro)))
-    .sort((a, b) => b.numero - a.numero)
-    .map((p) => ({ pedido: p, cliente: pessoaDoPedido(p)?.nome ?? '', obra: obraDoPedido(p)?.nome ?? '', valor: valorPedido(p), dias: dias(p.data, dia) }));
-  return { colunas, cartoes };
-}
-
 // ---------------- ficha (Novo Pedido) ----------------
 
 /** "Estoque:" e "Disponível:" do produto na linha de inclusão: o saldo da empresa e o saldo menos a carteira que reserva estoque. */
@@ -295,5 +235,4 @@ export const VENDEDORES = VENDEDORES_EXEMPLO.map(([nome, , , ativo]) => ({ nome,
 export const CLIENTES_PEDIDO = PESSOAS_EXEMPLO.filter((p) => p.papeis.includes('cliente'));
 export const FORNECEDORES_PEDIDO = PESSOAS_EXEMPLO.filter((p) => p.papeis.includes('fornecedor'));
 export const TRANSPORTADORES = PESSOAS_EXEMPLO.filter((p) => p.papeis.includes('transportador'));
-export const UFS_CLIENTES = [...new Set(PESSOAS_EXEMPLO.map((p) => p.uf).filter(Boolean))].sort();
-export { CENTROS_EXEMPLO as CENTROS_PEDIDO, EMPRESAS as EMPRESAS_PEDIDO, GRUPOS as GRUPOS_PEDIDO, NATUREZAS as NATUREZAS_PEDIDO, PRODUTOS_EXEMPLO as PRODUTOS_PEDIDO };
+export { CENTROS_EXEMPLO as CENTROS_PEDIDO, EMPRESAS as EMPRESAS_PEDIDO, NATUREZAS as NATUREZAS_PEDIDO, PRODUTOS_EXEMPLO as PRODUTOS_PEDIDO };

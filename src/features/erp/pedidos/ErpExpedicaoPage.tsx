@@ -6,13 +6,17 @@ import SearchIcon from '@mui/icons-material/Search';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { data, hoje, num } from '../estoques/estoquesExemplo';
-import { expedicaoExemplo, type ExpedicaoExemplo } from './expedicoesDados';
+import { AVISO_FORMULARIO } from '../leituraErp';
+import ErpExpedicaoFicha from './ErpExpedicaoFicha';
+import type { ExpedicaoExemplo } from './expedicoesDados';
 import {
-  AVISO_EXPEDICOES, conferirChegada, conferirExpedicao, linhasDaExpedicao, pendentesParaCarga, proximoNumeroExpedicao, TIPOS_FRETE, type LinhaCarteira,
+  conferirChegada, conferirExpedicao, linhasDaExpedicao, pendentesParaCarga, proximoNumeroExpedicao, TIPOS_FRETE, type LinhaCarteira,
 } from './expedicoesExemplo';
 import { EMPRESAS_PEDIDO, lerValor, TRANSPORTADORES } from './pedidosExemplo';
 
-// /erp/expedicoes/:numero (e /erp/expedicoes/nova): Lançamento de Expedição (CD_Expedicao do Elevor), como o do ERP do Samuel
+// /erp/expedicoes/nova: Lançamento de Expedição (CD_Expedicao do Elevor), em demonstração; /erp/expedicoes/:numero abre a carga real, só
+// consulta (ErpExpedicaoFicha.tsx, desde 2026-12-23). O formulário também edita uma carga de exemplo: esse caminho espera a gravação do
+// módulo, e hoje ele só abre vazio. Como o do ERP do Samuel
 // (web/src/erp/expedicao/Expedicao.tsx): Número, Status, Empresa, Data e Data Fechamento; Dados Transporte (Tipo de Frete,
 // Transportador, Placa e UF, Data Saída, Data Chegada) e Observação; "Adicionar da carteira" (o que falta entregar dos pedidos de
 // venda, por fase quando o item tem fases) e os itens da carga com o peso estimado. Gravar e Finalizar conferem como o ERP e só
@@ -91,7 +95,7 @@ function Ficha({ expedicao: x }: { expedicao: ExpedicaoExemplo | null }) {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_EXPEDICOES}</div>
+      <div className="erp-aviso">{AVISO_FORMULARIO}</div>
       <div className="form ficha-elevor ficha-expedicao">
         {dupla('Número:', <input className="campo curto" aria-label="Número" value={nova ? '(ao gravar)' : x.numero} readOnly />,
           'Status:', <input className="campo curto destaque" aria-label="Status" value={nova || x.status === 'aberta' ? 'Aberto' : 'Finalizado'} readOnly />)}
@@ -223,16 +227,5 @@ function Ficha({ expedicao: x }: { expedicao: ExpedicaoExemplo | null }) {
 
 export default function ErpExpedicaoPage() {
   const { numero = 'nova' } = useParams();
-  const navigate = useNavigate();
-  const x = numero === 'nova' ? null : expedicaoExemplo(numero);
-  if (numero !== 'nova' && !x) {
-    return (
-      <div className="erp-elevor">
-        <div className="mensagem">Expedição não encontrada.</div>
-        <div className="botoes"><button className="btn" type="button" onClick={() => navigate('/erp/expedicoes')}>Consultar</button></div>
-      </div>
-    );
-  }
-  // key: trocar de expedição (ou Novo) recomeça a ficha.
-  return <Ficha key={numero} expedicao={x} />;
+  return numero === 'nova' ? <Ficha expedicao={null} /> : <ErpExpedicaoFicha key={numero} codigo={numero} />;
 }

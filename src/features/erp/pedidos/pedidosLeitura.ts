@@ -1,0 +1,34 @@
+import { useEffect } from 'react';
+import { documentId, where } from 'firebase/firestore';
+import type { TituloErp } from '../financeiro/titulosRegras';
+import { avisoCheio, buscarErp, usePesquisa } from '../leituraErp';
+import { buscarNotasDosPedidos } from '../notas/notasErp';
+import type { ExpedicaoErp } from './pedidosErp';
+
+// Leitura dos Pedidos e da Expedição do ERP com dados reais (2026-12-23), só consulta: o que as fichas e os relatórios leem além dos índices.
+// Cada documento é uma leitura. As contas ficam em pedidosErp.ts. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
+
+/** De 30 em 30, o máximo de valores de um `in`. */
+const partes = (codigos: string[]) => { const c = [...new Set(codigos)]; return Array.from({ length: Math.ceil(c.length / 30) }, (_, k) => c.slice(k * 30, k * 30 + 30)); };
+/** Os documentos com estes códigos (os que não existem ficam de fora). */
+export const lerPorCodigos = async <T>(colecao: string, codigos: string[]): Promise<T[]> =>
+  (await Promise.all(partes(codigos).map((p) => buscarErp<T>(colecao, [where(documentId(), 'in', p)], 30)))).flatMap((r) => r.lista);
+
+/** As cargas do pedido, as notas dos itens dele e os títulos dessas notas (o Elevor não liga nenhum título direto ao pedido). */
+async function lerLigados(codigo: string) {
+  const [cargas, notas] = await Promise.all([
+    buscarErp<ExpedicaoErp>('erp-expedicoes', [where('pedidos', 'array-contains', codigo)]), buscarNotasDosPedidos([codigo]),
+  ]);
+  const titulos = await Promise.all(partes(notas.lista.map((n) => n.codigo)).map((p) => buscarErp<TituloErp>('erp-titulos', [where('nota', 'in', p)])));
+  return {
+    cargas: cargas.lista.sort((a, b) => Number(b.codigo) - Number(a.codigo)), notas: notas.lista,
+    titulos: titulos.flatMap((t) => t.lista).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.sequencia - b.sequencia),
+    aviso: avisoCheio(cargas.cheio || titulos.some((t) => t.cheio)) || notas.aviso,
+  };
+}
+/** O que está ligado ao pedido, lido ao abrir a ficha. */
+export function useLigadosDoPedido(codigo: string) {
+  const { resultado, carregando, erro, pesquisar } = usePesquisa(lerLigados);
+  useEffect(() => { pesquisar(codigo); }, [codigo, pesquisar]);
+  return { ligados: resultado, carregando: carregando || (!resultado && !erro), erro };
+}

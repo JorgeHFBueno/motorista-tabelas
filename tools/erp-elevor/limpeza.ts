@@ -12,7 +12,9 @@ import { contasBancariasDoElevor } from './limpezaContasBancarias';
 import { dreDoElevor } from './limpezaDre';
 import { conferirContabilidade, contabilidadeDoElevor } from './limpezaContabilidade';
 import { conferirFinanceiro, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from './limpezaFinanceiro';
-import { conferirComercial, estoqueDoElevor, notasDoElevor, pedidosDoElevor, type FontesEstoque, type FontesNotas, type FontesPedidos } from './limpezaComercial';
+import {
+  conferirComercial, conferirPosicao, estoqueDoElevor, notasDoElevor, pedidosDoElevor, posicaoDosProdutos, type FontesEstoque, type FontesNotas, type FontesPedidos,
+} from './limpezaComercial';
 import { conferirProducao, producaoDoElevor, type FontesProducao } from './limpezaProducao';
 import {
   aliquotasDoElevor, fasesObraDoElevor, mensagensDoElevor, motivosDoElevor, naturezasDoElevor, tabelasPrecoDoElevor, vendedoresDoElevor,
@@ -326,5 +328,9 @@ export const LIMPEZAS = {
       return producaoDoElevor(f as FontesProducao, nomes, ctx.avisar);
     },
     conferir: (f, documentos) => conferirProducao(f as FontesProducao, documentos),
+  }),
+  // A posição de estoque em 4 documentos (2026-12-23), a partir dos produtos já limpos: 7 mil leituras.
+  'posicao-estoque': limpeza({
+    origens: { produtos: 'erp-produtos' }, converter: (f) => posicaoDosProdutos(f.produtos), conferir: (f, documentos) => conferirPosicao(f.produtos, documentos),
   }),
 } satisfies Record<string, Limpeza>;

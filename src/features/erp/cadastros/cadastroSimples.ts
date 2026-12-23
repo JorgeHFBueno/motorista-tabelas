@@ -53,13 +53,15 @@ export type DefCadastro = {
    * opções "código - texto" de que o item guarda só o código (a Família do grupo); `opcoes`: as opções que vêm do próprio catálogo
    * (o Grupo Pai), pelo rótulo. `mapas`: as opções pelo código do Elevor (o item guarda o código, a ficha mostra o texto).
    * `deOutros`: opções "código - descrição" de outro catálogo (o item guarda o código; `filtro` escolhe os itens). Sem configurar:
-   * a caixa vai para o item como '1' ou vazio, e a porcentagem e o valor com ponto (na ficha, com vírgula).
+   * a caixa vai para o item como '1' ou vazio, e a porcentagem e o valor com ponto (na ficha, com vírgula). `soConsulta`: a Function ainda
+   * não grava este catálogo, e a consulta e a ficha ficam sem Novo, Gravar e Excluir.
    */
   real?: {
     catalogo: string; chave: string; campos: Record<string, string>; codigos?: string[];
     opcoes?: (itens: Array<Record<string, string>>) => Record<string, string[]>;
     mapas?: Record<string, Record<string, string>>;
     deOutros?: Record<string, { catalogo: string; filtro?: (item: Record<string, string>) => boolean }>;
+    soConsulta?: true;
   };
 };
 
@@ -175,7 +177,7 @@ export function defDoCatalogo(def: DefCadastro, lidos: unknown, outros: Record<s
       const valor = i[campo] ?? '';
       const c = campos.get(rotulo);
       if (!valor) return [rotulo, ''];
-      if (c?.tipo === 'caixa') return [rotulo, valor === '1' ? 'Sim' : ''];
+      if (c?.tipo === 'caixa') return [rotulo, valor === '1' || valor === 'true' ? 'Sim' : ''];
       if (numerico(c)) return [rotulo, valor.replace('.', ',')];
       const mapa = real.mapas?.[rotulo];
       const texto = mapa ? mapa[valor] : porCodigo.has(rotulo) ? c?.opcoes?.find((o) => codigoDe(o) === valor) : valor;

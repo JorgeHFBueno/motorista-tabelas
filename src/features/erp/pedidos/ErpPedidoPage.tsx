@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import AddIcon from '@mui/icons-material/Add';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -13,13 +13,17 @@ import { FASES_EXEMPLO } from '../obras/obrasExemplo';
 import { expedicoesDoPedido } from './expedicoesDados';
 import { opsDoPedido, statusProducao } from '../producao/producaoExemplo';
 import { UFS } from '../pessoas/pessoasExemplo';
+import { AVISO_FORMULARIO } from '../leituraErp';
+import ErpPedidoFicha from './ErpPedidoFicha';
 import {
-  AVISO_PEDIDOS, CENTROS_PEDIDO, CLIENTES_PEDIDO, conferirPedido, EMPRESAS_PEDIDO, FORMAS_PAGAMENTO, FORNECEDORES_PEDIDO, lerValor, MODALIDADES_FRETE,
-  NATUREZAS_PEDIDO, pedidoExemplo, pessoaDoPedido, PRODUTOS_PEDIDO, proximoNumeroPedido, rotuloForma, saldoParaPedido, STATUS_PEDIDO, totalItem, TRANSPORTADORES,
+  CENTROS_PEDIDO, CLIENTES_PEDIDO, conferirPedido, EMPRESAS_PEDIDO, FORMAS_PAGAMENTO, FORNECEDORES_PEDIDO, lerValor, MODALIDADES_FRETE,
+  NATUREZAS_PEDIDO, pessoaDoPedido, PRODUTOS_PEDIDO, proximoNumeroPedido, rotuloForma, saldoParaPedido, STATUS_PEDIDO, totalItem, TRANSPORTADORES,
   VENDEDORES, type PedidoExemplo,
 } from './pedidosExemplo';
 
-// /erp/pedidos/:numero (e /erp/pedidos/novo): o pedido no formato da tela "Novo Pedido" (CD_Pedidos) do Elevor, como o do ERP do
+// /erp/pedidos/novo: a tela "Novo Pedido" (CD_Pedidos) do Elevor, em demonstração; /erp/pedidos/:numero abre o pedido real, só consulta
+// (ErpPedidoFicha.tsx, desde 2026-12-23). O formulário também edita e copia um pedido de exemplo: esses caminhos esperam a gravação do
+// módulo, e hoje ele só abre vazio. É o pedido no formato do Elevor, como o do ERP do
 // Samuel (web/src/erp/pedidos/Pedido.tsx): cabeçalho em duas colunas, linha de inclusão de produto com Estoque/Disponível, a grade
 // dos itens com as fases da obra, a parte de baixo (descontos, observações, Mais Opções, Forma de Pagamento, Frete e Transportador,
 // Arquivos) e os botões na ordem do Elevor. Demonstração: Gravar confere como o ERP (conferirPedido) e só avisa; Copiar abre um
@@ -172,7 +176,7 @@ function Ficha({ pedido: p, copiaDe }: { pedido: PedidoExemplo | null; copiaDe: 
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_PEDIDOS}</div>
+      <div className="erp-aviso">{AVISO_FORMULARIO}</div>
       {cancelado && <div className="mensagem erro">Pedido cancelado{p.motivoCancelamento ? `: ${p.motivoCancelamento}` : ''}.</div>}
       <div className="duas-colunas ficha-pedido">
         <div className="form rotulos-normais">
@@ -600,18 +604,5 @@ function Ficha({ pedido: p, copiaDe }: { pedido: PedidoExemplo | null; copiaDe: 
 
 export default function ErpPedidoPage() {
   const { numero = 'novo' } = useParams();
-  const navigate = useNavigate();
-  const copia = (useLocation().state as { copia?: number } | null)?.copia;
-  const pedido = numero === 'novo' ? null : pedidoExemplo(numero);
-  if (numero !== 'novo' && !pedido) {
-    return (
-      <div className="erp-elevor">
-        <div className="mensagem">Pedido não encontrado.</div>
-        <div className="botoes"><button className="btn" type="button" onClick={() => navigate('/erp/pedidos')}>Consultar</button></div>
-      </div>
-    );
-  }
-  const copiaDe = numero === 'novo' && copia ? pedidoExemplo(copia) : null;
-  // key: trocar de pedido (ou Novo, ou Copiar) recomeça a ficha.
-  return <Ficha key={`${numero}-${copia ?? ''}`} pedido={pedido} copiaDe={copiaDe} />;
+  return numero === 'novo' ? <Ficha pedido={null} copiaDe={null} /> : <ErpPedidoFicha key={numero} codigo={numero} />;
 }

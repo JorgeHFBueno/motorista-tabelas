@@ -72,13 +72,14 @@ const lerErp = (v: ValorLido): unknown => {
 
 /** Todos os documentos da coleção 360-* (paginando), sem o importadoEm. */
 async function lerColecao(colecao: string): Promise<Linha[]> {
+  const ler = colecao.startsWith('erp-') ? lerErp : lerValor; // a erp-* (a posição de estoque sai de erp-produtos) tem listas e mapas
   const linhas: Linha[] = [];
   let pagina = '';
   do {
     const r = await chamar(`${base}/documents/${colecao}?pageSize=300${pagina ? `&pageToken=${pagina}` : ''}`, 'GET') as
       { documents?: Array<{ fields: Record<string, ValorLido> }>; nextPageToken?: string };
     for (const d of r.documents ?? []) {
-      linhas.push(Object.fromEntries(Object.entries(d.fields).filter(([c]) => c !== 'importadoEm').map(([c, v]) => [c, lerValor(v)])));
+      linhas.push(Object.fromEntries(Object.entries(d.fields).filter(([c]) => c !== 'importadoEm').map(([c, v]) => [c, ler(v)])));
     }
     pagina = r.nextPageToken ?? '';
   } while (pagina);

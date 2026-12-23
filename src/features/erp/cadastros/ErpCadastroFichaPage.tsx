@@ -55,7 +55,7 @@ function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | nu
   return (
     <div className="erp-elevor">
       <div className="erp-aviso">{def.aviso}</div>
-      <form className={`ficha-cad${def.negrito ? ' negrito' : ''}`} onSubmit={(e) => { e.preventDefault(); void gravar(e.currentTarget); }}>
+      <form className={`ficha-cad${def.negrito ? ' negrito' : ''}`} onSubmit={(e) => { e.preventDefault(); if (!real?.soConsulta) void gravar(e.currentTarget); }}>
         {!real && <LinhaFicha linha={[[{ rotulo: 'Código', largura: 'curto', desabilitado: true }]]} valores={valores} especiais={{}} />}
         {montar(def.topo ?? []).map((linha, n) => (ehLista(linha) ? null : <LinhaFicha key={`topo-${n}`} linha={linha} valores={valores} especiais={{}} />))}
         {def.abas && (
@@ -76,9 +76,13 @@ function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | nu
         {erro && <div className="mensagem erro">{erro}</div>}
         {mensagem && <div className="mensagem">{mensagem}</div>}
         <div className="botoes">
-          <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-          <button className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}/novo`)}>Novo</button>
-          <button className="btn" type="button" disabled={!r} onClick={() => { setErro(''); setMensagem(real ? 'Excluir ainda não está disponível neste cadastro.' : 'Demonstração: nada foi excluído.'); }}>Excluir</button>
+          {!real?.soConsulta && (
+            <>
+              <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+              <button className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}/novo`)}>Novo</button>
+              <button className="btn" type="button" disabled={!r} onClick={() => { setErro(''); setMensagem(real ? 'Excluir ainda não está disponível neste cadastro.' : 'Demonstração: nada foi excluído.'); }}>Excluir</button>
+            </>
+          )}
           <button className="btn" type="button" onClick={() => navigate(def.consulta ?? `/erp/cad/${def.id}`)}>Consultar</button>
           {r && def.acoes?.filter((a) => !a.esconder?.(r)).map((a) => (
             <button key={a.rotulo} className="btn" type="button" onClick={() => { setErro(''); setMensagem(a.aviso); }}>{a.rotulo}</button>

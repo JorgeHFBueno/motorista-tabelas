@@ -15,14 +15,16 @@ import { relatorioFinanceiro } from '../financeiro/relatoriosFinanceiroErp';
 import { relatorioComercial } from '../pedidos/relatoriosComercial';
 import { relatorioProducao } from '../producao/relatoriosProducao';
 import { mensagemDoErro, useCatalogos } from '../cadastros/catalogosErp';
+import { caminhosDosGrupos } from '../cadastros/definicoesCadastros';
+import { AVISO_REAL } from '../leituraErp';
 import { opcoesDoFiltro, padraoDoFiltro, relatorioEstoque, type ColunaRel, type FiltroRel, type LinhaRel, type RelatorioDef, type Valores } from './relatoriosEstoque';
 
 // /erp/estoques/relatorios/:relatorio: os relatórios de Estoques (Relação de Acertos, Posição de Estoque, Giro, Produtos sem
 // Giro, Curva ABC e Relação de Notas) e, em /erp/financeiro/relatorios/:relatorio (2026-11-27), os de Contas a Pagar/Receber
 // (relatoriosFinanceiro.ts) e, em /erp/comercial/relatorios/:relatorio (2026-12-02), os de Pedidos, o de Expedições e a Relação de Canhotos (relatoriosComercial.ts) e, em /erp/producao/relatorios/:relatorio, os da Produção (relatoriosProducao.ts) na tela de relatório do ERP do Samuel (web/src/erp/relatorios/Relatorio.tsx): filtros na disposição do
 // Elevor, "Mais Opções" com os escondidos, "Gerar" com a setinha para Exportar CSV e Imprimir, e a grade com subtotal por
-// quebra e o total. Demonstração: a conta roda sobre os dados de exemplo (relatoriosEstoque.ts). Desde 2026-12-15, o relatório com `carregar`
-// lê os dados reais ao Gerar, e o filtro com `catalogo` tira as opções do catálogo real (os do Financeiro, relatoriosFinanceiroErp.ts).
+// quebra e o total. Desde 2026-12-15, o relatório com `carregar` lê os dados reais ao Gerar, e o filtro com `catalogo` tira as opções do
+// catálogo real (os do Financeiro; os de Estoques, desde 2026-12-23); sem `carregar`, a conta roda sobre os dados de exemplo.
 
 const formatar = (c: ColunaRel, v: string | number | null | undefined) => {
   if (v === null || v === undefined || v === '') return '';
@@ -75,9 +77,25 @@ function Relatorio({ def }: { def: RelatorioDef }) {
   const grupos = useMemo(() => {
     if (!linhas || !quebra) return null;
     const mapa = new Map<string, LinhaRel[]>();
-    for (const l of linhas) { const k = String(l[quebra] ?? ''); mapa.set(k, [...(mapa.get(k) ?? []), l]); }
+    for (const l of linhas) {
+      const k = String(l[quebra] ?? '');
+      const doGrupo = mapa.get(k);
+      if (doGrupo) doGrupo.push(l); else mapa.set(k, [l]);
+    }
     return [...mapa.entries()];
   }, [linhas, quebra]);
+
+  // O plano de contas aparece pela classificação ("3.3.1.01.18 - SALÁRIOS") e o grupo de produtos pelo caminho ("VEÍCULOS › FILTROS"), na
+  // ordem deles; a marca é o próprio nome; os outros catálogos, "código - descrição".
+  const opcoesDoCatalogo = (f: FiltroRel) => {
+    const itens = (catalogos[f.catalogo!] ?? []).filter((i) => !f.filtroCatalogo || f.filtroCatalogo(i));
+    if (f.catalogo === 'marcas') return itens.map((i) => ({ valor: i.descricao, rotulo: i.descricao }));
+    const caminhos = f.catalogo === 'grupos-produtos' ? caminhosDosGrupos(catalogos[f.catalogo] ?? []) : null;
+    const opcoes = itens.map((i) => ({
+      valor: i.codigo, rotulo: caminhos ? caminhos.get(i.codigo) ?? i.descricao : f.catalogo === 'plano-contas' ? `${i.conta} - ${i.descricao}` : `${i.codigo} - ${i.descricao ?? i.nome ?? ''}`,
+    }));
+    return caminhos || f.catalogo === 'plano-contas' ? opcoes.sort((x, y) => x.rotulo.localeCompare(y.rotulo, 'pt-BR', { numeric: true })) : opcoes;
+  };
 
   const controle = (f: FiltroRel): ReactNode => {
     const v = valores[f.nome] ?? '';
@@ -106,12 +124,7 @@ function Relatorio({ def }: { def: RelatorioDef }) {
       default:
         break;
     }
-    const opcoes = f.catalogo
-      // O plano de contas aparece pela classificação ("3.3.1.01.18 - SALÁRIOS"), na ordem dela; os outros catálogos, "código - descrição".
-      ? (catalogos[f.catalogo] ?? []).filter((i) => !f.filtroCatalogo || f.filtroCatalogo(i))
-        .map((i) => ({ valor: i.codigo, rotulo: f.catalogo === 'plano-contas' ? `${i.conta} - ${i.descricao}` : `${i.codigo} - ${i.descricao ?? i.nome ?? ''}` }))
-        .sort((x, y) => (f.catalogo === 'plano-contas' ? x.rotulo.localeCompare(y.rotulo, 'pt-BR', { numeric: true }) : 0))
-      : opcoesDoFiltro(f);
+    const opcoes = f.catalogo ? opcoesDoCatalogo(f) : opcoesDoFiltro(f);
     return (
       <select className="campo" style={estilo ?? largura(448)} aria-label={rotulo} value={v} disabled={f.desabilitado} onChange={(e) => mudar(f.nome, e.target.value)}>
         {!f.obrigatorio && <option value="">{f.tipo === 'empresa' ? 'Todas' : ''}</option>}
@@ -151,14 +164,15 @@ function Relatorio({ def }: { def: RelatorioDef }) {
     <tr key={n} className={l._destaque ? 'linha-destaque' : l._nivel ? 'linha-sub' : undefined}>
       {colunas.map((c) => {
         const t = formatar(c, l[c.nome]);
-        return <td key={c.nome} className={numerica(c) ? 'num' : undefined}>{c.link && t ? <Link className="linha-link" to={c.link(l)}>{t}</Link> : t}</td>;
+        const para = t && c.link ? c.link(l) : '';
+        return <td key={c.nome} className={numerica(c) ? 'num' : undefined}>{para ? <Link className="linha-link" to={para}>{t}</Link> : t}</td>;
       })}
     </tr>
   );
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{def.aviso ?? AVISO_ESTOQUES}</div>
+      <div className="erp-aviso">{def.aviso ?? (def.carregar ? AVISO_REAL : AVISO_ESTOQUES)}</div>
       <form className="relatorio-elevor" onSubmit={(e) => { e.preventDefault(); gerar(valores); setMenuGerar(false); }}>
         {visiveis.map(linhaDoFiltro)}
         {escondidos.length > 0 && (

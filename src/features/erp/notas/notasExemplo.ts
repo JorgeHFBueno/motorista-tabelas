@@ -6,9 +6,8 @@ import { soDigitos, type Nfe } from './nfeXml';
 // para as telas baterem: cada "Nota 45xx" de compra é uma nota de entrada do fornecedor do produto, e cada remessa para
 // obra é uma nota de saída. A quantidade da nota vem na unidade de compra (saco de 50 kg = fator 50), e o valor, do custo
 // do movimento. Listas de natureza, centro de custo, plano de contas, banco e tipo de documento são exemplos.
-// The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
-
-export const AVISO_NOTAS = 'Demonstração: as notas são exemplos, saídas dos movimentos do Kardex, e nada é gravado. Os dados reais virão do Elevor.';
+// Desde 2026-12-23 a Consulta de Notas e a nota leem erp-notas (notasRegras.ts); os exemplos ficam para a Entrada, a Emissão e as telas ainda
+// em demonstração. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export type Natureza = { codigo: number; descricao: string; tipo: 'E' | 'S'; compra: boolean; venda: boolean; cfop: string };
 export const NATUREZAS: Natureza[] = [
@@ -114,8 +113,6 @@ function gerarNotas(): NotaExemplo[] {
 }
 
 export const NOTAS_EXEMPLO: NotaExemplo[] = gerarNotas();
-export const notaExemplo = (numero: string | number | undefined) => NOTAS_EXEMPLO.find((n) => String(n.numero) === String(numero)) ?? null;
-export const nomeEmpresaNota = (n: NotaExemplo) => EMPRESAS.find((e) => e.id === n.empresa)?.nome ?? '';
 
 const limpa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 

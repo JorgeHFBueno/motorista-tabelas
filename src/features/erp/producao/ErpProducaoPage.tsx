@@ -7,17 +7,20 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { custoMedioAtual, data, hoje, num, produtoExemplo, PRODUTOS_EXEMPLO, TIPOS_ESTOQUE } from '../estoques/estoquesExemplo';
+import { AVISO_FORMULARIO } from '../leituraErp';
 import { CLIENTES_PEDIDO, STATUS_PEDIDO } from '../pedidos/pedidosExemplo';
 import {
-  AVISO_PRODUCAO, componentesPrevistos, conferirOp, disponivelDo, EMPRESAS_PRODUCAO, opExemplo, pedidosDaOp, proximoNumeroOp, STATUS_INICIAL,
+  componentesPrevistos, conferirOp, disponivelDo, EMPRESAS_PRODUCAO, pedidosDaOp, proximoNumeroOp, STATUS_INICIAL,
   STATUS_PRODUCAO, statusProducao, type OrdemProducao,
 } from './producaoExemplo';
+import FichaProducao from './FichaProducao';
 
 // /erp/producoes/:numero (e /erp/producoes/novo): Lançamento de Produção (CD_Producoes do Elevor), como o do ERP do Samuel
 // (web/src/erp/producao/Producao.tsx): Número, Data Abertura, Status (na OP gravada, com Alterar status), Empresa, Data Fechamento, Data
 // Previsão e Cliente (com os pedidos atendidos); o produto a produzir com a formulação, a quantidade e os estoques; Carregar Componentes
 // monta a grade pela fórmula (previsto), que se ajusta para o consumo real até o estoque ser atualizado. Gravar, Alterar status, Excluir
-// e Cancelar OP conferem como o ERP e só avisam. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// e Cancelar OP conferem como o ERP e só avisam. Desde 2026-12-23, a OP do Elevor abre em FichaProducao.tsx, com os dados reais; este
+// formulário fica só para a OP nova. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 type Comp = { chave: string; produto: number; quantidade: string; previsto: number | null; custoMedio: number; tipoEstoque: number };
 const fmtCusto = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
@@ -98,7 +101,7 @@ function Ficha({ op: o }: { op: OrdemProducao | null }) {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_PRODUCAO}</div>
+      <div className="erp-aviso">{AVISO_FORMULARIO}</div>
       {cancelada && <div className="mensagem erro">OP cancelada{o.motivoCancelamento ? `: ${o.motivoCancelamento}` : ''}.</div>}
       <div className="op-cabeca">
         <span className="form-rotulo">Número:</span>
@@ -276,16 +279,6 @@ function Ficha({ op: o }: { op: OrdemProducao | null }) {
 
 export default function ErpProducaoPage() {
   const { numero = 'novo' } = useParams();
-  const navigate = useNavigate();
-  const o = numero === 'novo' ? null : opExemplo(numero);
-  if (numero !== 'novo' && !o) {
-    return (
-      <div className="erp-elevor">
-        <div className="mensagem">Ordem de produção não encontrada.</div>
-        <div className="botoes"><button className="btn" type="button" onClick={() => navigate('/erp/producoes')}>Consultar</button></div>
-      </div>
-    );
-  }
-  // key: trocar de OP (ou Novo) recomeça a ficha.
-  return <Ficha key={numero} op={o} />;
+  // key: trocar de OP recomeça a ficha. A nova segue de demonstração até a gravação do módulo.
+  return numero === 'novo' ? <Ficha op={null} /> : <FichaProducao key={numero} codigo={numero} />;
 }

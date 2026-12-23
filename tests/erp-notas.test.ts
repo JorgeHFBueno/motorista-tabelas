@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MOVIMENTOS, produtoExemplo } from '../src/features/erp/estoques/estoquesExemplo';
-import { relatorioEstoque } from '../src/features/erp/estoques/relatoriosEstoque';
 import { lerNfe } from '../src/features/erp/notas/nfeXml';
 import { chaveNfe, fornecedorDoEmitente, nfeDeExemplo, NOTAS_EXEMPLO, produtoDoItem } from '../src/features/erp/notas/notasExemplo';
 
@@ -72,16 +71,4 @@ test('access key check digit (module 11)', () => {
   let soma = 0;
   for (let i = base.length - 1, peso = 2; i >= 0; i--, peso = peso === 9 ? 2 : peso + 1) soma += Number(base[i]) * peso;
   assert.equal(Number(chave[43]), soma % 11 < 2 ? 0 : 11 - (soma % 11));
-});
-
-test('Relação de Notas: summary by note, detailed by item with grouping', () => {
-  const def = relatorioEstoque('notas')!;
-  const f = { empresa: '', cliente: '', de: '2026-01-01', ate: '2026-12-31', tipo: 'T', analise: 'resumida', compras: 'true', vendas: 'true', situacao: 'lancada' };
-  const resumo = def.gerar(f);
-  assert.equal(resumo.length, NOTAS_EXEMPLO.length);
-  assert.equal(def.gerar({ ...f, tipo: 'S' }).every((l) => l.tipo === 'Saída'), true);
-  assert.equal(def.gerar({ ...f, compras: '' }).every((l) => l.tipo === 'Saída'), true);
-  const detalhe = def.gerar({ ...f, analise: 'detalhada' });
-  assert.equal(detalhe.length, NOTAS_EXEMPLO.reduce((t, n) => t + n.itens.length, 0));
-  assert.equal(typeof def.quebra === 'function' ? def.quebra({ ...f, analise: 'detalhada' }) : def.quebra, 'nota');
 });

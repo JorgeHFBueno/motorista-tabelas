@@ -1,84 +1,96 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
+import { useCatalogos } from '../cadastros/catalogosErp';
 import { Linha, Opcoes } from '../estoques/campos';
-import { data, EMPRESAS, moeda, num, produtoExemplo } from '../estoques/estoquesExemplo';
-import { CLIENTES_PEDIDO, TRANSPORTADORES, VENDEDORES } from '../pedidos/pedidosExemplo';
+import { data, moeda, num } from '../estoques/estoquesExemplo';
+import { opcao } from '../financeiro/titulosRegras';
+import { AVISO_REAL, DIA_DOS_DADOS, lerItens, useIndiceErp, usePesquisa, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import Paginacao from '../Paginacao';
+import CampoPessoa from './CampoPessoa';
+import { buscarNotas, buscarNotasDosPedidos, buscarNotasPorNumero, type ResultadoNotas } from './notasErp';
 import {
-  AVISO_NOTAS_SAIDA, conferirConfirmacao, controleEntregas, FILTRO_ENTREGAS, itensDaEntrega, linkNota, type FiltroEntregas, type LinhaEntrega,
-} from './notasSaidaExemplo';
+  cargasDaNota, dataHora, entregueEm, FILTRO_ENTREGAS_REAL, filtrarEntregas, linkDaNota, numeroDaNota, quantidadeDaNota, transportadoresDaNota, type EntradaExpedicao,
+  type FiltroEntregasReal, type NotaErp,
+} from './notasRegras';
 
-// /erp/notas/entregas: Controle de Entregas (CL_NotasEntregas do Elevor), como o do ERP do Samuel (web/src/erp/fiscal/Entregas.tsx): filtros na
-// ordem do Elevor (o Número junta vários com >>, por Nota ou Pedido), Tipo Não Entregues ou Entregues; a seta abre os itens (do pedido; nota
-// sem pedido, os da nota) e as expedições; Confirmar Entrega pede a data/hora e o recebedor. Entregue = entrega confirmada ou pedido todo
-// entregue (pelas expedições). Demonstração: a confirmação confere e só avisa. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/notas/entregas: Controle de Entregas (CL_NotasEntregas do Elevor) com dados reais (erp-notas; 2026-12-23), só consulta: as notas de
+// saída não canceladas do período, ou as dos números (o Número junta vários com >>, por Nota ou Pedido); a seta abre os itens. As expedições
+// são as cargas dos pedidos da nota (erp-indices/expedicoes). O Elevor não tem a entrega por item, e marcou como entregue quase toda nota
+// própria, sem a data. Confirmar Entrega espera a gravação do módulo. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
 
-const NAO_EXISTE = 'Ainda não existe no ERP';
-const SO_NOTA = 'A confirmação é por nota (pesquise por Nota); o entregue do pedido vem da expedição';
-const agoraLocal = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-const dataHora = (v: string) => (v ? `${data(v.slice(0, 10))} ${v.slice(11, 16)}` : '');
+const SEM_GRAVACAO = 'A gravação deste módulo ainda não foi ligada.';
+const PADRAO: FiltroEntregasReal = { ...FILTRO_ENTREGAS_REAL, de: `${DIA_DOS_DADOS.slice(0, 7)}-01`, ate: DIA_DOS_DADOS };
+const CATALOGOS = ['empresas', 'vendedores'];
+type EntradaPedido = { codigo: string; numero: string; tipo: string };
+
+async function ler(f: FiltroEntregasReal): Promise<ResultadoNotas & { filtro: FiltroEntregasReal }> {
+  if (f.numeros.length && f.documento === 'nota') return { filtro: f, ...(await buscarNotasPorNumero(f.numeros)) };
+  if (f.numeros.length) {
+    // A equipe digita o número do pedido; a nota guarda o código.
+    const codigos = (await lerItens<EntradaPedido>('erp-indices', ['pedidos'])).filter((p) => p.tipo === 'V' && f.numeros.includes(p.numero)).map((p) => p.codigo);
+    return { filtro: f, ...(await buscarNotasDosPedidos(codigos)) };
+  }
+  if (!f.de && !f.ate) return { filtro: f, lista: [], aviso: 'Informe o número ou o período.' };
+  return { filtro: f, ...(await buscarNotas({ por: 'periodo', campo: 'emissao', de: f.de, ate: f.ate })) };
+}
 
 export default function ErpEntregasPage() {
   useTituloPagina('Controle de Entregas');
-  const [f, setF] = useState<FiltroEntregas>(FILTRO_ENTREGAS);
-  const [aplicado, setAplicado] = useState<FiltroEntregas>(FILTRO_ENTREGAS);
+  const [f, setF] = useState<FiltroEntregasReal>(PADRAO);
   const [digitado, setDigitado] = useState('');
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
-  const [confirmar, setConfirmar] = useState<LinhaEntrega | null>(null);
-  const [conf, setConf] = useState({ recebedor: '', dataHora: '' });
-  const [erroConf, setErroConf] = useState('');
-  const [aviso, setAviso] = useState('');
-  const lista = controleEntregas(aplicado);
-  const escolher = (k: keyof FiltroEntregas) => (v: string) => setF((x) => ({ ...x, [k]: v }));
-  const adicionar = () => { const n = digitado.replace(/\D/g, ''); if (n && !f.numeros.includes(n)) setF((x) => ({ ...x, numeros: [...x.numeros, n] })); setDigitado(''); };
-  const pesquisar = () => {
-    // número digitado e não adicionado com >> também vale
-    const n = digitado.replace(/\D/g, '');
-    const novo = n && !f.numeros.includes(n) ? { ...f, numeros: [...f.numeros, n] } : f;
-    setDigitado(''); setF(novo); setAplicado(novo); setAbertos(new Set()); setAviso('');
+  const [pagina, setPagina] = useState(0);
+  const [porPagina, setPorPagina] = useState(50);
+  const { resultado, carregando, erro, pesquisar } = usePesquisa(ler);
+  const { empresas = [], vendedores = [] } = useCatalogos(CATALOGOS);
+  const { pessoas } = usePessoasPorCodigo();
+  const { produtos } = useProdutosPorCodigo();
+  const { itens: pedidos } = useIndiceErp<EntradaPedido>('pedidos');
+  const { itens: expedicoes } = useIndiceErp<EntradaExpedicao>('expedicoes');
+  useEffect(() => { pesquisar(PADRAO); }, [pesquisar]);
+
+  const numeroPedido = useMemo(() => new Map(pedidos.map((p) => [p.codigo, p.numero])), [pedidos]);
+  const cargasPorPedido = useMemo(() => {
+    const m = new Map<string, EntradaExpedicao[]>();
+    for (const x of expedicoes) for (const p of x.pedidos) m.set(p, [...(m.get(p) ?? []), x]);
+    return m;
+  }, [expedicoes]);
+  const transportadores = useMemo(() => [...pessoas.values()].filter((p) => p.transportador), [pessoas]);
+  const nomeVendedor = useMemo(() => new Map(vendedores.map((v) => [v.codigo, v.nomeReduzido || v.nome])), [vendedores]);
+  const nome = (codigo: string | undefined) => pessoas.get(codigo ?? '')?.nome ?? codigo ?? '';
+  const lista = useMemo(() => (resultado ? filtrarEntregas(resultado.lista, resultado.filtro, (c) => pessoas.get(c)?.nome ?? '',
+    (n) => transportadoresDaNota(n, cargasDaNota(n, cargasPorPedido))) : []), [resultado, pessoas, cargasPorPedido]);
+
+  const escolher = (k: Exclude<keyof FiltroEntregasReal, 'numeros'>) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const comDigitado = () => { const n = digitado.trim(); return n && !f.numeros.includes(n) ? { ...f, numeros: [...f.numeros, n] } : f; };
+  const adicionar = () => { setF(comDigitado()); setDigitado(''); };
+  const enviar = () => {
+    const novo = comDigitado(); // número digitado e não adicionado com >> também vale
+    setDigitado(''); setF(novo); setAbertos(new Set()); setPagina(0);
+    pesquisar(novo);
   };
   const abrir = (k: string) => setAbertos((a) => { const c = new Set(a); if (c.has(k)) c.delete(k); else c.add(k); return c; });
-  const gravarConfirmacao = () => {
-    if (!confirmar?.nota) return;
-    const problema = conferirConfirmacao(confirmar.nota, conf.dataHora, agoraLocal());
-    if (problema) { setErroConf(problema); return; }
-    setConfirmar(null);
-    setAviso(`Demonstração: nada foi gravado. No ERP, a entrega da nota ${confirmar.numero} ficaria confirmada em ${dataHora(conf.dataHora || agoraLocal())}${conf.recebedor.trim() ? `, recebida por ${conf.recebedor.trim()}` : ''}.`);
-  };
-  const botaoConfirmar = (l: LinhaEntrega, classe: string) => (l.nota
-    ? <button type="button" className={classe} onClick={() => { setConf({ recebedor: '', dataHora: agoraLocal() }); setErroConf(''); setConfirmar(l); }}>Confirmar Entrega</button>
-    : <button type="button" className={classe} disabled title={SO_NOTA}>Confirmar Entrega</button>);
-  const situacao = (l: LinhaEntrega, classe = 'link-botao') => (l.entrega
-    ? (
-      <span title={`Confirmada por ${l.entrega.por}${l.entrega.recebedor ? `; recebido por ${l.entrega.recebedor}` : ''}`}>
-        Entregue {dataHora(l.entrega.em)}{l.entrega.recebedor ? ` · ${l.entrega.recebedor}` : ''}{' '}
-        <button type="button" className="link-botao" onClick={() => { if (window.confirm(`Desfazer a confirmação de entrega da nota ${l.numero}?`)) setAviso('Demonstração: nada foi desfeito.'); }}>Desfazer</button>
-      </span>
-    )
-    : l.entregueDoc ? <span className="muted" title="Todos os itens do pedido entregues (expedição)">Entregue (pedido)</span> : botaoConfirmar(l, classe));
-  const ehNota = aplicado.documento === 'nota';
+  const situacao = (n: NotaErp) => (n.entrega?.entregue
+    ? <span title={entregueEm(n) ? undefined : 'O Elevor marcou a nota como entregue, sem guardar a data'}>Entregue {dataHora(entregueEm(n)) || <span className="muted">(sem data)</span>}</span>
+    : <button type="button" className="link-botao" disabled title={SEM_GRAVACAO}>Confirmar Entrega</button>);
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_NOTAS_SAIDA}</div>
-      <form className="form ficha-elevor entregas-filtros" onSubmit={(e) => { e.preventDefault(); pesquisar(); }}>
+      <div className="erp-aviso">{AVISO_REAL}</div>
+      <form className="form ficha-elevor entregas-filtros" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <Linha rotulo="Empresa:">
           <select className="campo medio" aria-label="Empresa" value={f.empresa} onChange={(e) => escolher('empresa')(e.target.value)}>
-            <option value="" />{EMPRESAS.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+            <option value="" />{empresas.map((x) => <option key={x.codigo} value={x.codigo}>{opcao(x)}</option>)}
           </select>
         </Linha>
-        <Linha rotulo="Cliente:">
-          <input className="campo emissao-cod" inputMode="numeric" aria-label="Código do cliente" title="Código do cliente" value={f.pessoa} onChange={(e) => escolher('pessoa')(e.target.value.replace(/\D/g, ''))} />
-          <select className="campo cheio" aria-label="Cliente" value={f.pessoa} onChange={(e) => escolher('pessoa')(e.target.value)}>
-            <option value="" />{CLIENTES_PEDIDO.map((p) => <option key={p.codigo} value={p.codigo}>{p.codigo} - {p.nome}</option>)}
-          </select>
-        </Linha>
+        <Linha rotulo="Cliente:"><CampoPessoa valor={f.pessoa} onChange={escolher('pessoa')} pessoas={pessoas} /></Linha>
         <Linha rotulo="Vendedor:">
           <select className="campo medio" aria-label="Vendedor" value={f.vendedor} onChange={(e) => escolher('vendedor')(e.target.value)}>
-            <option value="" />{VENDEDORES.map((v) => <option key={v.nome} value={v.nome}>{v.nome}{v.ativo ? '' : ' (inativo)'}</option>)}
+            <option value="" />{vendedores.map((v) => <option key={v.codigo} value={v.codigo}>{opcao(v, 'nome')}{v.ativo === '1' ? '' : ' (inativo)'}</option>)}
           </select>
         </Linha>
         <Linha rotulo="Número:">
@@ -87,7 +99,7 @@ export default function ErpEntregasPage() {
           <div className="opcoes" role="radiogroup" aria-label="Documento">
             <label className="opcao"><input type="radio" name="documento" checked={f.documento === 'nota'} onChange={() => escolher('documento')('nota')} /> Nota</label>
             <label className="opcao"><input type="radio" name="documento" checked={f.documento === 'pedido'} onChange={() => escolher('documento')('pedido')} /> Pedido</label>
-            <label className="opcao" title={NAO_EXISTE}><input type="radio" name="documento" disabled /> Pré-Venda</label>
+            <label className="opcao" title="A Pré-Venda não foi importada: a Ledur não a usava no Elevor"><input type="radio" name="documento" disabled /> Pré-Venda</label>
           </div>
           {f.numeros.map((n) => (
             <span key={n} className="etiqueta">{n} <button type="button" className="link-botao" aria-label={`Tirar ${n}`} onClick={() => setF((x) => ({ ...x, numeros: x.numeros.filter((y) => y !== n) }))}>×</button></span>
@@ -95,7 +107,7 @@ export default function ErpEntregasPage() {
         </Linha>
         <Linha rotulo="Transportador:">
           <select className="campo cheio" aria-label="Transportador" value={f.transportador} onChange={(e) => escolher('transportador')(e.target.value)}>
-            <option value="" />{TRANSPORTADORES.map((t) => <option key={t.codigo} value={t.codigo}>{t.codigo} - {t.nome} - {t.cidade} / {t.uf}</option>)}
+            <option value="" />{transportadores.map((t) => <option key={t.codigo} value={t.codigo}>{t.codigo} - {t.nome}{t.cidade ? ` - ${t.cidade} / ${t.uf}` : ''}</option>)}
           </select>
         </Linha>
         <Linha rotulo="Período:">
@@ -103,96 +115,67 @@ export default function ErpEntregasPage() {
           <input type="date" className="campo" aria-label="Período: até" value={f.ate} onChange={(e) => escolher('ate')(e.target.value)} />
         </Linha>
         <Linha rotulo="Tipo:">
-          <Opcoes nome="tipo" valor={f.tipo} onChange={escolher('tipo')} opcoes={[{ valor: 'nao_entregues', rotulo: 'Não Entregues' }, { valor: 'entregues', rotulo: 'Entregues' }]} />
+          <Opcoes nome="tipo" valor={f.tipo} onChange={escolher('tipo')}
+            opcoes={[{ valor: '', rotulo: 'Todas' }, { valor: 'nao_entregues', rotulo: 'Não Entregues' }, { valor: 'entregues', rotulo: 'Entregues' }]} />
         </Linha>
         <div className="botoes">
-          <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
+          <button className="btn primario" type="submit" disabled={carregando}><SearchIcon /> Pesquisar</button>
           <button className="btn" type="button" onClick={() => window.print()}>Imprimir</button>
         </div>
       </form>
+      <p className="muted small">O Elevor marcou como entregue quase toda nota de saída, sem a data: a marca não confirma que a entrega foi conferida. Pelo número, o período não conta.</p>
 
-      {aviso && <div className="mensagem">{aviso}</div>}
+      {(erro || resultado?.aviso) && <div className={`mensagem${erro ? ' erro' : ''}`}>{erro || resultado?.aviso}</div>}
       <div className="pedido-rolagem">
         <table className="grade compacta entregas-elevor">
           <thead>
             <tr>
-              <th className="seta" /><th>Número</th><th>Data</th><th className="num">Cod.</th><th>Cliente</th><th>Vendedor</th><th>{ehNota ? 'Pedido' : 'Notas'}</th>
-              <th className="num">Valor</th><th className="num">Qtd. Pedida</th><th className="num">Qtd. Entregue</th><th className="num">Saldo</th>
-              <th>Expedições</th><th>Transportador</th><th>Saída</th><th>Chegada</th><th>Entrega</th>
+              <th className="seta" /><th>Número</th><th>Data</th><th className="num">Cod.</th><th>Cliente</th><th>Vendedor</th><th>Pedido</th><th className="num">Valor</th>
+              <th className="num">Quantidade</th><th>Expedições</th><th>Transportador</th><th>Saída</th><th>Entrega</th>
             </tr>
           </thead>
           <tbody>
-            {lista.map((l) => {
-              const det = abertos.has(l.chave) ? itensDaEntrega(l) : null;
+            {!carregando && lista.slice(pagina * porPagina, (pagina + 1) * porPagina).map((n) => {
+              const cargas = cargasDaNota(n, cargasPorPedido);
+              const aberto = abertos.has(n.codigo);
               return (
-                <Fragment key={l.chave}>
+                <Fragment key={n.codigo}>
                   <tr>
-                    <td className="seta"><button type="button" className="link-botao" aria-label={l.pedido ? 'Itens Pedido' : 'Itens Nota'} title={l.pedido ? 'Itens Pedido' : 'Itens Nota'} onClick={() => abrir(l.chave)}>{det ? '▼' : '▶'}</button></td>
-                    <td>{l.nota ? <Link className="linha-link" to={linkNota(l.nota)}>{l.numero}{l.serie ? `/${l.serie}` : ''}</Link> : <Link className="linha-link" to={`/erp/pedidos/${l.pedido}`}>{l.numero}</Link>}</td>
-                    <td>{data(l.data)}</td><td className="num">{l.pessoaCodigo ?? ''}</td><td>{l.pessoa}</td><td>{l.vendedor}</td>
-                    <td>{l.nota ? (l.pedido ? <Link className="linha-link" to={`/erp/pedidos/${l.pedido}`}>{l.pedido}</Link> : <span className="muted">sem pedido</span>) : l.notas}</td>
-                    <td className="num">{moeda(l.valor)}</td><td className="num">{num(l.quantidade)}</td><td className="num">{num(l.entregue)}</td><td className="num">{num(l.saldo)}</td>
-                    <td>{l.expedicoes}</td><td>{l.transportador}</td><td>{data(l.saida)}</td><td>{data(l.chegada)}</td>
-                    <td className="entregas-situacao">{situacao(l)}</td>
+                    <td className="seta"><button type="button" className="link-botao" aria-expanded={aberto} aria-label="Itens Nota" title="Itens Nota" onClick={() => abrir(n.codigo)}>{aberto ? '▼' : '▶'}</button></td>
+                    <td><Link className="linha-link" to={linkDaNota(n.codigo)}>{numeroDaNota(n)}</Link></td>
+                    <td>{data(n.emissao)}</td><td className="num">{n.pessoa}</td><td>{nome(n.pessoa)}</td><td>{nomeVendedor.get(n.vendedor ?? '') ?? n.vendedor}</td>
+                    <td>{n.pedidos?.length ? n.pedidos.map((p, k) => <Fragment key={p}>{k > 0 && ', '}<Link className="linha-link" to={`/erp/pedidos/${p}`}>{numeroPedido.get(p) || p}</Link></Fragment>)
+                      : <span className="muted">sem pedido</span>}</td>
+                    <td className="num">{moeda(n.valorTotal ?? 0)}</td><td className="num">{num(quantidadeDaNota(n))}</td>
+                    <td title={cargas.length ? 'As cargas dos pedidos da nota' : undefined}>{cargas.map((c, k) => <Fragment key={c.codigo}>{k > 0 && ', '}<Link className="linha-link" to={`/erp/expedicoes/${c.codigo}`}>{c.codigo}</Link></Fragment>)}</td>
+                    <td>{transportadoresDaNota(n, cargas).map(nome).join(', ') || n.transporte?.nome}</td><td>{data(n.saida)}</td>
+                    <td className="entregas-situacao">{situacao(n)}</td>
                   </tr>
-                  {det && (
+                  {aberto && (
                     <tr className="linha-detalhe">
                       <td />
-                      <td colSpan={15}>
-                        <div className="secao-titulo">{l.pedido ? 'Itens Pedido' : 'Itens Nota'}</div>
+                      <td colSpan={12}>
+                        <div className="secao-titulo">Itens Nota</div>
                         <table className="grade compacta">
-                          <thead><tr><th className="num">Item</th><th>Produto</th><th>UN</th><th className="num">Quantidade</th><th className="num">Entregue</th><th className="num">Saldo</th></tr></thead>
+                          <thead><tr><th className="num">Item</th><th>Produto</th><th>UN</th><th className="num">Quantidade</th></tr></thead>
                           <tbody>
-                            {det.itens.map((i) => (
-                              <tr key={i.item}>
-                                <td className="num">{i.item}</td><td>{i.produto} - {produtoExemplo(i.produto)?.descricao}</td><td>{produtoExemplo(i.produto)?.unidade}</td>
-                                <td className="num">{num(i.quantidade)}</td><td className="num">{num(i.entregue)}</td><td className="num">{num(i.saldo)}</td>
-                              </tr>
-                            ))}
+                            {(n.itens ?? []).map((i, k) => {
+                              const p = produtos.get(i.produto ?? '');
+                              return <tr key={k}><td className="num">{i.item}</td><td>{i.produto} - {p?.descricao ?? i.descricao}</td><td>{p?.unidade}</td><td className="num">{num(i.quantidade ?? 0)}</td></tr>;
+                            })}
                           </tbody>
                         </table>
-                        {det.expedicoes.length > 0 && (
-                          <p className="small">Expedições: {det.expedicoes.map((x, k) => (
-                            <Fragment key={x.numero}>{k > 0 && ' · '}<Link className="linha-link" to={`/erp/expedicoes/${x.numero}`}>{x.numero}</Link>
-                              {' '}({x.status === 'aberta' ? 'aberta' : `saída ${data(x.dataSaida) || '—'}${x.dataChegada ? `, chegada ${data(x.dataChegada)}` : ''}`}{x.placa ? ` · ${x.placa}` : ''})</Fragment>
-                          ))}</p>
-                        )}
-                        <div className="linha-entrada">
-                          <label>Quantidade: <input className="campo mini" disabled title={NAO_EXISTE} /></label>
-                          <label>Código de Barras: <input className="campo curto" disabled title={NAO_EXISTE} /></label>
-                          {situacao(l, 'btn')}
-                        </div>
                       </td>
                     </tr>
                   )}
                 </Fragment>
               );
             })}
-            {!lista.length && <tr><td colSpan={16} className="vazio">{ehNota ? 'Nenhuma nota de saída.' : 'Nenhum pedido.'}</td></tr>}
+            {(carregando || !lista.length) && <tr><td colSpan={13} className="vazio">{carregando ? 'Buscando…' : 'Nenhuma nota de saída.'}</td></tr>}
           </tbody>
         </table>
       </div>
-
-      {confirmar && (
-        <div className="modal-fundo" onClick={() => setConfirmar(null)}>
-          <div className="modal" role="dialog" aria-label="Confirmar Entrega" onClick={(e) => e.stopPropagation()}>
-            <h3>Confirmar Entrega — Nota {confirmar.numero}{confirmar.serie ? `/${confirmar.serie}` : ''}</h3>
-            <p className="small">{confirmar.pessoa}{confirmar.pedido ? ` · Pedido ${confirmar.pedido}` : ''}</p>
-            <div className="form-linha"><div className="form-rotulo">Entregue em:</div>
-              <div className="form-controle"><input className="campo" type="datetime-local" aria-label="Entregue em" value={conf.dataHora} max={agoraLocal()} onChange={(e) => setConf((x) => ({ ...x, dataHora: e.target.value }))} /></div>
-            </div>
-            <div className="form-linha"><div className="form-rotulo">Recebedor:</div>
-              <div className="form-controle"><input className="campo cheio" maxLength={120} autoFocus aria-label="Recebedor" placeholder="quem recebeu (opcional)" value={conf.recebedor} onChange={(e) => setConf((x) => ({ ...x, recebedor: e.target.value }))} /></div>
-            </div>
-            <p className="muted small">Grava a data/hora, o seu usuário e o recebedor na nota. O entregue do pedido não muda (vem da expedição).</p>
-            {erroConf && <div className="mensagem erro">{erroConf}</div>}
-            <div className="botoes">
-              <button type="button" className="btn primario" onClick={gravarConfirmacao}>Confirmar Entrega</button>
-              <button type="button" className="btn" onClick={() => setConfirmar(null)}>Fechar</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Paginacao total={lista.length} pagina={pagina} porPagina={porPagina} onPagina={setPagina} onPorPagina={(n) => { setPorPagina(n); setPagina(0); }} />
     </div>
   );
 }
