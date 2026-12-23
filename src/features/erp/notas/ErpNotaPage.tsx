@@ -2,22 +2,23 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { useCatalogos } from '../cadastros/catalogosErp';
+import { mensagemDoErro, useCatalogos } from '../cadastros/catalogosErp';
 import { data, moeda, num } from '../estoques/estoquesExemplo';
 import { formatarDoc } from '../financeiro/chequesRegras';
-import { AVISO_REAL, useDocumentoErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, useDocumentoErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
 import { TIPOS_ESTOQUE } from '../produtos/produtosRegras';
+import { cancelarNota, confirmarEntrega, desfazerEntrega } from './notaGravacao';
 import { useNota, useTitulosDaNota } from './notasErp';
 import {
   cstDoItem, dataHora, ehGerencial, entregueEm, estoquesDoItem, FORMAS_NOTA_ELEVOR, FRETES_NFE, impostosDaNota, impostosDoItem, linkDaNota, notasLigadas, retencoesDaNota,
   rotuloModelo, SITUACOES_NOTA, valoresDoXml, type ItemNota, type LinhaImposto, type NotaErp,
 } from './notasRegras';
 
-// /erp/notas/:numero: a nota (CL_NotasDetalhe do Elevor) com dados reais (erp-notas; 2026-12-23), só consulta. O parâmetro da rota é o código
+// /erp/notas/:numero: a nota (CL_NotasDetalhe do Elevor) com dados reais (erp-notas; 2026-12-23). Cancelar desfaz o estoque, os títulos,
+// o faturado do pedido e a ligação com a carga (erpNotaCancelar); não há alteração: a nota errada se cancela e se lança de novo. O parâmetro da rota é o código
 // da nota (o ID do documento), porque o número se repete entre séries, empresas e fornecedores. As seções sem dado não aparecem; o ▶ do
 // item abre os impostos, o custo, a venda futura e os valores do XML do fornecedor. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
 
-const SEM_GRAVACAO = 'A gravação deste módulo ainda não foi ligada.';
 const CATALOGOS = ['empresas', 'naturezas-operacao', 'vendedores', 'centros-custo', 'subcentros-custo', 'plano-contas', 'contas-bancarias', 'meios-pagamento', 'condicoes-pagamento'];
 
 /** O unitário com 2 casas, ou com até 4 quando ele tem mais. */
@@ -78,7 +79,24 @@ function Nota({ n }: { n: NotaErp }) {
   const cat = useCatalogos(CATALOGOS);
   const { pessoas } = usePessoasPorCodigo();
   const { produtos } = useProdutosPorCodigo();
-  const { titulos, erro: erroTitulos } = useTitulosDaNota(n.codigo);
+  const { titulos, erro: erroTitulos } = useTitulosDaNota(`${n.codigo}`, n.situacao);
+  const [ocupado, setOcupado] = useState(false);
+  const [problema, setProblema] = useState('');
+  const [mensagem, setMensagem] = useState('');
+  const fazer = async (acao: () => Promise<string>) => {
+    setOcupado(true); setProblema(''); setMensagem('');
+    try { setMensagem(await acao()); } catch (e) { setProblema(mensagemDoErro(e)); } finally { setOcupado(false); }
+  };
+  const cancelar = () => {
+    const fiscal = n.emissaoPropria && !ehGerencial(n) ? '\nNa SEFAZ ou na prefeitura, o cancelamento é feito no emissor.' : '';
+    const motivo = window.prompt(`Cancelar a nota ${n.numero}? O estoque volta com data de hoje e os títulos dela são cancelados.${fiscal}\n\nMotivo:`)?.trim();
+    if (motivo) void fazer(async () => { const r = await cancelarNota(n.codigo, motivo); return `Nota cancelada: ${r.movimentos} movimento(s) de estoque estornado(s) e ${r.titulos} título(s) cancelado(s).`; });
+  };
+  const entregar = () => {
+    const recebedor = window.prompt(`Confirmar agora a entrega da nota ${n.numero}? Quem recebeu (pode ficar vazio):`);
+    if (recebedor !== null) void fazer(async () => { await confirmarEntrega(n.codigo, '', recebedor); return 'Entrega confirmada.'; });
+  };
+  const desfazer = () => { if (window.confirm(`Desfazer a entrega da nota ${n.numero}?`)) void fazer(async () => { await desfazerEntrega(n.codigo); return 'Entrega desfeita.'; }); };
   const { dado: pedidos } = useDocumentoErp<{ itens?: Array<{ codigo: string; numero: string }> }>('erp-indices', n.pedidos?.length ? 'pedidos' : null);
   const numeroPedido = useMemo(() => new Map((pedidos?.itens ?? []).map((p) => [p.codigo, p.numero])), [pedidos]);
   const nome = (catalogo: string, codigo: string | undefined, campo = 'descricao') => (codigo ? cat[catalogo]?.find((i) => i.codigo === codigo)?.[campo] || codigo : '');
@@ -99,7 +117,7 @@ function Nota({ n }: { n: NotaErp }) {
 
   return (
     <div className="erp-elevor nota-detalhe">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <div className="duas-colunas">
         <div>
           {linha('Número / Série:', <span><b>{n.numero}</b>{n.serie && ` / ${n.serie}`} · {rotuloModelo(n.modelo) || 'sem modelo'}{n.modelo === '55' ? ' (modelo 55)' : ''} · {entrada ? 'Entrada' : 'Saída'}
@@ -244,7 +262,12 @@ function Nota({ n }: { n: NotaErp }) {
         </Secao>
       )}
       {!entrada && n.entrega?.entregue && (
-        <Secao titulo="Entrega"><p>Entregue{entregueEm(n) ? ` em ${dataHora(entregueEm(n))}` : ''}.{!entregueEm(n) && <span className="muted"> O Elevor não guardou a data.</span>}</p></Secao>
+        <Secao titulo="Entrega"><p>Entregue{entregueEm(n) ? ` em ${dataHora(entregueEm(n))}` : ''}.{!entregueEm(n) && <span className="muted"> O Elevor não guardou a data.</span>}{n.entrega.recebedor && ` Recebido por ${n.entrega.recebedor}.`}</p></Secao>
+      )}
+      {(n.transferencia?.origem || n.transferencia?.destino) && (
+        <Secao titulo="Transferência entre empresas">
+          <p>{n.transferencia.origem ? 'Entrada criada pela ' : 'O estoque entrou pela '}<Link className="linha-link" to={linkDaNota((n.transferencia.origem ?? n.transferencia.destino)!)}>nota de código {n.transferencia.origem ?? n.transferencia.destino}</Link>.</p>
+        </Secao>
       )}
       {ligadas.length > 0 && (
         <Secao titulo="Notas referenciadas">
@@ -269,8 +292,12 @@ function Nota({ n }: { n: NotaErp }) {
           <p className="muted small">Só os nomes vieram: os arquivos não foram importados e ficaram no servidor do Elevor.</p>
         </Secao>
       )}
+      {problema && <div className="mensagem erro" role="alert">{problema}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
       <div className="botoes">
-        <button className="btn" type="button" disabled title={SEM_GRAVACAO}>{entrada ? 'Cancelar entrada' : 'Cancelar lançamento'}</button>
+        {n.situacao === 'normal' && <button className="btn" type="button" disabled={ocupado} onClick={cancelar}>{entrada ? 'Cancelar entrada' : 'Cancelar lançamento'}</button>}
+        {n.situacao === 'normal' && !entrada && <button className="btn" type="button" disabled={ocupado} onClick={n.entrega?.entregue ? desfazer : entregar}>{n.entrega?.entregue ? 'Desfazer a entrega' : 'Confirmar Entrega'}</button>}
+        {n.emissaoPropria && <button className="btn" type="button" title="Uma nota nova com os mesmos itens" onClick={() => navigate(`/erp/notas/emissao?copiar=${n.codigo}`)}>Copiar</button>}
         <button className="btn" type="button" onClick={() => navigate('/erp/notas')}>Consulta de Notas</button>
       </div>
     </div>

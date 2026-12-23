@@ -93,7 +93,7 @@ function Ficha({ x, mensagem, setMensagem, aoAlterar }: { x: ExpedicaoErp; mensa
           <thead>
             <tr>
               <th className="num">Pedido</th><th className="num">Item</th><th>Cliente</th><th title="O subcentro de custo do pedido">Obra</th><th>Fase</th><th className="num">Cod</th><th>Produto</th>
-              <th className="num" title="O código da nota no Elevor">Nota (cód.)</th><th className="num">Quantidade</th>
+              <th className="num" title="O código da nota">Nota (cód.)</th><th className="num">Quantidade</th>
             </tr>
           </thead>
           <tbody>
@@ -123,6 +123,7 @@ function Ficha({ x, mensagem, setMensagem, aoAlterar }: { x: ExpedicaoErp; mensa
         <button className="btn" type="button" onClick={() => navigate('/erp/expedicoes/nova')}>Novo</button>
         {finalizada ? <button className="btn" type="button" disabled={ocupado} onClick={reabrir}>Reabrir</button> : <button className="btn" type="button" disabled={ocupado} onClick={finalizar}>Finalizar</button>}
         {!finalizada && <button className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
+        {itens.some((i) => !i.nota) && <button className="btn" type="button" title="Uma nota com os itens da carga que ainda não têm" onClick={() => navigate(`/erp/notas/emissao?expedicao=${x.codigo}`)}>Emitir nota</button>}
         <button className="btn" type="button" onClick={() => navigate('/erp/expedicoes')}>Consultar</button>
       </div>
     </div>

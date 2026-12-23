@@ -573,6 +573,16 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "erp-notas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "emissaoPropria", "order": "ASCENDING" },
+        { "fieldPath": "empresa", "order": "ASCENDING" },
+        { "fieldPath": "serie", "order": "ASCENDING" },
+        { "fieldPath": "emissao", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": [

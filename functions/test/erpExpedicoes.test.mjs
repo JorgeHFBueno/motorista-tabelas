@@ -108,3 +108,11 @@ test('change of an open load of Elevor keeps what the screen does not show', asy
   assert.deepEqual([e.cargas[1471].veiculo, e.cargas[1471].importadoEm, e.cargas[1471].itens], ['3', 'x', [linha({ produto: '10', quantidadeSeparada: 4, quantidade: 5 })]]);
   await recusa(s.gravar('adm', nova({ codigo: '9999' })), /Não existe a expedição 9999/);
 });
+
+test('the line with an invoice stays as it is until the invoice is cancelled', async () => {
+  const { s } = montar({ pedidos: [pedido('882', { itens: [item(), item({ item: 2 })] })], cargas: [carga('50', { itens: [linha({ produto: '10', nota: '900' }), linha({ item: 2, produto: '10' })] })] });
+  await recusa(s.gravar('adm', nova({ codigo: '50', itens: [linha({ item: 2 })] })), /item 1 do pedido 882 já está na nota 900/);
+  await recusa(s.gravar('adm', nova({ codigo: '50', itens: [linha({ quantidade: 5 }), linha({ item: 2 })] })), /já está na nota 900/);
+  await s.gravar('adm', nova({ codigo: '50', itens: [linha(), linha({ item: 2, quantidade: 7 })] }));
+  await recusa(s.excluir('adm', { codigo: '50' }), /já tem a nota 900/);
+});

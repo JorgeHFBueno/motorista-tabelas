@@ -1,13 +1,13 @@
-import { EMPRESAS, MOVIMENTOS, produtoExemplo, PRODUTOS_EXEMPLO, type ProdutoExemplo } from '../estoques/estoquesExemplo';
+import { MOVIMENTOS, produtoExemplo, type ProdutoExemplo } from '../estoques/estoquesExemplo';
 import { PESSOAS_EXEMPLO } from '../pessoas/pessoasExemplo';
-import { soDigitos, type Nfe } from './nfeXml';
+import { soDigitos } from './nfeXml';
 
 // Notas do ERP em demonstração (2026-11-26): as notas de exemplo saem dos movimentos do Kardex (estoquesExemplo.ts),
 // para as telas baterem: cada "Nota 45xx" de compra é uma nota de entrada do fornecedor do produto, e cada remessa para
 // obra é uma nota de saída. A quantidade da nota vem na unidade de compra (saco de 50 kg = fator 50), e o valor, do custo
 // do movimento. Listas de natureza, centro de custo, plano de contas, banco e tipo de documento são exemplos.
-// Desde 2026-12-23 a Consulta de Notas e a nota leem erp-notas (notasRegras.ts); os exemplos ficam para a Entrada, a Emissão e as telas ainda
-// em demonstração. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// Desde 2026-12-23 a Consulta de Notas e a nota leem erp-notas (notasRegras.ts); os exemplos ficam para as telas ainda em demonstração
+// (os títulos de exemplo do Painel Gerencial saem delas). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export type Natureza = { codigo: number; descricao: string; tipo: 'E' | 'S'; compra: boolean; venda: boolean; cfop: string };
 export const NATUREZAS: Natureza[] = [
@@ -113,54 +113,3 @@ function gerarNotas(): NotaExemplo[] {
 }
 
 export const NOTAS_EXEMPLO: NotaExemplo[] = gerarNotas();
-
-const limpa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
-
-/** Fornecedor do cadastro pelo CNPJ/CPF do emitente do XML (nos exemplos sem documento, pelo nome). */
-export const fornecedorDoEmitente = (documento: string, nome: string) =>
-  PESSOAS_EXEMPLO.find((p) => (documento && p.documento === documento) || (!p.documento && limpa(p.nome) === limpa(nome))) ?? null;
-
-/** Produto do ERP para o item do XML: pelo código de barras ou pela descrição igual (o ERP de verdade lembra o código do fornecedor). */
-export function produtoDoItem(item: { ean: string | null; descricao: string; codigo: string }): ProdutoExemplo | null {
-  return PRODUTOS_EXEMPLO.find((p) => (item.ean && p.codigoBarras === item.ean) || limpa(p.descricao) === limpa(item.descricao)
-    || (item.codigo && p.referencia === item.codigo)) ?? null;
-}
-
-/**
- * Nota de exemplo para a Entrada de Fornecedor ("Nota de exemplo"): uma compra nova da Concreto Teste com dois itens que
- * o ERP reconhece e um que precisa ser ligado à mão (o desmoldante vem em bombona de 20 L: fator 20).
- */
-export function nfeDeExemplo(hojeIso: string): Nfe {
-  const fornecedor = pessoaPorNome('Concreto Teste S.A.');
-  const item = (n: number, codigo: string, descricao: string, ncm: string, unidade: string, quantidade: number, unitario: number, ean: string | null = null) => {
-    const total = r2(quantidade * unitario);
-    return {
-      item: n, codigo, ean, descricao, ncm, cfop: '6101', unidade, quantidade, valorUnitario: unitario, valorTotal: total, desconto: 0, ipi: 0,
-      icms: r2(total * 0.12), icmsSt: 0, cst: '000', baseIcms: total, aliqIcms: 12, aliqIpi: 0, baseSt: 0, aliqSt: 0, baseFcpSt: 0, aliqFcpSt: 0, fcpSt: 0,
-      cstPis: '01', aliqPis: 1.65, pis: r2(total * 0.0165), cstCofins: '01', aliqCofins: 7.6, cofins: r2(total * 0.076),
-    };
-  };
-  const itens = [
-    item(1, 'CPV-ARI', 'CIMENTO CP V ARI', '25232910', 'SC', 400, 42.5, '7890000000017'),
-    item(2, 'AD-SP', 'ADITIVO SUPERPLASTIFICANTE', '38244000', 'L', 300, 10.1),
-    item(3, 'DSM-BB20', 'DESMOLD. P/ FORMAS BOMBONA 20L', '34031900', 'BB', 10, 132),
-  ];
-  const produtos = r2(itens.reduce((t, i) => t + i.valorTotal, 0));
-  const numero = 98231;
-  return {
-    chave: chaveNfe('PR', hojeIso, fornecedor?.documento ?? '', '1', numero), numero, serie: '1', modelo: '55', emissao: hojeIso,
-    natureza: 'VENDA DE MERCADORIA',
-    emitente: { documento: fornecedor?.documento || '00000000000000', nome: 'CONCRETO TESTE S.A.', municipio: fornecedor?.cidade ?? 'Curitiba', uf: fornecedor?.uf ?? 'PR' },
-    destinatario: { documento: null, nome: EMPRESAS[0].nome },
-    itens,
-    totais: { produtos, frete: 0, seguro: 0, desconto: 0, outros: 0, ipi: 0, icms: r2(itens.reduce((t, i) => t + i.icms, 0)), icmsSt: 0, total: produtos },
-    duplicatas: [
-      { numero: '001', vencimento: maisDias(hojeIso, 28), valor: r2(produtos / 2) },
-      { numero: '002', vencimento: maisDias(hojeIso, 56), valor: r2(produtos - r2(produtos / 2)) },
-    ],
-    informacoes: 'Pedido do cliente 1234. Nota de exemplo da demonstração.', informacoesFisco: null,
-    transporte: { modalidade: '0', documento: null, nome: 'TRANSPORTES DEMONSTRAÇÃO LTDA', placa: 'ABC1D23', uf: 'RS', volumes: 410, pesoBruto: 26200, pesoLiquido: 26000 },
-    baseIcms: produtos, baseIcmsSt: 0,
-    impostos: { pis: r2(itens.reduce((t, i) => t + i.pis, 0)), cofins: r2(itens.reduce((t, i) => t + i.cofins, 0)) },
-  };
-}

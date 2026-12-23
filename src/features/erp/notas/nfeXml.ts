@@ -1,17 +1,17 @@
 // Leitura do XML da NF-e (modelo 55, layout 4.00; nfeProc ou NFe sozinha) para a Entrada de Fornecedor, como a do ERP
-// do Samuel (server/src/erp/nfe.ts): sem biblioteca, o layout é fixo e só interessam emitente, destinatário, itens,
-// totais, duplicatas e transporte. Aqui roda no navegador: o arquivo não sai da máquina e nada é gravado.
+// do Samuel (server/src/erp/nfe.ts), e para a Emissão registrar a NF-e própria já autorizada: sem biblioteca, só interessam emitente, destinatário, itens,
+// totais, duplicatas e transporte. Aqui roda no navegador: o arquivo não sai da máquina; a nota gravada leva só os dados dele.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export type ItemNfe = {
   item: number; codigo: string; ean: string | null; descricao: string; ncm: string | null; cfop: string | null; unidade: string | null;
-  quantidade: number; valorUnitario: number; valorTotal: number; desconto: number; ipi: number; icms: number; icmsSt: number;
+  quantidade: number; valorUnitario: number; valorTotal: number; desconto: number; frete: number; seguro: number; outros: number; ipi: number; icms: number; icmsSt: number;
   cst: string | null; baseIcms: number; aliqIcms: number; aliqIpi: number; baseSt: number; aliqSt: number;
   baseFcpSt: number; aliqFcpSt: number; fcpSt: number; cstPis: string | null; aliqPis: number; pis: number;
   cstCofins: string | null; aliqCofins: number; cofins: number;
 };
 export type Nfe = {
-  chave: string | null; numero: number; serie: string | null; modelo: string; emissao: string; natureza: string | null;
+  chave: string | null; protocolo: string | null; autorizadaEm: string | null; numero: number; serie: string | null; modelo: string; emissao: string; natureza: string | null;
   emitente: { documento: string; nome: string; municipio: string | null; uf: string | null };
   destinatario: { documento: string | null; nome: string | null };
   itens: ItemNfe[];
@@ -66,6 +66,7 @@ export function lerNfe(xml: string): Nfe {
       item: Number((det.match(/nItem="(\d+)"/) ?? [])[1] ?? 0), codigo: tag(prod, 'cProd') ?? '', ean: ean && /^\d{8,14}$/.test(ean) ? ean : null,
       descricao: tag(prod, 'xProd') ?? '', ncm: tag(prod, 'NCM'), cfop: tag(prod, 'CFOP'), unidade: tag(prod, 'uCom'),
       quantidade: n(tag(prod, 'qCom')), valorUnitario: n(tag(prod, 'vUnCom')), valorTotal: n(tag(prod, 'vProd')), desconto: n(tag(prod, 'vDesc')),
+      frete: n(tag(prod, 'vFrete')), seguro: n(tag(prod, 'vSeg')), outros: n(tag(prod, 'vOutro')),
       ipi: n(tag(ipi, 'vIPI')), icms: n(tag(icms, 'vICMS')), icmsSt: n(tag(icms, 'vICMSST')),
       cst: cst ? `${tag(icms, 'orig') ?? ''}${cst}` : null, baseIcms: n(tag(icms, 'vBC')), aliqIcms: n(tag(icms, 'pICMS')), aliqIpi: n(tag(ipi, 'pIPI')),
       baseSt: n(tag(icms, 'vBCST')), aliqSt: n(tag(icms, 'pICMSST')), baseFcpSt: n(tag(icms, 'vBCFCPST')), aliqFcpSt: n(tag(icms, 'pFCPST')),
@@ -81,8 +82,9 @@ export function lerNfe(xml: string): Nfe {
   const ibs = blocos(inf, 'IBSCBSTot')[0];
   const iss = blocos(inf, 'ISSQNtot')[0];
   const ret = blocos(inf, 'retTrib')[0];
+  const protocolo = blocos(xml, 'infProt')[0];
   return {
-    chave, numero: Number(tag(ide, 'nNF') ?? 0), serie: tag(ide, 'serie'), modelo: tag(ide, 'mod') ?? '55', emissao, natureza: tag(ide, 'natOp'),
+    chave, protocolo: tag(protocolo, 'nProt'), autorizadaEm: tag(protocolo, 'dhRecbto')?.slice(0, 19) ?? null, numero: Number(tag(ide, 'nNF') ?? 0), serie: tag(ide, 'serie'), modelo: tag(ide, 'mod') ?? '55', emissao, natureza: tag(ide, 'natOp'),
     emitente: { documento: soDigitos(tag(emit, 'CNPJ') ?? tag(emit, 'CPF')), nome: tag(emit, 'xNome') ?? '', municipio: tag(ender, 'xMun'), uf: tag(ender, 'UF') },
     destinatario: { documento: soDigitos(tag(dest, 'CNPJ') ?? tag(dest, 'CPF')) || null, nome: tag(dest, 'xNome') },
     itens,

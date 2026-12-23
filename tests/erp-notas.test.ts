@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MOVIMENTOS, produtoExemplo } from '../src/features/erp/estoques/estoquesExemplo';
 import { lerNfe } from '../src/features/erp/notas/nfeXml';
-import { chaveNfe, fornecedorDoEmitente, nfeDeExemplo, NOTAS_EXEMPLO, produtoDoItem } from '../src/features/erp/notas/notasExemplo';
+import { chaveNfe, NOTAS_EXEMPLO } from '../src/features/erp/notas/notasExemplo';
 
 // Notas do ERP em demonstração (The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp).
 
@@ -36,16 +36,6 @@ test('lerNfe reads header, items, totals, duplicates and transport', () => {
   assert.equal(n.transporte.pesoBruto, 40000);
   assert.equal(n.informacoes, 'Obra Centro');
   assert.throws(() => lerNfe('<xml/>'), /não é um XML de NF-e/);
-});
-
-test('XML items link to products and the supplier to the register', () => {
-  const n = lerNfe(XML);
-  assert.equal(produtoDoItem(n.itens[0])?.codigo, 1003);
-  assert.equal(produtoDoItem(n.itens[1]), null);
-  assert.equal(fornecedorDoEmitente(n.emitente.documento, n.emitente.nome)?.codigo, 1088);
-  const exemplo = nfeDeExemplo('2026-11-26');
-  assert.deepEqual(exemplo.itens.map((i) => produtoDoItem(i)?.codigo ?? null), [1001, 1004, null]);
-  assert.equal(fornecedorDoEmitente(exemplo.emitente.documento, exemplo.emitente.nome)?.codigo, 1312);
 });
 
 test('sample notes come from the Kardex movements and add up', () => {

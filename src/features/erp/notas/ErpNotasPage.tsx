@@ -8,7 +8,7 @@ import { useCatalogos } from '../cadastros/catalogosErp';
 import { Opcoes } from '../estoques/campos';
 import { data, moeda } from '../estoques/estoquesExemplo';
 import { opcao } from '../financeiro/titulosRegras';
-import { AVISO_REAL, DIA_DOS_DADOS, usePesquisa, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, DIA_DOS_DADOS, usePesquisa, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
 import Paginacao from '../Paginacao';
 import CampoPessoa from './CampoPessoa';
 import { buscarNotas } from './notasErp';
@@ -69,7 +69,7 @@ export default function ErpNotasPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <form className="consulta-notas" onSubmit={(e) => { e.preventDefault(); pesquisar(f); setPagina(0); }}>
         {dupla('Empresa:', listaCat('empresa', 'Empresa', empresas, 'Todas'), 'Cliente:',
           <CampoPessoa classe="campo cheio cn-cliente" valor={f.pessoa} onChange={escolher('pessoa')} pessoas={pessoas} />)}

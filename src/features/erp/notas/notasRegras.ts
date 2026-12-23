@@ -40,11 +40,11 @@ export type NotaErp = {
     modalidade?: string; transportador?: string; nome?: string; documento?: string; placa?: string; uf?: string; cidade?: string; motorista?: string;
     pesoBruto?: number; pesoLiquido?: number; volumes?: { quantidade?: number; especie?: string; marca?: string; numeracao?: string };
   };
-  entrega?: { entregue?: boolean; em?: string };
+  entrega?: { entregue?: boolean; em?: string; recebedor?: string };
   itens?: ItemNota[]; pedidos?: string[]; formasPagamento?: FormaPagamentoNota[]; rateio?: Array<{ centro: string; subcentro: string; valor: number }>;
   referenciadas?: Array<{ nota: string; chave: string }>; cartasCorrecao?: Array<{ texto: string; chave: string; registradaEm: string; protocolo: string; sequencia: number }>;
   arquivos?: Array<{ data: string; descricao: string; nome: string }>;
-  notaOrigem?: string; notaReferencia?: string; transferencia?: { origem?: string };
+  notaOrigem?: string; notaReferencia?: string; transferencia?: { origem?: string; destino?: string }; expedicao?: string;
   mensagem?: string; mensagemAdicional?: string; mensagemIcms?: string;
   [outro: string]: unknown;
 };

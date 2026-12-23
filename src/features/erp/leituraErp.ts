@@ -10,14 +10,13 @@ import type { EntradaProduto } from './produtos/produtosRegras';
 
 export { DIA_DOS_DADOS } from './diaDosDados';
 
-// Leitura dos módulos Comercial, Estoques e Produção com dados reais (2026-12-23): o que as telas têm em comum. Só consulta: as Rules não
-// deixam o cliente gravar, e as Functions do módulo ainda não existem. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md e
+// Leitura dos módulos Comercial, Estoques e Produção com dados reais (2026-12-23): o que as telas têm em comum. As Rules não
+// deixam o cliente gravar: quem grava são as Functions de cada módulo. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md e
 // erp-producao.md. Campo ausente no documento vale vazio, zero ou falso.
 
-export const AVISO_REAL = 'Dados reais do Elevor (backup de 18/03/2026), só para consulta: a gravação deste módulo ainda não foi ligada.';
-/** Estoques e Produção já gravam (2026-12-23). */
+export const AVISO_REAL = 'Dados reais do Elevor (backup de 18/03/2026).';
+/** Nas telas que gravam (2026-12-23). */
 export const AVISO_GRAVA = 'Dados reais do Elevor (backup de 18/03/2026). Até a virada, o que for lançado aqui é teste e será substituído na puxada real.';
-export const AVISO_FORMULARIO = 'Demonstração: este lançamento usa cadastros de exemplo e não grava nada. A gravação do módulo ainda não foi ligada.';
 /** Quantos documentos uma pesquisa traz no máximo (cada um é uma leitura). */
 export const LIMITE_BUSCA = 1000;
 

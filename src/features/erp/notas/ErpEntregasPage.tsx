@@ -4,25 +4,25 @@ import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArro
 import SearchIcon from '@mui/icons-material/Search';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { useCatalogos } from '../cadastros/catalogosErp';
+import { mensagemDoErro, useCatalogos } from '../cadastros/catalogosErp';
 import { Linha, Opcoes } from '../estoques/campos';
 import { data, moeda, num } from '../estoques/estoquesExemplo';
 import { opcao } from '../financeiro/titulosRegras';
-import { AVISO_REAL, DIA_DOS_DADOS, lerItens, useIndiceErp, usePesquisa, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, DIA_DOS_DADOS, lerItens, useIndiceErp, usePesquisa, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
 import Paginacao from '../Paginacao';
 import CampoPessoa from './CampoPessoa';
+import { confirmarEntrega, desfazerEntrega } from './notaGravacao';
 import { buscarNotas, buscarNotasDosPedidos, buscarNotasPorNumero, type ResultadoNotas } from './notasErp';
 import {
   cargasDaNota, dataHora, entregueEm, FILTRO_ENTREGAS_REAL, filtrarEntregas, linkDaNota, numeroDaNota, quantidadeDaNota, transportadoresDaNota, type EntradaExpedicao,
   type FiltroEntregasReal, type NotaErp,
 } from './notasRegras';
 
-// /erp/notas/entregas: Controle de Entregas (CL_NotasEntregas do Elevor) com dados reais (erp-notas; 2026-12-23), só consulta: as notas de
+// /erp/notas/entregas: Controle de Entregas (CL_NotasEntregas do Elevor) com dados reais (erp-notas; 2026-12-23): as notas de
 // saída não canceladas do período, ou as dos números (o Número junta vários com >>, por Nota ou Pedido); a seta abre os itens. As expedições
 // são as cargas dos pedidos da nota (erp-indices/expedicoes). O Elevor não tem a entrega por item, e marcou como entregue quase toda nota
-// própria, sem a data. Confirmar Entrega espera a gravação do módulo. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
+// própria, sem a data. Confirmar Entrega guarda quando e quem recebeu (erpNotaEntrega). The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
 
-const SEM_GRAVACAO = 'A gravação deste módulo ainda não foi ligada.';
 const PADRAO: FiltroEntregasReal = { ...FILTRO_ENTREGAS_REAL, de: `${DIA_DOS_DADOS.slice(0, 7)}-01`, ate: DIA_DOS_DADOS };
 const CATALOGOS = ['empresas', 'vendedores'];
 type EntradaPedido = { codigo: string; numero: string; tipo: string };
@@ -74,13 +74,29 @@ export default function ErpEntregasPage() {
     pesquisar(novo);
   };
   const abrir = (k: string) => setAbertos((a) => { const c = new Set(a); if (c.has(k)) c.delete(k); else c.add(k); return c; });
+  const [entregando, setEntregando] = useState<{ codigo: string; em: string; recebedor: string } | null>(null);
+  const [gravando, setGravando] = useState(false);
+  const [problema, setProblema] = useState('');
+  const gravar = async (acao: () => Promise<unknown>) => {
+    setGravando(true); setProblema('');
+    try { await acao(); setEntregando(null); if (resultado) pesquisar(resultado.filtro); } catch (e) { setProblema(mensagemDoErro(e)); } finally { setGravando(false); }
+  };
+  const agora = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 16);
   const situacao = (n: NotaErp) => (n.entrega?.entregue
-    ? <span title={entregueEm(n) ? undefined : 'O Elevor marcou a nota como entregue, sem guardar a data'}>Entregue {dataHora(entregueEm(n)) || <span className="muted">(sem data)</span>}</span>
-    : <button type="button" className="link-botao" disabled title={SEM_GRAVACAO}>Confirmar Entrega</button>);
+    ? <><span title={entregueEm(n) ? undefined : 'O Elevor marcou a nota como entregue, sem guardar a data'}>Entregue {dataHora(entregueEm(n)) || <span className="muted">(sem data)</span>}{n.entrega.recebedor && <div className="muted small">{n.entrega.recebedor}</div>}</span>
+      {' '}<button type="button" className="link-botao nao-imprimir" disabled={gravando} onClick={() => { if (window.confirm(`Desfazer a entrega da nota ${numeroDaNota(n)}?`)) void gravar(() => desfazerEntrega(n.codigo)); }}>Desfazer</button></>
+    : entregando?.codigo === n.codigo ? (
+      <form onSubmit={(e) => { e.preventDefault(); void gravar(() => confirmarEntrega(n.codigo, entregando.em, entregando.recebedor)); }}>
+        <input type="datetime-local" className="campo" aria-label="Quando foi entregue" required value={entregando.em} onChange={(e) => setEntregando({ ...entregando, em: e.target.value })} />
+        <input className="campo" aria-label="Quem recebeu" placeholder="quem recebeu" maxLength={100} value={entregando.recebedor} onChange={(e) => setEntregando({ ...entregando, recebedor: e.target.value })} />
+        <button type="submit" className="btn primario" disabled={gravando}>Confirmar</button>
+        <button type="button" className="link-botao" onClick={() => setEntregando(null)}>desistir</button>
+      </form>
+    ) : <button type="button" className="link-botao" disabled={gravando} onClick={() => setEntregando({ codigo: n.codigo, em: agora(), recebedor: '' })}>Confirmar Entrega</button>);
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <form className="form ficha-elevor entregas-filtros" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
         <Linha rotulo="Empresa:">
           <select className="campo medio" aria-label="Empresa" value={f.empresa} onChange={(e) => escolher('empresa')(e.target.value)}>
@@ -125,6 +141,7 @@ export default function ErpEntregasPage() {
       </form>
       <p className="muted small">O Elevor marcou como entregue quase toda nota de saída, sem a data: a marca não confirma que a entrega foi conferida. Pelo número, o período não conta.</p>
 
+      {problema && <div className="mensagem erro" role="alert">{problema}</div>}
       {(erro || resultado?.aviso) && <div className={`mensagem${erro ? ' erro' : ''}`}>{erro || resultado?.aviso}</div>}
       <div className="pedido-rolagem">
         <table className="grade compacta entregas-elevor">

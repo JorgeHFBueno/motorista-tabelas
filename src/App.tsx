@@ -321,7 +321,6 @@ export default function App() {
                 <Route path="erp/notas" element={<ErpNotasPage />} />
                 <Route path="erp/notas/entrada" element={<ErpEntradaFornecedorPage />} />
                 <Route path="erp/notas/emissao" element={<ErpEmissaoNotaPage />} />
-                <Route path="erp/notas/emissao/:numero" element={<ErpEmissaoNotaPage />} />
                 <Route path="erp/notas/entregas" element={<ErpEntregasPage />} />
                 <Route path="erp/notas/transito" element={<ErpNotasTransitoPage />} />
                 <Route path="erp/notas/:numero" element={<ErpNotaPage />} />

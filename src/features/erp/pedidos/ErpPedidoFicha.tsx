@@ -306,6 +306,7 @@ function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem
         <button className="btn" type="button" onClick={() => navigate('/erp/pedidos')}>Consultar</button>
         <button className="btn" type="button" onClick={() => window.print()} title="Imprimir o pedido">Imprimir ▾</button>
         {!cancelado && !compra && <button className="btn" type="button" disabled={ocupado || gerando || ops.carregando} onClick={() => setGerando(true)}>Gerar OPs</button>}
+        {!cancelado && !compra && <button className="btn" type="button" title="Uma nota com o que falta faturar" onClick={() => navigate(`/erp/notas/emissao?pedido=${p.codigo}`)}>Emitir nota</button>}
       </div>
       {gerando && <GerarOps pedido={p} ops={doPedido.filter((o) => o.situacao !== 'cancelada').map((o) => o.codigo)} descricao={descricao} aoFechar={() => setGerando(false)}
         aoGerar={(m) => { setGerando(false); setProblema(''); setMensagem(m); }} />}

@@ -6,7 +6,7 @@ import { useCatalogos } from '../cadastros/catalogosErp';
 import { Linha } from '../estoques/campos';
 import { data, moeda } from '../estoques/estoquesExemplo';
 import { opcao } from '../financeiro/titulosRegras';
-import { AVISO_REAL, DIA_DOS_DADOS, useIndiceErp, usePesquisa, usePessoasPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, DIA_DOS_DADOS, useIndiceErp, usePesquisa, usePessoasPorCodigo } from '../leituraErp';
 import { buscarCargasComSaida, lerNotas } from './notasErp';
 import { emTransito, linhasEmTransito, linkDaNota } from './notasRegras';
 
@@ -35,7 +35,7 @@ export default function ErpNotasTransitoPage() {
   const lista = useMemo(() => linhasEmTransito(resultado?.cargas ?? [], empresa, DIA_DOS_DADOS), [resultado, empresa]);
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <form className="form ficha-elevor transito-filtros" onSubmit={(e) => e.preventDefault()}>
         <Linha rotulo="Empresa:">
           <select className="campo cheio" aria-label="Empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)}>

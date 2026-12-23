@@ -4,7 +4,7 @@ import { avisoCheio, buscarErp, buscarPorPeriodo, LIMITE_BUSCA, lerDocumentoErp,
 import type { TituloErp } from '../financeiro/titulosRegras';
 import { ordenarNotas, type BuscaNotas, type CargaErp, type NotaErp } from './notasRegras';
 
-// Leitura das notas do ERP com dados reais (erp-notas; 2026-12-23), só consulta: cada nota lida é uma leitura. As regras puras ficam em
+// Leitura das notas do ERP com dados reais (erp-notas; 2026-12-23): cada nota lida é uma leitura. As regras puras ficam em
 // notasRegras.ts. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
 
 const NOTAS = 'erp-notas';
@@ -51,9 +51,10 @@ export async function buscarNotas(b: BuscaNotas): Promise<ResultadoNotas> {
 /** Os títulos que a nota gerou (erp-titulos.nota), pelo vencimento. */
 const lerTitulosDaNota = async (codigo: string) => (await buscarErp<TituloErp>('erp-titulos', [where('nota', '==', codigo)])).lista
   .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.sequencia - b.sequencia);
-export function useTitulosDaNota(codigo: string | null) {
+/** `situacao`: a nota que se cancela lê os títulos de novo. */
+export function useTitulosDaNota(codigo: string | null, situacao = '') {
   const { resultado, carregando, erro, pesquisar } = usePesquisa(lerTitulosDaNota);
-  useEffect(() => { if (codigo) pesquisar(codigo); }, [codigo, pesquisar]);
+  useEffect(() => { if (codigo) pesquisar(codigo); }, [codigo, situacao, pesquisar]);
   return { titulos: resultado, carregando, erro };
 }
 

@@ -67,6 +67,9 @@ export function conferirExpedicao(bruto: unknown, c: CatalogosExpedicao, antes: 
     if (linhas.some((x) => chaveLinha(x) === chaveLinha(nova))) return `${r}: o item ${nova.item} do pedido ${pedido} está repetido na carga.`;
     linhas.push(semVazios({ ...(deAntes.get(chaveLinha(nova)) ?? {}), ...nova, produto: '', quantidade: r4(quantidade) }) as LinhaCarga);
   }
+  // A linha com nota fica como está: a nota se cancela antes.
+  const mexida = (antes?.itens ?? []).find((l) => l.nota && linhas.find((x) => chaveLinha(x) === chaveLinha(l))?.quantidade !== l.quantidade);
+  if (mexida) return `O item ${mexida.item} do pedido ${mexida.pedido} já está na nota ${mexida.nota}: cancele a nota antes de tirá-lo ou mudar a quantidade.`;
   if (new Set(linhas.map((l) => l.pedido)).size > MAXIMO_PEDIDOS) return `A expedição pode levar até ${MAXIMO_PEDIDOS} pedidos.`;
   return {
     cabecalho: {
@@ -274,6 +277,8 @@ export function createErpExpedicoesService(store: ErpExpedicoesStore, hoje = hoj
     return store.transacao(async (t) => {
       const x = await lerExistente(t, cod);
       if (x.status !== 'aberta') recusar('A expedição está finalizada: reabra antes de excluir.');
+      const nota = x.itens.find((l) => l.nota)?.nota;
+      if (nota) recusar(`A carga já tem a nota ${nota}: cancele a nota antes de excluir.`);
       const indice = await t.lerIndice('expedicoes');
       t.apagarExpedicao(cod);
       t.gravarIndice('expedicoes', indice.filter((i) => String(i.codigo) !== cod));
