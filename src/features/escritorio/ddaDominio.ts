@@ -7,10 +7,35 @@ import { hojeIso } from './controleDominio';
 export type PessoaDda = { nome: string; documento: string };
 export type BoletoDda = { id: string; fornecedor: PessoaDda; sacador: PessoaDda | null; valor: number; vencimento: string; numero: string };
 export type EmpresaDda = { nome: string; convenio: string; arquivo: string; dia: string; anterior: string | null; boletos: BoletoDda[]; saiu: BoletoDda[] };
-export type RetratoDda = { versao: 1; geradoEm: string; enviadoEm: string; empresas: EmpresaDda[] };
+export type RetratoDda = { versao: 1; geradoEm: string; enviadoEm: string; empresas: EmpresaDda[]; conferencia?: ConferenciaErp | null };
+
+// Conferência com o ERP (2026-12-23): o robô cruza os boletos com os títulos a pagar e os títulos com o extrato do dia.
+export type SituacaoBoleto = 'certo' | 'vencimento_diferente' | 'valor_diferente' | 'outro_cnpj' | 'outra_empresa' | 'ja_baixado' | 'sem_titulo';
+export type SituacaoTitulo = 'nao_pago' | 'pago_sem_baixa' | 'pago_hoje' | 'agendado' | 'a_vencer';
+export type TituloErp = { codigo: string; numero: string; valor: number; vencimento: string };
+export type TituloConferido = TituloErp & { fornecedor: string; situacao: SituacaoTitulo; banco: string | null; debitoEm: string | null };
+type Contagem = { quantidade: number; valor: number };
+export type ConferenciaErp = {
+  versao: 1; geradoEm: string; extrato: { dia: string; lidoEm: string; contas: number } | null;
+  empresas: { nome: string; dia: string; boletos: { id: string; situacao: SituacaoBoleto; titulo: TituloErp | null }[]; titulos: TituloConferido[]; vencidosAntigos: Contagem; debitosSemTitulo: Contagem }[];
+};
+
+/** Rótulo e o que fazer, na ordem em que a aba mostra ("certo" não aparece como pendência). */
+export const SITUACOES_BOLETO: Record<Exclude<SituacaoBoleto, 'certo'>, { rotulo: string; dica: string }> = {
+  sem_titulo: { rotulo: 'Sem título no ERP', dica: 'Falta lançar, a nota ainda não chegou ou a cobrança não é nossa. Confira antes de pagar.' },
+  valor_diferente: { rotulo: 'Valor diferente no ERP', dica: 'Veja se há retenção, desconto ou erro de digitação no título.' },
+  vencimento_diferente: { rotulo: 'Vencimento diferente no ERP', dica: 'Vale a data do boleto.' },
+  outra_empresa: { rotulo: 'Título em outra empresa', dica: 'O boleto é de uma empresa e o título está em outra do grupo.' },
+  outro_cnpj: { rotulo: 'Título com outro CNPJ', dica: 'Mesmo valor e data próxima, mas outro CNPJ: pode ser financeira ou coincidência. Confirme.' },
+  ja_baixado: { rotulo: 'Já baixado no ERP', dica: 'O título consta pago, mas o boleto continua em aberto no DDA.' },
+};
+export const SITUACOES_TITULO: Record<SituacaoTitulo, string> = {
+  nao_pago: 'Vencido ou vence no dia, sem débito no extrato', pago_sem_baixa: 'Pago no banco, sem baixa no ERP',
+  a_vencer: 'Vence em até 3 dias, sem agendamento', agendado: 'Agendado no banco', pago_hoje: 'Pago no dia do extrato',
+};
 
 /** Boleto com a empresa, para as listas que juntam as empresas. */
-export type LinhaDda = BoletoDda & { empresa: string };
+export type LinhaDda = BoletoDda & { empresa: string; erp?: { situacao: SituacaoBoleto; titulo: TituloErp | null } };
 
 export type FiltrosDda = { empresa: string; busca: string };
 export const SEM_FILTROS_DDA: FiltrosDda = { empresa: '', busca: '' };
@@ -31,7 +56,12 @@ export function linhas(r: RetratoDda, lista: 'boletos' | 'saiu', filtros: Filtro
   const soDigitos = filtros.busca.replace(/\D/g, '');
   return r.empresas
     .filter((e) => !filtros.empresa || e.nome === filtros.empresa)
-    .flatMap((e) => e[lista].map((b) => ({ ...b, empresa: e.nome })))
+    .flatMap((e) => {
+      // Só vale a conferência feita sobre o mesmo arquivo do DDA; os que saíram da lista não são conferidos.
+      const c = lista === 'boletos' ? r.conferencia?.empresas.find((x) => x.nome === e.nome && x.dia === e.dia) : undefined;
+      const porId = new Map(c?.boletos.map((b) => [b.id, { situacao: b.situacao, titulo: b.titulo }]));
+      return e[lista].map((b): LinhaDda => ({ ...b, empresa: e.nome, ...(porId.has(b.id) ? { erp: porId.get(b.id) } : {}) }));
+    })
     .filter((b) => !busca
       || semAcento(`${b.fornecedor.nome} ${b.sacador?.nome ?? ''} ${b.numero}`).includes(busca)
       || (soDigitos.length >= 3 && `${b.fornecedor.documento} ${b.sacador?.documento ?? ''}`.includes(soDigitos)))
@@ -50,6 +80,26 @@ export function pertoDeVencer(xs: readonly LinhaDda[], hoje: string, dias: numbe
     vencidos: xs.filter((b) => b.vencimento < hoje),
     proximos: xs.filter((b) => b.vencimento >= hoje && b.vencimento <= limite),
   };
+}
+
+/** Os boletos com pendência no ERP, por situação, na ordem de SITUACOES_BOLETO; e quantos estão certos ou sem conferência. */
+export function pendenciasErp(xs: readonly LinhaDda[]) {
+  const grupos = (Object.keys(SITUACOES_BOLETO) as (keyof typeof SITUACOES_BOLETO)[])
+    .map((situacao) => ({ situacao, itens: xs.filter((b) => b.erp?.situacao === situacao) }))
+    .filter((g) => g.itens.length > 0);
+  return { grupos, certos: xs.filter((b) => b.erp?.situacao === 'certo').length, semConferencia: xs.filter((b) => !b.erp).length };
+}
+
+export type LinhaTitulo = TituloConferido & { empresa: string };
+
+/** Os títulos do ERP conferidos com o extrato, com os mesmos filtros da tela (empresa e busca). */
+export function titulosErp(c: ConferenciaErp, filtros: FiltrosDda): LinhaTitulo[] {
+  const busca = semAcento(filtros.busca.trim());
+  return c.empresas
+    .filter((e) => !filtros.empresa || e.nome === filtros.empresa)
+    .flatMap((e) => e.titulos.map((t) => ({ ...t, empresa: e.nome })))
+    .filter((t) => !busca || semAcento(`${t.fornecedor} ${t.numero} ${t.codigo}`).includes(busca))
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || b.valor - a.valor);
 }
 
 export function somarDias(dia: string, n: number): string {

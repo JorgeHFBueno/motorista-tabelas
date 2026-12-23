@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  DdaInvalido, conferirDda, formatoChaveEscritorio, hashChaveEscritorio, pessoaDaChaveEscritorio,
+  DdaInvalido, conferirConferencia, conferirDda, formatoChaveEscritorio, hashChaveEscritorio, pessoaDaChaveEscritorio,
 } from '../lib/escritorioDominio.js';
 import { ddaParaTela } from '../lib/escritorio.js';
 
@@ -79,6 +79,42 @@ test('código de barras ou linha digitável em qualquer campo derruba o retrato 
   assert.throws(() => conferirDda(dda({}, { boletos: [boleto({ numero: '1', linhaDigitavel: linha })] })), /linha digitável/);
 });
 
+const titulo = (extra = {}) => ({ codigo: '101', numero: 'NF 123', valor: 1234.56, vencimento: '2026-12-28', ...extra });
+const conferencia = (extra = {}, empresa = {}) => ({
+  versao: 1, geradoEm: '2026-12-22T12:05:00-03:00', extrato: { dia: '2026-12-22', lidoEm: '2026-12-22T12:04:00-03:00', contas: 2 },
+  empresas: [{
+    nome: 'Empresa A', dia: '2026-12-22',
+    boletos: [{ id: '0123456789abcdef', situacao: 'certo', titulo: titulo() }, { id: 'fedcba9876543210', situacao: 'sem_titulo', titulo: null }],
+    titulos: [{ ...titulo({ codigo: '102' }), fornecedor: 'Fornecedor Sintético A', situacao: 'pago_sem_baixa', banco: 'Banco X', debitoEm: '2026-12-21' }],
+    vencidosAntigos: { quantidade: 0, valor: 0 }, debitosSemTitulo: { quantidade: 1, valor: 10.5 },
+    ...empresa,
+  }],
+  ...extra,
+});
+
+test('conferência com o ERP: aceita com contagens; sem extrato também vale', () => {
+  assert.deepEqual(conferirConferencia(conferencia()), { versao: 1, geradoEm: '2026-12-22T12:05:00-03:00', empresas: 1, boletos: 2, certos: 1, titulos: 1 });
+  assert.doesNotThrow(() => conferirConferencia(conferencia({ extrato: null }, { titulos: [] })));
+});
+
+test('conferência fora do contrato é recusada com o motivo', () => {
+  const b = (x) => conferencia({}, { boletos: [{ id: '0123456789abcdef', situacao: 'certo', titulo: titulo(), ...x }] });
+  const t = (x) => conferencia({}, { titulos: [{ ...titulo(), fornecedor: 'F', situacao: 'nao_pago', banco: null, debitoEm: null, ...x }] });
+  assert.doesNotThrow(() => conferirConferencia(t({})));
+  const ruins = [
+    [null, /objeto/], [conferencia({ versao: 2 }), /versao/], [conferencia({ geradoEm: '2026-12-22' }), /geradoEm/],
+    [conferencia({ extrato: { dia: '22/12' } }), /extrato/], [conferencia({ empresas: [] }), /empresas/],
+    [conferencia({ empresas: [conferencia().empresas[0], conferencia().empresas[0]] }), /repetida/],
+    [conferencia({}, { boletos: null }), /boletos/], [b({ id: 'x' }), /id/], [b({ situacao: 'talvez' }), /situacao/],
+    [b({ titulo: null }), /titulo/], [b({ situacao: 'sem_titulo' }), /sem_titulo/], [b({ titulo: titulo({ codigo: 'a1' }) }), /codigo/],
+    [conferencia({}, { boletos: [conferencia().empresas[0].boletos[0], conferencia().empresas[0].boletos[0]] }), /repetido/],
+    [t({ situacao: 'x' }), /situacao/], [t({ fornecedor: '' }), /fornecedor/], [t({ valor: -1 }), /valor/], [t({ debitoEm: 'ontem' }), /debitoEm/], [t({ banco: '' }), /banco/],
+    [conferencia({}, { vencidosAntigos: { quantidade: 1.5, valor: 0 } }), /vencidosAntigos/], [conferencia({}, { debitosSemTitulo: null }), /debitosSemTitulo/],
+    [t({ numero: '1', extra: '7'.repeat(44) }), /código de barras/],
+  ];
+  for (const [r, motivo] of ruins) assert.throws(() => conferirConferencia(r), (e) => e instanceof DdaInvalido && motivo.test(e.message), String(motivo));
+});
+
 test('a tela: só quem edita a área Escritório recebe o DDA (quem só vê o Controle não); sem retrato, not-found', async () => {
   const pessoas = {
     edita: { ativo: true, perfis: {}, areas: { escritorio: 'editar' } },
@@ -87,9 +123,10 @@ test('a tela: só quem edita a área Escritório recebe o DDA (quem só vê o Co
     compras: { ativo: true, perfis: {}, areas: { compras: 'editar' } },
   };
   let leituras = 0;
-  const deps = (lido) => ({
+  const deps = (lido, conferida = null) => ({
     async funcionario(uid) { return pessoas[uid]; },
     async ler() { leituras += 1; return lido; },
+    async lerConferencia() { leituras += 1; return conferida; },
   });
   const guardado = { conteudo: Buffer.from(JSON.stringify(dda())), enviadoEm: '2026-12-22 04:16:12' };
   await assert.rejects(ddaParaTela(undefined, deps(guardado)), { code: 'unauthenticated' });
@@ -100,6 +137,9 @@ test('a tela: só quem edita a área Escritório recebe o DDA (quem só vê o Co
   const lido = await ddaParaTela('edita', deps(guardado));
   assert.equal(lido.versao, 1);
   assert.equal(lido.enviadoEm, '2026-12-22 04:16:12');
+  assert.equal(lido.conferencia, null, 'antes da primeira conferência');
+  const comErp = await ddaParaTela('edita', deps(guardado, Buffer.from(JSON.stringify(conferencia()))));
+  assert.equal(comErp.conferencia.empresas[0].boletos[0].situacao, 'certo');
   assert.equal((await ddaParaTela('adm2', deps(guardado))).empresas[0].boletos.length, 2);
   await assert.rejects(ddaParaTela('edita', deps(null)), { code: 'not-found' });
 });

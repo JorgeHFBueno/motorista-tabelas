@@ -164,7 +164,8 @@ function ComoUsar({ api }: { api: ApiDeArea }) {
           <li><Codigo>{e}/dda</Codigo>: o que está guardado (quando foi enviado, por quem, gerado em, empresas, boletos e tamanho), sem os dados.</li>
         </Box>
         <Typography color="text.secondary">
-          Envio, só com chave de quem edita a área Escritório: PUT <Codigo>{e}/dda</Codigo>, com o retrato do DDA em JSON no corpo (versão 1, até 5 MB).
+          Envio, só com chave de quem edita a área Escritório: PUT <Codigo>{e}/dda</Codigo>, com o retrato do DDA em JSON no corpo (versão 1, até 5 MB), e
+          PUT <Codigo>{e}/conferencia</Codigo>, com a conferência dos boletos e títulos do ERP (versão 1).
           O retrato é conferido inteiro antes de gravar: com algum problema (inclusive código de barras ou linha digitável em qualquer campo), volta 400
           com o motivo e a tela continua com o anterior. O anterior fica guardado como cópia.
         </Typography>
