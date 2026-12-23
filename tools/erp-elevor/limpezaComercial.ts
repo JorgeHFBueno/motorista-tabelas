@@ -474,7 +474,8 @@ export function conferirComercial(f: { notas?: Linha[]; itens?: Linha[]; centros
   if (f.pedidos) {
     const pedidos = de('erp-pedidos/');
     bate('pedidos', pedidos.length, f.pedidos.length);
-    const totalItens = r2(f.pedidosItens!.filter((i) => new Set(f.pedidos.map((p) => codigo(p.Cod))).has(codigo(i.CodPedidos))).reduce((s, i) => s + numero(i.ValorTotal), 0));
+    const codsPedidos = new Set(f.pedidos.map((p) => codigo(p.Cod)));
+    const totalItens = r2(f.pedidosItens!.filter((i) => codsPedidos.has(codigo(i.CodPedidos))).reduce((s, i) => s + numero(i.ValorTotal), 0));
     bate('valor dos pedidos', r2(pedidos.reduce((s, p) => s + numero(p.valor), 0)),
       r2(totalItens - f.pedidos.reduce((s, p) => s + numero(p.Descontos) - numero(p.ValorFrete) - numero(p.Acrescimos), 0)));
     bate('itens dos pedidos', pedidos.reduce((s, p) => s + (p.itens as Doc[]).length, 0), f.pedidosItens!.length);

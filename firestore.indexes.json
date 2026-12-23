@@ -731,6 +731,16 @@
       "collectionGroup": "erp-contagens",
       "fieldPath": "itens",
       "indexes": []
+    },
+    {
+      "collectionGroup": "erp-producoes",
+      "fieldPath": "componentes",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "erp-producoes",
+      "fieldPath": "pedidos",
+      "indexes": []
     }
   ]
 }

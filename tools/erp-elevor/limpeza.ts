@@ -13,6 +13,7 @@ import { dreDoElevor } from './limpezaDre';
 import { conferirContabilidade, contabilidadeDoElevor } from './limpezaContabilidade';
 import { conferirFinanceiro, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from './limpezaFinanceiro';
 import { conferirComercial, estoqueDoElevor, notasDoElevor, pedidosDoElevor, type FontesEstoque, type FontesNotas, type FontesPedidos } from './limpezaComercial';
+import { conferirProducao, producaoDoElevor, type FontesProducao } from './limpezaProducao';
 import {
   aliquotasDoElevor, fasesObraDoElevor, mensagensDoElevor, motivosDoElevor, naturezasDoElevor, tabelasPrecoDoElevor, vendedoresDoElevor,
 } from './limpezaCadastrosBase';
@@ -310,5 +311,20 @@ export const LIMPEZAS = {
     },
     converter: (f, ctx) => estoqueDoElevor(f as FontesEstoque, ctx.avisar),
     conferir: (f, documentos) => conferirComercial({ kardex: f.kardex }, documentos),
+  }),
+  // Produção (2026-12-23; limpezaProducao.ts): as OPs, o índice e os status. Lê os itens de pedido (a sequência) e o Kardex (a
+  // conferência). O índice tem o nome do cliente: sem amostra no terminal.
+  producao: limpeza({
+    origens: {
+      producoes: '360-producoes', componentes: '360-producoes-componentes', ligacoes: '360-producoes-pedidos-itens', status: '360-producoes-status',
+      pedidosItens: '360-pedidos-itens', kardex: '360-kardex',
+    },
+    documentos: ['erp-indices/pessoas-0', 'erp-indices/pessoas-1'],
+    pessoal: true,
+    converter: (f, ctx) => {
+      const nomes = new Map(Object.values(ctx.lidos).flatMap((d) => d.itens as Array<{ codigo: string; nome: string }>).map((p) => [String(p.codigo), p.nome]));
+      return producaoDoElevor(f as FontesProducao, nomes, ctx.avisar);
+    },
+    conferir: (f, documentos) => conferirProducao(f as FontesProducao, documentos),
   }),
 } satisfies Record<string, Limpeza>;

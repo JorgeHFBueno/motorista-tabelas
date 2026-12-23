@@ -8,6 +8,7 @@ import { codigoComDigito, digitoVerificador, itemLC116, textoDoHtml } from '../t
 import { cidadesDoElevor, cnpjValido, cpfValido, emailsDe, nascimentoLimpo, pessoasDoElevor, rgLimpo, soFuncionario, telefonesDe } from '../tools/erp-elevor/limpezaPessoas';
 import { conferirFinanceiro, consertarTexto, dataCorrigida, financeiroDoElevor, regrasConciliacaoDoElevor, type FontesFinanceiro } from '../tools/erp-elevor/limpezaFinanceiro';
 import { camposDe, dataBr, freteNFe, kardexDoElevor, sentidoNota } from '../tools/erp-elevor/limpezaComercial';
+import { conferirProducao, producaoDoElevor, statusProducaoDoElevor } from '../tools/erp-elevor/limpezaProducao';
 import configuracao from '../tools/erp-elevor/tabelas-360.json';
 
 test('360-*: collection names drop TAB_ and go to lowercase with hyphens', () => {
@@ -580,4 +581,41 @@ test('limpeza Comercial: o Kardex refaz o saldo pela data, o acerto vira a difer
   assert.equal(k(5).terceiro, '55');
   assert.equal(k(5).chave, '10|1|3|55');
   assert.equal(finais.get('10|1|1|'), 4);
+});
+
+test('limpeza Produção: o status 0 vale, a OP leva componentes e pedidos, a cancelada fica sem estoque e o Kardex confere', () => {
+  const status = [
+    { Cod: 1, Descricao: 'Finalizado', AtualizaEstoque: true, Finalizado: true }, { Cod: 11, Descricao: 'AJUSTE DE CUSTOS', ListarPainelProducoes: true },
+    { Cod: 2, Descricao: '101 - ESTRIBO', ListarPainelProducoes: true }, { Cod: 9, Descricao: '100 Ag. Projeto', ListarPainelProducoes: true },
+    { Cod: 0, Descricao: 'Aberto', ListarPainelProducoes: true },
+  ];
+  assert.deepEqual(statusProducaoDoElevor(status).map((s) => [s.codigo, s.sequencia]), [['0', 1], ['9', 2], ['2', 3], ['11', 4], ['1', 5]]);
+  const op = { CodEmpresas: 1, CodClientes: 7, CodProdutos: 100, Quantidade: 2, DataAbertura: '2026-01-05T00:00:00.000', TipoEstoqueProdutoFinal: 1, TipoEstoqueBaixaComponentes: 1 };
+  const mov = (CodProducoes: number, CodProdutos: number, Situacao: string, QuantidadeNota: number) => ({ CodProducoes, CodProdutos, Situacao, QuantidadeNota });
+  const fontes = {
+    status,
+    producoes: [
+      { ...op, Cod: 1, CodProducoesStatus: 1, Situacao: 'N', EstoqueAtualizado: true, DataFechamento: '2026-01-09T00:00:00.000', DataAtualizacaoEstoque: '2026-01-09T00:00:00.000' },
+      { ...op, Cod: 2, CodProducoesStatus: 1, Situacao: 'C', EstoqueAtualizado: true, MotivoCancelamento: 'erro' },
+      { ...op, Cod: 3, CodProducoesStatus: 0, Situacao: 'N', EstoqueAtualizado: null },
+    ],
+    componentes: [
+      { Cod: 2, CodProducoes: 1, CodProdutos: 20, Quantidade: 1.5, CustoMedio: 3 }, { Cod: 1, CodProducoes: 1, CodProdutos: 10, Quantidade: 4, CustoMedio: 0 },
+      { Cod: 3, CodProducoes: null, CodProdutos: 10, Quantidade: 1, CustoMedio: 1 },
+    ],
+    ligacoes: [{ Cod: 1, CodProducoes: 1, CodPedidosItens: 900 }],
+    pedidosItens: [{ Cod: 900, CodPedidos: 55, Item: 3 }],
+    kardex: [mov(1, 100, 'E', 2), mov(1, 10, 'S', 4), mov(1, 20, 'S', 1.5), mov(2, 100, 'E', 2), mov(2, 100, 'S', 2)],
+  };
+  const avisos: string[] = [];
+  const docs = producaoDoElevor(fontes, new Map([['7', 'Obra Exemplo']]), (a) => avisos.push(a));
+  assert.deepEqual(docs['erp-producoes/1'].componentes, [{ produto: '10', quantidade: 4, custoMedio: 0 }, { produto: '20', quantidade: 1.5, custoMedio: 3 }]);
+  assert.deepEqual(docs['erp-producoes/1'].pedidos, [{ pedido: '55', item: 3 }]);
+  assert.deepEqual([docs['erp-producoes/2'].estoqueAtualizado, docs['erp-producoes/2'].situacao, docs['erp-producoes/3'].status], [false, 'cancelada', '0']);
+  assert.equal('previsao' in docs['erp-producoes/1'], false, 'vazio não entra');
+  assert.deepEqual((docs['erp-indices/producoes'].itens as Array<{ codigo: string }>).map((i) => i.codigo), ['3', '2', '1']);
+  assert.deepEqual(avisos.map((a) => a.split(' ')[0]), ['1', '2']);
+  assert.ok(conferirProducao(fontes, docs).every((l) => l.startsWith('ok')), conferirProducao(fontes, docs).join(' | '));
+  const errado = { ...fontes, kardex: fontes.kardex.slice(1) };
+  assert.ok(conferirProducao(errado, docs).some((l) => l.startsWith('DIFERENÇA')), 'a entrada do produto faltando no Kardex aparece');
 });

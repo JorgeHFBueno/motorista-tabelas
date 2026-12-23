@@ -45,7 +45,7 @@ before(async () => {
 after(async () => env?.cleanup());
 
 // Comercial e Estoques (2026-12-17): as mesmas regras, só adm2 lê e ninguém grava pelo cliente.
-const COMERCIAL = [['erp-notas', '4525'], ['erp-notas-destinadas', '4'.repeat(44)], ['erp-pedidos', '1201'], ['erp-expedicoes', '101'], ['erp-kardex', '20509'], ['erp-contagens', '3']];
+const COMERCIAL = [['erp-notas', '4525'], ['erp-notas-destinadas', '4'.repeat(44)], ['erp-pedidos', '1201'], ['erp-expedicoes', '101'], ['erp-kardex', '20509'], ['erp-contagens', '3'], ['erp-producoes', '1112']];
 
 test('[firestore] erp-titulos: only an active adm2 reads', async () => {
   for (const [colecao, id] of [['erp-titulos', '1000000'], ['erp-indices', 'titulos-abertos-P'], ['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5'], ['erp-extratos', '5_1'], ['erp-conciliacoes', '1000000'], ['erp-cheques', '1000000'], ['erp-orcamento', '2026'], ['erp-contabilidade', '4627'], ...COMERCIAL]) {

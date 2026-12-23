@@ -2942,6 +2942,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ERP, Produção (2026-12-23; Manuscript 01_FIRESTORE/COLECOES/erp-producao.md): as ordens de produção, vindas da limpeza das 360-*.
+    // Só adm2 lê; ninguém grava pelo cliente (a importação usa a conta do responsável; as Functions do módulo vêm depois).
+    match /erp-producoes/{codigo} {
+      allow read: if isAdm2();
+      allow write: if false;
+    }
+
     // Default deny for every undeclared collection and subcollection.
     match /{document=**} {
       allow read, write: if false;
