@@ -1,12 +1,12 @@
 ﻿coluna;tipo;campo na nossa tela;nivel;proposta;campo erp;observacao
-Cod;int;Código;Público;converter;codigo;em texto
+Cod;int;Código;Público;converter;codigo;em texto | 2026-12-23: o status Aberto tem o código 0: não tratar 0 como vazio
 Descricao;varchar(50);Descrição;Público;renomear;descricao;
 AtualizaEstoque;bit;Atualiza Estoque;Público;converter;atualizaEstoque;booleano
-Sequencia;tinyint;Sequência;Público;renomear;sequencia;
+Sequencia;tinyint;Sequência;Público;converter;sequencia;"2026-12-23: vazia nos 12: a ordem sai do número no nome (100, 101...); Aberto primeiro e Finalizado por último"
 Finalizado;bit;Finalizado;Público;converter;finalizado;booleano
 ListarPainelProducoes;bit;Mostrar no Painel;Público;converter;painel;booleano
-AtualizarLotePedidoOrigem;bit;;Público;decidir na puxada;;"lotes: as tabelas estão vazias; sai se vier falso em todos"
-SolicitarAtualizacaoCustos;bit;;Público;decidir na puxada;pedirAtualizacaoCustos;fica se algum status usar
-SolicitarAtualizacaoCustosProducao;bit;;Público;decidir na puxada;pedirAtualizacaoCustosProducao;fica se algum status usar
-AtualizarEstoqueDisponivelComponentes;bit;;Público;decidir na puxada;reservaComponentes;fica se algum status usar (o disponível = saldo menos o reservado)
-AtualizarEstoqueDisponivelProdutoASerProduzido;bit;;Público;decidir na puxada;reservaProduto;idem
+AtualizarLotePedidoOrigem;bit;;Público;descartar;;"lotes: as tabelas estão vazias; sai se vier falso em todos | 2026-12-23: falsa nos 12"
+SolicitarAtualizacaoCustos;bit;;Público;descartar;;fica se algum status usar | 2026-12-23: falsa nos 12
+SolicitarAtualizacaoCustosProducao;bit;;Público;descartar;;fica se algum status usar | 2026-12-23: falsa nos 12
+AtualizarEstoqueDisponivelComponentes;bit;;Público;converter;reservaComponentes;fica se algum status usar (o disponível = saldo menos o reservado) | 2026-12-23: verdadeira em 8 dos 12
+AtualizarEstoqueDisponivelProdutoASerProduzido;bit;;Público;converter;reservaProduto;idem | 2026-12-23: verdadeira em 8 dos 12

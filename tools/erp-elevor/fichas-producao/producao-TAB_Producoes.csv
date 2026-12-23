@@ -12,20 +12,20 @@ Observacao;varchar(8000);Observações gerais da produção;Interno;renomear;obs
 EstoqueAtualizado;bit;(controle interno);Interno;converter;estoqueAtualizado;"verdadeiro depois que o status que atualiza estoque lançou o Kardex; conferir contra o status e o Kardex"
 Situacao;char(1);Situação (consulta);Público;converter;situacao;"normal ou cancelada; medir os códigos"
 MotivoCancelamento;varchar(100);Motivo do cancelamento;Interno;renomear;motivoCancelamento;
-CodFuncionarios;int;;Interno;decidir na puxada;funcionario;"no Elevor e não na nossa ficha; fica se vier preenchido"
-CodMaquinas;int;;Público;decidir na puxada;maquina;TAB_Maquinas está vazia: sai se vier vazio
-CodProducoesOrigem;int;;Público;decidir na puxada;origem;"a OP de origem (desmembramento?); fica se vier preenchido"
+CodFuncionarios;int;;Interno;manter;funcionario;"no Elevor e não na nossa ficha; fica se vier preenchido | 2026-12-23: preenchida em 543 de 1.108"
+CodMaquinas;int;;Público;descartar;;TAB_Maquinas está vazia: sai se vier vazio | 2026-12-23: zero em todas
+CodProducoesOrigem;int;;Público;descartar;;"a OP de origem (desmembramento?); fica se vier preenchido | 2026-12-23: vazia em todas"
 CodUsuariosIntegracaoContabil;int;;Interno;descartar;;integração contábil do Elevor
-CodOrdensServicosNewOrigem;int;;Público;decidir na puxada;ordemServico;"ordem de serviço de origem; o ERP não tem O.S."
+CodOrdensServicosNewOrigem;int;;Público;descartar;;"ordem de serviço de origem; o ERP não tem O.S. | 2026-12-23: vazia em todas"
 TipoEstoqueProdutoFinal;int;Estoque do produto;Público;converter;tipoEstoqueProduto;1 Próprio, 2 Fábrica, 3 Retirado (como no Kardex), em texto
 TipoEstoqueBaixaComponentes;int;Estoque dos componentes;Público;converter;tipoEstoqueComponentes;idem
-DataAtualizacaoEstoque;datetime;;Interno;decidir na puxada;estoqueAtualizadoEm;a data em que a OP lançou o Kardex
-NumeroControle;varchar(50);Número/Controle O.S. (filtro);Interno;decidir na puxada;numeroControle;"a consulta tem o filtro e a ficha não guarda; fica se vier preenchido"
-QuantidadeUnidades;money;;Interno;decidir na puxada;quantidadeUnidades;"na tela do Elevor (txtQuantidadeUnidades); fica se vier preenchido"
+DataAtualizacaoEstoque;datetime;;Interno;converter;estoqueAtualizadoEm;"a data em que a OP lançou o Kardex | 2026-12-23: preenchida nas 1.060 com estoque atualizado; AAAA-MM-DD"
+NumeroControle;varchar(50);Número/Controle O.S. (filtro);Interno;descartar;;"a consulta tem o filtro e a ficha não guarda; fica se vier preenchido | 2026-12-23: vazia em todas"
+QuantidadeUnidades;money;;Interno;manter;quantidadeUnidades;"na tela do Elevor (txtQuantidadeUnidades); fica se vier preenchido | 2026-12-23: diferente de zero em só 6 de 1.108"
 CodProdutosFormulacoes;int;Formulação;Público;renomear;formulacao;código da fórmula em erp-produtos.formulacoes
-CodUsuariosCriacao;int;;Interno;decidir na puxada;usuarioElevor;quem criou, pelo código do usuário do Elevor (de-para à mão, como no Kardex)
+CodUsuariosCriacao;int;;Interno;manter;usuarioElevor;quem criou, pelo código do usuário do Elevor (de-para à mão, como no Kardex) | 2026-12-23: preenchida em todas (6 usuários)
 Safra;int;;Público;descartar;;agro
-TipoProducaoMix;int;;Público;decidir na puxada;;sai se vier vazio ou igual em todas
+TipoProducaoMix;int;;Público;descartar;;sai se vier vazio ou igual em todas | 2026-12-23: vazia em todas
 CodComponenteLote;int;;Público;descartar;;lotes: as tabelas estão vazias
 NumeroBoletim;varchar(20);;Público;descartar;;análise de sementes
 DataAnalise;datetime;;Público;descartar;;análise de sementes
