@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DdaInvalido } from '../lib/escritorioDominio.js';
 import {
-  LancamentoRecusado, VALIDADE_MS, conferirLancador, montarLancamento, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
+  LancamentoRecusado, VALIDADE_MS, boletoParaAvulso, conferirLancador, montarLancamento, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
 } from '../lib/escritorioLancamentoDominio.js';
 
 // Escritório › DDA › Lançar no ERP (2026-12-23). Dados sintéticos.
@@ -64,6 +64,14 @@ test('aprovar: só a versão simulada, recente, e com a gravação liberada no r
   assert.throws(() => podeAprovar(l, 3, 0, VALIDADE_MS + 1, { grava: true }), recusado(/mais de um dia/));
   assert.throws(() => podeAprovar(l, 3, null, 1, { grava: true }), recusado(/mais de um dia/));
   for (const r of [undefined, { grava: false }]) assert.throws(() => podeAprovar(l, 3, 1000, 2000, r), recusado(/só simulando/));
+});
+
+test('aprovar confere de novo o boleto: título ou nota que apareceu depois da simulação é recusado', () => {
+  const fontes = (f = {}) => ({ retrato: retrato(), conferencia: conferencia(), lancador: lancador(), ...f });
+  assert.equal(boletoParaAvulso(ID, fontes()).boleto.id, ID);
+  assert.throws(() => boletoParaAvulso(ID, fontes({ conferencia: conferencia('certo') })), recusado(/achou um título/));
+  assert.throws(() => boletoParaAvulso(ID, fontes({ lancador: lancador({ caminho: 'nota_existe', nota: { numero: '55', onde: 'fiscal' } }) })), recusado(/nota 55.*duplicaria/));
+  assert.throws(() => boletoParaAvulso(ID, fontes({ lancador: null })), recusado(/não preparou/));
 });
 
 test('cancelar e resolver o incerto', () => {

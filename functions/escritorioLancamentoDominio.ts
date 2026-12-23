@@ -83,13 +83,21 @@ export function boletoSemTitulo(id: unknown, retrato: AnyRecord | null, conferen
   return { empresa: empresa.nome as string, boleto };
 }
 
-/** O documento do lançamento, sem quem e quando. O cliente só escolhe os `dados`; o resto sai do DDA, da conferência e do ERP. */
-export function montarLancamento(id: unknown, entrada: unknown, fontes: { retrato: AnyRecord | null; conferencia: AnyRecord | null; lancador: AnyRecord | null }) {
+type Fontes = { retrato: AnyRecord | null; conferencia: AnyRecord | null; lancador: AnyRecord | null };
+
+/** O boleto pode virar título avulso agora: sem título, sem nota e com cadastro. Vale no pedido e, de novo, na aprovação: a nota pode ter chegado depois da simulação. */
+export function boletoParaAvulso(id: unknown, fontes: Fontes) {
   const { empresa, boleto } = boletoSemTitulo(id, fontes.retrato, fontes.conferencia);
   const sugestao = fontes.lancador?.boletos?.find((b: AnyRecord) => b.id === id) as AnyRecord | undefined;
   if (!fontes.lancador || !sugestao) return recusa('O robô ainda não preparou este boleto para lançar. Tente depois da próxima rodada.');
   if (sugestao.caminho === 'nota_existe') return recusa(`Existe a nota ${sugestao.nota?.numero ?? ''} deste fornecedor: o certo é dar entrada na nota. Um título avulso duplicaria a conta.`);
   if (sugestao.caminho === 'sem_cadastro' || !sugestao.fornecedor) return recusa('O fornecedor não tem cadastro no ERP. Cadastre lá antes de lançar.');
+  return { empresa, boleto, sugestao, lancador: fontes.lancador };
+}
+
+/** O documento do lançamento, sem quem e quando. O cliente só escolhe os `dados`; o resto sai do DDA, da conferência e do ERP. */
+export function montarLancamento(id: unknown, entrada: unknown, fontes: Fontes) {
+  const { empresa, boleto, sugestao, lancador } = boletoParaAvulso(id, fontes);
   if (!(boleto.valor > 0)) return recusa('Este boleto não traz o valor no DDA: lance pelo ERP.');
   if (!ehObjeto(entrada)) return recusa('Faltam os dados do lançamento.');
   if (entrada.semNota !== true) return recusa('Confirme que não há nota fiscal para este boleto.');
@@ -98,9 +106,9 @@ export function montarLancamento(id: unknown, entrada: unknown, fontes: { retrat
   if (!Number.isInteger(entrada.sequencia) || entrada.sequencia < 1 || entrada.sequencia > 999) recusa('A parcela é um número de 1 a 999.');
   if (!TIPOS_DOCUMENTO.includes(entrada.tipoDocumento)) recusa('Escolha o tipo de documento.');
   if (!data(entrada.emissao) || entrada.emissao > boleto.vencimento) recusa('A emissão precisa ser uma data até o vencimento.');
-  const plano = fontes.lancador.planos.find((p: AnyRecord) => p.conta === entrada.plano) as AnyRecord | undefined;
+  const plano = lancador.planos.find((p: AnyRecord) => p.conta === entrada.plano) as AnyRecord | undefined;
   if (!plano) return recusa('Escolha o plano de contas.');
-  const centro = fontes.lancador.centros.find((c: AnyRecord) => c.codigo === entrada.centro) as AnyRecord | undefined;
+  const centro = lancador.centros.find((c: AnyRecord) => c.codigo === entrada.centro) as AnyRecord | undefined;
   if (!centro) return recusa('Escolha o centro de custo.');
   const subcentro = centro.subcentros.find((s: AnyRecord) => s.codigo === entrada.subcentro) as AnyRecord | undefined;
   if (centro.subcentros.length && !subcentro) return recusa(`O centro ${centro.nome} pede a obra, a placa ou a máquina.`);

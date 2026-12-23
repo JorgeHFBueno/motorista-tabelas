@@ -9,7 +9,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { db } from './firebaseAdmin.js';
 import { editaArea } from './credenciais.js';
 import {
-  LancamentoRecusado, STATUS_DO_ROBO, VALIDADE_MS, boletoSemTitulo, montarLancamento, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
+  LancamentoRecusado, STATUS_DO_ROBO, VALIDADE_MS, boletoParaAvulso, montarLancamento, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
   type StatusLancamento,
 } from './escritorioLancamentoDominio.js';
 
@@ -35,10 +35,10 @@ async function agir(pessoa: PessoaRef, pedido: AnyRecord): Promise<{ status: Sta
   const { acao } = pedido;
   if (!['pedir', 'aprovar', 'cancelar', 'resolver'].includes(acao)) throw new LancamentoRecusado('Ação desconhecida.');
   if (typeof pedido.boleto !== 'string' || !/^[0-9a-f]{16}$/.test(pedido.boleto)) throw new LancamentoRecusado('Boleto inválido.');
-  // Pedir e aprovar conferem de novo contra o DDA e a conferência de agora: o título pode ter aparecido nesse meio-tempo.
+  // Pedir e aprovar conferem de novo contra o DDA, a conferência e o lançador de agora: o título ou a nota podem ter aparecido nesse meio-tempo.
   const fontes = acao === 'pedir' || acao === 'aprovar' ? await fontesDoStorage() : null;
   const base = acao === 'pedir' ? montarLancamento(pedido.boleto, pedido.dados, fontes!) : null;
-  if (acao === 'aprovar') boletoSemTitulo(pedido.boleto, fontes!.retrato, fontes!.conferencia);
+  if (acao === 'aprovar') boletoParaAvulso(pedido.boleto, fontes!);
   const ref = db.collection(LANCAMENTOS).doc(pedido.boleto);
   const agora = FieldValue.serverTimestamp();
   return db.runTransaction(async (t) => {
