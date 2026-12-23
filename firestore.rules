@@ -2795,6 +2795,54 @@ service cloud.firestore {
         && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
     }
 
+    // DDA, as decisões sobre as pendências (Manuscript 01_FIRESTORE/COLECOES/escritorio-dda.md, 2026-12-23): uma decisão por boleto
+    // (o id do boleto no retrato) e uma regra por fornecedor (o CNPJ). Só quem EDITA o Escritório lê e grava, como na tela do DDA
+    // (quem só vê o Controle não vê os boletos), assinando com o próprio uid. O boleto da decisão não muda; decisão não se apaga.
+    function ddaTexto(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function ddaDecisao(d) {
+      return d.keys().hasOnly(['schemaVersion', 'boleto', 'empresa', 'fornecedor', 'documento', 'valor', 'vencimento', 'numero', 'decisao',
+          'responsavel', 'observacao', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+        && d.keys().hasAll(['schemaVersion', 'boleto', 'empresa', 'fornecedor', 'documento', 'valor', 'vencimento', 'numero', 'decisao',
+          'responsavel', 'observacao', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+        && d.schemaVersion == 1
+        && ddaTexto(d.empresa, 80) && ddaTexto(d.fornecedor, 120) && ddaTexto(d.numero, 30)
+        && (d.documento == 'CPF oculto' || (d.documento is string && d.documento.matches('^[0-9A-Z]{14}$')))
+        && d.valor is number && d.valor >= 0
+        && d.vencimento is string && d.vencimento.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.decisao in ['', 'lancar', 'aguardar_carga', 'fornecedor', 'indevida']
+        && (d.responsavel == null || (d.responsavel is map && d.responsavel.keys().hasOnly(['uid', 'nome'])
+          && d.responsavel.keys().hasAll(['uid', 'nome']) && ddaTexto(d.responsavel.uid, 128) && ddaTexto(d.responsavel.nome, 200)))
+        && ddaTexto(d.observacao, 500)
+        && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
+    }
+    match /escritorio-dda-decisoes/{boletoId} {
+      allow read: if editaArea('escritorio');
+      allow create: if editaArea('escritorio') && boletoId.matches('^[0-9a-f]{16}$') && request.resource.data.boleto == boletoId
+        && ddaDecisao(request.resource.data)
+        && comercialPessoa(request.resource.data.criadoPor) && request.resource.data.registradoEm == request.time;
+      allow update: if editaArea('escritorio') && ddaDecisao(request.resource.data)
+        && didNotChange(['boleto', 'empresa', 'fornecedor', 'documento', 'valor', 'vencimento', 'numero', 'criadoPor', 'registradoEm']);
+      allow delete: if false;
+    }
+
+    function ddaRegra(d) {
+      return d.keys().hasOnly(['schemaVersion', 'documento', 'nome', 'indevida', 'observacao', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+        && d.keys().hasAll(['schemaVersion', 'documento', 'nome', 'indevida', 'observacao', 'criadoPor', 'registradoEm', 'atualizadoPor', 'atualizadoEm'])
+        && d.schemaVersion == 1
+        && ddaTexto(d.nome, 120) && d.indevida is bool && ddaTexto(d.observacao, 500)
+        && comercialPessoa(d.atualizadoPor) && d.atualizadoEm == request.time;
+    }
+    match /escritorio-dda-regras/{documento} {
+      allow read, delete: if editaArea('escritorio');
+      allow create: if editaArea('escritorio') && documento.matches('^[0-9A-Z]{14}$') && request.resource.data.documento == documento
+        && ddaRegra(request.resource.data)
+        && comercialPessoa(request.resource.data.criadoPor) && request.resource.data.registradoEm == request.time;
+      allow update: if editaArea('escritorio') && ddaRegra(request.resource.data)
+        && didNotChange(['documento', 'nome', 'criadoPor', 'registradoEm']);
+    }
+
     match /escritorio-controle/{lancamentoId} {
       allow read: if veArea('escritorio');
       allow create: if editaArea('escritorio') && escritorioLancamento(request.resource.data)

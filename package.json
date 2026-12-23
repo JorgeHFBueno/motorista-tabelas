@@ -57,7 +57,7 @@
     "test:dashboard-financeiro": "esbuild tests/dashboard-financeiro.test.ts --bundle --platform=node --format=esm --outfile=.tmp-dashboard-financeiro.test.mjs && node --test .tmp-dashboard-financeiro.test.mjs",
     "test:almoxarifado": "esbuild tests/almoxarifado.test.ts --bundle --platform=node --format=esm --outfile=.tmp-almoxarifado.test.mjs && node --test .tmp-almoxarifado.test.mjs",
     "test:escritorio": "esbuild tests/escritorio-controle.test.ts --bundle --platform=node --format=esm --outfile=.tmp-escritorio-controle.test.mjs && node --test .tmp-escritorio-controle.test.mjs",
-    "test:escritorio-dda": "esbuild tests/escritorio-dda.test.ts --bundle --platform=node --format=esm --outfile=.tmp-escritorio-dda.test.mjs && node --test .tmp-escritorio-dda.test.mjs",
+    "test:escritorio-dda": "esbuild tests/escritorio-dda.test.ts tests/escritorio-dda-decisoes.test.ts --bundle --platform=node --format=esm --out-extension:.js=.mjs --outdir=.tmp-escritorio-dda && node --test .tmp-escritorio-dda/escritorio-dda.test.mjs .tmp-escritorio-dda/escritorio-dda-decisoes.test.mjs",
     "test:veiculos-documentos": "esbuild tests/veiculos-documentos.test.ts --bundle --platform=node --format=esm --outfile=.tmp-veiculos-documentos.test.mjs && node --test .tmp-veiculos-documentos.test.mjs",
     "test:comercial": "esbuild tests/comercial.test.ts --bundle --platform=node --format=esm --outfile=.tmp-comercial.test.mjs && node --test .tmp-comercial.test.mjs",
     "test:portal-cliente": "esbuild tests/portal-cliente.test.ts --bundle --platform=node --format=esm --outfile=.tmp-portal-cliente.test.mjs && node --test .tmp-portal-cliente.test.mjs",

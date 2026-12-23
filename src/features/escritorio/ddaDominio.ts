@@ -7,7 +7,7 @@ import { hojeIso } from './controleDominio';
 export type PessoaDda = { nome: string; documento: string };
 export type BoletoDda = { id: string; fornecedor: PessoaDda; sacador: PessoaDda | null; valor: number; vencimento: string; numero: string };
 export type EmpresaDda = { nome: string; convenio: string; arquivo: string; dia: string; anterior: string | null; boletos: BoletoDda[]; saiu: BoletoDda[] };
-export type RetratoDda = { versao: 1; geradoEm: string; enviadoEm: string; empresas: EmpresaDda[]; conferencia?: ConferenciaErp | null };
+export type RetratoDda = { versao: 1; geradoEm: string; enviadoEm: string; empresas: EmpresaDda[]; conferencia?: ConferenciaErp | null; pessoas?: { uid: string; nome: string }[] };
 
 // Conferência com o ERP (2026-12-23): o robô cruza os boletos com os títulos a pagar e os títulos com o extrato do dia.
 export type SituacaoBoleto = 'certo' | 'vencimento_diferente' | 'valor_diferente' | 'outro_cnpj' | 'outra_empresa' | 'ja_baixado' | 'sem_titulo';
