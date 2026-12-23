@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  DdaInvalido, conferirConferencia, conferirDda, formatoChaveEscritorio, hashChaveEscritorio, pessoaDaChaveEscritorio,
+  DdaInvalido, conferirConferencia, conferirDda, formatoChaveEscritorio, hashChaveEscritorio, pessoaDaChaveEscritorio, pessoasDoEscritorio,
 } from '../lib/escritorioDominio.js';
 import { ddaParaTela } from '../lib/escritorio.js';
 
@@ -115,6 +115,15 @@ test('conferência fora do contrato é recusada com o motivo', () => {
   for (const [r, motivo] of ruins) assert.throws(() => conferirConferencia(r), (e) => e instanceof DdaInvalido && motivo.test(e.message), String(motivo));
 });
 
+test('responsáveis: só as pessoas ativas que editam o Escritório e os adm2, sem repetir, só uid e nome', () => {
+  assert.deepEqual(pessoasDoEscritorio([
+    { uid: 'b', dados: { ativo: true, nome: 'Bia', cpf: 'x', perfis: {}, areas: { escritorio: 'editar' } } },
+    { uid: 'a', dados: { ativo: true, nome: 'Ana', perfis: { adm2: true } } }, { uid: 'a', dados: { ativo: true, nome: 'Ana', perfis: { adm2: true } } },
+    { uid: 'c', dados: { ativo: false, nome: 'Caio', perfis: {}, areas: { escritorio: 'editar' } } },
+    { uid: 'd', dados: { ativo: true, nome: 'Davi', perfis: {}, areas: { escritorio: 'ver' } } },
+  ]), [{ uid: 'a', nome: 'Ana' }, { uid: 'b', nome: 'Bia' }]);
+});
+
 test('a tela: só quem edita a área Escritório recebe o DDA (quem só vê o Controle não); sem retrato, not-found', async () => {
   const pessoas = {
     edita: { ativo: true, perfis: {}, areas: { escritorio: 'editar' } },
@@ -127,6 +136,7 @@ test('a tela: só quem edita a área Escritório recebe o DDA (quem só vê o Co
     async funcionario(uid) { return pessoas[uid]; },
     async ler() { leituras += 1; return lido; },
     async lerConferencia() { leituras += 1; return conferida; },
+    async pessoas() { leituras += 1; return [{ uid: 'edita', nome: 'Pessoa' }]; },
   });
   const guardado = { conteudo: Buffer.from(JSON.stringify(dda())), enviadoEm: '2026-12-22 04:16:12' };
   await assert.rejects(ddaParaTela(undefined, deps(guardado)), { code: 'unauthenticated' });
@@ -138,6 +148,7 @@ test('a tela: só quem edita a área Escritório recebe o DDA (quem só vê o Co
   assert.equal(lido.versao, 1);
   assert.equal(lido.enviadoEm, '2026-12-22 04:16:12');
   assert.equal(lido.conferencia, null, 'antes da primeira conferência');
+  assert.deepEqual(lido.pessoas, [{ uid: 'edita', nome: 'Pessoa' }]);
   const comErp = await ddaParaTela('edita', deps(guardado, Buffer.from(JSON.stringify(conferencia()))));
   assert.equal(comErp.conferencia.empresas[0].boletos[0].situacao, 'certo');
   assert.equal((await ddaParaTela('adm2', deps(guardado))).empresas[0].boletos.length, 2);

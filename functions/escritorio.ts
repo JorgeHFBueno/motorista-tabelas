@@ -4,7 +4,7 @@
 // - escritorioApi (HTTP, robôs): a chave `X-Escritorio-Chave: escr_...` de uma pessoa da área Escritório; GET /eu, GET /dda (o que
 //   está guardado, sem os dados), PUT /dda (troca o retrato) e PUT /conferencia (2026-12-23: a situação de cada boleto diante do ERP e
 //   dos títulos diante do extrato, em escritorio/conferencia.json). Os PUT só com chave de quem edita a área, conferidos antes de gravar.
-// - escritorioDda (callable, a tela): devolve o retrato, com a conferência (ou null), a quem edita a área Escritório (quem só vê o Controle não vê os boletos).
+// - escritorioDda (callable, a tela): devolve o retrato, com a conferência (ou null) e as pessoas que editam a área, a quem edita a área Escritório (quem só vê o Controle não vê os boletos).
 // O Admin SDK não passa pelas Rules: a área é conferida aqui.
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -13,7 +13,7 @@ import { db } from './firebaseAdmin.js';
 import { editaArea } from './credenciais.js';
 import { dataLocal } from './fridayMondayConverter.js';
 import {
-  DdaInvalido, TAMANHO_MAXIMO_DDA, conferirConferencia, conferirDda, formatoChaveEscritorio, hashChaveEscritorio, pessoaDaChaveEscritorio,
+  DdaInvalido, TAMANHO_MAXIMO_DDA, conferirConferencia, conferirDda, formatoChaveEscritorio, hashChaveEscritorio, pessoaDaChaveEscritorio, pessoasDoEscritorio,
   type ResumoConferencia, type ResumoDda,
 } from './escritorioDominio.js';
 
@@ -134,14 +134,16 @@ export async function ddaParaTela(uid: string | undefined, deps: {
   funcionario(uid: string): Promise<Record<string, unknown> | undefined>;
   ler(): Promise<{ conteudo: Buffer; enviadoEm: string } | null>;
   lerConferencia(): Promise<Buffer | null>;
+  pessoas(): Promise<{ uid: string; nome: string }[]>;
 }) {
   if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
   if (!editaArea(await deps.funcionario(uid), 'escritorio')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
-  const [lido, conferencia] = await Promise.all([deps.ler(), deps.lerConferencia()]);
+  const [lido, conferencia, pessoas] = await Promise.all([deps.ler(), deps.lerConferencia(), deps.pessoas()]);
   if (!lido) throw new HttpsError('not-found', 'Ainda não há DDA: o robô do Financeiro ainda não enviou.');
   return {
     ...(JSON.parse(lido.conteudo.toString('utf8')) as Record<string, unknown>), enviadoEm: lido.enviadoEm,
     conferencia: conferencia ? JSON.parse(conferencia.toString('utf8')) as Record<string, unknown> : null,
+    pessoas,
   };
 }
 
@@ -158,6 +160,12 @@ export const escritorioDda = onCall({ region: REGIAO, timeoutSeconds: 60, memory
     async lerConferencia() {
       const [existe] = await arquivo(CAMINHO_CONFERENCIA).exists();
       return existe ? (await arquivo(CAMINHO_CONFERENCIA).download())[0] : null;
+    },
+    // Só uid e nome saem daqui: a tela não ganha leitura de funcionarios para escolher o responsável de uma pendência.
+    async pessoas() {
+      const f = db.collection('funcionarios');
+      const [area, adm2] = await Promise.all([f.where('areas.escritorio', '==', 'editar').get(), f.where('perfis.adm2', '==', true).get()]);
+      return pessoasDoEscritorio([...area.docs, ...adm2.docs].map((d) => ({ uid: d.id, dados: d.data() })));
     },
   });
   logger.info('escritorio: DDA lido', { uid: request.auth?.uid });

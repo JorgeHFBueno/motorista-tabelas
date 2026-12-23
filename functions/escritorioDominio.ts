@@ -4,7 +4,7 @@
 // envia pela escritorioApi. Antes de gravar, a Function confere o retrato inteiro: um retrato com defeito é recusado e a tela segue
 // com o anterior. O retrato nunca traz o código de barras nem a linha digitável (com eles, quem vê a tela poderia pagar).
 import { createHash } from 'node:crypto';
-import { veArea } from './credenciais.js';
+import { editaArea, veArea } from './credenciais.js';
 
 type AnyRecord = Record<string, any>;
 
@@ -24,6 +24,13 @@ export function pessoaDaChaveEscritorio(registro: AnyRecord | undefined, funcion
   if (!registro || registro.revogada_em || typeof registro.uid !== 'string' || !registro.uid) return null;
   if (!veArea(funcionario, 'escritorio')) return null;
   return { uid: registro.uid, nome: String(funcionario.nome ?? registro.nome ?? ''), adm2: (funcionario.perfis as AnyRecord | undefined)?.adm2 === true };
+}
+
+/** Quem pode ser responsável por uma pendência do DDA: as pessoas ativas que editam o Escritório (e os adm2), pelo nome. */
+export function pessoasDoEscritorio(funcionarios: { uid: string; dados: AnyRecord }[]): { uid: string; nome: string }[] {
+  const vistas = new Map<string, { uid: string; nome: string }>();
+  for (const { uid, dados } of funcionarios) if (editaArea(dados, 'escritorio')) vistas.set(uid, { uid, nome: String(dados.nome ?? '').slice(0, 200) || uid });
+  return [...vistas.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 /** Retrato fora do contrato: vira 400 com o motivo (o primeiro problema achado). */

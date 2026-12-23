@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
-  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Chip, Container, InputAdornment, Link, MenuItem, Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, Container, InputAdornment, Link, MenuItem, Paper, Snackbar, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead,
   TableRow, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
@@ -10,7 +10,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { veArea } from '../../services/credenciais';
 import LoadingFallback from '../../components/LoadingFallback';
 import { dataBr, hojeIso, prazo, reais } from './controleDominio';
+import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import { lerDda } from './ddaDados';
+import DecisaoDialog from './DecisaoDialog';
+import { ouvirDecisoes, ouvirRegras } from './ddaDecisoesDados';
+import { DECISOES, SEM_DECISOES, contarDecisoes, filtrarPorDecisao, pendenciaDo, type Decisao, type Decisoes, type FiltroDecisao, type PessoaRef } from './ddaDecisoes';
 import {
   SEM_FILTROS_DDA, SITUACOES_BOLETO, SITUACOES_TITULO, atrasado, documentoBr, linhas, pendenciasErp, pertoDeVencer, porFornecedor, quemCobra,
   resumoEmpresas, somar, titulosErp, valorDoBoleto, type ConferenciaErp, type FiltrosDda, type LinhaDda, type LinhaTitulo, type RetratoDda, type SituacaoTitulo,
@@ -19,7 +23,8 @@ import {
 // Escritório › DDA (2026-12-21; The Manuscript, 03_APLICACAO_WEB/25_ESCRITORIO.md#escritoriodda): os boletos que o DDA do Sicredi
 // mostra contra as empresas do grupo, recebidos todo dia pelo robô do Financeiro (Skyline da Nexxera) e enviados pela escritorioApi.
 // A aba Conferência com o ERP (2026-12-23) mostra o cruzamento que o robô faz com os títulos a pagar e o extrato do dia.
-// Só leitura. Só quem edita a área Escritório (a rota, o menu e a Function escritorioDda conferem). Sem código de barras.
+// Nela, cada pendência recebe decisão, responsável e observação, e cada fornecedor pode ter uma regra (escritorio-dda-*).
+// O DDA e a conferência são só leitura: nada é lançado nem pago. Só quem edita a área Escritório (a rota, o menu e a Function escritorioDda conferem). Sem código de barras.
 type Aba = 'vencer' | 'erp' | 'lista' | 'fornecedor' | 'saiu';
 const ABAS: [Aba, string][] = [['vencer', 'Perto de vencer'], ['erp', 'Conferência com o ERP'], ['lista', 'Em aberto'], ['fornecedor', 'Por fornecedor'], ['saiu', 'Saíram da lista']];
 const num = { textAlign: 'right', whiteSpace: 'nowrap' } as const;
@@ -70,7 +75,7 @@ export default function DdaPage() {
               slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
           </Stack>
           {aba === 'vencer' && <PertoDeVencer lista={abertos} hoje={hoje} />}
-          {aba === 'erp' && <Conferencia conferencia={retrato.conferencia ?? null} lista={abertos} filtros={filtros} hoje={hoje} />}
+          {aba === 'erp' && <Conferencia conferencia={retrato.conferencia ?? null} lista={abertos} filtros={filtros} hoje={hoje} pessoas={retrato.pessoas ?? []} />}
           {aba === 'lista' && <ListaBoletos lista={abertos} hoje={hoje} vazio="Nenhum boleto em aberto com esses filtros." />}
           {aba === 'fornecedor' && <PorFornecedor lista={abertos} hoje={hoje} />}
           {aba === 'saiu' && (
@@ -179,8 +184,47 @@ function PertoDeVencer({ lista, hoje }: { lista: readonly LinhaDda[]; hoje: stri
 /** O horário ISO do robô em Brasília: "23/12/2026 às 12:05". */
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' às ');
 
-function Conferencia({ conferencia, lista, filtros, hoje }: { conferencia: ConferenciaErp | null; lista: readonly LinhaDda[]; filtros: FiltrosDda; hoje: string }) {
-  const { grupos, certos, semConferencia } = useMemo(() => pendenciasErp(lista), [lista]);
+/** As decisões e as regras, ao vivo; null enquanto carregam ou se não puderem ser lidas (a conferência aparece do mesmo jeito). */
+function useDecisoes(hoje: string) {
+  const [porBoleto, setPorBoleto] = useState<Decisoes['porBoleto'] | null>(null);
+  const [regras, setRegras] = useState<Decisoes['regras'] | null>(null);
+  const [erro, setErro] = useState(false);
+  useEffect(() => {
+    const falhou = (e: unknown) => { console.error('Erro ao carregar as decisões do DDA', e); setErro(true); };
+    const parar = [ouvirDecisoes(hoje, setPorBoleto, falhou), ouvirRegras(setRegras, falhou)];
+    return () => parar.forEach((p) => p());
+  }, [hoje]);
+  return { decisoes: useMemo(() => (porBoleto && regras && !erro ? { porBoleto, regras } : null), [porBoleto, regras, erro]), erro };
+}
+
+const CORES_DECISAO: Record<Decisao, 'primary' | 'info' | 'secondary' | 'default'> = { lancar: 'primary', aguardar_carga: 'info', fornecedor: 'secondary', indevida: 'default' };
+
+function DecisaoDaLinha({ b, decisoes, onDecidir }: { b: LinhaDda; decisoes: Decisoes; onDecidir: () => void }) {
+  const p = pendenciaDo(b, decisoes);
+  const anotacao = [p.registro?.observacao, p.regra?.observacao].filter(Boolean).join(' · ');
+  return (
+    <Box sx={{ mt: 0.5 }}>
+      <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" alignItems="center">
+        {p.decisao && <Chip size="small" color={CORES_DECISAO[p.decisao]} label={`${DECISOES[p.decisao]}${p.porRegra ? ' (regra)' : ''}`} />}
+        {p.registro?.responsavel && <Chip size="small" variant="outlined" label={p.registro.responsavel.nome} />}
+        <Button size="small" onClick={onDecidir} sx={{ minWidth: 0, py: 0 }}>{p.decisao || p.registro ? 'Mudar' : 'Decidir'}</Button>
+      </Stack>
+      {anotacao && <Typography variant="caption" color="text.secondary" component="div" sx={{ whiteSpace: 'normal' }}>{anotacao}</Typography>}
+    </Box>
+  );
+}
+
+function Conferencia({ conferencia, lista, filtros, hoje, pessoas }: {
+  conferencia: ConferenciaErp | null; lista: readonly LinhaDda[]; filtros: FiltrosDda; hoje: string; pessoas: readonly PessoaRef[];
+}) {
+  const autor = usePessoaAtual();
+  const { decisoes, erro } = useDecisoes(hoje);
+  const [filtro, setFiltro] = useState<FiltroDecisao>('todas');
+  const [aberto, setAberto] = useState<LinhaDda | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const { certos, semConferencia } = useMemo(() => pendenciasErp(lista), [lista]);
+  const contagem = useMemo(() => contarDecisoes(lista, decisoes ?? SEM_DECISOES, autor?.uid ?? ''), [lista, decisoes, autor]);
+  const { grupos } = useMemo(() => pendenciasErp(filtrarPorDecisao(lista, decisoes ?? SEM_DECISOES, decisoes ? filtro : 'todas', autor?.uid ?? '')), [lista, decisoes, filtro, autor]);
   const titulos = useMemo(() => (conferencia ? titulosErp(conferencia, filtros) : []), [conferencia, filtros]);
   if (!conferencia) return <Alert severity="info" sx={{ mt: 2 }}>Ainda não há conferência com o ERP: o robô envia depois da próxima recepção do DDA.</Alert>;
   const { extrato } = conferencia;
@@ -196,6 +240,16 @@ function Conferencia({ conferencia, lista, filtros, hoje }: { conferencia: Confe
       </Typography>
 
       <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>Boletos a conferir</Typography>
+      {erro && <Alert severity="warning" sx={{ mb: 1 }}>Não foi possível carregar as decisões. A conferência aparece, mas não dá para decidir agora.</Alert>}
+      {decisoes && contagem.todas > 0 && (
+        <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" sx={{ mb: 1.5 }}>
+          {([['todas', 'Todas'], ['sem', 'Sem decisão'], ['minhas', 'Minhas'], ...Object.entries(DECISOES)] as [FiltroDecisao, string][])
+            .filter(([f]) => f === 'todas' || f === 'sem' || f === filtro || contagem[f] > 0)
+            .map(([f, rotulo]) => (
+              <Chip key={f} label={`${rotulo} · ${contagem[f]}`} onClick={() => setFiltro(f)} color={f === filtro ? 'primary' : 'default'} variant={f === filtro ? 'filled' : 'outlined'} />
+            ))}
+        </Stack>
+      )}
       {grupos.length === 0 && <Typography variant="body2" color="text.secondary">Nenhum boleto com pendência nesses filtros.</Typography>}
       {grupos.map(({ situacao, itens }) => (
         <Accordion key={situacao} variant="outlined" disableGutters defaultExpanded={situacao !== 'outro_cnpj'}>
@@ -221,7 +275,10 @@ function Conferencia({ conferencia, lista, filtros, hoje }: { conferencia: Confe
                       {dataBr(b.vencimento)}
                       <Typography variant="caption" component="div" color={b.vencimento < hoje ? 'error.main' : 'text.secondary'}>{prazo(b.vencimento, hoje)}</Typography>
                     </TableCell>
-                    <TableCell sx={{ maxWidth: 380 }}><Fornecedor b={b} etiqueta={false} /></TableCell>
+                    <TableCell sx={{ maxWidth: 380 }}>
+                      <Fornecedor b={b} etiqueta={false} />
+                      {decisoes && autor && <DecisaoDaLinha b={b} decisoes={decisoes} onDecidir={() => setAberto(b)} />}
+                    </TableCell>
                     <TableCell>{b.empresa}</TableCell>
                     <TableCell sx={num}>{valorDoBoleto(b.valor, reais)}</TableCell>
                     {situacao !== 'sem_titulo' && (
@@ -254,8 +311,12 @@ function Conferencia({ conferencia, lista, filtros, hoje }: { conferencia: Confe
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
         {antigos.q > 0 && `Há ${antigos.q} título(s) em aberto no ERP vencidos há mais de 10 dias (${reais(antigos.v)}). `}
         {debitos.q > 0 && `${debitos.q} débito(s) do extrato sem título igual (${reais(debitos.v)}). `}
-        A conferência só lê: nada é lançado, baixado ou pago por aqui.
+        Decidir só registra o que fazer: nada é lançado, baixado ou pago por aqui.
       </Typography>
+      {aberto && decisoes && autor && (
+        <DecisaoDialog key={aberto.id} b={aberto} pendencia={pendenciaDo(aberto, decisoes)} pessoas={pessoas} autor={autor} onClose={() => setAberto(null)} onAviso={setAviso} />
+      )}
+      <Snackbar open={Boolean(aviso)} autoHideDuration={4000} onClose={() => setAviso(null)} message={aviso} />
     </Box>
   );
 }
