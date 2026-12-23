@@ -14,6 +14,7 @@ import CampoPessoa from '../notas/CampoPessoa';
 import { codigoDaPessoa, FORMAS_NOTA_ELEVOR, FRETES_NFE } from '../notas/notasRegras';
 import { UFS } from '../pessoas/pessoasExemplo';
 import { produtoDigitado } from '../produtos/produtosRegras';
+import Escolha, { type Opcao } from './Escolha';
 import { gravarPedido } from './pedidoGravacao';
 import { statusEmOrdem, TIPOS_ENTREGA, type EntradaPedido, type PedidoErp } from './pedidosErp';
 import {
@@ -30,22 +31,10 @@ const FORMAS = ['1', '2', '3', '4', '5'];
 const COLUNAS_FASE = [['pavimento', 'Pavimento'], ['fase', 'Fase'], ['subfase', 'SubFase']] as const;
 const ENTRADA = { produto: '', quantidade: '', valorUnitario: '', desconto: '', dataEntrega: '' };
 const PAGAMENTO = { forma: '1', vencimento: '', banco: '', condicao: '', observacao: '', valor: '' };
-type Opcao = { codigo: string; nome: string };
 
 const Linha2 = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
   <div className="form-linha"><div className="form-rotulo">{rotulo}</div><div className="form-controle">{children}</div></div>
 );
-/** Uma escolha de catálogo; o código que saiu do catálogo (ou foi desativado) continua escolhido. */
-function Escolha({ rotulo, valor, opcoes, onChange, classe, vazio = true }: { rotulo: string; valor: string; opcoes: Opcao[]; onChange: (v: string) => void; classe: string; vazio?: boolean }) {
-  return (
-    <select className={`campo ${classe}`} aria-label={rotulo} value={valor} onChange={(e) => onChange(e.target.value)}>
-      {(vazio || !valor) && <option value="" />}
-      {valor && !opcoes.some((o) => o.codigo === valor) && <option value={valor}>{valor}</option>}
-      {opcoes.map((o) => <option key={o.codigo} value={o.codigo}>{o.nome}</option>)}
-    </select>
-  );
-}
-
 export default function FormPedido({ pedido: p, copiaDe, aoGravar, aoCancelar }: { pedido: PedidoErp | null; copiaDe?: PedidoErp | null; aoGravar?: () => void; aoCancelar?: () => void }) {
   const navigate = useNavigate();
   useTituloPagina(p ? `Alterar Pedido ${p.numero || p.codigo}` : 'Novo Pedido');

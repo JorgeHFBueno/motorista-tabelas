@@ -1,5 +1,5 @@
-// As expedições (cargas) de exemplo do ERP em demonstração (2026-12-02), só os dados: ficam aqui, sem importar os pedidos, para os
-// pedidos (pedidosExemplo.ts) e as telas de Expedição (expedicoesExemplo.ts) poderem usá-las sem ciclo. Cada linha da carga aponta
+// As expedições (cargas) de exemplo do ERP em demonstração (2026-12-02), só os dados: as usa a
+// Gerencial, ainda em demonstração (as telas de Expedição leem os dados reais). Cada linha da carga aponta
 // para o item do pedido e, quando o item é dividido por fases da obra, para a fase (a posição dela no item). As finalizadas explicam
 // o entregue dos pedidos de exemplo (a soma delas é o entregue de cada item e fase); a aberta é o "Em carga" da Carteira a Entregar.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
@@ -29,10 +29,3 @@ export const EXPEDICOES_EXEMPLO: ExpedicaoExemplo[] = [
     placa: 'ABC1D23', ufPlaca: 'RS', observacao: 'Cobertura da Obra Centro.', itens: [l(1215, 3, 1, 4), l(1226, 1, 0, 2)],
   },
 ];
-
-/** O que está em carga (expedições abertas, menos a `excluir`) para o item do pedido (e a fase, quando o item tem fases). */
-export const emCarga = (pedido: number, item: number, fase: number | null, excluir?: number) => EXPEDICOES_EXEMPLO
-  .filter((x) => x.status === 'aberta' && x.numero !== excluir).flatMap((x) => x.itens)
-  .filter((i) => i.pedido === pedido && i.item === item && i.fase === fase).reduce((s, i) => s + i.quantidade, 0);
-/** As expedições que levam itens do pedido. */
-export const expedicoesDoPedido = (pedido: number) => EXPEDICOES_EXEMPLO.filter((x) => x.itens.some((i) => i.pedido === pedido));

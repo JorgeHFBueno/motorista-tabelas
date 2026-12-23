@@ -1,4 +1,4 @@
-import { EMPRESAS, precoNaTabela, produtoExemplo } from '../estoques/estoquesExemplo';
+import { precoNaTabela, produtoExemplo } from '../estoques/estoquesExemplo';
 import { FASES_EXEMPLO, OBRAS_EXEMPLO } from '../obras/obrasExemplo';
 import { PESSOAS_EXEMPLO, VENDEDORES_EXEMPLO } from '../pessoas/pessoasExemplo';
 
@@ -11,7 +11,7 @@ import { PESSOAS_EXEMPLO, VENDEDORES_EXEMPLO } from '../pessoas/pessoasExemplo';
 // das expedições finalizadas de exemplo (expedicoesDados.ts); não há OP nem nota de saída na demonstração, e as notas faturadas vêm
 // prontas no exemplo.
 // Desde 2026-12-23 os pedidos são reais (pedidosErp.ts) e gravam (FormPedido.tsx); estes exemplos servem às telas que ainda são de demonstração
-// (Nova expedição, Emissão de Nota, Gerencial e a OP). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// (Emissão de Nota, Gerencial e a OP). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
@@ -142,4 +142,3 @@ export const lerValor = (s: string) => Number(String(s).trim().replace(/\.(?=\d{
 export const VENDEDORES = VENDEDORES_EXEMPLO.map(([nome, , , ativo]) => ({ nome, ativo: ativo === 'Sim' }));
 export const CLIENTES_PEDIDO = PESSOAS_EXEMPLO.filter((p) => p.papeis.includes('cliente'));
 export const TRANSPORTADORES = PESSOAS_EXEMPLO.filter((p) => p.papeis.includes('transportador'));
-export { EMPRESAS as EMPRESAS_PEDIDO };

@@ -4,6 +4,7 @@ import type { NotaErp } from '../src/features/erp/notas/notasRegras';
 import type { EntradaPessoa, PessoaErp } from '../src/features/erp/pessoas/pessoasRegras';
 import type { EntradaProducao } from '../src/features/erp/producao/producaoRegras';
 import type { EntradaProduto } from '../src/features/erp/produtos/produtosRegras';
+import { cargaParaGravar, carteiraDaCarga, formDaCarga, pedidosParaCarga } from '../src/features/erp/pedidos/expedicoesForm';
 import {
   doNumero, encerra, FILTRO_EXPEDICOES_ERP, FILTRO_PEDIDOS_ERP, filtrarExpedicoesErp, filtrarPedidosErp, levaDoPedido, nomeDaFase, nomeEm, nomesDoCatalogo, painelPedidosErp,
   partesDoItem, passaPessoa, porPedido, statusEmOrdem, statusEncerrados, totaisDoPedido, totalDaCarga, type EntradaExpedicao, type EntradaPedido, type ExpedicaoErp,
@@ -111,6 +112,30 @@ test('Pedido: totals close with the value, and the fases take the delivery from 
   assert.equal(nomeDaFase({ pavimento: '1', fase: '8' }, new Map([['1', 'TÉRREO'], ['8', 'PILARES']])), 'TÉRREO / PILARES');
   assert.equal(nomeEm(nomesDoCatalogo([{ codigo: '2', nome: 'Ana' }]), '2'), 'Ana');
   assert.equal(nomeEm(new Map(), '77'), '77', 'a code without a register still shows');
+});
+
+test('Expedição: the portfolio offers what is still to deliver, and the form gives back what it read', () => {
+  const cargas = [
+    carga('900', 'finalizada', [{ pedido: '50', item: 1, produto: '100', quantidade: 4, fase: '2' }, { pedido: '50', item: 1, produto: '100', quantidade: 2, fase: '8' }]),
+    carga('901', 'aberta', [{ pedido: '50', item: 1, produto: '100', quantidade: 2, fase: '8' }]),
+  ];
+  assert.deepEqual(carteiraDaCarga([PEDIDO], cargas).map((l) => [l.chave, l.quantidade, l.entregue, l.emCarga, l.pendente]), [['50|1||8|', 5, 2, 2, 1], ['50|1||2|', 5, 4, 0, 1]], 'item 2 is delivered');
+  const resto = { ...PEDIDO, itens: [{ ...PEDIDO.itens![0], quantidade: 13, entregue: 0 }] };
+  assert.deepEqual(carteiraDaCarga([resto], []).map((l) => [l.fase, l.pendente]), [['8', 5], ['2', 5], ['', 3]], 'what the fases do not cover goes without a fase');
+
+  const entrada = (x: Partial<EntradaPedido>) => ({ codigo: '50', numero: '40', tipo: 'V', situacao: 'normal', status: '0', empresa: '1', pendente: 4, nomeCliente: 'João Silva', subcentro: '12', ...x }) as EntradaPedido;
+  const indice = [entrada({}), entrada({ codigo: '51', numero: '50', empresa: '2' }), entrada({ codigo: '52', status: '9' }), entrada({ codigo: '53', tipo: 'C' }), entrada({ codigo: '54', situacao: 'cancelado' }), entrada({ codigo: '55', pendente: 0 })];
+  const achar = (f: object) => pedidosParaCarga(indice, { empresa: '', pedido: '', cliente: '', obra: '', ...f }, [{ codigo: '9', naoPermiteExpedicao: 'true' }], new Map([['12', 'Obra Centro']])).map((p) => p.codigo);
+  assert.deepEqual([achar({}), achar({ pedido: '50' }), achar({ empresa: '1' }), achar({ cliente: 'joao' }), achar({ obra: 'centro' }), achar({ obra: 'norte' })], [['50', '51'], ['51'], ['50'], ['50', '51'], ['50', '51'], []]);
+
+  const x = carga('901', 'aberta', [{ pedido: '50', item: 1, produto: '100', quantidade: 2.5, fase: '8', nota: '7' }], { transportador: '90', placa: 'ABC1D23', modalidadeFrete: '1' });
+  const f = formDaCarga(x);
+  const g = cargaParaGravar(f, '901') as Record<string, unknown>;
+  assert.deepEqual([g.codigo, g.transportador, g.itens], ['901', '90', [{ pedido: '50', item: 1, pavimento: '', fase: '8', subfase: '', quantidade: 2.5 }]]);
+  assert.equal(cargaParaGravar({ ...f, itens: [] }), 'A expedição precisa de pelo menos um item.');
+  assert.equal(cargaParaGravar({ ...f, itens: [{ ...f.itens[0], quantidade: 'x' }] }), 'Linha 1: informe a quantidade.');
+  assert.equal(cargaParaGravar({ ...f, cab: { ...f.cab, empresa: '' } }), 'Escolha a empresa.');
+  assert.match(String(cargaParaGravar({ ...f, cab: { ...f.cab, transportador: 'Trans' } })), /transportador da lista/);
 });
 
 test('Consulta de Expedições: opens on Aberto; order status, plate, carrier and period', () => {

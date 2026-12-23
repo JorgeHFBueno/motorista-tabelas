@@ -44,7 +44,6 @@ export type ExpedicaoErp = {
   mensagemNota?: string; identificacao?: string; observacao?: string; itens?: ItemExpedicaoErp[]; pedidos?: string[];
 };
 
-export const SEM_GRAVACAO = 'A gravação deste módulo ainda não foi ligada.';
 /** O tipo de entrega do Elevor, pela ordem da lista da tela dele (0 em 801 pedidos, 1 em 20). */
 export const TIPOS_ENTREGA: Record<string, string> = { 0: 'Entregar', 1: 'Retirar no Estabelecimento' };
 export const STATUS_EXPEDICAO: Record<ExpedicaoErp['status'], string> = { aberta: 'Aberto', finalizada: 'Finalizado' };
