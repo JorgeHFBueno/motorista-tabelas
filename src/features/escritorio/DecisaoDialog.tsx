@@ -51,7 +51,7 @@ export default function DecisaoDialog({ b, pendencia, pessoas, autor, onClose, o
         {pendencia.porRegra && <Alert severity="info" sx={{ mt: 1.5 }}>Pela regra deste fornecedor, já conta como cobrança indevida.</Alert>}
         <Stack spacing={2} sx={{ mt: 2 }}>
           <TextField select size="small" label="Decisão" value={form.decisao} onChange={(e) => setForm({ ...form, decisao: e.target.value as Decisao | '' })}
-            helperText={form.decisao === 'lancar' ? 'Registra que falta lançar. O lançamento continua sendo feito no ERP.' : ' '}>
+            helperText={form.decisao === 'lancar' ? 'Registra que falta lançar. Para pedir ao robô, use "Lançar no ERP" na linha do boleto.' : ' '}>
             <MenuItem value="">Sem decisão</MenuItem>
             {(Object.keys(DECISOES) as Decisao[]).map((d) => <MenuItem key={d} value={d}>{DECISOES[d]}</MenuItem>)}
           </TextField>

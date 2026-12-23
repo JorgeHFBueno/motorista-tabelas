@@ -14,6 +14,9 @@ import { usePessoaAtual } from '../portal-cliente/portalArquivos';
 import { lerDda } from './ddaDados';
 import DecisaoDialog from './DecisaoDialog';
 import { ouvirDecisoes, ouvirRegras } from './ddaDecisoesDados';
+import LancarDialog from './LancarDialog';
+import { ouvirLancamentos, ouvirRobo } from './ddaLancamentoDados';
+import { STATUS, podeLancar, textoDoCaminho, type Lancador, type LancamentoErp, type RoboLancador, type SugestaoLancamento } from './ddaLancamento';
 import { DECISOES, SEM_DECISOES, contarDecisoes, filtrarPorDecisao, pendenciaDo, type Decisao, type Decisoes, type FiltroDecisao, type PessoaRef } from './ddaDecisoes';
 import {
   SEM_FILTROS_DDA, SITUACOES_BOLETO, SITUACOES_TITULO, atrasado, documentoBr, linhas, pendenciasErp, pertoDeVencer, porFornecedor, quemCobra,
@@ -24,7 +27,8 @@ import {
 // mostra contra as empresas do grupo, recebidos todo dia pelo robô do Financeiro (Skyline da Nexxera) e enviados pela escritorioApi.
 // A aba Conferência com o ERP (2026-12-23) mostra o cruzamento que o robô faz com os títulos a pagar e o extrato do dia.
 // Nela, cada pendência recebe decisão, responsável e observação, e cada fornecedor pode ter uma regra (escritorio-dda-*).
-// O DDA e a conferência são só leitura: nada é lançado nem pago. Só quem edita a área Escritório (a rota, o menu e a Function escritorioDda conferem). Sem código de barras.
+// O boleto sem título pode ser lançado como título avulso (LancarDialog): o robô simula, uma pessoa aprova e o robô grava no ERP.
+// O DDA e a conferência são só leitura e nada é pago. Só quem edita a área Escritório (a rota, o menu e a Function escritorioDda conferem). Sem código de barras.
 type Aba = 'vencer' | 'erp' | 'lista' | 'fornecedor' | 'saiu';
 const ABAS: [Aba, string][] = [['vencer', 'Perto de vencer'], ['erp', 'Conferência com o ERP'], ['lista', 'Em aberto'], ['fornecedor', 'Por fornecedor'], ['saiu', 'Saíram da lista']];
 const num = { textAlign: 'right', whiteSpace: 'nowrap' } as const;
@@ -75,7 +79,7 @@ export default function DdaPage() {
               slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }} />
           </Stack>
           {aba === 'vencer' && <PertoDeVencer lista={abertos} hoje={hoje} />}
-          {aba === 'erp' && <Conferencia conferencia={retrato.conferencia ?? null} lista={abertos} filtros={filtros} hoje={hoje} pessoas={retrato.pessoas ?? []} />}
+          {aba === 'erp' && <Conferencia conferencia={retrato.conferencia ?? null} lista={abertos} filtros={filtros} hoje={hoje} pessoas={retrato.pessoas ?? []} lancador={retrato.lancador ?? null} />}
           {aba === 'lista' && <ListaBoletos lista={abertos} hoje={hoje} vazio="Nenhum boleto em aberto com esses filtros." />}
           {aba === 'fornecedor' && <PorFornecedor lista={abertos} hoje={hoje} />}
           {aba === 'saiu' && (
@@ -197,6 +201,30 @@ function useDecisoes(hoje: string) {
   return { decisoes: useMemo(() => (porBoleto && regras && !erro ? { porBoleto, regras } : null), [porBoleto, regras, erro]), erro };
 }
 
+/** A fila do Lançar no ERP, ao vivo; null sem o lançador do robô ou se não puder ser lida (o botão não aparece). */
+function useLancamentos(ligado: boolean) {
+  const [lancamentos, setLancamentos] = useState<ReadonlyMap<string, LancamentoErp> | null>(null);
+  const [robo, setRobo] = useState<RoboLancador | null>(null);
+  useEffect(() => {
+    if (!ligado) return undefined;
+    const falhou = (e: unknown) => { console.error('Erro ao carregar os lançamentos do DDA', e); setLancamentos(null); };
+    const parar = [ouvirLancamentos(setLancamentos, falhou), ouvirRobo(setRobo, falhou)];
+    return () => parar.forEach((p) => p());
+  }, [ligado]);
+  return { lancamentos, robo };
+}
+
+function LancarDaLinha({ b, sugestao, lancamento, onLancar }: { b: LinhaDda; sugestao: SugestaoLancamento; lancamento: LancamentoErp | undefined; onLancar: () => void }) {
+  const andando = lancamento && lancamento.status !== 'cancelado';
+  return (
+    <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" alignItems="center" sx={{ mt: 0.25 }}>
+      {andando ? <Chip size="small" color={STATUS[lancamento.status].cor} label={`${STATUS[lancamento.status].rotulo}${lancamento.titulo ? ` · ${lancamento.titulo}` : ''}`} />
+        : <Typography variant="caption" color={sugestao.caminho === 'nota_existe' ? 'warning.main' : 'text.secondary'} sx={{ whiteSpace: 'normal' }}>{textoDoCaminho(sugestao)}</Typography>}
+      {(andando || podeLancar(b, sugestao)) && <Button size="small" onClick={onLancar} sx={{ minWidth: 0, py: 0 }}>{andando ? 'Ver lançamento' : 'Lançar no ERP'}</Button>}
+    </Stack>
+  );
+}
+
 const CORES_DECISAO: Record<Decisao, 'primary' | 'info' | 'secondary' | 'default'> = { lancar: 'primary', aguardar_carga: 'info', fornecedor: 'secondary', indevida: 'default' };
 
 function DecisaoDaLinha({ b, decisoes, onDecidir }: { b: LinhaDda; decisoes: Decisoes; onDecidir: () => void }) {
@@ -214,13 +242,16 @@ function DecisaoDaLinha({ b, decisoes, onDecidir }: { b: LinhaDda; decisoes: Dec
   );
 }
 
-function Conferencia({ conferencia, lista, filtros, hoje, pessoas }: {
-  conferencia: ConferenciaErp | null; lista: readonly LinhaDda[]; filtros: FiltrosDda; hoje: string; pessoas: readonly PessoaRef[];
+function Conferencia({ conferencia, lista, filtros, hoje, pessoas, lancador }: {
+  conferencia: ConferenciaErp | null; lista: readonly LinhaDda[]; filtros: FiltrosDda; hoje: string; pessoas: readonly PessoaRef[]; lancador: Lancador | null;
 }) {
   const autor = usePessoaAtual();
   const { decisoes, erro } = useDecisoes(hoje);
   const [filtro, setFiltro] = useState<FiltroDecisao>('todas');
   const [aberto, setAberto] = useState<LinhaDda | null>(null);
+  const [lancando, setLancando] = useState<LinhaDda | null>(null);
+  const { lancamentos, robo } = useLancamentos(lancador !== null);
+  const sugestoes = useMemo(() => new Map(lancador?.boletos.map((s) => [s.id, s])), [lancador]);
   const [aviso, setAviso] = useState<string | null>(null);
   const { certos, semConferencia } = useMemo(() => pendenciasErp(lista), [lista]);
   const contagem = useMemo(() => contarDecisoes(lista, decisoes ?? SEM_DECISOES, autor?.uid ?? ''), [lista, decisoes, autor]);
@@ -278,6 +309,9 @@ function Conferencia({ conferencia, lista, filtros, hoje, pessoas }: {
                     <TableCell sx={{ maxWidth: 380 }}>
                       <Fornecedor b={b} etiqueta={false} />
                       {decisoes && autor && <DecisaoDaLinha b={b} decisoes={decisoes} onDecidir={() => setAberto(b)} />}
+                      {situacao === 'sem_titulo' && lancamentos && sugestoes.has(b.id) && (
+                        <LancarDaLinha b={b} sugestao={sugestoes.get(b.id)!} lancamento={lancamentos.get(b.id)} onLancar={() => setLancando(b)} />
+                      )}
                     </TableCell>
                     <TableCell>{b.empresa}</TableCell>
                     <TableCell sx={num}>{valorDoBoleto(b.valor, reais)}</TableCell>
@@ -311,10 +345,13 @@ function Conferencia({ conferencia, lista, filtros, hoje, pessoas }: {
       <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
         {antigos.q > 0 && `Há ${antigos.q} título(s) em aberto no ERP vencidos há mais de 10 dias (${reais(antigos.v)}). `}
         {debitos.q > 0 && `${debitos.q} débito(s) do extrato sem título igual (${reais(debitos.v)}). `}
-        Decidir só registra o que fazer: nada é lançado, baixado ou pago por aqui.
+        Decidir só registra o que fazer. Lançar no ERP só grava depois de simulado e aprovado. Nada é baixado ou pago por aqui.
       </Typography>
       {aberto && decisoes && autor && (
         <DecisaoDialog key={aberto.id} b={aberto} pendencia={pendenciaDo(aberto, decisoes)} pessoas={pessoas} autor={autor} onClose={() => setAberto(null)} onAviso={setAviso} />
+      )}
+      {lancando && lancador && lancamentos && sugestoes.has(lancando.id) && (
+        <LancarDialog key={`lancar-${lancando.id}`} b={lancando} sugestao={sugestoes.get(lancando.id)!} lancador={lancador} lancamento={lancamentos.get(lancando.id)} robo={robo} onClose={() => setLancando(null)} />
       )}
       <Snackbar open={Boolean(aviso)} autoHideDuration={4000} onClose={() => setAviso(null)} message={aviso} />
     </Box>

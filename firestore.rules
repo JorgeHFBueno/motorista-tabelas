@@ -2843,6 +2843,17 @@ service cloud.firestore {
         && didNotChange(['documento', 'nome', 'criadoPor', 'registradoEm']);
     }
 
+    // DDA, o Lançar no ERP (Manuscript escritorio-dda.md#lançamento, 2026-12-23): a fila entre a tela e o robô e o sinal de vida dele.
+    // Só as Functions gravam (escritorioDdaLancar e escritorioApi): os passos são conferidos lá, em transação.
+    match /escritorio-dda-lancamentos/{boletoId} {
+      allow read: if editaArea('escritorio');
+      allow write: if false;
+    }
+    match /escritorio-dda-robo/{id} {
+      allow read: if editaArea('escritorio');
+      allow write: if false;
+    }
+
     match /escritorio-controle/{lancamentoId} {
       allow read: if veArea('escritorio');
       allow create: if editaArea('escritorio') && escritorioLancamento(request.resource.data)

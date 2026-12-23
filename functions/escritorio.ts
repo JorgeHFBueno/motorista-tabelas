@@ -3,8 +3,8 @@
 // as Functions leem e gravam (storage.rules nega tudo fora das regras próprias), no molde do retrato de Compras:
 // - escritorioApi (HTTP, robôs): a chave `X-Escritorio-Chave: escr_...` de uma pessoa da área Escritório; GET /eu, GET /dda (o que
 //   está guardado, sem os dados), PUT /dda (troca o retrato) e PUT /conferencia (2026-12-23: a situação de cada boleto diante do ERP e
-//   dos títulos diante do extrato, em escritorio/conferencia.json). Os PUT só com chave de quem edita a área, conferidos antes de gravar.
-// - escritorioDda (callable, a tela): devolve o retrato, com a conferência (ou null) e as pessoas que editam a área, a quem edita a área Escritório (quem só vê o Controle não vê os boletos).
+//   dos títulos diante do extrato, em escritorio/conferencia.json). PUT /lancador, GET /lancamentos e POST /lancamentos/{id} são a fila do Lançar no ERP (escritorioLancamento.ts). Os PUT e a fila só com chave de quem edita a área, conferidos antes de gravar.
+// - escritorioDda (callable, a tela): devolve o retrato, com a conferência e o lançador (ou null) e as pessoas que editam a área, a quem edita a área Escritório (quem só vê o Controle não vê os boletos).
 // O Admin SDK não passa pelas Rules: a área é conferida aqui.
 import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -16,11 +16,14 @@ import {
   DdaInvalido, TAMANHO_MAXIMO_DDA, conferirConferencia, conferirDda, formatoChaveEscritorio, hashChaveEscritorio, pessoaDaChaveEscritorio, pessoasDoEscritorio,
   type ResumoConferencia, type ResumoDda,
 } from './escritorioDominio.js';
+import { LancamentoRecusado, conferirLancador } from './escritorioLancamentoDominio.js';
+import { avancarLancamento, filaDoRobo } from './escritorioLancamento.js';
 
 const REGIAO = 'southamerica-east1';
 export const CAMINHO_DDA = 'escritorio/dda.json';
 export const CAMINHO_DDA_ANTERIOR = 'escritorio/dda-anterior.json';
 export const CAMINHO_CONFERENCIA = 'escritorio/conferencia.json';
+export const CAMINHO_LANCADOR = 'escritorio/lancador.json';
 
 type Pessoa = { uid: string; nome: string; adm2: boolean };
 type Guardado = { tamanho: number; enviadoEm: string; enviadoPor: string; geradoEm: string; empresas: number; boletos: number };
@@ -84,32 +87,50 @@ async function trocarDda(retrato: unknown, pessoa: Pessoa): Promise<{ ok: true; 
   return { ok: true, retrato: resumo, tamanho: conteudo.length };
 }
 
-/** PUT /conferencia: confere e troca. Não guarda a anterior: o robô refaz a conferência várias vezes por dia. */
-async function trocarConferencia(corpo: unknown, pessoa: Pessoa): Promise<{ ok: true; conferencia: ResumoConferencia; tamanho: number }> {
-  const resumo = conferirConferencia(corpo);
+/** PUT /conferencia e PUT /lancador: grava o que já foi conferido. Não guarda o anterior: o robô refaz os dois várias vezes por dia. */
+async function trocar(caminho: string, corpo: unknown, resumo: { geradoEm: string }, pessoa: Pessoa): Promise<number> {
   const conteudo = Buffer.from(JSON.stringify(corpo), 'utf8');
-  await arquivo(CAMINHO_CONFERENCIA).save(conteudo, {
+  await arquivo(caminho).save(conteudo, {
     resumable: false, contentType: 'application/json; charset=utf-8',
     metadata: { cacheControl: 'no-store', metadata: { enviadoEm: dataLocal(), enviadoPor: `${pessoa.nome} (${pessoa.uid})`.slice(0, 200), geradoEm: resumo.geradoEm } },
   });
-  return { ok: true, conferencia: resumo, tamanho: conteudo.length };
+  return conteudo.length;
 }
 
-const statusDoErro = (e: unknown) => (e instanceof Recusa ? e.status : e instanceof DdaInvalido ? 400 : 500);
+const statusDoErro = (e: unknown) => (e instanceof Recusa ? e.status : e instanceof DdaInvalido ? 400 : e instanceof LancamentoRecusado ? 409 : 500);
 
 export const escritorioApi = onRequest({ region: REGIAO, timeoutSeconds: 60, memory: '256MiB', maxInstances: 2, invoker: 'public' }, async (req, res) => {
   try {
     const rota = req.path.split('/').filter(Boolean).join('/');
-    const ehPut = req.method === 'PUT' && (rota === 'dda' || rota === 'conferencia');
-    if (req.method !== 'GET' && !ehPut) throw new Recusa(405, 'Use GET (consulta); só PUT /dda e PUT /conferencia gravam.');
+    const ehPut = req.method === 'PUT' && ['dda', 'conferencia', 'lancador'].includes(rota);
+    const lancamentoId = /^lancamentos\/([^/]+)$/.exec(rota)?.[1];
+    const ehPasso = req.method === 'POST' && lancamentoId !== undefined;
+    if (req.method !== 'GET' && !ehPut && !ehPasso) throw new Recusa(405, 'Use GET (consulta); só PUT /dda, /conferencia e /lancador e POST /lancamentos/{id} gravam.');
     const { pessoa, chaveId, edita } = await pessoaDoPedido(req.get('x-escritorio-chave'));
+    const ehFila = req.method === 'GET' && rota === 'lancamentos';
+    if ((ehPut || ehPasso || ehFila) && !edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Escritório.');
+    if (ehFila) { res.status(200).json(await filaDoRobo(req.query.grava === '1', { uid: pessoa.uid, nome: pessoa.nome })); return; }
+    if (ehPasso) {
+      const passo = await avancarLancamento(lancamentoId, corpoDoDda(req.body, req.rawBody));
+      if (!passo) throw new Recusa(404, 'Lançamento não encontrado.');
+      logger.info('escritorio-api: lançamento', { uid: pessoa.uid, chave: chaveId, lancamento: lancamentoId, status: passo.status });
+      res.status(200).json(passo);
+      return;
+    }
     if (ehPut) {
-      if (!edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Escritório.');
       const corpo = corpoDoDda(req.body, req.rawBody);
       if (rota === 'conferencia') {
-        const feita = await trocarConferencia(corpo, pessoa);
-        logger.info('escritorio-api: conferência trocada', { uid: pessoa.uid, chave: chaveId, ...feita.conferencia, tamanho: feita.tamanho });
-        res.status(200).json(feita);
+        const conferencia: ResumoConferencia = conferirConferencia(corpo);
+        const tamanho = await trocar(CAMINHO_CONFERENCIA, corpo, conferencia, pessoa);
+        logger.info('escritorio-api: conferência trocada', { uid: pessoa.uid, chave: chaveId, ...conferencia, tamanho });
+        res.status(200).json({ ok: true, conferencia, tamanho });
+        return;
+      }
+      if (rota === 'lancador') {
+        const lancador = conferirLancador(corpo);
+        const tamanho = await trocar(CAMINHO_LANCADOR, corpo, lancador, pessoa);
+        logger.info('escritorio-api: lançador trocado', { uid: pessoa.uid, chave: chaveId, ...lancador, tamanho });
+        res.status(200).json({ ok: true, lancador, tamanho });
         return;
       }
       const resultado = await trocarDda(corpo, pessoa);
@@ -120,7 +141,7 @@ export const escritorioApi = onRequest({ region: REGIAO, timeoutSeconds: 60, mem
     logger.info('escritorio-api', { uid: pessoa.uid, chave: chaveId, metodo: req.method, rota: req.path });
     if (rota === 'eu') { res.status(200).json({ uid: pessoa.uid, nome: pessoa.nome, adm2: pessoa.adm2, edita }); return; }
     if (rota === 'dda') { res.status(200).json({ ok: true, guardado: await guardado() }); return; }
-    throw new Recusa(404, 'Rota desconhecida. GET: /eu, /dda. PUT: /dda, /conferencia.');
+    throw new Recusa(404, 'Rota desconhecida. GET: /eu, /dda, /lancamentos. PUT: /dda, /conferencia, /lancador. POST: /lancamentos/{id}.');
   } catch (e) {
     const status = statusDoErro(e);
     const mensagem = e instanceof Error ? e.message : String(e);
@@ -134,15 +155,17 @@ export async function ddaParaTela(uid: string | undefined, deps: {
   funcionario(uid: string): Promise<Record<string, unknown> | undefined>;
   ler(): Promise<{ conteudo: Buffer; enviadoEm: string } | null>;
   lerConferencia(): Promise<Buffer | null>;
+  lerLancador(): Promise<Buffer | null>;
   pessoas(): Promise<{ uid: string; nome: string }[]>;
 }) {
   if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
   if (!editaArea(await deps.funcionario(uid), 'escritorio')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
-  const [lido, conferencia, pessoas] = await Promise.all([deps.ler(), deps.lerConferencia(), deps.pessoas()]);
+  const [lido, conferencia, lancador, pessoas] = await Promise.all([deps.ler(), deps.lerConferencia(), deps.lerLancador(), deps.pessoas()]);
   if (!lido) throw new HttpsError('not-found', 'Ainda não há DDA: o robô do Financeiro ainda não enviou.');
   return {
     ...(JSON.parse(lido.conteudo.toString('utf8')) as Record<string, unknown>), enviadoEm: lido.enviadoEm,
     conferencia: conferencia ? JSON.parse(conferencia.toString('utf8')) as Record<string, unknown> : null,
+    lancador: lancador ? JSON.parse(lancador.toString('utf8')) as Record<string, unknown> : null,
     pessoas,
   };
 }
@@ -160,6 +183,10 @@ export const escritorioDda = onCall({ region: REGIAO, timeoutSeconds: 60, memory
     async lerConferencia() {
       const [existe] = await arquivo(CAMINHO_CONFERENCIA).exists();
       return existe ? (await arquivo(CAMINHO_CONFERENCIA).download())[0] : null;
+    },
+    async lerLancador() {
+      const [existe] = await arquivo(CAMINHO_LANCADOR).exists();
+      return existe ? (await arquivo(CAMINHO_LANCADOR).download())[0] : null;
     },
     // Só uid e nome saem daqui: a tela não ganha leitura de funcionarios para escolher o responsável de uma pendência.
     async pessoas() {

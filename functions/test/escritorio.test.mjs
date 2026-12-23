@@ -136,6 +136,7 @@ test('a tela: só quem edita a área Escritório recebe o DDA (quem só vê o Co
     async funcionario(uid) { return pessoas[uid]; },
     async ler() { leituras += 1; return lido; },
     async lerConferencia() { leituras += 1; return conferida; },
+    async lerLancador() { leituras += 1; return null; },
     async pessoas() { leituras += 1; return [{ uid: 'edita', nome: 'Pessoa' }]; },
   });
   const guardado = { conteudo: Buffer.from(JSON.stringify(dda())), enviadoEm: '2026-12-22 04:16:12' };
@@ -148,6 +149,7 @@ test('a tela: só quem edita a área Escritório recebe o DDA (quem só vê o Co
   assert.equal(lido.versao, 1);
   assert.equal(lido.enviadoEm, '2026-12-22 04:16:12');
   assert.equal(lido.conferencia, null, 'antes da primeira conferência');
+  assert.equal(lido.lancador, null);
   assert.deepEqual(lido.pessoas, [{ uid: 'edita', nome: 'Pessoa' }]);
   const comErp = await ddaParaTela('edita', deps(guardado, Buffer.from(JSON.stringify(conferencia()))));
   assert.equal(comErp.conferencia.empresas[0].boletos[0].situacao, 'certo');
