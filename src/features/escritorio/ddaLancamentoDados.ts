@@ -4,7 +4,7 @@ import { db, functions } from '../../firebase';
 import { lancamentoDoDocumento, type LancamentoErp, type RoboLancador, type StatusLancamento } from './ddaLancamento';
 
 // A fila do Lançar no ERP: a tela só lê (as Rules negam gravar); quem muda é a Function escritorioDdaLancar.
-type Pedido = { acao: 'pedir'; boleto: string; dados: unknown } | { acao: 'aprovar'; boleto: string; versao: number } | { acao: 'cancelar'; boleto: string } | { acao: 'resolver'; boleto: string; titulo: string | null };
+type Pedido = { acao: 'pedir'; tipo: 'titulo' | 'nota'; boleto: string; dados: unknown } | { acao: 'aprovar'; boleto: string; versao: number } | { acao: 'cancelar'; boleto: string } | { acao: 'resolver'; boleto: string; titulo: string | null };
 const lancar = httpsCallable<Pedido, { status: StatusLancamento; versao: number }>(functions, 'escritorioDdaLancar', { timeout: 60_000 });
 
 export const enviarPedido = async (p: Pedido) => (await lancar(p)).data;

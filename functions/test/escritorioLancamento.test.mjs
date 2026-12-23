@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DdaInvalido } from '../lib/escritorioDominio.js';
 import {
-  LancamentoRecusado, VALIDADE_MS, boletoParaAvulso, conferirLancador, montarLancamento, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
+  LancamentoRecusado, VALIDADE_MS, boletoParaAvulso, conferirAntesDeAprovar, conferirLancador, montarLancamento, montarNota, notaLivre, parcelasLivres, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
 } from '../lib/escritorioLancamentoDominio.js';
 
 // Escritório › DDA › Lançar no ERP (2026-12-23). Dados sintéticos.
@@ -99,4 +99,65 @@ test('passos do robô: na ordem, na versão que ele leu, e a gravação só com 
   }
   for (const [de, c, m] of [['simulando', { status: 'simulado' }, /simulacao/], ['simulando', { status: 'simulado', simulacao: { lido: { a: 1 }, avisos: [] } }, /simulacao/], ['gravando', { status: 'gravado', titulo: '' }, /titulo/],
     ['gravando', { status: 'erro' }, /mensagem/], ['pedido', { status: 'x' }, /status/], ['pedido', { status: 'simulando', valor: 1 }, /valor/]]) assert.throws(() => p(de, c), (e) => e instanceof DdaInvalido && m.test(e.message), String(m));
+});
+
+// ---- entrada da nota (tipo "nota")
+const NOTA = 'aaaaaaaaaaaaaaaa';
+const entradaDe = (extra = {}) => ({
+  id: NOTA, numero: '55', emissao: '2026-12-10', valor: 201, natureza: '2', impedimento: '',
+  itens: [{ descricao: 'AREIA', quantidade: 2, unidade: 'TN', valor: 201, produto: '43' }], parcelas: [{ vencimento: '2026-12-28', valor: 100.5 }, { vencimento: '2027-01-28', valor: 100.5 }], ...extra,
+});
+const comNota = (e = {}, b = {}) => lancador({ caminho: 'nota_existe', nota: { numero: '55', onde: 'fiscal' }, modelo: null, entrada: entradaDe(e), ...b }, { naturezas: [{ codigo: '2', nome: '02.COMPRA' }] });
+const dadosNota = (extra = {}) => ({ nota: NOTA, natureza: '2', centro: '5', subcentro: null, dataEntrada: '2026-12-20', cargaChegou: true, ...extra });
+const fontesNota = (f = {}) => ({ retrato: retrato(), conferencia: conferencia(), lancador: comNota(), ...f });
+const nota = (d = dadosNota(), f = {}) => montarNota(ID, d, fontesNota(f), '2026-12-23');
+
+test('lançador com nota: sem impedimento tem de vir completa; com impedimento, basta o motivo', () => {
+  assert.equal(conferirLancador(comNota()).boletos, 1);
+  assert.doesNotThrow(() => conferirLancador(comNota({ impedimento: 'é nota de serviço', emissao: null, valor: null, itens: [], parcelas: [], natureza: null }, { fornecedor: null })));
+  const ruins = [[comNota({ id: 'x' }), /entrada/], [comNota({ impedimento: null }), /entrada/], [comNota({ valor: null }), /sem impedimento/], [comNota({ parcelas: [{ vencimento: '2026-12-28', valor: 100.5 }] }), /não somam/],
+    [comNota({ itens: [{ descricao: 'AREIA', quantidade: 2, unidade: 'TN', valor: 201, produto: null }] }), /produto/], [comNota({ itens: [] }), /produto/], [comNota({}, { fornecedor: null }), /fornecedor/], [comNota({ natureza: 'x' }), /natureza/],
+    [comNota({}, { nota: { numero: '55', onde: 'erp' } }), /já está no ERP/], [comNota({}, { caminho: 'nota', nota: null }), /nota_existe/], [{ ...comNota(), naturezas: [{ codigo: 'x' }] }, /naturezas/]];
+  for (const [r, m] of ruins) assert.throws(() => conferirLancador(r), (e) => e instanceof DdaInvalido && m.test(e.message), String(m));
+});
+
+test('pedido de nota: a nota e as parcelas saem do robô; a pessoa escolhe natureza, centro e o dia da chegada', () => {
+  const l = nota({ ...dadosNota({ centro: '4', subcentro: '207' }), parcelas: [], valor: 1 });
+  assert.deepEqual([l.tipo, l.valor, l.dados.nota, l.dados.parcelas.length, l.dados.natureza.nome, l.dados.subcentro.nome], ['nota', 100.5, { id: NOTA, numero: '55', emissao: '2026-12-10', valor: 201 }, 2, '02.COMPRA', 'OBRA X']);
+  const casos = [[dadosNota({ cargaChegou: false }), {}, /chegou/], [dadosNota({ nota: 'bbbbbbbbbbbbbbbb' }), {}, /mudou/], [dadosNota({ dataEntrada: '2026-12-24' }), {}, /data de entrada/], [dadosNota({ dataEntrada: '2026-12-09' }), {}, /data de entrada/],
+    [dadosNota({ natureza: '99' }), {}, /natureza/], [dadosNota({ centro: '4' }), {}, /obra/], [null, {}, /dados/], [dadosNota(), { lancador: comNota({ impedimento: 'pode já estar no ERP' }) }, /nota 55: pode já estar/],
+    [dadosNota(), { lancador: lancador() }, /pronta/], [dadosNota(), { conferencia: conferencia('certo') }, /achou um título/], [dadosNota(), { lancador: null }, /não preparou/]];
+  for (const [d, f, m] of casos) assert.throws(() => nota(d, f), recusado(m), String(m));
+});
+
+test('aprovar a nota: só se ela e as parcelas ainda são as que foram simuladas', () => {
+  const l = nota();
+  assert.doesNotThrow(() => conferirAntesDeAprovar(l, ID, fontesNota()));
+  assert.throws(() => conferirAntesDeAprovar(l, ID, fontesNota({ lancador: comNota({ impedimento: 'já está no ERP' }) })), recusado(/já está no ERP/));
+  assert.throws(() => conferirAntesDeAprovar(l, ID, fontesNota({ lancador: comNota({ parcelas: [{ vencimento: '2026-12-29', valor: 100.5 }, { vencimento: '2027-01-28', valor: 100.5 }] }) })), recusado(/mudaram/));
+  assert.throws(() => conferirAntesDeAprovar(montar(), ID, fontesNota()), recusado(/duplicaria/));       // o avulso simulado antes de a nota aparecer
+});
+
+test('a nota entra uma vez só, mesmo com vários boletos', () => {
+  for (const status of ['cancelado', 'erro']) assert.doesNotThrow(() => notaLivre([{ status, vencimento: '2027-01-28' }]));
+  for (const status of ['pedido', 'simulado', 'aprovado', 'gravando', 'gravado', 'incerto']) assert.throws(() => notaLivre([{ status: 'erro' }, { status, vencimento: '2027-01-28' }]), recusado(/28\/01\/2027/), status);
+});
+
+test('a parcela que já entrou como avulso não entra de novo pela nota', () => {
+  const comOutro = (situacao, extra = {}) => ({
+    retrato: { empresas: [{ nome: 'Empresa A', dia: '2026-12-23', boletos: [boleto(), boleto({ id: OUTRO, vencimento: '2027-01-28', ...extra })] }] },
+    conferencia: { empresas: [{ nome: 'Empresa A', dia: '2026-12-23', boletos: [{ id: ID, situacao: 'sem_titulo' }, { id: OUTRO, situacao }] }] },
+  });
+  assert.doesNotThrow(() => nota(dadosNota(), comOutro('sem_titulo')));
+  assert.throws(() => nota(dadosNota(), comOutro('certo')), recusado(/28\/01\/2027.*avulso/));
+  assert.throws(() => conferirAntesDeAprovar(nota(), ID, fontesNota(comOutro('certo'))), recusado(/avulso/));
+  for (const outra of [{ valor: 99 }, { vencimento: '2027-02-28' }, { fornecedor: { nome: 'B', documento: '99999999000199' } }]) assert.doesNotThrow(() => nota(dadosNota(), comOutro('certo', outra)));
+  const { parcelas } = nota().dados;
+  const avulso = (status, extra = {}) => [{ tipo: 'titulo', status, vencimento: '2027-01-28', valor: 100.5, ...extra }];
+  for (const status of ['pedido', 'simulado', 'aprovado', 'gravando', 'gravado', 'incerto']) assert.throws(() => parcelasLivres(parcelas, avulso(status)), recusado(/avulso/), status);
+  for (const livre of [avulso('cancelado'), avulso('erro'), avulso('gravado', { valor: 99 }), avulso('gravado', { tipo: 'nota' })]) assert.doesNotThrow(() => parcelasLivres(parcelas, livre));
+});
+
+test('nota gravada com os títulos diferentes: fica gravada, com o aviso', () => {
+  assert.deepEqual(passoDoRobo({ status: 'gravando', versao: 1 }, { status: 'gravado', versao: 1, titulo: '20924', mensagem: 'confira os títulos' }, 1, 1), { status: 'gravado', titulo: '20924', mensagem: 'confira os títulos' });
 });

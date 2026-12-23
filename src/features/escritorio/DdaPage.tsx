@@ -16,7 +16,7 @@ import DecisaoDialog from './DecisaoDialog';
 import { ouvirDecisoes, ouvirRegras } from './ddaDecisoesDados';
 import LancarDialog from './LancarDialog';
 import { ouvirLancamentos, ouvirRobo } from './ddaLancamentoDados';
-import { STATUS, podeLancar, textoDoCaminho, type Lancador, type LancamentoErp, type RoboLancador, type SugestaoLancamento } from './ddaLancamento';
+import { STATUS, podeDarEntrada, podeLancar, textoDoCaminho, type Lancador, type LancamentoErp, type RoboLancador, type SugestaoLancamento } from './ddaLancamento';
 import { DECISOES, SEM_DECISOES, contarDecisoes, filtrarPorDecisao, pendenciaDo, type Decisao, type Decisoes, type FiltroDecisao, type PessoaRef } from './ddaDecisoes';
 import {
   SEM_FILTROS_DDA, SITUACOES_BOLETO, SITUACOES_TITULO, atrasado, documentoBr, linhas, pendenciasErp, pertoDeVencer, porFornecedor, quemCobra,
@@ -27,7 +27,7 @@ import {
 // mostra contra as empresas do grupo, recebidos todo dia pelo robô do Financeiro (Skyline da Nexxera) e enviados pela escritorioApi.
 // A aba Conferência com o ERP (2026-12-23) mostra o cruzamento que o robô faz com os títulos a pagar e o extrato do dia.
 // Nela, cada pendência recebe decisão, responsável e observação, e cada fornecedor pode ter uma regra (escritorio-dda-*).
-// O boleto sem título pode ser lançado como título avulso (LancarDialog): o robô simula, uma pessoa aprova e o robô grava no ERP.
+// O boleto sem título pode ser lançado pela nota (NF-e no fiscal) ou como título avulso (LancarDialog): o robô simula, uma pessoa aprova e o robô grava no ERP.
 // O DDA e a conferência são só leitura e nada é pago. Só quem edita a área Escritório (a rota, o menu e a Function escritorioDda conferem). Sem código de barras.
 type Aba = 'vencer' | 'erp' | 'lista' | 'fornecedor' | 'saiu';
 const ABAS: [Aba, string][] = [['vencer', 'Perto de vencer'], ['erp', 'Conferência com o ERP'], ['lista', 'Em aberto'], ['fornecedor', 'Por fornecedor'], ['saiu', 'Saíram da lista']];
@@ -220,7 +220,7 @@ function LancarDaLinha({ b, sugestao, lancamento, onLancar }: { b: LinhaDda; sug
     <Stack direction="row" spacing={0.75} useFlexGap flexWrap="wrap" alignItems="center" sx={{ mt: 0.25 }}>
       {andando ? <Chip size="small" color={STATUS[lancamento.status].cor} label={`${STATUS[lancamento.status].rotulo}${lancamento.titulo ? ` · ${lancamento.titulo}` : ''}`} />
         : <Typography variant="caption" color={sugestao.caminho === 'nota_existe' ? 'warning.main' : 'text.secondary'} sx={{ whiteSpace: 'normal' }}>{textoDoCaminho(sugestao)}</Typography>}
-      {(andando || podeLancar(b, sugestao)) && <Button size="small" onClick={onLancar} sx={{ minWidth: 0, py: 0 }}>{andando ? 'Ver lançamento' : 'Lançar no ERP'}</Button>}
+      {(andando || podeLancar(b, sugestao) || podeDarEntrada(b, sugestao)) && <Button size="small" onClick={onLancar} sx={{ minWidth: 0, py: 0 }}>{andando ? 'Ver lançamento' : podeDarEntrada(b, sugestao) ? 'Dar entrada na nota' : 'Lançar no ERP'}</Button>}
     </Stack>
   );
 }
@@ -351,7 +351,7 @@ function Conferencia({ conferencia, lista, filtros, hoje, pessoas, lancador }: {
         <DecisaoDialog key={aberto.id} b={aberto} pendencia={pendenciaDo(aberto, decisoes)} pessoas={pessoas} autor={autor} onClose={() => setAberto(null)} onAviso={setAviso} />
       )}
       {lancando && lancador && lancamentos && sugestoes.has(lancando.id) && (
-        <LancarDialog key={`lancar-${lancando.id}`} b={lancando} sugestao={sugestoes.get(lancando.id)!} lancador={lancador} lancamento={lancamentos.get(lancando.id)} robo={robo} onClose={() => setLancando(null)} />
+        <LancarDialog key={`lancar-${lancando.id}`} b={lancando} sugestao={sugestoes.get(lancando.id)!} lancador={lancador} lancamento={lancamentos.get(lancando.id)} robo={robo} hoje={hoje} onClose={() => setLancando(null)} />
       )}
       <Snackbar open={Boolean(aviso)} autoHideDuration={4000} onClose={() => setAviso(null)} message={aviso} />
     </Box>
