@@ -79,6 +79,7 @@ export function conferirLancador(r: unknown) {
     if ((x.caminho === 'nota_existe') !== (x.nota !== null)) falha(`${onde}: "nota" vem com o caminho "nota_existe", e só com ele.`);
     if (x.entrada !== undefined && x.entrada !== null) {
       if (x.caminho !== 'nota_existe') falha(`${onde}: "entrada" só vem com o caminho "nota_existe".`);
+      if (x.nota.onde !== 'fiscal' && !x.entrada.impedimento) falha(`${onde}: "entrada" sem impedimento pede a nota só no fiscal: esta já está no ERP.`);
       conferirEntrada(x.entrada, onde);
       if (!x.entrada.impedimento && x.fornecedor === null) falha(`${onde}: "entrada" sem impedimento pede o "fornecedor" do ERP.`);
     }
@@ -124,6 +125,10 @@ export function boletoParaAvulso(id: unknown, fontes: Fontes) {
   return { empresa, boleto, sugestao, lancador: fontes.lancador };
 }
 
+const dataBr = (d: unknown) => String(d).split('-').reverse().join('/');
+const ehParcela = (parcelas: AnyRecord[], x: AnyRecord) => parcelas.some((p) => p.vencimento === x.vencimento && centavos(p.valor) === centavos(x.valor));
+const parcelaJaLancada = (x: AnyRecord) => recusa(`A parcela que vence em ${dataBr(x.vencimento)} já entrou como título avulso, ou está na fila para entrar: a nota criaria outro título dela. Acerte no ERP antes.`);
+
 /** O boleto pode virar entrada de nota agora: sem título, com a NF-e no fiscal, fora do ERP e sem nada impedindo. */
 export function boletoParaNota(id: unknown, fontes: Fontes) {
   const { empresa, boleto } = boletoSemTitulo(id, fontes.retrato, fontes.conferencia);
@@ -132,6 +137,11 @@ export function boletoParaNota(id: unknown, fontes: Fontes) {
   const nota = sugestao.entrada as AnyRecord | null | undefined;
   if (!nota || !sugestao.fornecedor) return recusa('O robô não tem a nota deste boleto pronta para dar entrada.');
   if (nota.impedimento) return recusa(`Ainda não dá para dar entrada na nota ${nota.numero}: ${nota.impedimento}.`);
+  // A nota cria os títulos de todas as parcelas: outro boleto dela que já tem título no ERP entrou como avulso, antes de a nota chegar.
+  const situacoes = new Map((fontes.conferencia?.empresas ?? []).flatMap((e: AnyRecord) => e.boletos.map((b: AnyRecord) => [b.id, b.situacao] as const)));
+  const lancada = (fontes.retrato?.empresas ?? []).flatMap((e: AnyRecord) => e.boletos).find((b: AnyRecord) => b.id !== id && b.fornecedor.documento === boleto.fornecedor.documento
+    && ehParcela(nota.parcelas, b) && (situacoes.get(b.id) ?? 'sem_titulo') !== 'sem_titulo') as AnyRecord | undefined;
+  if (lancada) return parcelaJaLancada(lancada);
   return { empresa, boleto, sugestao, nota, lancador: fontes.lancador };
 }
 
@@ -178,7 +188,13 @@ export function conferirAntesDeAprovar(atual: AnyRecord | undefined, id: string,
 /** Uma nota tem vários boletos, mas entra uma vez só: `outros` são os lançamentos dos outros boletos com a mesma nota. */
 export function notaLivre(outros: readonly AnyRecord[]) {
   const preso = outros.find((o) => o.status !== 'cancelado' && o.status !== 'erro');
-  if (preso) recusa(`A entrada desta nota já foi pedida por outro boleto dela, o que vence em ${String(preso.vencimento).split('-').reverse().join('/')}.`);
+  if (preso) recusa(`A entrada desta nota já foi pedida por outro boleto dela, o que vence em ${dataBr(preso.vencimento)}.`);
+}
+
+/** `outros` são os lançamentos dos outros boletos do fornecedor: a parcela que entrou, ou vai entrar, como avulso não pode vir de novo pela nota. */
+export function parcelasLivres(parcelas: DadosNota['parcelas'], outros: readonly AnyRecord[]) {
+  const lancada = outros.find((o) => o.tipo === 'titulo' && o.status !== 'cancelado' && o.status !== 'erro' && ehParcela(parcelas, o));
+  if (lancada) parcelaJaLancada(lancada);
 }
 
 /** O documento do lançamento, sem quem e quando. O cliente só escolhe os `dados`; o resto sai do DDA, da conferência e do ERP. */

@@ -9,7 +9,7 @@ import { getStorage } from 'firebase-admin/storage';
 import { db } from './firebaseAdmin.js';
 import { editaArea } from './credenciais.js';
 import {
-  LancamentoRecusado, STATUS_DO_ROBO, VALIDADE_MS, conferirAntesDeAprovar, montarLancamento, montarNota, notaLivre, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
+  LancamentoRecusado, STATUS_DO_ROBO, VALIDADE_MS, conferirAntesDeAprovar, montarLancamento, montarNota, notaLivre, parcelasLivres, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
   type StatusLancamento,
 } from './escritorioLancamentoDominio.js';
 
@@ -48,7 +48,11 @@ async function agir(pessoa: PessoaRef, pedido: AnyRecord): Promise<{ status: Sta
     const versao = Number(atual?.versao ?? 0);
     if (acao === 'pedir') {
       podePedir(status);
-      if (base!.tipo === 'nota') notaLivre((await t.get(db.collection(LANCAMENTOS).where('dados.nota.id', '==', base!.dados.nota.id))).docs.filter((d) => d.id !== ref.id).map((d) => d.data()));
+      if (base!.tipo === 'nota') {
+        const outros = async (campo: string, valor: string) => (await t.get(db.collection(LANCAMENTOS).where(campo, '==', valor))).docs.filter((d) => d.id !== ref.id).map((d) => d.data());
+        notaLivre(await outros('dados.nota.id', base!.dados.nota.id));
+        parcelasLivres(base!.dados.parcelas, await outros('documento', base!.documento));
+      }
       t.set(ref, {
         ...base!, status: 'pedido', versao: versao + 1, simulacao: null, simuladoEm: null, titulo: null, mensagem: '',
         pedidoPor: pessoa, pedidoEm: agora, aprovadoPor: null, aprovadoEm: null, atualizadoEm: agora,
