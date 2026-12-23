@@ -115,6 +115,14 @@ test('conferência fora do contrato é recusada com o motivo', () => {
   for (const [r, motivo] of ruins) assert.throws(() => conferirConferencia(r), (e) => e instanceof DdaInvalido && motivo.test(e.message), String(motivo));
 });
 
+test('conferência: títulos de nota cancelada são opcionais e conferidos', () => {
+  const c = { codigo: '17', fornecedor: 'Fornecedor Sintético A', valor: 10, vencimento: '2026-12-29', nota: '55', emissao: '2026-12-01', fonte: 'sieg' };
+  const com = (x, em = '2026-12-22T06:10:00-03:00') => conferencia({ canceladasEm: em }, { canceladas: x });
+  for (const ok of [com([]), com([c]), com([{ ...c, fonte: 'aviso' }], null)]) assert.doesNotThrow(() => conferirConferencia(ok));
+  for (const [r, motivo] of [[com(null), /canceladas/], [com([{ ...c, fonte: 'x' }]), /canceladas\[0\]/], [com([{ ...c, nota: '' }]), /nota/], [com([{ ...c, valor: -1 }]), /valor/],
+    [com([{ ...c, vencimento: '29/12' }]), /vencimento/], [com([], 'ontem'), /canceladasEm/]]) assert.throws(() => conferirConferencia(r), (e) => e instanceof DdaInvalido && motivo.test(e.message), String(motivo));
+});
+
 test('responsáveis: só as pessoas ativas que editam o Escritório e os adm2, sem repetir, só uid e nome', () => {
   assert.deepEqual(pessoasDoEscritorio([
     { uid: 'b', dados: { ativo: true, nome: 'Bia', cpf: 'x', perfis: {}, areas: { escritorio: 'editar' } } },

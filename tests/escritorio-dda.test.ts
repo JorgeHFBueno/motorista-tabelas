@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  SEM_FILTROS_DDA, atrasado, documentoBr, linhas, pendenciasErp, pertoDeVencer, porFornecedor, quemCobra, resumoEmpresas, somar, somarDias, titulosErp, valorDoBoleto,
+  SEM_FILTROS_DDA, atrasado, canceladasParadas, documentoBr, linhas, pendenciasErp, pertoDeVencer, porFornecedor, quemCobra, resumoEmpresas, somar, somarDias, titulosDeCancelada, titulosErp, valorDoBoleto,
   type BoletoDda, type RetratoDda,
 } from '../src/features/escritorio/ddaDominio';
 
@@ -105,4 +105,25 @@ test('dda: per-company summary for the cards; late reception when the oldest fil
   const velho = retrato();
   velho.empresas[1].dia = '2026-12-15';
   assert.equal(atrasado(velho, hoje), '2026-12-15');
+});
+
+test('dda: open titles of a cancelled invoice, soonest first; the matched bill is flagged even when it is right; a stale list warns', () => {
+  const r = retrato();
+  const zero = { quantidade: 0, valor: 0 };
+  const cancelada = (codigo: string, vencimento: string) => ({ codigo, fornecedor: 'Fornecedor Sintético A', valor: 50, vencimento, nota: `9${codigo}`, emissao: '2026-12-01', fonte: 'sieg' as const });
+  assert.deepEqual(titulosDeCancelada(r.conferencia), []);
+  r.conferencia = {
+    versao: 1, geradoEm: '2026-12-22T08:30:00-03:00', extrato: null, canceladasEm: '2026-12-22T06:12:00-03:00',
+    empresas: [
+      { nome: 'Empresa A', dia: r.empresas[0].dia, boletos: [
+        { id: 'a1', situacao: 'certo', titulo: { codigo: '7', numero: '1', valor: 50, vencimento: '2026-12-20' } }, { id: 'a2', situacao: 'certo', titulo: { codigo: '8', numero: '2', valor: 200, vencimento: '2026-12-22' } },
+      ], titulos: [], canceladas: [cancelada('5', '2027-06-15'), cancelada('7', '2026-12-29')], vencidosAntigos: zero, debitosSemTitulo: zero },
+      { nome: 'Empresa B', dia: '2026-12-22', boletos: [], titulos: [], vencidosAntigos: zero, debitosSemTitulo: zero },
+    ],
+  };
+  assert.deepEqual(titulosDeCancelada(r.conferencia).map((t) => [t.codigo, t.empresa]), [['7', 'Empresa A'], ['5', 'Empresa A']]);
+  const xs = linhas(r, 'boletos', SEM_FILTROS_DDA);
+  assert.deepEqual(xs.filter((x) => x.erp?.notaCancelada).map((x) => [x.id, x.erp?.notaCancelada]), [['a1', '97']]);
+  const em = (canceladasEm: string | null | undefined) => canceladasParadas({ ...r.conferencia!, canceladasEm }, hoje);
+  assert.deepEqual([em(undefined), em(null), em('2026-12-19T06:12:00-03:00'), em('2026-12-18T06:12:00-03:00')], [false, true, false, true]);
 });
