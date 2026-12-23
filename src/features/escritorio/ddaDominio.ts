@@ -16,9 +16,12 @@ export type SituacaoTitulo = 'nao_pago' | 'pago_sem_baixa' | 'pago_hoje' | 'agen
 export type TituloErp = { codigo: string; numero: string; valor: number; vencimento: string };
 export type TituloConferido = TituloErp & { fornecedor: string; situacao: SituacaoTitulo; banco: string | null; debitoEm: string | null };
 type Contagem = { quantidade: number; valor: number };
+/** Título em aberto no ERP que nasceu de uma nota cancelada. `fonte`: a lista do SIEG ou o aviso do fornecedor (nota que o SIEG não tem). */
+export type TituloDeCancelada = { codigo: string; fornecedor: string; valor: number; vencimento: string; nota: string; emissao: string; fonte: 'sieg' | 'aviso' };
 export type ConferenciaErp = {
-  versao: 1; geradoEm: string; extrato: { dia: string; lidoEm: string; contas: number } | null;
-  empresas: { nome: string; dia: string; boletos: { id: string; situacao: SituacaoBoleto; titulo: TituloErp | null }[]; titulos: TituloConferido[]; vencidosAntigos: Contagem; debitosSemTitulo: Contagem }[];
+  /** Quando a lista de notas canceladas do SIEG foi atualizada; null = não abriu. */
+  canceladasEm?: string | null; versao: 1; geradoEm: string; extrato: { dia: string; lidoEm: string; contas: number } | null;
+  empresas: { nome: string; dia: string; boletos: { id: string; situacao: SituacaoBoleto; titulo: TituloErp | null }[]; titulos: TituloConferido[]; canceladas?: TituloDeCancelada[]; vencidosAntigos: Contagem; debitosSemTitulo: Contagem }[];
 };
 
 /** Rótulo e o que fazer, na ordem em que a aba mostra ("certo" não aparece como pendência). */
@@ -36,7 +39,7 @@ export const SITUACOES_TITULO: Record<SituacaoTitulo, string> = {
 };
 
 /** Boleto com a empresa, para as listas que juntam as empresas. */
-export type LinhaDda = BoletoDda & { empresa: string; erp?: { situacao: SituacaoBoleto; titulo: TituloErp | null } };
+export type LinhaDda = BoletoDda & { empresa: string; erp?: { situacao: SituacaoBoleto; titulo: TituloErp | null; notaCancelada?: string } };
 
 export type FiltrosDda = { empresa: string; busca: string };
 export const SEM_FILTROS_DDA: FiltrosDda = { empresa: '', busca: '' };
@@ -60,7 +63,11 @@ export function linhas(r: RetratoDda, lista: 'boletos' | 'saiu', filtros: Filtro
     .flatMap((e) => {
       // Só vale a conferência feita sobre o mesmo arquivo do DDA; os que saíram da lista não são conferidos.
       const c = lista === 'boletos' ? r.conferencia?.empresas.find((x) => x.nome === e.nome && x.dia === e.dia) : undefined;
-      const porId = new Map(c?.boletos.map((b) => [b.id, { situacao: b.situacao, titulo: b.titulo }]));
+      const canceladas = new Map(r.conferencia?.empresas.flatMap((x) => x.canceladas ?? []).map((t) => [t.codigo, t.nota]));
+      const porId = new Map(c?.boletos.map((b) => {
+        const nota = b.titulo ? canceladas.get(b.titulo.codigo) : undefined;
+        return [b.id, { situacao: b.situacao, titulo: b.titulo, ...(nota ? { notaCancelada: nota } : {}) }];
+      }));
       return e[lista].map((b): LinhaDda => ({ ...b, empresa: e.nome, ...(porId.has(b.id) ? { erp: porId.get(b.id) } : {}) }));
     })
     .filter((b) => !busca
@@ -102,6 +109,13 @@ export function titulosErp(c: ConferenciaErp, filtros: FiltrosDda): LinhaTitulo[
     .filter((t) => !busca || semAcento(`${t.fornecedor} ${t.numero} ${t.codigo}`).includes(busca))
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || b.valor - a.valor);
 }
+
+/** Os títulos em aberto de nota cancelada, de todas as empresas, do que vence antes para o que vence depois. */
+export const titulosDeCancelada = (c: ConferenciaErp | null | undefined): (TituloDeCancelada & { empresa: string })[] =>
+  (c?.empresas ?? []).flatMap((e) => (e.canceladas ?? []).map((t) => ({ ...t, empresa: e.nome }))).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || b.valor - a.valor);
+
+/** A lista de canceladas vem de segunda a sexta: com 4 dias ou mais, ou sem abrir, o aviso pode estar incompleto. Conferência antiga (sem o campo) não avisa. */
+export const canceladasParadas = (c: ConferenciaErp, hoje: string) => c.canceladasEm === null || (c.canceladasEm !== undefined && c.canceladasEm.slice(0, 10) <= somarDias(hoje, -4));
 
 export function somarDias(dia: string, n: number): string {
   const [a, m, d] = dia.split('-').map(Number);

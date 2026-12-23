@@ -137,6 +137,8 @@ export function conferirConferencia(r: unknown) {
   if (r.extrato !== null && !(ehObjeto(r.extrato) && data(r.extrato.dia) && comFuso(r.extrato.lidoEm) && Number.isInteger(r.extrato.contas) && r.extrato.contas >= 0)) {
     falha('"extrato" precisa ser null ou ter "dia" (AAAA-MM-DD), "lidoEm" (com o fuso) e "contas" (inteiro).');
   }
+  // `canceladasEm` e `canceladas` entraram depois (2026-12-23): a conferência de antes, sem eles, continua valendo.
+  if (r.canceladasEm !== undefined && r.canceladasEm !== null && !comFuso(r.canceladasEm)) falha('"canceladasEm" precisa ser null ou data e hora com o fuso.');
   const empresas = r.empresas;
   if (!Array.isArray(empresas) || !empresas.length || empresas.length > MAXIMO_EMPRESAS) return falha(`"empresas" precisa ser uma lista de 1 a ${MAXIMO_EMPRESAS}.`);
   const nomes = new Set<string>();
@@ -177,6 +179,14 @@ export function conferirConferencia(r: unknown) {
       if (y.banco !== null && !texto(y.banco, 30)) falha(`${aqui}: "banco" precisa ser null ou um texto de até 30 caracteres.`);
       if (y.debitoEm !== null && !data(y.debitoEm)) falha(`${aqui}: "debitoEm" precisa ser null ou uma data AAAA-MM-DD.`);
     });
+    if (x.canceladas !== undefined) {
+      if (!Array.isArray(x.canceladas) || x.canceladas.length > MAXIMO_BOLETOS) falha(`${onde}: "canceladas" precisa ser uma lista (até ${MAXIMO_BOLETOS}).`);
+      x.canceladas.forEach((t: unknown, j: number) => {
+        if (!ehObjeto(t) || !codigo(t.codigo) || !texto(t.fornecedor, 120) || !reais(t.valor) || !data(t.vencimento) || !texto(t.nota, 20) || !data(t.emissao) || !['sieg', 'aviso'].includes(t.fonte)) {
+          falha(`${onde}.canceladas[${j}]: precisa de codigo, fornecedor (até 120), valor, vencimento, nota (até 20), emissao e fonte ("sieg" ou "aviso").`);
+        }
+      });
+    }
     contagem(x.vencidosAntigos, `${onde}.vencidosAntigos`);
     contagem(x.debitosSemTitulo, `${onde}.debitosSemTitulo`);
     boletos += x.boletos.length;

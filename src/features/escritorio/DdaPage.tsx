@@ -20,7 +20,7 @@ import { STATUS, podeDarEntrada, podeLancar, textoDoCaminho, type Lancador, type
 import { DECISOES, SEM_DECISOES, contarDecisoes, filtrarPorDecisao, pendenciaDo, type Decisao, type Decisoes, type FiltroDecisao, type PessoaRef } from './ddaDecisoes';
 import {
   SEM_FILTROS_DDA, SITUACOES_BOLETO, SITUACOES_TITULO, atrasado, documentoBr, linhas, pendenciasErp, pertoDeVencer, porFornecedor, quemCobra,
-  resumoEmpresas, somar, titulosErp, valorDoBoleto, type ConferenciaErp, type FiltrosDda, type LinhaDda, type LinhaTitulo, type RetratoDda, type SituacaoTitulo,
+  canceladasParadas, resumoEmpresas, somar, titulosDeCancelada, titulosErp, valorDoBoleto, type ConferenciaErp, type FiltrosDda, type LinhaDda, type LinhaTitulo, type RetratoDda, type SituacaoTitulo,
 } from './ddaDominio';
 
 // Escritório › DDA (2026-12-21; The Manuscript, 03_APLICACAO_WEB/25_ESCRITORIO.md#escritoriodda): os boletos que o DDA do Sicredi
@@ -59,6 +59,7 @@ export default function DdaPage() {
       {!retrato ? (!erro && <LoadingFallback />) : (
         <>
           <Cabecalho retrato={retrato} hoje={hoje} veCentral={veCentral} />
+          <AvisoCanceladas conferencia={retrato.conferencia} hoje={hoje} />
           {velho && (
             <Alert severity="warning" sx={{ mt: 2 }}>
               O arquivo mais antigo é de {dataBr(velho)}: a recepção do DDA pode ter parado, e a lista pode não estar em dia.
@@ -128,6 +129,25 @@ function Cabecalho({ retrato, hoje, veCentral }: { retrato: RetratoDda; hoje: st
   );
 }
 
+/** Título em aberto de nota cancelada: fica no topo, em todas as abas e sem filtro, para ninguém pagar por engano. */
+function AvisoCanceladas({ conferencia, hoje }: { conferencia: ConferenciaErp | null | undefined; hoje: string }) {
+  const titulos = useMemo(() => titulosDeCancelada(conferencia), [conferencia]);
+  if (!titulos.length) return null;
+  return (
+    <Alert severity="error" sx={{ mt: 2 }}>
+      <Typography variant="body2" sx={{ fontWeight: 700 }}>{titulos.length === 1 ? 'Um título em aberto no ERP é de nota cancelada' : `${titulos.length} títulos em aberto no ERP são de nota cancelada`}</Typography>
+      <Typography variant="body2">Não pague sem falar com o fornecedor: a nota pode ter sido refeita. O acerto do título é feito no ERP.</Typography>
+      <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
+        {titulos.map((t) => (
+          <Typography key={`${t.empresa}-${t.codigo}`} component="li" variant="body2">
+            <b>{t.fornecedor}</b> · {t.empresa} · {reais(t.valor)} · {t.vencimento < hoje ? 'venceu' : 'vence'} {dataBr(t.vencimento)} · título {t.codigo}, nota {t.nota}{t.fonte === 'aviso' ? ' (aviso do fornecedor)' : ''}
+          </Typography>
+        ))}
+      </Box>
+    </Alert>
+  );
+}
+
 function Fornecedor({ b, etiqueta = true }: { b: LinhaDda; etiqueta?: boolean }) {
   return (
     <Box sx={{ minWidth: 0 }}>
@@ -135,6 +155,7 @@ function Fornecedor({ b, etiqueta = true }: { b: LinhaDda; etiqueta?: boolean })
       <Typography variant="caption" color="text.secondary" component="div" noWrap>
         {documentoBr(b.fornecedor.documento)}{b.numero ? ` · doc. ${b.numero}` : ''}
       </Typography>
+      {b.erp?.notaCancelada && <Chip size="small" color="error" label={`Nota ${b.erp.notaCancelada} cancelada`} sx={{ mt: 0.25, mr: 0.5 }} />}
       {etiqueta && b.erp && b.erp.situacao !== 'certo' && (
         <Chip size="small" variant="outlined" color="warning" label={SITUACOES_BOLETO[b.erp.situacao].rotulo} sx={{ mt: 0.25 }} />
       )}
@@ -268,6 +289,7 @@ function Conferencia({ conferencia, lista, filtros, hoje, pessoas, lancador }: {
       <Typography variant="body2" color="text.secondary">
         Conferido em {quando(conferencia.geradoEm)}. {certos} de {lista.length} boletos com título certo no ERP (mesmo CNPJ, valor e vencimento).
         {semConferencia > 0 && ` ${semConferencia} ainda sem conferência.`}
+        {canceladasParadas(conferencia, hoje) && ' A lista de notas canceladas está parada: pode faltar aviso de título de nota cancelada.'}
       </Typography>
 
       <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>Boletos a conferir</Typography>
