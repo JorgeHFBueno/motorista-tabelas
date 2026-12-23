@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import AssessmentOutlinedIcon from '@mui/icons-material/AssessmentOutlined';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
+import { useAuth } from '../../../contexts/AuthContext';
+import { acessoDaTela } from '../acessoErp';
 import '../erpElevor.css';
 import { RELATORIOS_ESTOQUE } from '../estoques/relatoriosEstoque';
 import { RELATORIOS_CONTABILIDADE } from '../contabilidade/contabilidadeErp';
@@ -24,10 +26,12 @@ const INDICE_RELATORIOS: Array<[string, ItemIndice[]]> = [
 
 export default function ErpIndiceRelatoriosPage() {
   useTituloPagina('Relatórios');
+  const { authorizationProfile } = useAuth();
+  const grupos = INDICE_RELATORIOS.map(([grupo, itens]) => [grupo, itens.filter((i) => acessoDaTela(authorizationProfile, i.para).abre)] as const).filter(([, itens]) => itens.length);
   return (
     <div className="erp-elevor indice-relatorios">
-      <div className="erp-aviso">Demonstração: os relatórios rodam sobre os dados de exemplo. Os dados reais virão do Elevor.</div>
-      {INDICE_RELATORIOS.map(([grupo, itens]) => (
+      {!grupos.length && <p className="muted">Os relatórios aparecem aqui conforme os módulos do ERP que você vê.</p>}
+      {grupos.map(([grupo, itens]) => (
         <section key={grupo}>
           <h3>{grupo}</h3>
           <ul>

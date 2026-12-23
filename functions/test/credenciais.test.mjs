@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   CREDENCIAIS_SO_ADM2, areasDe, comMecanicoDaArea, areasValidas, credenciaisDe, editaArea, lerAreas, lerCredenciais,
-  mesclarCredenciais, mudaCredencialProibida, semCredenciais, temAlgumaCredencial, temCredencial, temCredencialSoAdm2, veArea,
+  mesclarCredenciais, MODULOS_ERP, mudaCredencialProibida, semCredenciais, temAlgumaCredencial, temCredencial, temCredencialSoAdm2, veArea,
 } from '../lib/credenciais.js';
 
 test('each flow checks its own credential and adm2 enters everything', () => {
@@ -171,4 +171,12 @@ test('mecanico follows the Mecânica area: ver or editar turns it on, no area tu
   assert.equal(comMecanicoDaArea(credenciaisDe({ mecanico: true }), {}).mecanico, false, 'the credential alone does not hold');
   assert.equal(comMecanicoDaArea(credenciaisDe({ mecanico: true }), { logistica: 'editar' }).mecanico, false);
   assert.deepEqual(comMecanicoDaArea(base, { mecanica: 'ver' }), { ...base, mecanico: true }, 'the other credentials stay');
+});
+
+test('ERP modules (2026-12-23): each one is an area, and having one brings the entry to /erp', () => {
+  assert.deepEqual(MODULOS_ERP, ['erp-cadastros', 'erp-comercial', 'erp-estoques', 'erp-producao', 'erp-financeiro', 'erp-contabil']);
+  assert.deepEqual(lerAreas({ 'erp-financeiro': 'ver' }), { 'erp-financeiro': 'ver', erp: 'ver' });
+  assert.deepEqual(lerAreas({ 'erp-comercial': 'editar', erp: 'editar' }), { 'erp-comercial': 'editar', erp: 'editar' });
+  assert.deepEqual(lerAreas({ erp: 'ver' }), { erp: 'ver' }, 'the entry alone brings no module');
+  assert.equal(veArea({ ativo: true, areas: { erp: 'editar' } }, ...MODULOS_ERP), false);
 });

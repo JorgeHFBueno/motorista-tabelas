@@ -108,7 +108,7 @@ export default function ErpProjecoesPage() {
           <Opcoes nome="efetivada" valor={form.efetivada} onChange={mudar('efetivada')} opcoes={[{ valor: 'nao', rotulo: 'Pendentes' }, { valor: 'sim', rotulo: 'Efetivados' }]} />
           <div className="prj-botoes">
             <button className="btn primario" type="submit">Pesquisar</button>
-            <button className="btn" type="button" onClick={() => navigate('/erp/cad/projecoes/novo')}>Novo</button>
+            <button data-grava className="btn" type="button" onClick={() => navigate('/erp/cad/projecoes/novo')}>Novo</button>
             <button className="btn" type="button" onClick={() => window.print()}><PrintOutlinedIcon /> Imprimir</button>
           </div>
         </div>
@@ -163,12 +163,12 @@ export default function ErpProjecoesPage() {
         )}
       </table>
       <div className="prj-acoes">
-        <button className="btn" type="button" disabled={!pendentes.length || ocupado}
+        <button data-grava className="btn" type="button" disabled={!pendentes.length || ocupado}
           onClick={() => (tiposSelecionados.length > 1 ? setMensagem({ texto: 'Para gerar títulos, marque só projeções a pagar ou só a receber.', erro: true }) : setPainel('titulos'))}>
           Gerar Títulos
         </button>
-        <button className="btn" type="button" disabled={!pendentes.length || ocupado} onClick={() => setPainel('bancos')}>Gerar Bancos/Caixa</button>
-        <button className="btn" type="button" disabled={!pendentes.length || ocupado} onClick={() => void excluir()}
+        <button data-grava className="btn" type="button" disabled={!pendentes.length || ocupado} onClick={() => setPainel('bancos')}>Gerar Bancos/Caixa</button>
+        <button data-grava className="btn" type="button" disabled={!pendentes.length || ocupado} onClick={() => void excluir()}
           title="Exclui as pendentes marcadas (a efetivada não sai)">Excluir Projeções</button>
       </div>
       {painel && (
@@ -194,7 +194,7 @@ export default function ErpProjecoesPage() {
             </>
           )}
           <div className="botoes">
-            <button type="button" className="btn primario" disabled={ocupado} onClick={() => void gerar(painel)}>Confirmar</button>
+            <button data-grava type="button" className="btn primario" disabled={ocupado} onClick={() => void gerar(painel)}>Confirmar</button>
             <button type="button" className="btn" onClick={() => setPainel(null)}>Voltar</button>
           </div>
         </div>

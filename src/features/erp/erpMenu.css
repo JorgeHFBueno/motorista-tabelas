@@ -56,3 +56,6 @@
 .erp-menu-filhos { margin: 2px 0 6px 19px; padding-left: 8px; border-left: 1px solid rgb(255 255 255 / 0.18); }
 
 @media print { .erp-menu-faixa, .erp-menu, .erp-menu-fundo { display: none; } }
+
+/* Quem só vê o módulo (acessoErp.ts) não tem os botões que gravam. */
+.erp-casca-area.so-consulta [data-grava] { display: none !important; }

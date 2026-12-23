@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 import { hojeBrasilia, r4 } from './erpEstoqueMotor.js';
 import { entradaPedido, type FasePedido, type ItemPedido, type Pedido } from './erpPedidos.js';
 import { dataValida } from './erpTitulos.js';
@@ -158,7 +158,7 @@ export interface ErpExpedicoesStore {
 export function createErpExpedicoesService(store: ErpExpedicoesStore, hoje = hojeBrasilia) {
   const entrar = async (uid: string | undefined) => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-comercial')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     return uid;
   };
   const codigoDe = (data: unknown) => {

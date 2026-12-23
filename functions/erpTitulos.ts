@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 
 // Títulos do ERP (Contas a Pagar/Receber; erp-titulos/{codigo}), pela ficha de /erp/titulos/:codigo. Módulo 2 — Financeiro, parte 1
 // (The Manuscript, 03_APLICACAO_WEB/24_ERP_IMPLANTACAO.md, "Projeto do banco do Financeiro"). O cliente não grava a coleção (Rules):
@@ -204,7 +204,7 @@ const hojeBrasilia = () => new Date(Date.now() - 3 * 3600_000).toISOString().sli
 export function createErpTitulosService(store: ErpTitulosStore, hoje = hojeBrasilia) {
   const autorizar = async (uid: string | undefined) => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-financeiro')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
   };
   const pedirCodigo = (v: unknown) => {
     if (typeof v !== 'string' || !/^\d+$/.test(v)) throw new HttpsError('invalid-argument', 'Código inválido.');

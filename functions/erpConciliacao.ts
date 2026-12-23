@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 import { aplicarNoSaldo, type Movimento, type Saldos } from './erpBaixas.js';
 import { conferirMovimento, type CatalogosMovimento } from './erpMovimentos.js';
 import { dataValida, NUMERACAO_INICIAL, r2 } from './erpTitulos.js';
@@ -90,7 +90,7 @@ const hojeBrasilia = () => new Date(Date.now() - 3 * 3600_000).toISOString().sli
 export function createErpConciliacaoService(store: ErpConciliacaoStore, hoje = hojeBrasilia) {
   const autorizar = async (uid: string | undefined) => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-financeiro')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
   };
   const livre = async (t: TransacaoConciliacao, nome: 'conciliacoes' | 'movimentos') => {
     let n = (await t.lerContador(nome)) ?? NUMERACAO_INICIAL;

@@ -99,8 +99,8 @@ export default function ErpNotasPage() {
         {linha('Centros de Custo:', listaCat('centro', 'Centros de Custo', centros))}
         <div className="botoes">
           <button className="btn primario" type="submit" disabled={carregando}><SearchIcon /> Pesquisar</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/notas/emissao')}><AddCircleOutlineIcon /> Emissão de Nota Fiscal</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/notas/entrada')}><AddCircleOutlineIcon /> Entrada de Fornecedor (XML)</button>
+          <button data-grava className="btn" type="button" onClick={() => navigate('/erp/notas/emissao')}><AddCircleOutlineIcon /> Emissão de Nota Fiscal</button>
+          <button data-grava className="btn" type="button" onClick={() => navigate('/erp/notas/entrada')}><AddCircleOutlineIcon /> Entrada de Fornecedor (XML)</button>
         </div>
       </form>
       <p className="muted small">Pesquise pelo número ou pela chave (o período e a situação não contam), pelo cliente ou pelo período; os outros campos filtram o resultado.</p>

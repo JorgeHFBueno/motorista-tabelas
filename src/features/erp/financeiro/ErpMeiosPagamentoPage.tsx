@@ -28,7 +28,7 @@ export default function ErpMeiosPagamentoPage() {
           <div className="cc-controle"><input id="meios-pesquisa" className="campo cheio" value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus /></div>
           <div className="cc-botoes">
             <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
-            <button className="btn" type="button" onClick={() => navigate('/erp/meios-pagamento/novo')}><AddCircleOutlineIcon /> Novo</button>
+            <button data-grava className="btn" type="button" onClick={() => navigate('/erp/meios-pagamento/novo')}><AddCircleOutlineIcon /> Novo</button>
           </div>
         </form>
         <table className="grade compacta">

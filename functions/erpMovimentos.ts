@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 import { aplicarNoSaldo, type Movimento, type Saldos } from './erpBaixas.js';
 import { dataValida, NUMERACAO_INICIAL, r2 } from './erpTitulos.js';
 
@@ -89,7 +89,7 @@ const noSaldo = (meses: Saldos, m: Pick<Movimento, 'data' | 'natureza' | 'valor'
 export function createErpMovimentosService(store: ErpMovimentosStore, hoje = hojeBrasilia) {
   const autorizar = async (uid: string | undefined) => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-financeiro')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
   };
 
   /** Os próximos `n` códigos livres de movimento (a partir de 1.000.000), conferindo que não existem. */

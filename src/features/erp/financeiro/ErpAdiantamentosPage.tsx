@@ -86,7 +86,7 @@ export default function ErpAdiantamentosPage() {
         {linha('Situação:', <Opcoes nome="situacao-adto" valor={f.situacao} onChange={escolher('situacao')} opcoes={SITUACOES} />)}
         <div className="botoes">
           <button className="btn primario" type="submit" disabled={ocupado || !deAdiantamento.length}><SearchIcon /> Pesquisar</button>
-          <button className="btn" type="button" disabled={!deAdiantamento.length} onClick={novo} title="Lançamento de Títulos com a situação Crédito/Adiantamento"><AddCircleOutlineIcon /> Novo</button>
+          <button data-grava className="btn" type="button" disabled={!deAdiantamento.length} onClick={novo} title="Lançamento de Títulos com a situação Crédito/Adiantamento"><AddCircleOutlineIcon /> Novo</button>
         </div>
       </form>
       {erro && <div className="mensagem erro">{erro}</div>}

@@ -150,14 +150,14 @@ export default function ErpOrcamentoPage() {
         <button className="btn" type="button" title="Selecionar Filtros" onClick={() => { setForm(filtro); setErro(''); setJanela(true); }}><FilterAltOutlinedIcon /> Filtros</button>
         {editando ? (
           <>
-            <button className="btn primario" type="button" disabled={ocupado} onClick={() => void gravar()}>Gravar</button>
+            <button data-grava className="btn primario" type="button" disabled={ocupado} onClick={() => void gravar()}>Gravar</button>
             <button className="btn" type="button" onClick={() => { setEditando(false); setErro(''); }}>Cancelar</button>
           </>
         ) : (
-          <button className="btn" type="button" onClick={editar} disabled={planos.carregando || orcado.carregando} title="Passa o Orçado das contas analíticas para campos editáveis">Editar</button>
+          <button data-grava className="btn" type="button" onClick={editar} disabled={planos.carregando || orcado.carregando} title="Passa o Orçado das contas analíticas para campos editáveis">Editar</button>
         )}
         <button className="btn" type="button" onClick={() => window.print()}><PrintOutlinedIcon /> Imprimir</button>
-        <button className="btn" type="button" disabled={somando} onClick={() => void somar()}
+        <button data-grava className="btn" type="button" disabled={somando} onClick={() => void somar()}
           title="Soma de novo os lançamentos no banco do ano (o realizado fica guardado; some de novo depois de baixar ou lançar)"><RefreshIcon /> Atualizar realizado</button>
       </div>
       <div className="orc-resumo">

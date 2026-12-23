@@ -75,9 +75,9 @@ function Ficha({ bandeira: b }: { bandeira: ItemCatalogo | null }) {
       {erro && <div className="mensagem erro">{erro}</div>}
       {mensagem && <div className="mensagem">{mensagem}</div>}
       <div className="botoes">
-        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-        <button className="btn" type="button" onClick={() => navigate('/erp/bandeiras-cartao/novo')}>Novo</button>
-        <button className="btn" type="button" disabled={!b} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button data-grava className="btn" type="button" onClick={() => navigate('/erp/bandeiras-cartao/novo')}>Novo</button>
+        <button data-grava className="btn" type="button" disabled={!b} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/bandeiras-cartao')}>Consultar</button>
       </div>
     </form>

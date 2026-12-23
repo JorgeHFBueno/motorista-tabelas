@@ -50,7 +50,7 @@ export default function ErpCondicoesPagamentoPage() {
           <div />
           <div className="cc-botoes">
             <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
-            <button className="btn" type="button" onClick={() => navigate('/erp/condicoes-pagamento/novo')}><AddCircleOutlineIcon /> Novo</button>
+            <button data-grava className="btn" type="button" onClick={() => navigate('/erp/condicoes-pagamento/novo')}><AddCircleOutlineIcon /> Novo</button>
           </div>
           <div />
         </form>

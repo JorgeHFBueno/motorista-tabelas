@@ -5,7 +5,7 @@ import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 // ERP, títulos (Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): erp-titulos/{codigo} e a lista dos abertos erp-indices/titulos-abertos-P/R;
 // as baixas (parte 2): erp-recibos, erp-movimentos e erp-saldos; o extrato e a conciliação (parte 4): erp-extratos e erp-conciliacoes; os cheques (parte 5): erp-cheques; o orçamento (2026-12-15): erp-orcamento; e a contabilidade (2026-12-15): erp-contabilidade.
-// No começo só adm2 lê; ninguém grava pelo cliente (as Functions erpTituloGravar, erpTituloCancelar e erpTituloExcluir gravam).
+// Quem tem o módulo lê (erp-acesso.test.mjs); a área erp sozinha, não; ninguém grava pelo cliente (as Functions erpTituloGravar, erpTituloCancelar e erpTituloExcluir gravam).
 const projectId = 'demo-firebase-rules';
 let env;
 
@@ -47,7 +47,7 @@ after(async () => env?.cleanup());
 // Comercial e Estoques (2026-12-17): as mesmas regras, só adm2 lê e ninguém grava pelo cliente.
 const COMERCIAL = [['erp-notas', '4525'], ['erp-notas-destinadas', '4'.repeat(44)], ['erp-pedidos', '1201'], ['erp-expedicoes', '101'], ['erp-kardex', '20509'], ['erp-contagens', '3'], ['erp-producoes', '1112']];
 
-test('[firestore] erp-titulos: only an active adm2 reads', async () => {
+test('[firestore] erp-titulos: the erp area alone does not read; an active adm2 does', async () => {
   for (const [colecao, id] of [['erp-titulos', '1000000'], ['erp-indices', 'titulos-abertos-P'], ['erp-recibos', '1000000'], ['erp-movimentos', '1000000'], ['erp-saldos', '5'], ['erp-extratos', '5_1'], ['erp-conciliacoes', '1000000'], ['erp-cheques', '1000000'], ['erp-orcamento', '2026'], ['erp-contabilidade', '4627'], ...COMERCIAL]) {
     await assertSucceeds(getDoc(doc(dbAs('adm2'), colecao, id)));
     for (const quem of ['erp', 'outro', 'inativo']) await assertFails(getDoc(doc(dbAs(quem), colecao, id)));

@@ -4,8 +4,10 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import KeyboardDoubleArrowLeftIcon from '@mui/icons-material/KeyboardDoubleArrowLeft';
 import KeyboardDoubleArrowRightIcon from '@mui/icons-material/KeyboardDoubleArrowRight';
 import LoadingFallback from '../../components/LoadingFallback';
+import { useAuth } from '../../contexts/AuthContext';
+import { acessoDaTela } from './acessoErp';
 import './erpMenu.css';
-import { caminhoDaTela, combinaBusca, MENU_ERP, type ItemMenuErp } from './menuErp';
+import { caminhoDaTela, combinaBusca, menuPermitido, type ItemMenuErp, type ModuloErp } from './menuErp';
 
 // Moldura das telas do ERP (/erp/*), com o menu lateral do Elevor como o ERP do Samuel o fez (web/src/layout/Shell.tsx):
 // começa recolhido numa faixa à esquerda e, aberto, fica por cima da tela (não empurra a página); fecha ao clicar fora,
@@ -17,7 +19,7 @@ const chaveDe = (caminho: string[]) => caminho.join('›');
 // Seta do grupo: para baixo fechado, para cima aberto.
 const Seta = ({ aberto }: { aberto: boolean }) => <ExpandMoreIcon className={`seta${aberto ? ' aberta' : ''}`} aria-hidden />;
 
-function MenuErp({ caminhoAtual }: { caminhoAtual: string[] }) {
+function MenuErp({ caminhoAtual, menu }: { caminhoAtual: string[]; menu: ModuloErp[] }) {
   const [busca, setBusca] = useState('');
   // Abre os grupos do caminho da tela atual; o resto começa fechado.
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set(caminhoAtual.map((_, i) => chaveDe(caminhoAtual.slice(0, i + 1)))));
@@ -57,7 +59,7 @@ function MenuErp({ caminhoAtual }: { caminhoAtual: string[] }) {
     <div className="erp-menu-conteudo">
       <input className="erp-menu-busca" placeholder="Pesquisar..." aria-label="Pesquisar no menu" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
       <nav className="erp-menu-arvore" aria-label="Menu do ERP">
-        {MENU_ERP.filter((m) => !filtro || combinaBusca(m.rotulo, filtro) || m.filhos.some(combina)).map((m) => {
+        {menu.filter((m) => !filtro || combinaBusca(m.rotulo, filtro) || m.filhos.some(combina)).map((m) => {
           const aberto = Boolean(filtro) || abertos.has(m.rotulo);
           const Icone = m.icone;
           return (
@@ -76,6 +78,9 @@ function MenuErp({ caminhoAtual }: { caminhoAtual: string[] }) {
 
 export default function ErpLayout() {
   const { pathname } = useLocation();
+  const { authorizationProfile } = useAuth();
+  const acesso = acessoDaTela(authorizationProfile, pathname);
+  const menu = useMemo(() => menuPermitido((para) => acessoDaTela(authorizationProfile, para).abre), [authorizationProfile]);
   const [aberto, setAberto] = useState(false);
   const caminhoAtual = useMemo(() => caminhoDaTela(pathname), [pathname]);
   useEffect(() => { setAberto(false); }, [pathname]);
@@ -104,12 +109,15 @@ export default function ErpLayout() {
                 <KeyboardDoubleArrowLeftIcon />
               </button>
             </div>
-            <MenuErp caminhoAtual={caminhoAtual} />
+            <MenuErp caminhoAtual={caminhoAtual} menu={menu} />
           </aside>
         </>
       )}
-      <div className="erp-casca-area">
-        <Suspense fallback={<LoadingFallback />}><Outlet /></Suspense>
+      {/* Quem só vê o módulo não tem os botões que gravam (os marcados com data-grava; a Function confere de qualquer jeito). */}
+      <div className={`erp-casca-area${acesso.grava ? '' : ' so-consulta'}`}>
+        {acesso.abre
+          ? <Suspense fallback={<LoadingFallback />}><Outlet /></Suspense>
+          : <div className="erp-elevor"><div className="mensagem">Você não tem acesso a esta tela do ERP. Quem dá o acesso é o adm2, em Cadastros &gt; Usuários.</div></div>}
       </div>
     </div>
   );

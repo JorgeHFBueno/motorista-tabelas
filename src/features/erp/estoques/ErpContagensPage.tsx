@@ -68,11 +68,11 @@ export default function ErpContagensPage() {
         </Linha>
         <div className="botoes">
           <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/estoques/contagens/nova')}><AddCircleOutlineIcon /> Novo</button>
+          <button data-grava className="btn" type="button" onClick={() => navigate('/erp/estoques/contagens/nova')}><AddCircleOutlineIcon /> Novo</button>
           <button className="btn" type="button" disabled={comparacao.carregando} title="Compara com a posição de estoque atual" onClick={() => listar(false)}>Listar não Divergentes</button>
           <button className="btn" type="button" disabled={comparacao.carregando} title="Compara com a posição de estoque atual" onClick={() => listar(true)}>Listar Divergentes</button>
-          <button className="btn" type="button" disabled title="Abra a contagem: o estoque se atualiza nela, uma de cada vez.">Atualizar Estoque</button>
-          <button className="btn" type="button" disabled title="Depende das notas, que ainda não gravam.">Faturar Selecionados</button>
+          <button data-grava className="btn" type="button" disabled title="Abra a contagem: o estoque se atualiza nela, uma de cada vez.">Atualizar Estoque</button>
+          <button data-grava className="btn" type="button" disabled title="Depende das notas, que ainda não gravam.">Faturar Selecionados</button>
         </div>
       </form>
 

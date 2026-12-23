@@ -159,7 +159,7 @@ function Extrato() {
             ? `Excluir a transferência de ${moeda(confirmar.valor)} de ${data(confirmar.data)}? Ela sai das duas contas.`
             : `Excluir o lançamento de ${moeda(confirmar.valor)} de ${data(confirmar.data)} (${confirmar.historico})? Ele sai de ${nomeConta(confirmar.conta)}.`}
           <div className="botoes">
-            <button type="button" className="btn primario" disabled={ocupado} onClick={() => void excluir(confirmar)}>Confirmar exclusão</button>
+            <button data-grava type="button" className="btn primario" disabled={ocupado} onClick={() => void excluir(confirmar)}>Confirmar exclusão</button>
             <button type="button" className="btn" onClick={() => setConfirmar(null)}>Voltar</button>
           </div>
         </div>
@@ -189,7 +189,7 @@ function Extrato() {
                   <td>
                     {m.conciliacao ? <span className="etiqueta ok" title="Conciliado com o extrato do banco">✓</span>
                       : (m.origem.tipo === 'lancamento' || m.origem.tipo === 'transferencia') && (
-                        <button type="button" className="btn btn-icone" disabled={ocupado} aria-label={`Excluir o movimento de ${data(m.data)}`}
+                        <button data-grava type="button" className="btn btn-icone" disabled={ocupado} aria-label={`Excluir o movimento de ${data(m.data)}`}
                           onClick={() => { setConfirmar(m); setMensagem(null); }}>
                           <DeleteOutlineIcon />
                         </button>
@@ -276,7 +276,7 @@ function Lancamento() {
         ))}
       </>}
       {mensagem && <div className={`mensagem${mensagem.erro ? ' erro' : ''}`}>{mensagem.texto}</div>}
-      <div className="botoes"><button type="button" className="btn primario" disabled={gravando} onClick={() => void gravar()}>{gravando ? 'Gravando…' : 'Gravar lançamento'}</button></div>
+      <div className="botoes"><button data-grava type="button" className="btn primario" disabled={gravando} onClick={() => void gravar()}>{gravando ? 'Gravando…' : 'Gravar lançamento'}</button></div>
     </div>
   );
 }
@@ -314,7 +314,7 @@ function Transferencia() {
       {linha('Número:', <input className="campo medio" aria-label="Número" maxLength={30} value={f.documento} onChange={set('documento')} />)}
       {linha('Histórico:', <input className="campo cheio" aria-label="Histórico" maxLength={200} value={f.historico} onChange={set('historico')} />)}
       {mensagem && <div className={`mensagem${mensagem.erro ? ' erro' : ''}`}>{mensagem.texto}</div>}
-      <div className="botoes"><button type="button" className="btn primario" disabled={gravando} onClick={() => void gravar()}>{gravando ? 'Gravando…' : 'Gravar transferência'}</button></div>
+      <div className="botoes"><button data-grava type="button" className="btn primario" disabled={gravando} onClick={() => void gravar()}>{gravando ? 'Gravando…' : 'Gravar transferência'}</button></div>
     </div>
   );
 }
@@ -324,7 +324,7 @@ function TrocaArquivos() {
   return (
     <div className="ficha-elevor bancos-form">
       <p>O extrato do banco (OFX) é importado na <b>Conciliação Bancária</b>: lá ele entra, casa com os lançamentos do ERP e aplica as regras de lançamento automático.</p>
-      <div className="botoes"><Link className="btn primario" to="/erp/financeiro/conciliacao">Importar OFX na Conciliação</Link></div>
+      <div className="botoes"><Link data-grava className="btn primario" to="/erp/financeiro/conciliacao">Importar OFX na Conciliação</Link></div>
     </div>
   );
 }

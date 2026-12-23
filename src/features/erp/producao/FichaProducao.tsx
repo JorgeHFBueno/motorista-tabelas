@@ -101,7 +101,7 @@ export default function FichaProducao({ codigo }: { codigo: string }) {
               {status.map((s) => <option key={s.codigo} value={s.codigo}>{s.descricao}{s.atualizaEstoque ? ' (atualiza estoque)' : ''}</option>)}
             </select>
           ) : <b>{status.find((s) => s.codigo === o.status)?.descricao ?? o.status}</b>}
-          {novoStatus && <button className="btn primario" type="button" disabled={ocupado} onClick={mudar}>{ocupado ? 'Gravando…' : 'Alterar status'}</button>}
+          {novoStatus && <button data-grava className="btn primario" type="button" disabled={ocupado} onClick={mudar}>{ocupado ? 'Gravando…' : 'Alterar status'}</button>}
         </span>
         {valor('Empresa:', empresa?.descricao ?? empresa?.nome ?? o.empresa)}
         {valor('Data Fechamento:', data(o.fechamento ?? ''))}
@@ -196,10 +196,10 @@ export default function FichaProducao({ codigo }: { codigo: string }) {
         </table>
       ))}
       <div className="botoes">
-        {normal && <button className="btn primario" type="button" disabled={ocupado} onClick={() => { setMensagem(''); setProblema(''); setEditando(true); }}>Alterar</button>}
-        <button className="btn" type="button" onClick={() => navigate('/erp/producoes/novo')}>Novo</button>
-        {normal && !o.importadoEm && !o.estoqueAtualizado && <button className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
-        {normal && <button className="btn" type="button" disabled={ocupado} onClick={cancelar}>Cancelar OP</button>}
+        {normal && <button data-grava className="btn primario" type="button" disabled={ocupado} onClick={() => { setMensagem(''); setProblema(''); setEditando(true); }}>Alterar</button>}
+        <button data-grava className="btn" type="button" onClick={() => navigate('/erp/producoes/novo')}>Novo</button>
+        {normal && !o.importadoEm && !o.estoqueAtualizado && <button data-grava className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
+        {normal && <button data-grava className="btn" type="button" disabled={ocupado} onClick={cancelar}>Cancelar OP</button>}
         <button className="btn" type="button" onClick={() => navigate('/erp/producoes')}>Consultar</button>
       </div>
     </div>

@@ -77,9 +77,9 @@ function Ficha({ subcentro, centros }: { subcentro: ItemReal | null; centros: It
       {erro && <div className="mensagem erro">{erro}</div>}
       {mensagem && <div className="mensagem">{mensagem}</div>}
       <div className="botoes">
-        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-        <button className="btn" type="button" onClick={() => navigate('/erp/subcentros-custo/novo')}>Novo</button>
-        <button className="btn" type="button" disabled={!subcentro} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button data-grava className="btn" type="button" onClick={() => navigate('/erp/subcentros-custo/novo')}>Novo</button>
+        <button data-grava className="btn" type="button" disabled={!subcentro} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/subcentros-custo')}>Consultar</button>
       </div>
     </form>

@@ -64,9 +64,9 @@ export default function ErpObraPage() {
         {erro && <div className="mensagem erro">{erro}</div>}
         {mensagem && <div className="mensagem">{mensagem}</div>}
         <div className="botoes">
-          <button className="btn primario" type="submit">Gravar</button>
-          <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/obras/novo'); }}>Novo</button>
-          <button className="btn" type="button" disabled={novo} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
+          <button data-grava className="btn primario" type="submit">Gravar</button>
+          <button data-grava className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/obras/novo'); }}>Novo</button>
+          <button data-grava className="btn" type="button" disabled={novo} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>
           <button className="btn" type="button" onClick={() => navigate('/erp/obras')}>Consultar</button>
         </div>
       </form>

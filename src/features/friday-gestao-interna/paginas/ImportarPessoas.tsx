@@ -5,7 +5,7 @@ import { functions } from '../funcoes.ts';
 import { listarPessoas } from '../api.ts';
 import { useNav } from '../nav.tsx';
 import { CREDENCIAIS, CREDENCIAIS_MARCAVEIS, semCredenciais, type Credencial } from '../../../services/credenciais';
-import { AREAS, type Areas } from '../../../services/areasWeb';
+import { AREAS, comArea, type Areas } from '../../../services/areasWeb';
 
 // Pessoas do monday → funcionários do sistema (Function fridayMondayPessoas, só adm2). Quem é novo ganha conta sem
 // senha e define a dela pelo "Primeiro acesso" do login; quem já é funcionário só é ligado ao monday. Quem já está aqui
@@ -106,7 +106,7 @@ export default function ImportarPessoas() {
         <div className="seletor-tipos">
           {AREAS.map(a => (
             <button key={a.chave} type="button" className={`chip-sub${areas[a.chave] ? ' on' : ''}`} disabled={rodando}
-              onClick={() => setAreas(x => { const y = { ...x }; if (y[a.chave]) delete y[a.chave]; else y[a.chave] = 'editar'; return y; })}>{a.rotulo}</button>
+              onClick={() => setAreas(x => comArea(x, a.chave, x[a.chave] ? null : 'editar'))}>{a.rotulo}</button>
           ))}
         </div>
         {semCredencial && <small className="texto-alerta">Marque ao menos uma credencial ou área para criar as contas novas.</small>}

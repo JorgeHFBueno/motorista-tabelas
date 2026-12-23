@@ -7,6 +7,7 @@ import { montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
 import { mensagemDoErro } from '../cadastros/catalogosErp';
 import { data } from '../estoques/estoquesExemplo';
+import { useAcessoErp } from '../useAcessoErp';
 import { UFS } from './pessoasExemplo';
 import { gravarPessoa, revelarContas, revelarDado, useCidades, usePessoaErp, type Cidade } from './pessoasErp';
 import {
@@ -52,6 +53,7 @@ const COLUNAS_CONTA: Array<[Exclude<keyof ContaPessoa, 'ativo'>, string, number]
 
 /** A aba Dados Bancários: "N conta(s) informada(s)" com Mostrar e Alterar; a grade só leitura depois de Mostrar; a grade editável ao alterar. */
 function ContasPessoa({ codigo, quantidade, estado, mudar }: { codigo: string | null; quantidade: number; estado: EstadoContas; mudar: (e: EstadoContas) => void }) {
+  const adm2 = useAcessoErp('/erp/conf').abre;
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
   const mostrar = async () => {
@@ -68,8 +70,8 @@ function ContasPessoa({ codigo, quantidade, estado, mudar }: { codigo: string | 
     return <div className="fc-propria">
       <div className="botoes">
         <span>{quantidade} conta{quantidade === 1 ? '' : 's'} informada{quantidade === 1 ? '' : 's'} (cifrada{quantidade === 1 ? '' : 's'})</span>
-        <button className="btn" type="button" disabled={carregando} onClick={() => void mostrar()}>{carregando ? 'Abrindo…' : 'Mostrar'}</button>
-        <button className="btn" type="button" onClick={() => mudar({ contas: [], mexido: true, revelado: false })}>Substituir</button>
+        {adm2 && <button className="btn" type="button" disabled={carregando} onClick={() => void mostrar()}>{carregando ? 'Abrindo…' : 'Mostrar'}</button>}
+        <button data-grava className="btn" type="button" onClick={() => mudar({ contas: [], mexido: true, revelado: false })}>Substituir</button>
       </div>
       {erro && <div className="mensagem erro">{erro}</div>}
       {nota}
@@ -85,7 +87,7 @@ function ContasPessoa({ codigo, quantidade, estado, mudar }: { codigo: string | 
               ? <input className="campo" style={{ width: largura }} aria-label={`${titulo} (conta ${n + 1})`} value={c[campo]} onChange={(e) => editar(n, campo, e.target.value)} />
               : campo === 'documentoTitular' ? formatarDocumento(c[campo]) : c[campo]}</td>)}
             <td>{editando ? <input type="checkbox" aria-label={`Ativa (conta ${n + 1})`} checked={c.ativo} onChange={(e) => editar(n, 'ativo', e.target.checked)} /> : (c.ativo ? 'Sim' : 'Não')}</td>
-            {editando && <td><button className="btn" type="button" aria-label={`Tirar a conta ${n + 1}`}
+            {editando && <td><button data-grava className="btn" type="button" aria-label={`Tirar a conta ${n + 1}`}
               onClick={() => mudar({ ...estado, mexido: true, contas: estado.contas.filter((_, i) => i !== n) })}>×</button></td>}
           </tr>
         ))}
@@ -94,8 +96,8 @@ function ContasPessoa({ codigo, quantidade, estado, mudar }: { codigo: string | 
     </table>
     <div className="botoes">
       {editando
-        ? <button className="btn" type="button" disabled={estado.contas.length >= 10} onClick={() => mudar({ ...estado, mexido: true, contas: [...estado.contas, { ...CONTA_VAZIA }] })}>Incluir conta</button>
-        : <button className="btn" type="button" onClick={() => mudar({ ...estado, mexido: true })}>Alterar</button>}
+        ? <button data-grava className="btn" type="button" disabled={estado.contas.length >= 10} onClick={() => mudar({ ...estado, mexido: true, contas: [...estado.contas, { ...CONTA_VAZIA }] })}>Incluir conta</button>
+        : <button data-grava className="btn" type="button" onClick={() => mudar({ ...estado, mexido: true })}>Alterar</button>}
     </div>
     {nota}
   </div>;
@@ -111,6 +113,7 @@ function CampoCifrado({ campo, rotulo, tipo, codigo, cifrado, estado, mudar }: {
   campo: CampoSensivel; rotulo: string; tipo: 'text' | 'date'; codigo: string | null; cifrado: string | undefined;
   estado: EstadoSensivel; mudar: (e: EstadoSensivel) => void;
 }) {
+  const adm2 = useAcessoErp('/erp/conf').abre;
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
   const mostrar = async () => {
@@ -122,8 +125,8 @@ function CampoCifrado({ campo, rotulo, tipo, codigo, cifrado, estado, mudar }: {
   if (informado(cifrado) && !estado.mexido && !estado.revelado) {
     return <>
       <input className="campo medio" aria-label={rotulo} value="•••••• informado" readOnly />
-      <button className="btn" type="button" disabled={carregando} onClick={() => void mostrar()}>{carregando ? 'Abrindo…' : 'Mostrar'}</button>
-      <button className="btn" type="button" onClick={() => mudar({ texto: '', mexido: true, revelado: false })}>Alterar</button>
+      {adm2 && <button className="btn" type="button" disabled={carregando} onClick={() => void mostrar()}>{carregando ? 'Abrindo…' : 'Mostrar'}</button>}
+      <button data-grava className="btn" type="button" onClick={() => mudar({ texto: '', mexido: true, revelado: false })}>Alterar</button>
       {erro && <span className="erro-campo">{erro}</span>}
     </>;
   }
@@ -267,8 +270,8 @@ function Ficha({ pessoa: p, cidades }: { pessoa: PessoaErp | null; cidades: Map<
         {erro && <div className="mensagem erro">{erro}</div>}
         {mensagem && <div className="mensagem">{mensagem}</div>}
         <div className="botoes">
-          <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/pessoas/novo')}>Novo</button>
+          <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+          <button data-grava className="btn" type="button" onClick={() => navigate('/erp/pessoas/novo')}>Novo</button>
           <button className="btn" type="button" onClick={() => navigate('/erp/pessoas')}>Consultar</button>
         </div>
       </form>

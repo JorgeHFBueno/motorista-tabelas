@@ -165,7 +165,7 @@ function FormFiltros({ empresas, caminhos, onGerar }: { empresas: Map<string, st
       {desligado('conf-fornecedor', 'Fornecedor Prod.:', 448, SO_NA_FICHA)}
       <Linha rotulo="Configuração:">
         <select className="campo" aria-label="Configuração" style={largura(159)} disabled><option value="" /></select>
-        <button type="button" className="btn primario rel-varios" disabled title="Gravar a configuração de colunas"><AddIcon /></button>
+        <button data-grava type="button" className="btn primario rel-varios" disabled title="Gravar a configuração de colunas"><AddIcon /></button>
         <span className="fc-ajuda rel-ajuda-campo" title="O ERP ainda não grava configurações de colunas com nome; marque as colunas na lista abaixo.">
           <HelpOutlineIcon />
         </span>
@@ -218,7 +218,7 @@ function FormFiltros({ empresas, caminhos, onGerar }: { empresas: Map<string, st
         <button className="btn primario" type="submit"><SearchIcon /> Gerar</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/estoques/kardex')}>Kardex</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/estoques/contagens')}>Contagem de Produtos</button>
-        <button className="btn" type="button" onClick={() => navigate('/erp/estoques/acerto')}>Acerto de Estoque</button>
+        <button data-grava className="btn" type="button" onClick={() => navigate('/erp/estoques/acerto')}>Acerto de Estoque</button>
       </div>
     </form>
   );

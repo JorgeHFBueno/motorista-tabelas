@@ -84,15 +84,15 @@ export default function ErpEntregasPage() {
   const agora = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 16);
   const situacao = (n: NotaErp) => (n.entrega?.entregue
     ? <><span title={entregueEm(n) ? undefined : 'O Elevor marcou a nota como entregue, sem guardar a data'}>Entregue {dataHora(entregueEm(n)) || <span className="muted">(sem data)</span>}{n.entrega.recebedor && <div className="muted small">{n.entrega.recebedor}</div>}</span>
-      {' '}<button type="button" className="link-botao nao-imprimir" disabled={gravando} onClick={() => { if (window.confirm(`Desfazer a entrega da nota ${numeroDaNota(n)}?`)) void gravar(() => desfazerEntrega(n.codigo)); }}>Desfazer</button></>
+      {' '}<button data-grava type="button" className="link-botao nao-imprimir" disabled={gravando} onClick={() => { if (window.confirm(`Desfazer a entrega da nota ${numeroDaNota(n)}?`)) void gravar(() => desfazerEntrega(n.codigo)); }}>Desfazer</button></>
     : entregando?.codigo === n.codigo ? (
       <form onSubmit={(e) => { e.preventDefault(); void gravar(() => confirmarEntrega(n.codigo, entregando.em, entregando.recebedor)); }}>
         <input type="datetime-local" className="campo" aria-label="Quando foi entregue" required value={entregando.em} onChange={(e) => setEntregando({ ...entregando, em: e.target.value })} />
         <input className="campo" aria-label="Quem recebeu" placeholder="quem recebeu" maxLength={100} value={entregando.recebedor} onChange={(e) => setEntregando({ ...entregando, recebedor: e.target.value })} />
-        <button type="submit" className="btn primario" disabled={gravando}>Confirmar</button>
+        <button data-grava type="submit" className="btn primario" disabled={gravando}>Confirmar</button>
         <button type="button" className="link-botao" onClick={() => setEntregando(null)}>desistir</button>
       </form>
-    ) : <button type="button" className="link-botao" disabled={gravando} onClick={() => setEntregando({ codigo: n.codigo, em: agora(), recebedor: '' })}>Confirmar Entrega</button>);
+    ) : <button data-grava type="button" className="link-botao" disabled={gravando} onClick={() => setEntregando({ codigo: n.codigo, em: agora(), recebedor: '' })}>Confirmar Entrega</button>);
 
   return (
     <div className="erp-elevor">

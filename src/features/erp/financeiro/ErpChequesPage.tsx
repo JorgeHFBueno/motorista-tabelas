@@ -34,7 +34,7 @@ export default function ErpChequesPage() {
           <div className="cc-controle"><input id="cheques-pesquisa" className="campo cheio" value={f.busca} onChange={(e) => escolher('busca')(e.target.value)} placeholder="número, titular, banco ou cliente" /></div>
           <div className="cc-botoes">
             <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
-            <button className="btn" type="button" onClick={() => navigate('/erp/cheques/novo')}><AddCircleOutlineIcon /> Novo</button>
+            <button data-grava className="btn" type="button" onClick={() => navigate('/erp/cheques/novo')}><AddCircleOutlineIcon /> Novo</button>
           </div>
           <span className="cc-rotulo">Tipo:</span>
           <div className="cc-controle">

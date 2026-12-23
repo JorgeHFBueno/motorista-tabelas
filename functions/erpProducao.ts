@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 import {
   hojeBrasilia, lerRegrasEstoque, movimentosDaOrigem, pedidoDeEstorno, prepararEstoque, r4, r6, semEstorno, transacaoEstoque,
   type MovimentoKardex, type PedidoEstoque, type RegrasEstoque, type TransacaoEstoque,
@@ -102,7 +102,7 @@ export interface ErpProducaoStore {
 export function createErpProducaoService(store: ErpProducaoStore, hoje = hojeBrasilia) {
   const ler = async (uid: string | undefined) => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-producao')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     const [{ regras, empresas }, lista] = await Promise.all([store.regras(), store.status()]);
     const status = [...lista].sort((a, b) => a.sequencia - b.sequencia);
     return { quem: uid, regras: { ...regras, hoje: hoje() }, empresas, status, porCodigo: new Map(status.map((s) => [s.codigo, s])) };

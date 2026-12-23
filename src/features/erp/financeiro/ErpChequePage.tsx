@@ -91,7 +91,7 @@ function Ficha({ c, mensagem, setMensagem }: { c: ChequeErp | null; mensagem: Av
         {c && linha('Status:', <>
           <b>{nomeStatus(c.status)}</b>{c.liquidado && <span className="muted"> · liquidado em {data(c.dataLiquidacao)}{c.conta ? ` (${nomeConta(c.conta)})` : ''}</span>}
           {TROCAS[c.status].map((s) => (
-            <button key={s} type="button" className="btn" disabled={ocupado} onClick={() => setTroca({ status: s, data: hoje(), conta: '', observacao: '' })}>
+            <button data-grava key={s} type="button" className="btn" disabled={ocupado} onClick={() => setTroca({ status: s, data: hoje(), conta: '', observacao: '' })}>
               {s === 'aberto' ? 'Reapresentar (Aberto)' : s === 'compensado' ? 'Compensar' : 'Devolver'}
             </button>
           ))}
@@ -110,16 +110,16 @@ function Ficha({ c, mensagem, setMensagem }: { c: ChequeErp | null; mensagem: Av
             ))}
             {linha('Observação:', <input className="campo cheio" aria-label="Observação do status" maxLength={200} value={troca.observacao} onChange={(e) => setTroca((x) => x && ({ ...x, observacao: e.target.value }))} />)}
             <div className="botoes">
-              <button type="button" className="btn primario" disabled={ocupado || (troca.status === 'compensado' && !troca.conta)} onClick={() => void confirmarTroca()}>Confirmar</button>
+              <button data-grava type="button" className="btn primario" disabled={ocupado || (troca.status === 'compensado' && !troca.conta)} onClick={() => void confirmarTroca()}>Confirmar</button>
               <button type="button" className="btn" onClick={() => setTroca(null)}>Voltar</button>
             </div>
           </div>
         )}
         {mensagem && <div className={`mensagem${mensagem.erro ? ' erro' : ''}`}>{mensagem.texto}</div>}
         <div className="botoes">
-          <button type="button" className="btn primario" disabled={ro || ocupado} title={ro ? 'O cheque já lançou no banco: os dados não mudam.' : undefined} onClick={() => void gravar()}>{ocupado ? 'Gravando…' : 'Gravar'}</button>
-          <button type="button" className="btn" onClick={() => { setMensagem(null); navigate('/erp/cheques/novo'); }}>Novo</button>
-          <button type="button" className="btn" disabled={!c || ro || ocupado} title={ro ? 'O cheque já lançou no banco: devolva-o.' : undefined} onClick={() => void excluir()}>Excluir</button>
+          <button data-grava type="button" className="btn primario" disabled={ro || ocupado} title={ro ? 'O cheque já lançou no banco: os dados não mudam.' : undefined} onClick={() => void gravar()}>{ocupado ? 'Gravando…' : 'Gravar'}</button>
+          <button data-grava type="button" className="btn" onClick={() => { setMensagem(null); navigate('/erp/cheques/novo'); }}>Novo</button>
+          <button data-grava type="button" className="btn" disabled={!c || ro || ocupado} title={ro ? 'O cheque já lançou no banco: devolva-o.' : undefined} onClick={() => void excluir()}>Excluir</button>
           <button type="button" className="btn" onClick={() => navigate('/erp/cheques')}>Consultar</button>
         </div>
       </div>

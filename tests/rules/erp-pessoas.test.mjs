@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-// ERP, pessoas (Manuscript 01_FIRESTORE/COLECOES/erp-pessoas.md): erp-pessoas/{codigo} e o índice erp-indices/pessoas-N. No começo
-// só adm2 lê (CPF, endereço e telefones em claro); ninguém grava pelo cliente (a Function erpPessoaGravar e a limpeza gravam).
+// ERP, pessoas (Manuscript 01_FIRESTORE/COLECOES/erp-pessoas.md): erp-pessoas/{codigo} e o índice erp-indices/pessoas-N. Quem tem
+// o módulo lê (erp-acesso.test.mjs) (CPF, endereço e telefones em claro); ninguém grava pelo cliente (a Function erpPessoaGravar e a limpeza gravam).
 const projectId = 'demo-firebase-rules';
 let env;
 
@@ -35,7 +35,7 @@ before(async () => {
 
 after(async () => env?.cleanup());
 
-test('[firestore] erp-pessoas: only an active adm2 reads', async () => {
+test('[firestore] erp-pessoas: the erp area alone does not read; an active adm2 does', async () => {
   for (const [colecao, id] of [['erp-pessoas', '7'], ['erp-indices', 'pessoas-1']]) {
     await assertSucceeds(getDoc(doc(dbAs('adm2'), colecao, id)));
     for (const quem of ['erp', 'outro', 'inativo']) await assertFails(getDoc(doc(dbAs(quem), colecao, id)));

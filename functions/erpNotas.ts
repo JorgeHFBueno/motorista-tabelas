@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 import {
   hojeBrasilia, lerRegrasEstoque, movimentosDaOrigem, pedidoDeEstorno, prepararEstoque, r4, r6, semEstorno, transacaoEstoque,
   type MovimentoKardex, type PedidoEstoque, type RegrasEstoque, type TransacaoEstoque,
@@ -342,7 +342,7 @@ const agoraBrasilia = () => new Date(Date.now() - 3 * 3600_000).toISOString().sl
 export function createErpNotasService(store: ErpNotasStore, hoje = hojeBrasilia, agora = agoraBrasilia) {
   const entrar = async (uid: string | undefined) => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-comercial')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     return uid;
   };
   const codigoDe = (data: unknown) => {

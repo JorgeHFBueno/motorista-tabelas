@@ -191,9 +191,9 @@ export default function ErpTitulosPage() {
       </table>
       <Paginacao total={lista.length} pagina={pagina} porPagina={porPagina} onPagina={setPagina} onPorPagina={(n) => { setPorPagina(n); setPagina(0); }} />
       <div className="ct-acoes">
-        <button type="button" className="link-botao" onClick={() => navigate('/erp/titulos/novo')}>Novo</button>
+        <button data-grava type="button" className="link-botao" onClick={() => navigate('/erp/titulos/novo')}>Novo</button>
         <span className="ct-sep">|</span>
-        <button type="button" className="link-botao" disabled={!selecionados.length}
+        <button data-grava type="button" className="link-botao" disabled={!selecionados.length}
           title={selecionados.length ? 'Pagar ou receber os títulos marcados num recibo só' : 'Marque os títulos que quer pagar ou receber'}
           onClick={() => navigate(`/erp/baixa?titulos=${selecionados.map((t) => t.codigo).join(',')}`)}>
           {selecionados[0]?.tipo === 'R' ? 'Receber' : 'Pagar'} marcados{selecionados.length ? ` (${selecionados.length} · ${moeda(selecionados.reduce((s, t) => s + t.saldo, 0))})` : ''}

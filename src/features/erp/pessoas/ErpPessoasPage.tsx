@@ -40,7 +40,7 @@ export default function ErpPessoasPage() {
           <input id="pessoas-pesquisa" className="campo fp-largo" placeholder="nome, nome fantasia ou CPF/CNPJ" {...campo('busca')} autoFocus />
           <div className="fp-botoes">
             <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
-            <button className="btn" type="button" onClick={() => navigate('/erp/pessoas/novo')}><AddCircleOutlineIcon /> Novo</button>
+            <button data-grava className="btn" type="button" onClick={() => navigate('/erp/pessoas/novo')}><AddCircleOutlineIcon /> Novo</button>
           </div>
           <div />
           <div className="fp-resto">

@@ -33,7 +33,7 @@ export default function ErpTiposDocumentoPage() {
           <div className="cc-controle"><input id="tipos-doc-pesquisa" className="campo cheio" value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus /></div>
           <div className="cc-botoes">
             <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
-            <button className="btn" type="button" onClick={() => navigate('/erp/tipos-documento/novo')}><AddCircleOutlineIcon /> Novo</button>
+            <button data-grava className="btn" type="button" onClick={() => navigate('/erp/tipos-documento/novo')}><AddCircleOutlineIcon /> Novo</button>
           </div>
           <span className="cc-rotulo">Tipo:</span>
           <div className="cc-controle"><Opcoes nome="tipo-documento" valor={tipo} opcoes={TIPOS} onChange={setTipo} /></div>

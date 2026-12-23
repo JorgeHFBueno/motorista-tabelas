@@ -39,7 +39,7 @@ export default function ErpContasBancariasPage() {
           </div>
           <div className="cc-botoes">
             <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
-            <button className="btn" type="button" onClick={() => navigate('/erp/contas-bancarias/novo')}><AddCircleOutlineIcon /> Novo</button>
+            <button data-grava className="btn" type="button" onClick={() => navigate('/erp/contas-bancarias/novo')}><AddCircleOutlineIcon /> Novo</button>
           </div>
           <span className="cc-rotulo">Empresa:</span>
           <div className="cc-controle">

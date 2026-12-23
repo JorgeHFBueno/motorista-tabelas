@@ -66,9 +66,9 @@ function FichaReal({ contagem }: { contagem: ContagemErp }) {
           </tbody>
         </table>
         <div className="botoes">
-          <button className="btn" type="button" onClick={() => navigate('/erp/estoques/contagens/nova')}>Novo</button>
+          <button data-grava className="btn" type="button" onClick={() => navigate('/erp/estoques/contagens/nova')}>Novo</button>
           <button className="btn" type="button" onClick={() => navigate('/erp/estoques/contagens')}>Consultar</button>
-          {doErp(contagem.codigo) && <button className="btn" type="button" disabled={reabrindo === 'Reabrindo…'} onClick={() => void reabrir()}>Reabrir</button>}
+          {doErp(contagem.codigo) && <button data-grava className="btn" type="button" disabled={reabrindo === 'Reabrindo…'} onClick={() => void reabrir()}>Reabrir</button>}
           <button className="btn" type="button" aria-expanded={outras} onClick={() => setOutras((o) => !o)}>Outras Operações</button>
         </div>
         {reabrindo && <div className="mensagem">{reabrindo}</div>}
@@ -168,7 +168,7 @@ function FichaEditavel({ contagem }: { contagem: ContagemErp | null }) {
           <Linha rotulo="Produto:" id="contagem-produto"><CampoProduto id="contagem-produto" valor={digitado} onChange={setDigitado} produtos={produtos} /></Linha>
           <Linha rotulo="Quantidade:" id="contagem-quantidade">
             <input id="contagem-quantidade" className="campo curto num" inputMode="decimal" value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
-            <button className="btn" type="submit">Adicionar Produto</button>
+            <button data-grava className="btn" type="submit">Adicionar Produto</button>
           </Linha>
         </form>
         <table className="grade compacta">
@@ -178,7 +178,7 @@ function FichaEditavel({ contagem }: { contagem: ContagemErp | null }) {
               <tr key={i.produto}>
                 <td className="num">{i.produto}</td><td>{produtos.get(i.produto)?.descricao}</td><td>{produtos.get(i.produto)?.unidade}</td><td className="num">{num(i.quantidade)}</td><td>{data(i.data)}</td>
                 <td className="acoes-linha">
-                  <button type="button" className="link-botao" title="Tirar da contagem" aria-label={`Tirar ${i.produto} da contagem`} onClick={() => trocar((l) => l.filter((x) => x.produto !== i.produto))}><DeleteOutlineIcon /></button>
+                  <button data-grava type="button" className="link-botao" title="Tirar da contagem" aria-label={`Tirar ${i.produto} da contagem`} onClick={() => trocar((l) => l.filter((x) => x.produto !== i.produto))}><DeleteOutlineIcon /></button>
                 </td>
               </tr>
             ))}
@@ -188,10 +188,10 @@ function FichaEditavel({ contagem }: { contagem: ContagemErp | null }) {
         {erro && <div className="mensagem erro">{erro}</div>}
         {mensagem && <div className="mensagem">{mensagem}</div>}
         <div className="botoes">
-          <button className="btn primario" type="button" disabled={ocupado || !itens.length} onClick={() => void gravar()}>{ocupado ? 'Gravando…' : 'Gravar'}</button>
-          <button className="btn" type="button" disabled={ocupado || !contagem} onClick={excluir}>Excluir</button>
+          <button data-grava className="btn primario" type="button" disabled={ocupado || !itens.length} onClick={() => void gravar()}>{ocupado ? 'Gravando…' : 'Gravar'}</button>
+          <button data-grava className="btn" type="button" disabled={ocupado || !contagem} onClick={excluir}>Excluir</button>
           <button className="btn" type="button" onClick={() => navigate('/erp/estoques/contagens')}>Consultar</button>
-          <button className="btn" type="button" disabled={ocupado || !contagem || !itens.length} title={contagem ? undefined : 'Grave a contagem antes'} onClick={atualizar}>Atualizar Estoque</button>
+          <button data-grava className="btn" type="button" disabled={ocupado || !contagem || !itens.length} title={contagem ? undefined : 'Grave a contagem antes'} onClick={atualizar}>Atualizar Estoque</button>
           <button className="btn" type="button" disabled={comparacao.carregando || !itens.length || !cab.empresa} title="Compara com a posição de estoque atual"
             onClick={() => comparacao.pesquisar({ contagem: { codigo: '', empresa: cab.empresa, tipoEstoque: cab.tipoEstoque, data: cab.data, itens }, divergentes: true })}>Listar Divergentes</button>
         </div>

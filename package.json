@@ -85,6 +85,7 @@
     "test:erp-notas-real": "esbuild tests/erp-notas-real.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-notas-real.test.mjs && node --test .tmp-erp-notas-real.test.mjs",
     "test:erp-estoques-real": "esbuild tests/erp-estoques-real.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-estoques-real.test.mjs && node --test .tmp-erp-estoques-real.test.mjs",
     "test:erp-producao-real": "esbuild tests/erp-producao-real.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-producao-real.test.mjs && node --test .tmp-erp-producao-real.test.mjs",
+    "test:erp-acesso": "esbuild tests/erp-acesso.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-acesso.test.mjs && node --test .tmp-erp-acesso.test.mjs",
     "test:erp-aprovacoes": "esbuild tests/erp-aprovacoes.test.ts --bundle --platform=node --format=esm --outfile=.tmp-erp-aprovacoes.test.mjs && node --test .tmp-erp-aprovacoes.test.mjs",
     "test:nova-guia": "esbuild tests/nova-guia.test.ts --bundle --platform=node --format=esm --outfile=.tmp-nova-guia.test.mjs && node --test .tmp-nova-guia.test.mjs",
     "manuscript:check": "esbuild tools/manuscript-check.ts --bundle --platform=node --format=esm --outfile=.tmp-manuscript-check.mjs && node .tmp-manuscript-check.mjs",

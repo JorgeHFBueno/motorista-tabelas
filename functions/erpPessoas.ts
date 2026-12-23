@@ -3,7 +3,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { cifrar, decifrar, estaCifrado, lerChave } from './erpCifra.js';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea, temCredencial } from './credenciais.js';
 
 // Gravação da pessoa do ERP (Clientes e Fornecedores, erp-pessoas/{codigo}), pela ficha de /erp/pessoas/:codigo. O cliente não grava a
 // coleção (Rules): esta Function confere adm2 (no começo só adm2 usa o ERP) e os campos (CPF/CNPJ pelos dígitos verificadores, a
@@ -218,7 +218,7 @@ export interface ErpPessoasStore {
 export function createErpPessoasService(store: ErpPessoasStore, hoje = hojeBrasilia) {
   return async (uid: string | undefined, data: unknown): Promise<{ codigo: string; aviso: string }> => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-cadastros')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     const { codigo: pedido, pessoa: entrada, sensiveis: sensiveisEntrada } = (data ?? {}) as AnyRecord;
     if (pedido !== undefined && pedido !== null && pedido !== '' && (typeof pedido !== 'string' || !/^\d+$/.test(pedido))) {
       throw new HttpsError('invalid-argument', 'Código inválido.');

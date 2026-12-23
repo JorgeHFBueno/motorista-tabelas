@@ -41,11 +41,18 @@ export function mudaCredencialProibida(antes: Credenciais, depois: Credenciais):
 // funcionarios/{uid}.areas = { area: 'ver' | 'editar' }; a missing area = no access. adm2 sees and edits every area.
 // Friday and Tools have one level (stored as 'editar'). Only adm2 grants areas. The same lists are in src/services/credenciais.ts
 // and in the Rules (nivelArea).
-export const AREAS = ['logistica', 'mecanica', 'engenharia', 'comercial', 'gestao', 'faturamento', 'compras', 'resultado', 'dashboard', 'almoxarifado', 'escritorio', 'automacoes', 'erp', 'portal', 'cadastros', 'manuscript', 'friday', 'tools'] as const;
+export const AREAS = ['logistica', 'mecanica', 'engenharia', 'comercial', 'gestao', 'faturamento', 'compras', 'resultado', 'dashboard', 'almoxarifado', 'escritorio', 'automacoes', 'erp', 'erp-cadastros', 'erp-comercial', 'erp-estoques', 'erp-producao', 'erp-financeiro', 'erp-contabil', 'portal', 'cadastros', 'manuscript', 'friday', 'tools'] as const;
 export type Area = (typeof AREAS)[number];
 export type Nivel = 'ver' | 'editar';
 export type Areas = Partial<Record<Area, Nivel>>;
 export const AREAS_NIVEL_UNICO: readonly Area[] = ['friday', 'tools'];
+/** The ERP modules (2026-12-23): each one has its own area; `erp` alone opens /erp and the page approvals, with no real data. */
+export const MODULOS_ERP = AREAS.filter((a) => a.startsWith('erp-'));
+
+/** Whoever has an ERP module also enters /erp (area `erp`, at least 'ver'). */
+export function comEntradaNoErp(areas: Areas): Areas {
+  return !areas.erp && MODULOS_ERP.some((m) => areas[m]) ? { ...areas, erp: 'ver' } : areas;
+}
 
 /** Valid areas of a stored map (unknown keys and values are dropped; Friday is always 'editar'). */
 export function areasValidas(valor: unknown): Areas {
@@ -87,7 +94,7 @@ export function lerAreas(entrada: unknown): Areas | null {
     if (!(AREAS as readonly string[]).includes(a)) return null;
     if (n !== 'editar' && !(n === 'ver' && !AREAS_NIVEL_UNICO.includes(a as Area))) return null;
   }
-  return valores as Areas;
+  return comEntradaNoErp(valores as Areas);
 }
 
 /** The credentials hold one that only adm2 manages. */

@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 import {
   hojeBrasilia, lerRegrasEstoque, movimentosDaOrigem, pedidoDeEstorno, prepararEstoque, r4, semEstorno, TIPOS_ESTOQUE, transacaoEstoque,
   type MovimentoKardex, type RegrasEstoque, type TransacaoEstoque,
@@ -98,7 +98,7 @@ export interface ErpEstoqueStore {
 export function createErpEstoqueService(store: ErpEstoqueStore, hoje = hojeBrasilia) {
   const autorizar = async (uid: string | undefined): Promise<string> => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-estoques')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     return uid;
   };
   const ler = async (uid: string | undefined) => {

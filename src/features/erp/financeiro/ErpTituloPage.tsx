@@ -219,7 +219,7 @@ function Ficha({ t, copia, padrao }: { t: TituloErp | null; copia?: Copia; padra
                     <option value="" />{subDe(r.centro).map((s) => <option key={s.codigo} value={s.codigo}>{opcao(s)}</option>)}
                   </select></td>
                   <td className="num">{ro ? moeda(lerValor(r.valor)) : <input className="campo curto num" aria-label={`Valor da linha ${i + 1}`} value={r.valor} onChange={(e) => mudar({ valor: e.target.value })} />}</td>
-                  {!ro && <td><button type="button" className="btn btn-icone" aria-label={`Tirar a linha ${i + 1}`} disabled={rateio.length === 1} onClick={() => setRateio((l) => l.filter((_, j) => j !== i))}><DeleteOutlineIcon /></button></td>}
+                  {!ro && <td><button data-grava type="button" className="btn btn-icone" aria-label={`Tirar a linha ${i + 1}`} disabled={rateio.length === 1} onClick={() => setRateio((l) => l.filter((_, j) => j !== i))}><DeleteOutlineIcon /></button></td>}
                 </tr>
               );
             })}
@@ -238,20 +238,20 @@ function Ficha({ t, copia, padrao }: { t: TituloErp | null; copia?: Copia; padra
         {motivo !== null && (
           <div className="linha-entrada">
             <input className="campo cheio" aria-label="Motivo do cancelamento" placeholder="motivo do cancelamento" value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} />
-            <button type="button" className="btn" disabled={gravando} onClick={() => void cancelar()}>Confirmar cancelamento</button>
+            <button data-grava type="button" className="btn" disabled={gravando} onClick={() => void cancelar()}>Confirmar cancelamento</button>
             <button type="button" className="btn" onClick={() => setMotivo(null)}>Voltar</button>
           </div>
         )}
         {mensagem && <div className={`mensagem${mensagem.erro ? ' erro' : ''}`}>{mensagem.texto}</div>}
         <div className="botoes">
-          <button type="button" className="btn primario" disabled={ro || gravando} onClick={() => void gravar()}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-          <button type="button" className="btn" onClick={() => navigate('/erp/titulos/novo')}>Novo</button>
-          <button type="button" className="btn" disabled={novo || ro || pago > 0 || gravando || Boolean(t?.importadoEm)}
+          <button data-grava type="button" className="btn primario" disabled={ro || gravando} onClick={() => void gravar()}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+          <button data-grava type="button" className="btn" onClick={() => navigate('/erp/titulos/novo')}>Novo</button>
+          <button data-grava type="button" className="btn" disabled={novo || ro || pago > 0 || gravando || Boolean(t?.importadoEm)}
             title={t?.importadoEm ? 'Título que veio do Elevor não se exclui: cancele.' : undefined} onClick={() => void excluir()}>Excluir</button>
-          <button type="button" className="btn" disabled={novo}
+          <button data-grava type="button" className="btn" disabled={novo}
             onClick={() => navigate('/erp/titulos/novo', { state: { copia: { f: { ...f, numero: '', emissao: hoje(), vencimento: '', programacao: '', condicao: '' }, rateio } } })}>Copiar</button>
-          {t && <button type="button" className="btn" disabled={ro || pago > 0} onClick={() => setMotivo('')}>Cancelar título</button>}
-          {t && <button type="button" className="btn" disabled={ro || !(t.saldo > 0)} onClick={() => navigate(`/erp/baixa?titulos=${t.codigo}`)}>
+          {t && <button data-grava type="button" className="btn" disabled={ro || pago > 0} onClick={() => setMotivo('')}>Cancelar título</button>}
+          {t && <button data-grava type="button" className="btn" disabled={ro || !(t.saldo > 0)} onClick={() => navigate(`/erp/baixa?titulos=${t.codigo}`)}>
             <PaymentsOutlinedIcon /> {t.tipo === 'R' ? 'Receber' : 'Pagar'}
           </button>}
           <button type="button" className="btn" onClick={() => navigate('/erp/titulos')}>Consulta</button>

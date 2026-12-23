@@ -74,7 +74,7 @@ function Ficha({ centro, subcentros }: { centro: ItemReal | null; subcentros: It
               <option value="" />
               {livres.map((s) => <option key={s.codigo} value={s.codigo}>{s.codigo} - {s.descricao}</option>)}
             </select>
-            <button type="button" className="btn" disabled={!escolhido} onClick={adicionar}><AddCircleOutlineIcon /> Adicionar</button>
+            <button data-grava type="button" className="btn" disabled={!escolhido} onClick={adicionar}><AddCircleOutlineIcon /> Adicionar</button>
           </div>
           <table className="grade compacta">
             <thead><tr><th className="num">Cod</th><th>Descrição</th><th>Situação do subcentro</th><th>No centro</th><th /></tr></thead>
@@ -92,7 +92,7 @@ function Ficha({ centro, subcentros }: { centro: ItemReal | null; subcentros: It
                     </select>
                   </td>
                   <td className="acoes-linha">
-                    <button type="button" className="link-botao" title="Tirar" aria-label="Tirar"
+                    <button data-grava type="button" className="link-botao" title="Tirar" aria-label="Tirar"
                       onClick={() => setVinculos((vs) => vs.filter((x) => x.codigo !== v.codigo))}><DeleteOutlineIcon /></button>
                   </td>
                 </tr>
@@ -105,9 +105,9 @@ function Ficha({ centro, subcentros }: { centro: ItemReal | null; subcentros: It
       {erro && <div className="mensagem erro">{erro}</div>}
       {mensagem && <div className="mensagem">{mensagem}</div>}
       <div className="botoes">
-        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-        <button className="btn" type="button" onClick={() => navigate('/erp/centros-custo/novo')}>Novo</button>
-        <button className="btn" type="button" disabled={!centro} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button data-grava className="btn" type="button" onClick={() => navigate('/erp/centros-custo/novo')}>Novo</button>
+        <button data-grava className="btn" type="button" disabled={!centro} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/centros-custo')}>Consultar</button>
       </div>
     </form>

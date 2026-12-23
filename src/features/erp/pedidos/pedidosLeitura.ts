@@ -29,12 +29,12 @@ export async function lerCarteira({ pedidos, menos }: { pedidos: string[]; menos
   return carteiraDaCarga(docs.sort((a, b) => Number(b.codigo) - Number(a.codigo)), cargas.lista.filter((c) => c.codigo !== menos));
 }
 
-/** As cargas do pedido, as notas dos itens dele e os títulos dessas notas (o Elevor não liga nenhum título direto ao pedido). */
-async function lerLigados(codigo: string) {
+/** As cargas do pedido, as notas dos itens dele e os títulos dessas notas (o Elevor não liga nenhum título direto ao pedido). Notas e títulos, só para quem os vê. */
+async function lerLigados({ codigo, veNotas, veTitulos }: { codigo: string; veNotas: boolean; veTitulos: boolean }) {
   const [cargas, notas] = await Promise.all([
-    buscarErp<ExpedicaoErp>('erp-expedicoes', [where('pedidos', 'array-contains', codigo)]), buscarNotasDosPedidos([codigo]),
+    buscarErp<ExpedicaoErp>('erp-expedicoes', [where('pedidos', 'array-contains', codigo)]), veNotas ? buscarNotasDosPedidos([codigo]) : { lista: [], aviso: '' },
   ]);
-  const titulos = await Promise.all(partes(notas.lista.map((n) => n.codigo)).map((p) => buscarErp<TituloErp>('erp-titulos', [where('nota', 'in', p)])));
+  const titulos = await Promise.all(partes(veTitulos ? notas.lista.map((n) => n.codigo) : []).map((p) => buscarErp<TituloErp>('erp-titulos', [where('nota', 'in', p)])));
   return {
     cargas: cargas.lista.sort((a, b) => Number(b.codigo) - Number(a.codigo)), notas: notas.lista,
     titulos: titulos.flatMap((t) => t.lista).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.sequencia - b.sequencia),
@@ -42,8 +42,8 @@ async function lerLigados(codigo: string) {
   };
 }
 /** O que está ligado ao pedido, lido ao abrir a ficha. */
-export function useLigadosDoPedido(codigo: string) {
+export function useLigadosDoPedido(codigo: string, veNotas: boolean, veTitulos: boolean) {
   const { resultado, carregando, erro, pesquisar } = usePesquisa(lerLigados);
-  useEffect(() => { pesquisar(codigo); }, [codigo, pesquisar]);
+  useEffect(() => { pesquisar({ codigo, veNotas, veTitulos }); }, [codigo, veNotas, veTitulos, pesquisar]);
   return { ligados: resultado, carregando: carregando || (!resultado && !erro), erro };
 }

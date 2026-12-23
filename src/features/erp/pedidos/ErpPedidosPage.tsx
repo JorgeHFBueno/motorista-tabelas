@@ -143,7 +143,7 @@ export default function ErpPedidosPage() {
         )}
         <div className="botoes">
           <button className="btn primario" type="submit">Pesquisar</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/pedidos/novo')}>Novo</button>
+          <button data-grava className="btn" type="button" onClick={() => navigate('/erp/pedidos/novo')}>Novo</button>
         </div>
       </form>
 

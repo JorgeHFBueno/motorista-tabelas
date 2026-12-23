@@ -30,13 +30,12 @@ import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import TrendingUpOutlined from '@mui/icons-material/TrendingUpOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
-import VerifiedUserOutlined from '@mui/icons-material/VerifiedUserOutlined';
 
 // Menu lateral do ERP (2026-11-25, pedido do responsável): a mesma árvore do menu do Elevor como o ERP do Samuel a montou
 // (web/src/layout/menu.ts: grupos, ordem, nomes e ícones do Elevor, só com o que o ERP dele tem). O "Kardex" abre o Relatório
-// de Kardex e o "Kardex (consulta)", a tela do Kardex (desde 2026-12-03, com o relatório). As Configurações dele (usuários, perfis, auditoria e importação) voltaram em 2026-12-03 como
-// demonstração em /erp/conf/*, para avaliar o que adaptar, com Alterar Senha, que lá fica fora do menu; a Importação do Elevor e as
-// telas de entrada foram descartadas no mesmo dia (os dados virão pela API do Elevor e a entrada é a do painel). Item com `para` abre a tela; sem `para` aparece "em breve".
+// de Kardex e o "Kardex (consulta)", a tela do Kardex (desde 2026-12-03, com o relatório). As Configurações dele viraram as do painel (2026-12-23): Usuários e
+// acesso abre Cadastros > Usuários (as áreas por módulo do ERP), Alterar Senha abre o perfil, e a Auditoria lê erp-historico. O menu
+// mostra só as telas que a pessoa abre (acessoErp.ts). Item com `para` abre a tela; sem `para` aparece "em breve".
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export type ItemMenuErp = { rotulo: string; para?: string; icone?: SvgIconComponent; filhos?: ItemMenuErp[] };
@@ -195,13 +194,22 @@ export const MENU_ERP: ModuloErp[] = [
   },
   {
     rotulo: 'Configurações', icone: SettingsOutlined, filhos: [
-      { rotulo: 'Usuários', icone: PeopleOutline, para: '/erp/conf/usuarios' },
-      { rotulo: 'Perfis de Acesso', icone: VerifiedUserOutlined, para: '/erp/conf/perfis' },
+      { rotulo: 'Usuários e acesso', icone: PeopleOutline, para: '/cadastros/editar/usuarios' },
       { rotulo: 'Auditoria', icone: HistoryOutlined, para: '/erp/conf/auditoria' },
-      { rotulo: 'Alterar Senha', icone: KeyOutlined, para: '/erp/conf/minha-senha' },
+      { rotulo: 'Alterar Senha', icone: KeyOutlined, para: '/perfil' },
     ],
   },
 ];
+
+/** O menu só com as telas que a pessoa abre; grupo e módulo vazios saem. */
+export function menuPermitido(abre: (para: string) => boolean): ModuloErp[] {
+  const filtrar = (itens: ItemMenuErp[]): ItemMenuErp[] => itens.flatMap((i) => {
+    if (!i.filhos) return !i.para || abre(i.para) ? [i] : [];
+    const filhos = filtrar(i.filhos);
+    return filhos.length ? [{ ...i, filhos }] : [];
+  });
+  return MENU_ERP.map((m) => ({ ...m, filhos: filtrar(m.filhos) })).filter((m) => m.filhos.length);
+}
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export const combinaBusca = (rotulo: string, busca: string) => semAcento(rotulo).includes(semAcento(busca.trim()));

@@ -14,6 +14,10 @@ import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined
 import ContactsOutlinedIcon from '@mui/icons-material/ContactsOutlined';
 import MailOutlineOutlinedIcon from '@mui/icons-material/MailOutlineOutlined';
 import Ilustracao from '../../components/avisos/Ilustracao';
+import { useAuth } from '../../contexts/AuthContext';
+import { MODULOS_ERP } from '../../services/areasWeb';
+import { veArea } from '../../services/credenciais';
+import { acessoDaTela } from './acessoErp';
 import { claroEscuro, TEXTO_MARINHO } from '../../theme/cores';
 
 // /erp (2026-11-24): início do ERP próprio, com o mosaico de atalhos da tela inicial do Elevor (ERP360), que inspirou o
@@ -92,6 +96,8 @@ function BotaoBloco({ rotulo, icone, cor, posicao, onClick }: Pick<Bloco, 'rotul
 
 export default function ErpInicioPage() {
   const navigate = useNavigate();
+  const { authorizationProfile } = useAuth();
+  const blocos = BLOCOS.filter((b) => !b.para || acessoDaTela(authorizationProfile, b.para).abre);
   const [aviso, setAviso] = useState({ aberto: false, rotulo: '' });
   const abrir = (rotulo: string) => () => setAviso({ aberto: true, rotulo });
 
@@ -101,17 +107,20 @@ export default function ErpInicioPage() {
         <Ilustracao aviso="vazio" pixel={3} />
         <Box>
           <Typography variant="h6" fontWeight={700}>Estamos trabalhando nisso</Typography>
-          <Typography variant="body2" color="text.secondary">O ERP da Ledur está chegando ao painel, um módulo por vez.</Typography>
+          <Typography variant="body2" color="text.secondary">{veArea(authorizationProfile, ...MODULOS_ERP)
+            ? 'O ERP da Ledur está chegando ao painel, um módulo por vez.'
+            : 'Você entra no ERP, mas ainda não tem nenhum módulo. Quem dá o acesso é o adm2, em Cadastros > Usuários.'}</Typography>
         </Box>
       </Stack>
 
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={{ xs: '4px', md: 2 }}>
         <Box sx={gradeSx}>
-          {BLOCOS.map(({ para, ...b }) => (
+          {blocos.map(({ para, ...b }) => (
             <BotaoBloco
               key={b.rotulo}
               {...b}
-              posicao={{ gridColumn: { sm: `${b.coluna}` }, gridRow: { sm: `${b.linha} / span ${b.alto ? 2 : 1}` } }}
+              // Sem todos os módulos, os blocos que sobram se juntam em vez de deixar buracos.
+              posicao={blocos.length < BLOCOS.length ? undefined : { gridColumn: { sm: `${b.coluna}` }, gridRow: { sm: `${b.linha} / span ${b.alto ? 2 : 1}` } }}
               onClick={para ? () => navigate(para) : abrir(b.rotulo)}
             />
           ))}

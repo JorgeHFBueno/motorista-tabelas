@@ -118,7 +118,7 @@ export default function ErpRecibosPage() {
                   <td className="num">{moeda(r.desconto)}</td><td className="num">{moeda(r.total)}</td>
                   <td>{cancelado ? 'Cancelado' : 'Normal'}</td><td className="small">{r.motivoCancelamento ?? ''}</td>
                   <td>{!cancelado && r.baixas.length > 0 && (
-                    <Link className="link-botao" to={`/erp/exclusao-baixas?pagamento=${r.codigo}`} title="Abre a Exclusão de Baixas com este recibo: os títulos voltam a ficar em aberto e o lançamento sai do banco (conciliado não sai)">Excluir</Link>
+                    <Link data-grava className="link-botao" to={`/erp/exclusao-baixas?pagamento=${r.codigo}`} title="Abre a Exclusão de Baixas com este recibo: os títulos voltam a ficar em aberto e o lançamento sai do banco (conciliado não sai)">Excluir</Link>
                   )}</td>
                   <td><Link className="link-botao" to={`/erp/recibos/${r.codigo}`}>Imprimir</Link></td>
                 </tr>

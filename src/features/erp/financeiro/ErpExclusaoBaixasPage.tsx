@@ -139,7 +139,7 @@ export default function ErpExclusaoBaixasPage() {
           Excluir o pagamento nº {confirmar.recibo} de {data(confirmar.data)} ({moeda(confirmar.totalRecibo)}){confirmar.outras ? `, junto com as baixas de mais ${confirmar.outras} título(s) do mesmo pagamento` : ''}?
           {' '}O{confirmar.outras ? 's títulos voltam' : ' título volta'} a ficar em aberto e o lançamento sai de {nomeConta(confirmar.conta)}.
           <div className="botoes">
-            <button type="button" className="btn primario" disabled={ocupado} onClick={() => void excluir(confirmar)}>Confirmar exclusão</button>
+            <button data-grava type="button" className="btn primario" disabled={ocupado} onClick={() => void excluir(confirmar)}>Confirmar exclusão</button>
             <button type="button" className="btn" onClick={() => setConfirmar(null)}>Voltar</button>
           </div>
         </div>
@@ -166,7 +166,7 @@ export default function ErpExclusaoBaixasPage() {
                   <td className="num">{moeda(b.valor)}</td><td className="num">{moeda(b.juros)}</td><td className="num">{moeda(b.multa)}</td>
                   <td className="num">{moeda(b.desconto)}</td><td className="num">{moeda(b.liquido)}</td>
                   <td>
-                    <button type="button" className="link-botao" disabled={ocupado} onClick={(e) => { e.stopPropagation(); setEscolhida(b); setConfirmar(b); setMensagem(null); }}
+                    <button data-grava type="button" className="link-botao" disabled={ocupado} onClick={(e) => { e.stopPropagation(); setEscolhida(b); setConfirmar(b); setMensagem(null); }}
                       title={b.outras ? `Exclui o pagamento nº ${b.recibo} inteiro (mais ${b.outras} título(s))` : 'Excluir a baixa'}><DeleteOutlineIcon /> Excluir</button>
                   </td>
                 </tr>

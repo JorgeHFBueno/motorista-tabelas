@@ -81,7 +81,7 @@ export default function GerarOps({ pedido: p, ops, descricao, aoFechar, aoGerar 
       {erro && <div className="mensagem erro">{erro}</div>}
       <div className="botoes">
         <label className="opcao">Data Previsão: <input type="date" className="campo curto" aria-label="Data Previsão das OPs" title="Vazia: a data de entrega do item ou do pedido" value={previsao} onChange={(e) => setPrevisao(e.target.value)} /></label>
-        <button type="button" className="btn primario" disabled={!escolhidas.length || !resultado || Boolean(andamento)} onClick={() => void gerar()}>{andamento || `Gerar ${escolhidas.length} OP${escolhidas.length === 1 ? '' : 's'}`}</button>
+        <button data-grava type="button" className="btn primario" disabled={!escolhidas.length || !resultado || Boolean(andamento)} onClick={() => void gerar()}>{andamento || `Gerar ${escolhidas.length} OP${escolhidas.length === 1 ? '' : 's'}`}</button>
         <button type="button" className="btn" disabled={Boolean(andamento)} onClick={aoFechar}>Fechar</button>
       </div>
     </div>

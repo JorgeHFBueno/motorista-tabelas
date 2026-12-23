@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
-// ERP, produtos (Manuscript 01_FIRESTORE/COLECOES/erp-produtos.md): erp-produtos/{codigo} e o índice erp-indices/produtos-N. No começo
-// só adm2 lê; ninguém grava pelo cliente (a Function erpProdutoGravar e a limpeza gravam). Contador e histórico ficam fechados.
+// ERP, produtos (Manuscript 01_FIRESTORE/COLECOES/erp-produtos.md): erp-produtos/{codigo} e o índice erp-indices/produtos-N. Quem tem
+// o módulo lê (erp-acesso.test.mjs); ninguém grava pelo cliente (a Function erpProdutoGravar e a limpeza gravam). Contador e histórico ficam fechados.
 const projectId = 'demo-firebase-rules';
 let env;
 
@@ -37,7 +37,7 @@ before(async () => {
 
 after(async () => env?.cleanup());
 
-test('[firestore] erp-produtos and erp-indices: only an active adm2 reads', async () => {
+test('[firestore] erp-produtos and erp-indices: the erp area alone does not read; an active adm2 does', async () => {
   for (const [colecao, id] of [['erp-produtos', '10006'], ['erp-indices', 'produtos-2']]) {
     await assertSucceeds(getDoc(doc(dbAs('adm2'), colecao, id)));
     for (const quem of ['erp', 'outro', 'inativo']) await assertFails(getDoc(doc(dbAs(quem), colecao, id)));
@@ -54,10 +54,11 @@ test('[firestore] erp-produtos and erp-indices: nobody writes from the client, n
   await assertFails(setDoc(doc(db, 'erp-indices', 'produtos-2'), { itens: [] }));
 });
 
-test('[firestore] erp-contadores and erp-historico: closed to the client', async () => {
+test('[firestore] erp-contadores closed to the client; erp-historico only read by adm2', async () => {
   const db = dbAs('adm2');
   await assertFails(getDoc(doc(db, 'erp-contadores', 'produtos')));
   await assertFails(setDoc(doc(db, 'erp-contadores', 'produtos'), { proximaBase: 1 }));
-  await assertFails(getDoc(doc(db, 'erp-historico', 'h1')));
+  await assertSucceeds(getDoc(doc(db, 'erp-historico', 'h1')));
+  await assertFails(getDoc(doc(dbAs('erp'), 'erp-historico', 'h1')));
   await assertFails(setDoc(doc(db, 'erp-historico', 'h2'), { colecao: 'erp-produtos' }));
 });

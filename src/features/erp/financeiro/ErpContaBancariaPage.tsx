@@ -116,9 +116,9 @@ function Ficha({ conta: c, contas, plano }: { conta: ItemConta | null; contas: I
       {erro && <div className="mensagem erro">{erro}</div>}
       {mensagem && <div className="mensagem">{mensagem}</div>}
       <div className="botoes">
-        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-        <button className="btn" type="button" onClick={() => navigate('/erp/contas-bancarias/novo')}>Novo</button>
-        <button className="btn" type="button" disabled={!c} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button data-grava className="btn" type="button" onClick={() => navigate('/erp/contas-bancarias/novo')}>Novo</button>
+        <button data-grava className="btn" type="button" disabled={!c} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/contas-bancarias')}>Consultar</button>
       </div>
     </form>

@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 import { r4, r6 } from './erpEstoqueMotor.js';
 import { dataValida, r2 } from './erpTitulos.js';
 
@@ -276,7 +276,7 @@ export function createErpPedidosService(store: ErpPedidosStore, agora = agoraBra
   const entrar = async (uid: string | undefined) => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
     const funcionario = await store.getEmployee(uid);
-    if (!temCredencial(funcionario, 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(funcionario, 'erp-comercial')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     return { quem: uid, nome: linhaDeTexto(funcionario?.nome, 120) };
   };
   type Quem = Awaited<ReturnType<typeof entrar>>;

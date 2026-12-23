@@ -77,7 +77,7 @@ function Ficha({ x, mensagem, setMensagem, aoAlterar }: { x: ExpedicaoErp; mensa
               <>
                 <input type="date" className="campo curto" aria-label="Data Chegada" value={viagem.dataChegada} onChange={mudarViagem('dataChegada')} />
                 <input type="time" className="campo curto" aria-label="Hora Chegada" value={viagem.horaChegada} onChange={mudarViagem('horaChegada')} />
-                <button type="button" className="btn" disabled={ocupado || !mudou} title="Com a saída e sem a chegada, a carga aparece em Notas em Trânsito"
+                <button data-grava type="button" className="btn" disabled={ocupado || !mudou} title="Com a saída e sem a chegada, a carga aparece em Notas em Trânsito"
                   onClick={() => void fazer(async () => { await gravarChegada(x.codigo, viagem); return 'Saída e chegada gravadas.'; })}>Gravar saída e chegada</button>
               </>
             ))}
@@ -119,11 +119,11 @@ function Ficha({ x, mensagem, setMensagem, aoAlterar }: { x: ExpedicaoErp; mensa
       {mensagem && <div className="mensagem">{mensagem}</div>}
       {problema && <div className="mensagem erro">{problema}</div>}
       <div className="botoes">
-        {!finalizada && <button className="btn primario" type="button" disabled={ocupado} onClick={aoAlterar}>Alterar</button>}
-        <button className="btn" type="button" onClick={() => navigate('/erp/expedicoes/nova')}>Novo</button>
-        {finalizada ? <button className="btn" type="button" disabled={ocupado} onClick={reabrir}>Reabrir</button> : <button className="btn" type="button" disabled={ocupado} onClick={finalizar}>Finalizar</button>}
-        {!finalizada && <button className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
-        {itens.some((i) => !i.nota) && <button className="btn" type="button" title="Uma nota com os itens da carga que ainda não têm" onClick={() => navigate(`/erp/notas/emissao?expedicao=${x.codigo}`)}>Emitir nota</button>}
+        {!finalizada && <button data-grava className="btn primario" type="button" disabled={ocupado} onClick={aoAlterar}>Alterar</button>}
+        <button data-grava className="btn" type="button" onClick={() => navigate('/erp/expedicoes/nova')}>Novo</button>
+        {finalizada ? <button data-grava className="btn" type="button" disabled={ocupado} onClick={reabrir}>Reabrir</button> : <button data-grava className="btn" type="button" disabled={ocupado} onClick={finalizar}>Finalizar</button>}
+        {!finalizada && <button data-grava className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
+        {itens.some((i) => !i.nota) && <button data-grava className="btn" type="button" title="Uma nota com os itens da carga que ainda não têm" onClick={() => navigate(`/erp/notas/emissao?expedicao=${x.codigo}`)}>Emitir nota</button>}
         <button className="btn" type="button" onClick={() => navigate('/erp/expedicoes')}>Consultar</button>
       </div>
     </div>

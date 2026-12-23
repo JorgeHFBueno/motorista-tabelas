@@ -16,10 +16,6 @@ import {
 } from '../src/features/erp/financeiro/orcamentoExemplo';
 import { conferirConta, filtrarPlano, PLANO_CONTAS_EXEMPLO } from '../src/features/erp/financeiro/planoContasExemplo';
 import {
-  AUDITORIA_EXEMPLO, FILTRO_AUDITORIA, filtrarAuditoria, PERFIS_EXEMPLO, permissaoDoUsuario, RECURSOS, USUARIOS_EXEMPLO,
-  usuariosAtivosDoPerfil,
-} from '../src/features/erp/configuracoes/configuracoesExemplo';
-import {
   conferirTipoDocumento, filtrarTiposDocumento, rotuloTipoDocumento, TIPOS_DOCUMENTO_EXEMPLO, tipoDocumentoExemplo,
 } from '../src/features/erp/financeiro/tiposDocumentoExemplo';
 import { conferirSituacao, filtrarSituacoes, SITUACOES_TITULO_EXEMPLO } from '../src/features/erp/financeiro/situacoesTituloExemplo';
@@ -497,33 +493,6 @@ test('Produção: open OPs add up to each part\'s "Em Produção"; finished OPs 
 test('Painel Gerencial: the open and late sample OPs', () => {
   const gerencial = painelGerencial('', '2026-12-02');
   assert.deepEqual([gerencial.producao.abertas, gerencial.producao.atrasadas, gerencial.producao.finalizadasMes], [4, 1, 0]);
-});
-
-test('Configurações: the highest level among the profiles of a user wins, admins can do everything, sample data is consistent', () => {
-  const ids = new Set<string>(RECURSOS.map((r) => r.id));
-  assert.ok(PERFIS_EXEMPLO.every((p) => Object.keys(p.permissoes).every((r) => ids.has(r))));
-  assert.ok(USUARIOS_EXEMPLO.every((u) => u.perfis.every((id) => PERFIS_EXEMPLO.some((p) => p.id === id))));
-  const rita = USUARIOS_EXEMPLO.find((u) => u.nome === 'Rita Modelo')!; // Diretoria (ver) + Financeiro
-  assert.deepEqual(permissaoDoUsuario(rita, 'financeiro.titulos'), { nivel: 'excluir', de: ['Financeiro'] });
-  assert.deepEqual(permissaoDoUsuario(rita, 'comercial.pedidos'), { nivel: 'ver', de: ['Diretoria'] });
-  assert.deepEqual(permissaoDoUsuario(rita, 'financeiro.relatorios'), { nivel: 'ver', de: ['Financeiro', 'Diretoria'] });
-  assert.deepEqual(permissaoDoUsuario(rita, 'config.historico'), { nivel: '', de: [] });
-  assert.equal(permissaoDoUsuario({ admin: true, perfis: [] }, 'config.historico').nivel, 'excluir');
-  assert.equal(usuariosAtivosDoPerfil(1), 2); // Fernanda e Rita (Tiago está inativo)
-});
-
-test('Auditoria: filters like the ERP route (user, system, action, text, object and period), newest first', () => {
-  const todos = filtrarAuditoria(FILTRO_AUDITORIA);
-  assert.equal(todos.length, AUDITORIA_EXEMPLO.length);
-  assert.equal(todos[0].id, Math.max(...AUDITORIA_EXEMPLO.map((h) => h.id)));
-  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, usuario: 'sistema' }).map((h) => h.tabela), ['estoque_saldo']);
-  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, acao: 'sistema' }).map((h) => h.tabela), ['estoque_saldo']);
-  assert.equal(filtrarAuditoria({ ...FILTRO_AUDITORIA, acao: 'acesso' }).length, 0);
-  assert.equal(filtrarAuditoria({ ...FILTRO_AUDITORIA, acao: 'exclusao' }).length, 1);
-  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, texto: '1226' }).map((h) => h.id), [14, 4, 3]);
-  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, texto: 'Liberado' }).map((h) => h.id), [14]);
-  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, tabela: 'usuario', usuario: '1' }).map((h) => h.id), [12, 5]);
-  assert.deepEqual(filtrarAuditoria({ ...FILTRO_AUDITORIA, de: '2026-12-01', ate: '2026-12-01' }).map((h) => h.id), [14, 13, 12]);
 });
 
 test('Fichas novas: Projeções (catálogo real, consulta própria) e as regras da conciliação, com a conferência do ERP', () => {

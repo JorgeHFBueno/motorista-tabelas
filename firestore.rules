@@ -40,7 +40,7 @@ service cloud.firestore {
     }
 
     // WEB areas (Manuscript funcionarios.md, 2026-11-16): funcionarios/{uid}.areas = { area: 'ver' | 'editar' }.
-    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, compras, resultado, dashboard, almoxarifado, escritorio, automacoes, portal, cadastros, manuscript, erp, friday and tools (one level, 'editar').
+    // Areas: logistica, mecanica, engenharia, comercial, gestao, faturamento, compras, resultado, dashboard, almoxarifado, escritorio, automacoes, portal, cadastros, manuscript, erp, the ERP modules (erp-*), friday and tools (one level, 'editar').
     // A missing area (or a document without `areas`) = no access; adm2 edits every area. One read of the profile;
     // '' = no access.
     function nivelArea(a) {
@@ -2891,93 +2891,116 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ERP, acesso por módulo (2026-12-23; Manuscript funcionarios.md, "Áreas da WEB", e 24_ERP_IMPLANTACAO.md): cada módulo tem a sua
+    // área (erp-cadastros, erp-comercial, erp-estoques, erp-producao, erp-financeiro, erp-contabil); 'ver' e 'editar' leem, e quem grava
+    // são as Functions, que conferem 'editar'. A área `erp` sozinha não lê dado real. O adm2 lê tudo.
+    function moduloErp() {
+      return veAlgumaArea(['erp-cadastros', 'erp-comercial', 'erp-estoques', 'erp-producao', 'erp-financeiro', 'erp-contabil']);
+    }
+
+    // Os catálogos são de todos os módulos (os formulários escolhem deles), menos os que só o Financeiro ou a Contabilidade usam.
+    function leCatalogoErp(c) {
+      return c in ['projecoes', 'regras-conciliacao', 'regras-conciliacao-ignorar', 'dre-financeiro'] ? veAlgumaArea(['erp-financeiro'])
+        : c == 'dre-contabil' ? veAlgumaArea(['erp-contabil'])
+        : moduloErp();
+    }
+
+    // Os índices: pessoas, produtos e formulações, todos os módulos; os outros, o módulo deles e quem precisa para trabalhar.
+    function leIndiceErp(i) {
+      return i == 'formulacoes' || i.matches('(pessoas|produtos)-[0-9]+') ? moduloErp()
+        : i.matches('estoque-[0-9]+') ? veAlgumaArea(['erp-estoques', 'erp-comercial', 'erp-producao'])
+        : i in ['pedidos', 'expedicoes', 'producoes'] ? veAlgumaArea(['erp-comercial', 'erp-producao'])
+        : i.matches('contabil-.*') ? veAlgumaArea(['erp-contabil'])
+        : veAlgumaArea(['erp-financeiro']);
+    }
+
     // ERP, catálogos (Manuscript 01_FIRESTORE/COLECOES/erp-catalogos.md, 2026-12-07): um cadastro pequeno inteiro por documento
-    // (unidades primeiro), vindo da limpeza das coleções 360-*. No começo só adm2 lê; o cliente não grava: quem grava é a
-    // Function erpCatalogoGravar (que confere adm2 e o item) e as ferramentas da limpeza.
+    // (unidades primeiro), vindo da limpeza das coleções 360-*. Lê quem tem o módulo; o cliente não grava: quem grava é a
+    // Function erpCatalogoGravar (que confere a área e o item) e as ferramentas da limpeza.
     match /erp-catalogos/{catalogo} {
-      allow read: if isAdm2();
+      allow read: if leCatalogoErp(catalogo);
       allow write: if false;
     }
 
     // ERP, produtos (Manuscript 01_FIRESTORE/COLECOES/erp-produtos.md, 2026-12-07): o documento de cada produto e o índice compacto
-    // (erp-indices/produtos-0..3) que a consulta lê. Só adm2 lê; grava a Function erpProdutoGravar (e a limpeza). O contador
-    // (erp-contadores) e o histórico (erp-historico) não têm regra: ficam fechados ao cliente, só as Functions usam.
+    // (erp-indices/produtos-0..3) que a consulta lê. Lê quem tem o módulo; grava a Function erpProdutoGravar (e a limpeza). O contador
+    // (erp-contadores) não tem regra: fica fechado ao cliente, só as Functions usam.
     match /erp-produtos/{codigo} {
-      allow read: if isAdm2();
+      allow read: if moduloErp();
       allow write: if false;
     }
     match /erp-indices/{indice} {
-      allow read: if isAdm2();
+      allow read: if leIndiceErp(indice);
       allow write: if false;
     }
     // ERP, pessoas (Manuscript 01_FIRESTORE/COLECOES/erp-pessoas.md, 2026-12-08): Clientes e Fornecedores, com CPF, endereço, telefones
-    // e e-mails em claro (dado pessoal comum, pelos níveis aprovados): só adm2 lê; grava a Function erpPessoaGravar (e a limpeza).
+    // e e-mails em claro (dado pessoal comum, pelos níveis aprovados): lê quem tem o módulo; grava a Function erpPessoaGravar (e a limpeza).
     match /erp-pessoas/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-cadastros', 'erp-comercial', 'erp-financeiro']);
       allow write: if false;
     }
 
-    // ERP, títulos (Contas a Pagar/Receber; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md, 2026-12-10): só adm2 lê; gravam as Functions
+    // ERP, títulos (Contas a Pagar/Receber; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md, 2026-12-10): lê quem tem o módulo; gravam as Functions
     // erpTituloGravar, erpTituloCancelar e erpTituloExcluir.
     match /erp-titulos/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-financeiro']);
       allow write: if false;
     }
 
     // ERP, baixas (Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md; Financeiro parte 2, 2026-12-10):
-    // o recibo, o movimento no banco/caixa e o saldo mês a mês da conta. Só adm2 lê; gravam as Functions erpBaixar e erpBaixaExcluir
+    // o recibo, o movimento no banco/caixa e o saldo mês a mês da conta. Lê quem tem o módulo; gravam as Functions erpBaixar e erpBaixaExcluir
     // e, no lançamento manual e na transferência (parte 3), erpMovimentoGravar e erpMovimentoExcluir.
     match /erp-recibos/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-financeiro']);
       allow write: if false;
     }
     match /erp-movimentos/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-financeiro']);
       allow write: if false;
     }
     match /erp-saldos/{conta} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-financeiro']);
       allow write: if false;
     }
 
     // ERP, extrato do banco e conciliação (Financeiro parte 4, 2026-12-11; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): as linhas
-    // do OFX e as conciliações. Só adm2 lê; gravam as Functions erpExtratoImportar, erpConciliar, erpConciliarLancando,
+    // do OFX e as conciliações. Lê quem tem o módulo; gravam as Functions erpExtratoImportar, erpConciliar, erpConciliarLancando,
     // erpDesconciliar e erpExtratoIgnorar.
     match /erp-extratos/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-financeiro']);
       allow write: if false;
     }
     match /erp-conciliacoes/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-financeiro']);
       allow write: if false;
     }
 
     // ERP, cheques (Financeiro parte 5, 2026-12-11; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): o cheque com as movimentações de
-    // status dentro e o CPF/CNPJ do titular em claro. Só adm2 lê; gravam as Functions erpChequeGravar, erpChequeStatus e erpChequeExcluir.
+    // status dentro e o CPF/CNPJ do titular em claro. Lê quem tem o módulo; gravam as Functions erpChequeGravar, erpChequeStatus e erpChequeExcluir.
     match /erp-cheques/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-financeiro']);
       allow write: if false;
     }
 
-    // ERP, orçamento (2026-12-15; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): o orçado do ano. Só adm2 lê; grava a Function
+    // ERP, orçamento (2026-12-15; Manuscript 01_FIRESTORE/COLECOES/erp-financeiro.md): o orçado do ano. Lê quem tem o módulo; grava a Function
     // erpOrcamentoGravar. O realizado somado fica em erp-indices/realizado-{ano} (erpOrcamentoRealizado).
     match /erp-orcamento/{ano} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-financeiro']);
       allow write: if false;
     }
 
     // ERP, contabilidade (2026-12-15; Manuscript 01_FIRESTORE/COLECOES/erp-contabilidade.md): os lançamentos contábeis do Elevor, um
-    // documento por lançamento. Só adm2 lê; ninguém grava pelo cliente (a importação usa a conta do responsável; o ERP ainda não gera).
+    // documento por lançamento. Lê quem tem o módulo; ninguém grava pelo cliente (a importação usa a conta do responsável; o ERP ainda não gera).
     match /erp-contabilidade/{numero} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-contabil']);
       allow write: if false;
     }
 
     // ERP, Comercial e Estoques (2026-12-17; Manuscript 01_FIRESTORE/COLECOES/erp-comercial.md): notas, notas recebidas (com o XML
-    // cifrado), pedidos, expedições, movimentos de estoque (Kardex) e contagens, vindos da limpeza das 360-*. Só adm2 lê; ninguém grava
+    // cifrado), pedidos, expedições, movimentos de estoque (Kardex) e contagens, vindos da limpeza das 360-*. Lê quem tem o módulo; ninguém grava
     // pelo cliente (a importação usa a conta do responsável; as Functions do módulo vêm depois).
     match /erp-notas/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-comercial', 'erp-estoques', 'erp-financeiro']);
       allow write: if false;
     }
     match /erp-notas-destinadas/{chave} {
@@ -2985,25 +3008,31 @@ service cloud.firestore {
       allow write: if false;
     }
     match /erp-pedidos/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-comercial', 'erp-producao']);
       allow write: if false;
     }
     match /erp-expedicoes/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-comercial', 'erp-producao']);
       allow write: if false;
     }
     match /erp-kardex/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-estoques', 'erp-producao']);
       allow write: if false;
     }
     match /erp-contagens/{codigo} {
-      allow read: if isAdm2();
+      allow read: if veAlgumaArea(['erp-estoques']);
       allow write: if false;
     }
 
     // ERP, Produção (2026-12-23; Manuscript 01_FIRESTORE/COLECOES/erp-producao.md): as ordens de produção, vindas da limpeza das 360-*.
-    // Só adm2 lê; ninguém grava pelo cliente (a importação usa a conta do responsável; as Functions do módulo vêm depois).
+    // Lê quem tem o módulo; ninguém grava pelo cliente (a importação usa a conta do responsável; as Functions do módulo vêm depois).
     match /erp-producoes/{codigo} {
+      allow read: if veAlgumaArea(['erp-producao', 'erp-comercial']);
+      allow write: if false;
+    }
+
+    // ERP, histórico (2026-12-23): o que as Functions gravaram, por quem e quando (tela Auditoria). Só adm2 lê; ninguém grava pelo cliente.
+    match /erp-historico/{registro} {
       allow read: if isAdm2();
       allow write: if false;
     }

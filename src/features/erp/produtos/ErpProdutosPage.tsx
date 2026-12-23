@@ -44,7 +44,7 @@ export default function ErpProdutosPage() {
           <input id="produtos-pesquisa" className="campo fp-largo" placeholder="código, descrição, descrição reduzida ou referência" {...campo('busca')} autoFocus />
           <div className="fp-botoes">
             <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
-            <button className="btn" type="button" onClick={() => navigate('/erp/produtos/novo')}><AddCircleOutlineIcon /> Novo</button>
+            <button data-grava className="btn" type="button" onClick={() => navigate('/erp/produtos/novo')}><AddCircleOutlineIcon /> Novo</button>
           </div>
           <div />
           <div className="fp-resto">

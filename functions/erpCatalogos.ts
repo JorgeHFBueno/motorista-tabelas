@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea, type Area } from './credenciais.js';
 
 // Gravação dos catálogos do ERP (erp-catalogos/{catálogo}, um cadastro pequeno inteiro por documento), pela ficha de
 // /erp/cad/:cadastro. O cliente não grava a coleção (Rules): esta Function confere adm2 (no começo só adm2 usa o ERP) e o item,
@@ -577,6 +577,17 @@ export function conferirItem(def: DefCatalogo, entrada: unknown): Item | string 
   return item;
 }
 
+/** Quem grava cada catálogo (2026-12-23): o módulo dele no menu do ERP. Os do Financeiro, também quem edita os Cadastros. */
+const DO_FINANCEIRO = [
+  'contas-bancarias', 'plano-contas', 'historicos', 'centros-custo', 'subcentros-custo', 'situacoes-titulo', 'tipos-documento', 'condicoes-pagamento', 'meios-pagamento', 'bandeiras-cartao',
+];
+const AREAS_DO_CATALOGO: Record<string, Area[]> = {
+  ...Object.fromEntries(DO_FINANCEIRO.map((c) => [c, ['erp-cadastros', 'erp-financeiro']])),
+  'regras-conciliacao': ['erp-financeiro'], 'regras-conciliacao-ignorar': ['erp-financeiro'], projecoes: ['erp-financeiro'],
+  'tabelas-preco': ['erp-comercial'],
+};
+export const areasDoCatalogo = (catalogo: string): Area[] => AREAS_DO_CATALOGO[catalogo] ?? ['erp-cadastros'];
+
 export interface ErpCatalogosStore {
   getEmployee(uid: string): Promise<AnyRecord | undefined>;
   /** Lê os itens do catálogo e grava a lista nova na mesma transação. */
@@ -586,9 +597,10 @@ export interface ErpCatalogosStore {
 export function createErpCatalogosService(store: ErpCatalogosStore) {
   return async (uid: string | undefined, data: unknown): Promise<{ item: Item }> => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     const { catalogo, novo, item: entrada, excluir } = (data ?? {}) as AnyRecord;
     const def = typeof catalogo === 'string' && Object.prototype.hasOwnProperty.call(CATALOGOS, catalogo) ? CATALOGOS[catalogo] : null;
+    const funcionario = await store.getEmployee(uid);
+    if (!editaArea(funcionario, ...(def ? areasDoCatalogo(catalogo as string) : []))) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     if (!def) throw new HttpsError('invalid-argument', 'Catálogo desconhecido.');
     if (excluir !== undefined) {
       if (!def.excluivel) throw new HttpsError('failed-precondition', `Não se exclui ${def.rotulo}.`);

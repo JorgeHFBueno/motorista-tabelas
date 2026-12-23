@@ -4,7 +4,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebas
 import { deleteDoc, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 // ERP, catálogos (Manuscript 01_FIRESTORE/COLECOES/erp-catalogos.md): erp-catalogos/{catálogo}, um cadastro pequeno inteiro por
-// documento. No começo só adm2 lê; ninguém grava pelo cliente (a Function erpCatalogoGravar e as ferramentas da limpeza gravam).
+// documento. Quem tem o módulo lê (erp-acesso.test.mjs); a área erp sozinha, não; ninguém grava pelo cliente (a Function erpCatalogoGravar e as ferramentas da limpeza gravam).
 const projectId = 'demo-firebase-rules';
 let env;
 
@@ -34,7 +34,7 @@ before(async () => {
 
 after(async () => env?.cleanup());
 
-test('[firestore] erp-catalogos: only an active adm2 reads', async () => {
+test('[firestore] erp-catalogos: the erp area alone does not read; an active adm2 does', async () => {
   await assertSucceeds(getDoc(doc(dbAs('adm2'), 'erp-catalogos', 'unidades')));
   for (const quem of ['erp', 'outro', 'inativo']) await assertFails(getDoc(doc(dbAs(quem), 'erp-catalogos', 'unidades')));
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'erp-catalogos', 'unidades')));

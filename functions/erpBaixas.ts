@@ -1,7 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
-import { temCredencial } from './credenciais.js';
+import { editaArea } from './credenciais.js';
 import {
   abertosAtualizados, dataValida, MANTER_INDICE_ABERTOS, NUMERACAO_INICIAL, r2, repartir, situacaoFinanceira, type RateioTitulo, type Titulo,
 } from './erpTitulos.js';
@@ -146,7 +146,7 @@ const hojeBrasilia = () => new Date(Date.now() - 3 * 3600_000).toISOString().sli
 export function createErpBaixasService(store: ErpBaixasStore, hoje = hojeBrasilia) {
   const autorizar = async (uid: string | undefined) => {
     if (!uid) throw new HttpsError('unauthenticated', 'Autenticação obrigatória.');
-    if (!temCredencial(await store.getEmployee(uid), 'adm2')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
+    if (!editaArea(await store.getEmployee(uid), 'erp-financeiro')) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
   };
 
   /** O próximo código livre do contador (a partir de 1.000.000), conferindo que o documento não existe. */

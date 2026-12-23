@@ -214,10 +214,10 @@ function Ficha({ produto: p, copia, catalogos }: { produto: ProdutoErp | null; c
         {erro && <div className="mensagem erro">{erro}</div>}
         {mensagem && <div className="mensagem">{mensagem}</div>}
         <div className="botoes">
-          <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/produtos/novo')}>Novo</button>
+          <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+          <button data-grava className="btn" type="button" onClick={() => navigate('/erp/produtos/novo')}>Novo</button>
           <button className="btn" type="button" onClick={() => navigate('/erp/produtos')}>Consultar</button>
-          {p && <button className="btn" type="button" onClick={() => navigate('/erp/produtos/novo', { state: { copia: p.codigo } })}>Copiar</button>}
+          {p && <button data-grava className="btn" type="button" onClick={() => navigate('/erp/produtos/novo', { state: { copia: p.codigo } })}>Copiar</button>}
         </div>
       </form>
     </div>

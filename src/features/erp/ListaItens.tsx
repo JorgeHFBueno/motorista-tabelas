@@ -21,7 +21,7 @@ export default function ListaItens({ colunas, inicial = [], botao = 'Adicionar',
   return (
     <div className={`lista-itens${estreita ? ' estreita' : ''}`}>
       <div className={estreita ? 'botoes-centro' : 'botoes-direita'}>
-        <button type="button" className="btn" onClick={() => { setLinhas((ls) => [...ls, colunas.map(() => '')]); setEditando(linhas.length); }}>
+        <button data-grava type="button" className="btn" onClick={() => { setLinhas((ls) => [...ls, colunas.map(() => '')]); setEditando(linhas.length); }}>
           <AddCircleOutlineIcon /> {botao}
         </button>
       </div>
@@ -46,8 +46,8 @@ export default function ListaItens({ colunas, inicial = [], botao = 'Adicionar',
                 </td>
               ))}
               <td className="acoes-linha">
-                <button type="button" className="link-botao" title="Editar" aria-label="Editar" onClick={() => setEditando(editando === i ? null : i)}><EditOutlinedIcon /></button>
-                <button type="button" className="link-botao" title="Tirar" aria-label="Tirar"
+                <button data-grava type="button" className="link-botao" title="Editar" aria-label="Editar" onClick={() => setEditando(editando === i ? null : i)}><EditOutlinedIcon /></button>
+                <button data-grava type="button" className="link-botao" title="Tirar" aria-label="Tirar"
                   onClick={() => { setLinhas((ls) => ls.filter((_, k) => k !== i)); setEditando(null); }}><DeleteOutlineIcon /></button>
               </td>
             </tr>

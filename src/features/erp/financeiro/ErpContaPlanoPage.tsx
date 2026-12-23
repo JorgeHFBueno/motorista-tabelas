@@ -47,11 +47,11 @@ function Ficha({ conta, modelo, contas, mensagemInicial }: { conta: Conta | null
       {erro && <div className="mensagem erro">{erro}</div>}
       {mensagem && <div className="mensagem">{mensagem}</div>}
       <div className="botoes">
-        <button className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
-        <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/plano-contas/novo'); }}>Novo</button>
-        <button className="btn" type="button" disabled={!conta} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
+        <button data-grava className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/plano-contas/novo'); }}>Novo</button>
+        <button data-grava className="btn" type="button" disabled={!conta} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/plano-contas')}>Consultar</button>
-        {conta && <button className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/plano-contas/novo', { state: { copia: conta.codigo } }); }}>Copiar</button>}
+        {conta && <button data-grava className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/plano-contas/novo', { state: { copia: conta.codigo } }); }}>Copiar</button>}
       </div>
     </form>
   );

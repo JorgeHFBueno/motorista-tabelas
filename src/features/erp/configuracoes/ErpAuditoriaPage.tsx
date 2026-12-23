@@ -1,37 +1,47 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { collection, getDocsFromServer, limit, orderBy, query, Timestamp, where } from 'firebase/firestore';
 import PrintOutlinedIcon from '@mui/icons-material/PrintOutlined';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
+import { db } from '../../../firebase';
+import { listFuncionariosAtivos } from '../../../services/funcionarios-selecao.service';
 import '../erpElevor.css';
 import Paginacao from '../Paginacao';
-import {
-  ACAO, AUDITORIA_EXEMPLO, AVISO_CONFIGURACOES, FILTRO_AUDITORIA, filtrarAuditoria, nomeUsuario, TABELA, USUARIOS_EXEMPLO,
-  type AcaoAuditoria, type FiltroAuditoria,
-} from './configuracoesExemplo';
+import { avisoCheio, LIMITE_BUSCA, usePesquisa } from '../leituraErp';
+import { ACAO, filtrarAuditoria, mudancasDoRegistro, OBJETO, type FiltroAuditoria, type RegistroHistorico } from './auditoriaRegras';
 
-// /erp/conf/auditoria: Auditoria (CL_UsuariosAuditoria do Elevor) como o Histórico do ERP do Samuel (web/src/erp/config/Historico.tsx):
-// tudo o que foi gravado no ERP, por quem e quando. No ERP dele quem grava é o próprio banco (um gatilho em cada tabela), então
-// nenhuma gravação escapa; a senha nunca aparece (só "alterada") e a importação do Elevor tem registro próprio. Filtros na ordem do
-// Elevor: Usuário, Período, Ação, Texto, Objeto e Página (desligado: o ERP grava a tabela, não a página).
-// Demonstração: registros de exemplo. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// /erp/conf/auditoria: Auditoria (CL_UsuariosAuditoria do Elevor), só adm2: o que as Functions do ERP gravaram, por quem e quando
+// (erp-historico). Cada Pesquisar lê o período, até 1.000 registros. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const valor = (v: unknown) => {
   if (v === null || v === undefined || v === '') return '—';
   const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
   return s.length > 80 ? `${s.slice(0, 80)}…` : s;
 };
-const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
-const TABELAS = [...new Set(AUDITORIA_EXEMPLO.map((h) => h.tabela))].sort();
+const diaBrasilia = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+const dataHora = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '');
+const FILTRO = (): FiltroAuditoria => ({ usuario: '', de: diaBrasilia(new Date(Date.now() - 7 * 86_400_000)), ate: diaBrasilia(new Date()), acao: '', texto: '', objeto: '' });
 
-function Mudancas({ acao, dados }: { acao: AcaoAuditoria; dados: Record<string, unknown> }) {
+async function lerAuditoria(f: FiltroAuditoria) {
+  const s = await getDocsFromServer(query(collection(db, 'erp-historico'),
+    ...(f.de ? [where('quando', '>=', Timestamp.fromDate(new Date(`${f.de}T00:00:00-03:00`)))] : []),
+    ...(f.ate ? [where('quando', '<=', Timestamp.fromDate(new Date(`${f.ate}T23:59:59.999-03:00`)))] : []),
+    orderBy('quando', 'desc'), limit(LIMITE_BUSCA)));
+  const lidos = s.docs.map((d) => ({ ...d.data(), id: d.id, codigo: String(d.get('codigo') ?? ''), quando: (d.get('quando') as Timestamp | null)?.toDate().toISOString() ?? '' }) as RegistroHistorico);
+  return { lista: filtrarAuditoria(lidos, f), aviso: avisoCheio(lidos.length >= LIMITE_BUSCA) };
+}
+
+function Mudancas({ registro }: { registro: RegistroHistorico }) {
   const [tudo, setTudo] = useState(false);
-  const campos = Object.entries(dados).filter(([, v]) => acao === 'alteracao' || (v !== null && v !== ''));
-  const mostrar = tudo ? campos : campos.slice(0, 6);
+  const campos = mudancasDoRegistro(registro);
   return (
     <ul className="mudancas">
-      {mostrar.map(([k, v]) => (acao === 'alteracao' && Array.isArray(v)
-        ? <li key={k}><b>{k}</b>: <span className="antes">{valor(v[0])}</span> → <span className="depois">{valor(v[1])}</span></li>
-        : <li key={k}><b>{k}</b>: {valor(v)}</li>))}
+      {(tudo ? campos : campos.slice(0, 6)).map((m) => (
+        <li key={m.campo}><b>{m.campo}</b>: {m.texto ?? <>
+          {m.antes !== undefined && <span className="antes">{valor(m.antes)}</span>}{m.antes !== undefined && m.depois !== undefined && ' → '}
+          {m.depois !== undefined && <span className="depois">{valor(m.depois)}</span>}
+        </>}</li>
+      ))}
       {campos.length > 6 && <li><button type="button" className="link-botao" onClick={() => setTudo(!tudo)}>{tudo ? 'mostrar menos' : `+${campos.length - 6} campos`}</button></li>}
     </ul>
   );
@@ -39,10 +49,14 @@ function Mudancas({ acao, dados }: { acao: AcaoAuditoria; dados: Record<string, 
 
 export default function ErpAuditoriaPage() {
   useTituloPagina('Auditoria');
-  const [f, setF] = useState<FiltroAuditoria>(FILTRO_AUDITORIA);
-  const [lista, setLista] = useState(() => filtrarAuditoria(FILTRO_AUDITORIA));
+  const [f, setF] = useState<FiltroAuditoria>(FILTRO);
+  const { resultado, carregando, erro, pesquisar } = usePesquisa(lerAuditoria);
+  const [pessoas, setPessoas] = useState<Array<{ uid: string; nome: string }>>([]);
   const [pagina, setPagina] = useState(0);
   const [porPagina, setPorPagina] = useState(25);
+  useEffect(() => { listFuncionariosAtivos().then((l) => setPessoas(l.map((p) => ({ uid: p.uid, nome: p.nome }))), () => undefined); }, []);
+  const nomes = useMemo(() => new Map(pessoas.map((p) => [p.uid, p.nome])), [pessoas]);
+  const lista = resultado?.lista ?? [];
   const campo = (k: keyof FiltroAuditoria) => ({ value: f[k], onChange: (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value })) });
   const linha = (rotulo: string, id: string, controle: ReactNode) => (
     <div className="form-linha"><label className="form-rotulo" htmlFor={id}>{rotulo}</label><div className="form-controle">{controle}</div></div>
@@ -50,54 +64,50 @@ export default function ErpAuditoriaPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_CONFIGURACOES}</div>
-      <form className="auditoria-filtros" onSubmit={(e) => { e.preventDefault(); setLista(filtrarAuditoria(f)); setPagina(0); }}>
+      <div className="erp-aviso">O que foi gravado no ERP pelo painel, por quem e quando. As alterações nos cadastros de apoio (listas como bancos, plano de contas e status) não ficam registradas aqui.</div>
+      <form className="auditoria-filtros" onSubmit={(e) => { e.preventDefault(); setPagina(0); pesquisar(f); }}>
         {linha('Usuário:', 'aud-usuario', (
           <select id="aud-usuario" className="campo medio" {...campo('usuario')}>
             <option value="" />
-            <option value="sistema">Sistema (sem usuário)</option>
-            {USUARIOS_EXEMPLO.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+            {pessoas.map((p) => <option key={p.uid} value={p.uid}>{p.nome}</option>)}
           </select>
         ))}
         {linha('Período:', 'aud-de', <><input id="aud-de" type="date" className="campo" {...campo('de')} /> à <input type="date" className="campo" aria-label="Até" {...campo('ate')} /></>)}
         {linha('Ação:', 'aud-acao', (
           <select id="aud-acao" className="campo medio" {...campo('acao')}>
-            <option value="">Inclusão, Alteração, Exclusão</option>
-            <option value="inclusao">Inclusão</option>
-            <option value="alteracao">Alteração</option>
-            <option value="exclusao">Exclusão</option>
-            <option value="acesso">Acesso</option>
-            <option value="sistema">Sistema</option>
+            <option value="">Todas</option>
+            {Object.entries(ACAO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
           </select>
         ))}
-        {linha('Texto:', 'aud-texto', <input id="aud-texto" className="campo medio" placeholder="campo, valor ou nº do registro" {...campo('texto')} />)}
-        {linha('Objeto:', 'aud-tabela', (
-          <select id="aud-tabela" className="campo cheio" {...campo('tabela')}>
+        {linha('Texto:', 'aud-texto', <input id="aud-texto" className="campo medio" placeholder="campo, valor ou código do registro" {...campo('texto')} />)}
+        {linha('Objeto:', 'aud-objeto', (
+          <select id="aud-objeto" className="campo cheio" {...campo('objeto')}>
             <option value="" />
-            {TABELAS.map((t) => <option key={t} value={t}>{TABELA[t] ?? t}</option>)}
+            {Object.entries(OBJETO).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
           </select>
         ))}
-        {linha('Página:', 'aud-pagina', <select id="aud-pagina" className="campo cheio" disabled title="O ERP grava a tabela alterada, não a página de onde veio (use Objeto)."><option /></select>)}
         <div className="botoes">
-          <button className="btn primario" type="submit"><SearchIcon /> Pesquisar</button>
+          <button className="btn primario" type="submit" disabled={carregando}><SearchIcon /> {carregando ? 'Pesquisando…' : 'Pesquisar'}</button>
           <button className="btn" type="button" onClick={() => window.print()}><PrintOutlinedIcon /> Imprimir</button>
         </div>
       </form>
+      {erro && <div className="mensagem erro">{erro}</div>}
+      {resultado?.aviso && <div className="mensagem">{resultado.aviso}</div>}
 
       <table className="grade compacta">
-        <thead><tr><th>Quando</th><th>Usuário</th><th>Tabela</th><th className="num">Registro</th><th>Ação</th><th>O que mudou</th></tr></thead>
+        <thead><tr><th>Quando</th><th>Usuário</th><th>Objeto</th><th className="num">Registro</th><th>Ação</th><th>O que mudou</th></tr></thead>
         <tbody>
           {lista.slice(pagina * porPagina, (pagina + 1) * porPagina).map((h) => (
             <tr key={h.id}>
               <td style={{ whiteSpace: 'nowrap' }}>{dataHora(h.quando)}</td>
-              <td>{h.usuario === null ? <span className="muted">sistema</span> : nomeUsuario(h.usuario)}</td>
-              <td>{TABELA[h.tabela] ?? h.tabela}</td>
-              <td className="num">{h.registro ?? ''}</td>
-              <td><span className={`etiqueta ${h.acao}`}>{ACAO[h.acao]}</span></td>
-              <td><Mudancas acao={h.acao} dados={h.dados} /></td>
+              <td>{nomes.get(h.uid) ?? <span className="muted">fora da lista de ativos</span>}</td>
+              <td>{OBJETO[h.colecao] ?? h.colecao}</td>
+              <td className="num">{h.codigo}</td>
+              <td><span className={`etiqueta ${h.acao}`}>{ACAO[h.acao] ?? h.acao}</span></td>
+              <td><Mudancas registro={h} /></td>
             </tr>
           ))}
-          {!lista.length && <tr><td colSpan={6} className="vazio">Nenhuma alteração no filtro.</td></tr>}
+          {!lista.length && <tr><td colSpan={6} className="vazio">{resultado ? 'Nenhuma gravação no filtro.' : 'Clique em Pesquisar.'}</td></tr>}
         </tbody>
       </table>
       <Paginacao total={lista.length} pagina={pagina} porPagina={porPagina} onPagina={setPagina} onPorPagina={(n) => { setPorPagina(n); setPagina(0); }} />

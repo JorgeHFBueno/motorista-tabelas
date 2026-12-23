@@ -65,7 +65,7 @@ export default function ErpProducoesPage() {
         </Linha>
         <div className="botoes">
           <button className="btn primario" type="submit">Pesquisar</button>
-          <button className="btn" type="button" onClick={() => navigate('/erp/producoes/novo')}>Novo</button>
+          <button data-grava className="btn" type="button" onClick={() => navigate('/erp/producoes/novo')}>Novo</button>
         </div>
       </form>
 

@@ -6,6 +6,7 @@ import { mensagemDoErro, useCatalogos } from '../cadastros/catalogosErp';
 import { data, moeda, num } from '../estoques/estoquesExemplo';
 import { formatarDoc } from '../financeiro/chequesRegras';
 import { AVISO_GRAVA, useDocumentoErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import { useAcessoErp } from '../useAcessoErp';
 import { TIPOS_ESTOQUE } from '../produtos/produtosRegras';
 import { cancelarNota, confirmarEntrega, desfazerEntrega } from './notaGravacao';
 import { useNota, useTitulosDaNota } from './notasErp';
@@ -79,7 +80,9 @@ function Nota({ n }: { n: NotaErp }) {
   const cat = useCatalogos(CATALOGOS);
   const { pessoas } = usePessoasPorCodigo();
   const { produtos } = useProdutosPorCodigo();
-  const { titulos, erro: erroTitulos } = useTitulosDaNota(`${n.codigo}`, n.situacao);
+  const veTitulos = useAcessoErp('/erp/titulos').abre;
+  const vePedidos = useAcessoErp('/erp/pedidos').abre;
+  const { titulos, erro: erroTitulos } = useTitulosDaNota(veTitulos ? `${n.codigo}` : null, n.situacao);
   const [ocupado, setOcupado] = useState(false);
   const [problema, setProblema] = useState('');
   const [mensagem, setMensagem] = useState('');
@@ -97,13 +100,13 @@ function Nota({ n }: { n: NotaErp }) {
     if (recebedor !== null) void fazer(async () => { await confirmarEntrega(n.codigo, '', recebedor); return 'Entrega confirmada.'; });
   };
   const desfazer = () => { if (window.confirm(`Desfazer a entrega da nota ${n.numero}?`)) void fazer(async () => { await desfazerEntrega(n.codigo); return 'Entrega desfeita.'; }); };
-  const { dado: pedidos } = useDocumentoErp<{ itens?: Array<{ codigo: string; numero: string }> }>('erp-indices', n.pedidos?.length ? 'pedidos' : null);
+  const { dado: pedidos } = useDocumentoErp<{ itens?: Array<{ codigo: string; numero: string }> }>('erp-indices', n.pedidos?.length && vePedidos ? 'pedidos' : null);
   const numeroPedido = useMemo(() => new Map((pedidos?.itens ?? []).map((p) => [p.codigo, p.numero])), [pedidos]);
   const nome = (catalogo: string, codigo: string | undefined, campo = 'descricao') => (codigo ? cat[catalogo]?.find((i) => i.codigo === codigo)?.[campo] || codigo : '');
   const entrada = n.tipo === 'E';
   const pessoa = pessoas.get(n.pessoa ?? '');
   const linkPessoa = (codigo: string | undefined) => (codigo ? <Link className="linha-link" to={`/erp/pessoas/${codigo}`}>{codigo} - {pessoas.get(codigo)?.nome ?? ''}</Link> : '');
-  const linkPedido = (codigo: string) => <Link className="linha-link" to={`/erp/pedidos/${codigo}`}>{numeroPedido.get(codigo) || codigo}</Link>;
+  const linkPedido = (codigo: string) => !vePedidos ? codigo : <Link className="linha-link" to={`/erp/pedidos/${codigo}`}>{numeroPedido.get(codigo) || codigo}</Link>;
   const plano = cat['plano-contas']?.find((p) => p.codigo === n.plano);
   const t = n.transporte ?? {};
   const uf = t.uf && t.uf !== '0' ? t.uf : ''; // o Elevor grava "0" na nota sem transportador
@@ -215,7 +218,7 @@ function Nota({ n }: { n: NotaErp }) {
                   <tr key={k}>
                     <td>{FORMAS_NOTA_ELEVOR[g.forma] ?? g.forma}{g.totalParcelasCartao ? ` (${g.totalParcelasCartao}x)` : ''}</td><td>{data(g.vencimento)}</td><td className="num">{moeda(g.valor ?? 0)}</td>
                     <td>{nome('contas-bancarias', g.banco)}</td><td>{nome('meios-pagamento', g.meio)}</td><td>{nome('condicoes-pagamento', g.condicao)}</td>
-                    <td>{titulo && <Link className="linha-link" to={`/erp/titulos/${titulo}`}>{titulo}{g.titulo ? '' : ' (crédito usado)'}</Link>}</td>
+                    <td>{titulo && veTitulos && <Link className="linha-link" to={`/erp/titulos/${titulo}`}>{titulo}{g.titulo ? '' : ' (crédito usado)'}</Link>}</td>
                     <td>{[g.cheque?.numero && `cheque ${g.cheque.numero}`, g.cheque?.titular, g.observacao].filter(Boolean).join(' · ')}</td>
                   </tr>
                 );
@@ -224,8 +227,8 @@ function Nota({ n }: { n: NotaErp }) {
           </table>
         </Secao>
       )}
-      <div className="secao-titulo">Títulos</div>
-      {!titulos || !titulos.length ? <p className={erroTitulos ? 'mensagem erro' : 'muted'}>{erroTitulos || (titulos ? 'A nota não gerou títulos.' : 'Carregando…')}</p> : (
+      {veTitulos && <div className="secao-titulo">Títulos</div>}
+      {!veTitulos ? null : !titulos || !titulos.length ? <p className={erroTitulos ? 'mensagem erro' : 'muted'}>{erroTitulos || (titulos ? 'A nota não gerou títulos.' : 'Carregando…')}</p> : (
         <table className="grade compacta titulos-nota">
           <thead><tr><th>Título</th><th>Vencimento</th><th className="num">Valor</th><th className="num">Saldo</th></tr></thead>
           <tbody>
@@ -295,9 +298,9 @@ function Nota({ n }: { n: NotaErp }) {
       {problema && <div className="mensagem erro" role="alert">{problema}</div>}
       {mensagem && <div className="mensagem">{mensagem}</div>}
       <div className="botoes">
-        {n.situacao === 'normal' && <button className="btn" type="button" disabled={ocupado} onClick={cancelar}>{entrada ? 'Cancelar entrada' : 'Cancelar lançamento'}</button>}
-        {n.situacao === 'normal' && !entrada && <button className="btn" type="button" disabled={ocupado} onClick={n.entrega?.entregue ? desfazer : entregar}>{n.entrega?.entregue ? 'Desfazer a entrega' : 'Confirmar Entrega'}</button>}
-        {n.emissaoPropria && <button className="btn" type="button" title="Uma nota nova com os mesmos itens" onClick={() => navigate(`/erp/notas/emissao?copiar=${n.codigo}`)}>Copiar</button>}
+        {n.situacao === 'normal' && <button data-grava className="btn" type="button" disabled={ocupado} onClick={cancelar}>{entrada ? 'Cancelar entrada' : 'Cancelar lançamento'}</button>}
+        {n.situacao === 'normal' && !entrada && <button data-grava className="btn" type="button" disabled={ocupado} onClick={n.entrega?.entregue ? desfazer : entregar}>{n.entrega?.entregue ? 'Desfazer a entrega' : 'Confirmar Entrega'}</button>}
+        {n.emissaoPropria && <button data-grava className="btn" type="button" title="Uma nota nova com os mesmos itens" onClick={() => navigate(`/erp/notas/emissao?copiar=${n.codigo}`)}>Copiar</button>}
         <button className="btn" type="button" onClick={() => navigate('/erp/notas')}>Consulta de Notas</button>
       </div>
     </div>

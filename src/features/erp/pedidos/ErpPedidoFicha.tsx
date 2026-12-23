@@ -10,6 +10,7 @@ import { formatarDoc } from '../financeiro/chequesRegras';
 import { AVISO_GRAVA, useDocumentoErp, useIndiceErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
 import { dataHora, FORMAS_NOTA_ELEVOR, FRETES_NFE, linkDaNota, numeroDaNota, rotuloModelo, SITUACOES_NOTA } from '../notas/notasRegras';
 import type { EntradaProducao } from '../producao/producaoRegras';
+import { useAcessoErp } from '../useAcessoErp';
 import FormPedido from './FormPedido';
 import GerarOps from './GerarOps';
 import { cancelarPedido, excluirPedido, mudarStatusPedido, reativarPedido } from './pedidoGravacao';
@@ -57,7 +58,10 @@ function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem
   const { pessoas } = usePessoasPorCodigo();
   const { produtos } = useProdutosPorCodigo();
   const ops = useIndiceErp<EntradaProducao>('producoes');
-  const { ligados, carregando, erro } = useLigadosDoPedido(p.codigo);
+  const veNotas = useAcessoErp('/erp/notas').abre;
+  const veTitulos = useAcessoErp('/erp/titulos').abre;
+  const lancaOp = useAcessoErp('/erp/producoes').grava;
+  const { ligados, carregando, erro } = useLigadosDoPedido(p.codigo, veNotas, veTitulos);
   const cat = useCatalogos(CATALOGOS);
   const nomes = useMemo(() => Object.fromEntries(CATALOGOS.map((c) => [c, nomesDoCatalogo(cat[c])])), [cat]);
   const nome = (catalogo: string, codigo: string | undefined) => nomeEm(nomes[catalogo], codigo);
@@ -149,7 +153,7 @@ function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem
                 {statusEmOrdem(cat['status-pedido'] ?? []).map((s) => <option key={s.codigo} value={s.codigo}>{s.descricao}</option>)}
               </select>
             )}
-            {novoStatus && <button className="btn primario" type="button" disabled={ocupado} onClick={mudarStatus}>Alterar status</button>}
+            {novoStatus && <button data-grava className="btn primario" type="button" disabled={ocupado} onClick={mudarStatus}>Alterar status</button>}
           </Linha2>
           <Linha2 rotulo="Data Entrega Global:"><Lido rotulo="Data Entrega Global" classe="curto" valor={data(p.dataEntrega)} /></Linha2>
           <Linha2 rotulo="Centro de Custo:"><Lido rotulo="Centro de Custo" classe="pedido-centro" valor={nome('centros-custo', p.centro)} /></Linha2>
@@ -247,7 +251,7 @@ function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem
                     <tr key={k}>
                       <td>{FORMAS_NOTA_ELEVOR[g.forma] ?? g.forma}</td><td>{data(g.vencimento)}</td><td>{nome('contas-bancarias', g.banco)}</td>
                       <td>{nome('condicoes-pagamento', g.condicao)}</td>
-                      <td>{detalheDoPagamento(g)}{g.titulo && <> <Link className="linha-link" to={`/erp/titulos/${g.titulo}`}>Título</Link></>}</td>
+                      <td>{detalheDoPagamento(g)}{g.titulo && veTitulos && <> <Link className="linha-link" to={`/erp/titulos/${g.titulo}`}>Título</Link></>}</td>
                       <td className="num">{moeda(g.valor)}</td>
                     </tr>
                   ))}
@@ -297,16 +301,16 @@ function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem
       {mensagem && <div className="mensagem">{mensagem}</div>}
       {/* Botões na ordem do Elevor. */}
       <div className="botoes nao-imprimir pedido-botoes">
-        {!cancelado && <button className="btn primario" type="button" disabled={ocupado} onClick={aoAlterar}>Alterar</button>}
-        <button className="btn" type="button" onClick={() => navigate('/erp/pedidos/novo')}>Novo</button>
-        {!p.importadoEm && <button className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
-        {cancelado ? <button className="btn" type="button" disabled={ocupado} onClick={reativar}>Reativar</button>
-          : <button className="btn" type="button" disabled={ocupado} title="Cancelar o pedido (pede o motivo)" onClick={cancelar}>Cancelar</button>}
-        <button className="btn" type="button" title="Um pedido novo com o mesmo cabeçalho, itens e fases" onClick={() => navigate('/erp/pedidos/novo', { state: { copia: p.codigo } })}>Copiar</button>
+        {!cancelado && <button data-grava className="btn primario" type="button" disabled={ocupado} onClick={aoAlterar}>Alterar</button>}
+        <button data-grava className="btn" type="button" onClick={() => navigate('/erp/pedidos/novo')}>Novo</button>
+        {!p.importadoEm && <button data-grava className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
+        {cancelado ? <button data-grava className="btn" type="button" disabled={ocupado} onClick={reativar}>Reativar</button>
+          : <button data-grava className="btn" type="button" disabled={ocupado} title="Cancelar o pedido (pede o motivo)" onClick={cancelar}>Cancelar</button>}
+        <button data-grava className="btn" type="button" title="Um pedido novo com o mesmo cabeçalho, itens e fases" onClick={() => navigate('/erp/pedidos/novo', { state: { copia: p.codigo } })}>Copiar</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/pedidos')}>Consultar</button>
         <button className="btn" type="button" onClick={() => window.print()} title="Imprimir o pedido">Imprimir ▾</button>
-        {!cancelado && !compra && <button className="btn" type="button" disabled={ocupado || gerando || ops.carregando} onClick={() => setGerando(true)}>Gerar OPs</button>}
-        {!cancelado && !compra && <button className="btn" type="button" title="Uma nota com o que falta faturar" onClick={() => navigate(`/erp/notas/emissao?pedido=${p.codigo}`)}>Emitir nota</button>}
+        {!cancelado && !compra && lancaOp && <button className="btn" type="button" disabled={ocupado || gerando || ops.carregando} onClick={() => setGerando(true)}>Gerar OPs</button>}
+        {!cancelado && !compra && <button data-grava className="btn" type="button" title="Uma nota com o que falta faturar" onClick={() => navigate(`/erp/notas/emissao?pedido=${p.codigo}`)}>Emitir nota</button>}
       </div>
       {gerando && <GerarOps pedido={p} ops={doPedido.filter((o) => o.situacao !== 'cancelada').map((o) => o.codigo)} descricao={descricao} aoFechar={() => setGerando(false)}
         aoGerar={(m) => { setGerando(false); setProblema(''); setMensagem(m); }} />}
@@ -347,6 +351,7 @@ function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem
         </table>
       )}
 
+      {veNotas && <>
       <div className="secao-titulo">Notas</div>
       {!ligados?.notas.length ? <p className="muted">{espera || 'Nenhuma nota com itens deste pedido.'}</p> : (
         <table className="grade compacta">
@@ -363,7 +368,9 @@ function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem
           </tbody>
         </table>
       )}
+      </>}
 
+      {veTitulos && <>
       <div className="secao-titulo">Financeiro do pedido</div>
       {!ligados?.titulos.length ? <p className="muted">{espera || 'Nenhum título das notas deste pedido.'}</p> : (
         <table className="grade compacta">
@@ -378,6 +385,7 @@ function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem
           </tbody>
         </table>
       )}
+      </>}
       <p className="muted small">Os títulos são os das notas do pedido; o Elevor não liga nenhum título direto ao pedido.</p>
 
       {p.interacoes?.length ? (

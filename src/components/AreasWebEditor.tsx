@@ -1,5 +1,5 @@
 import { Box, FormLabel, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { AREAS, AREAS_NIVEL_UNICO, type Area, type Areas, type Nivel } from '../services/areasWeb';
+import { AREAS, AREAS_NIVEL_UNICO, comArea, type Area, type Areas, type Nivel } from '../services/areasWeb';
 
 type Escolha = 'nenhum' | Nivel;
 
@@ -12,10 +12,7 @@ export default function AreasWebEditor({ areas, onChange, somenteLeitura }: {
 }) {
   const mudar = (area: Area, escolha: Escolha | null) => {
     if (!escolha) return;
-    const proximas = { ...areas };
-    if (escolha === 'nenhum') delete proximas[area];
-    else proximas[area] = escolha;
-    onChange(proximas);
+    onChange(comArea(areas, area, escolha === 'nenhum' ? null : escolha));
   };
 
   return (

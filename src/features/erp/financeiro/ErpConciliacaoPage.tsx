@@ -148,7 +148,7 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
   const marcaEx = (x: LinhaExtratoErp) => <input type="checkbox" aria-label={`Selecionar a linha do banco de ${data(x.data)}`} checked={selEx.has(x.codigo)} onChange={() => alternar(selEx, setSelEx, x.codigo)} />;
   const marcaMv = (m: MovimentoErp) => <input type="checkbox" aria-label={`Selecionar o lançamento de ${data(m.data)}`} checked={selMv.has(m.codigo)} onChange={() => alternar(selMv, setSelMv, m.codigo)} />;
   const botaoOk = (cid: string) => (
-    <button type="button" className="conc-ok" title="Desfazer a conciliação" aria-label="Desfazer a conciliação" disabled={ocupado}
+    <button data-grava type="button" className="conc-ok" title="Desfazer a conciliação" aria-label="Desfazer a conciliação" disabled={ocupado}
       onClick={() => void fazer(() => desconciliar(cid), 'Conciliação desfeita.')}><CheckIcon /></button>
   );
 
@@ -160,12 +160,12 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
       <td>{data(x.data)}</td><td>{x.documento}</td><td>{x.historico}</td><td className="num">{moeda(x.valor)}</td>
       <td className="conc-acoes">
         {l.tipo === 'ig' && (
-          <button type="button" className="conc-icone" title="Voltar a linha para a conciliação" aria-label="Restaurar a linha do extrato" disabled={ocupado}
+          <button data-grava type="button" className="conc-icone" title="Voltar a linha para a conciliação" aria-label="Restaurar a linha do extrato" disabled={ocupado}
             onClick={() => void fazer(() => ignorarExtrato(x.codigo, false), 'Linha do extrato restaurada.')}><RestoreIcon /></button>
         )}
         {!x.conciliacao && !x.ignorado && <>
-          <button type="button" className="conc-icone" title="Lançar no sistema a partir desta linha" aria-label="Lançar a partir desta linha" disabled={ocupado} onClick={() => setLancando(x)}><LoginIcon /></button>
-          <button type="button" className="conc-icone" title="Ignorar a linha (não entra na conciliação)" aria-label="Ignorar a linha do extrato" disabled={ocupado}
+          <button data-grava type="button" className="conc-icone" title="Lançar no sistema a partir desta linha" aria-label="Lançar a partir desta linha" disabled={ocupado} onClick={() => setLancando(x)}><LoginIcon /></button>
+          <button data-grava type="button" className="conc-icone" title="Ignorar a linha (não entra na conciliação)" aria-label="Ignorar a linha do extrato" disabled={ocupado}
             onClick={() => void fazer(() => ignorarExtrato(x.codigo, true), 'Linha do extrato ignorada.')}><VisibilityOffOutlinedIcon /></button>
           {marcaEx(x)}
         </>}
@@ -178,7 +178,7 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
       const p = lancamentoDaRegra(l.ex!, l.regra!);
       return <>
         <td>{data(l.ex!.data)}</td><td>{p.historico}</td><td className="muted small">Regra {l.regra!.codigo}</td><td className="small">{nomePlano(p.plano)}</td><td className="num">{moeda(l.ex!.valor)}</td>
-        <td className="conc-fim"><button type="button" className="btn conc-aceitar" title="Criar este lançamento e conciliar com a linha do banco" disabled={ocupado}
+        <td className="conc-fim"><button data-grava type="button" className="btn conc-aceitar" title="Criar este lançamento e conciliar com a linha do banco" disabled={ocupado}
           onClick={() => void fazer(() => conciliarLancando(l.ex!.codigo, p), 'Lançamento criado e conciliado.')}>Lançar</button></td>
       </>;
     }
@@ -190,7 +190,7 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
       <td className="num">{moeda(comSinal(m))}</td>
       <td className="conc-fim">
         {l.tipo === 'conc' && l.cid && botaoOk(l.cid)}
-        {l.tipo === 'sug' && l.grupo && <button type="button" className="btn conc-aceitar" disabled={ocupado}
+        {l.tipo === 'sug' && l.grupo && <button data-grava type="button" className="btn conc-aceitar" disabled={ocupado}
           title={l.grupo.length > 1 ? `Conciliar com as ${l.grupo.length} linhas do banco, uma por título` : 'Conciliar este par'}
           onClick={() => void fazer(() => conciliar(l.grupo!, [m.codigo]), l.grupo!.length > 1 ? `Conciliado com ${l.grupo!.length} linhas do banco.` : 'Conciliado.')}>
           Aceitar{l.grupo.length > 1 ? ` (${l.grupo.length})` : ''}</button>}
@@ -218,7 +218,7 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
           <input type="date" className="campo" aria-label="Período: de" value={filtro.de} onChange={(e) => setFiltro((f) => ({ ...f, de: e.target.value }))} /> a{' '}
           <input type="date" className="campo" aria-label="Período: até" value={filtro.ate} onChange={(e) => setFiltro((f) => ({ ...f, ate: e.target.value }))} />
           <button className="btn primario" type="submit" disabled={!filtro.conta || !filtro.de || !filtro.ate || filtro.de > filtro.ate || ocupado}>Carregar</button>
-          <button className="btn" type="button" disabled={!dados || ocupado} title={dados ? `Importar o OFX de ${nomeConta(dados.conta)}` : 'Carregue a conta antes'}
+          <button data-grava className="btn" type="button" disabled={!dados || ocupado} title={dados ? `Importar o OFX de ${nomeConta(dados.conta)}` : 'Carregue a conta antes'}
             onClick={() => setArquivo(true)}><FileUploadOutlinedIcon /> Arquivo</button>
         </div>
       </form>
@@ -240,18 +240,18 @@ function Conciliacao({ abaInicial }: { abaInicial: string }) {
             <div className="conc-selecionados">
               <div>Valores Selecionados: <b>{moeda(somaEx)}</b></div>
               <div>Valores Selecionados: <b>{moeda(somaMv)}</b>{!bate && <span className="negativo small"> as somas precisam ser iguais</span>}</div>
-              <button className="btn primario" type="button" disabled={!bate || ocupado} onClick={() => void fazer(() => conciliar([...selEx], [...selMv]), 'Conciliado.')}>Vincular Selecionados</button>
+              <button data-grava className="btn primario" type="button" disabled={!bate || ocupado} onClick={() => void fazer(() => conciliar([...selEx], [...selMv]), 'Conciliado.')}>Vincular Selecionados</button>
             </div>
           )}
           {comRegra.length > 1 && (
             <div className="conc-regras">
               {confirmarRegras ? <>
                 <span>Criar {comRegra.length} lançamentos pelas regras, somando <b>{moeda(comRegra.reduce((s, l) => s + l.ex!.valor, 0))}</b>, e conciliar com o banco?</span>
-                <button type="button" className="btn primario" disabled={ocupado} onClick={() => void lancarRegras()}>Lançar {comRegra.length}</button>
-                <button type="button" className="btn" disabled={ocupado} onClick={() => setConfirmarRegras(false)}>Cancelar</button>
+                <button data-grava type="button" className="btn primario" disabled={ocupado} onClick={() => void lancarRegras()}>Lançar {comRegra.length}</button>
+                <button data-grava type="button" className="btn" disabled={ocupado} onClick={() => setConfirmarRegras(false)}>Cancelar</button>
               </> : <>
                 <span>{comRegra.length} linhas do banco casam com uma regra de lançamento automático.</span>
-                <button type="button" className="btn" disabled={ocupado} onClick={() => setConfirmarRegras(true)}>Lançar todas</button>
+                <button data-grava type="button" className="btn" disabled={ocupado} onClick={() => setConfirmarRegras(true)}>Lançar todas</button>
               </>}
             </div>
           )}
@@ -306,7 +306,7 @@ function ModalArquivo({ fechar, carregar, ocupado }: { fechar: () => void; carre
         </label>
         <p className="small">{arq ? arq.name : 'Extrato OFX do banco. O arquivo é lido aqui; só as transações (data, valor, número e histórico) são gravadas.'}</p>
         <div className="botoes">
-          <button className="btn primario" type="button" disabled={!arq || ocupado} onClick={() => arq && carregar(arq)}>{ocupado ? 'Importando…' : 'Carregar'}</button>
+          <button data-grava className="btn primario" type="button" disabled={!arq || ocupado} onClick={() => arq && carregar(arq)}>{ocupado ? 'Importando…' : 'Carregar'}</button>
           <button className="btn" type="button" onClick={fechar}>Fechar</button>
         </div>
       </div>
@@ -389,12 +389,12 @@ function Configuracoes() {
     <div className="conc-config">
       <div className="secao-titulo">Lançamentos Automáticos</div>
       <p className="muted small">A linha do extrato que casa com a regra ganha, na grade, a proposta de lançamento com o plano de contas, o centro de custo e o histórico dela. Nada é lançado sem clicar em Lançar.</p>
-      <div className="conc-config-botao"><Link className="btn" to={ficha('regras-conciliacao', 'novo')}><AddCircleOutlineIcon /> Adicionar</Link></div>
+      <div className="conc-config-botao"><Link data-grava className="btn" to={ficha('regras-conciliacao', 'novo')}><AddCircleOutlineIcon /> Adicionar</Link></div>
       {quadro('regras-conciliacao', regras, ['Plano de Contas', 'Centro de Custo', 'Histórico', 'Situação'], (r) => <>
         <td>{nome(planos, r.plano)}</td><td>{r.centro && nome(centros, r.centro)}</td><td>{r.historico || 'o do extrato'}</td><td>{r.ativo === '1' ? 'Ativa' : 'Inativa'}</td>
       </>)}
       <div className="secao-titulo">Ignorar Lançamentos Automáticos</div>
-      <div className="conc-config-botao"><Link className="btn" to={ficha('regras-conciliacao-ignorar', 'novo')}><AddCircleOutlineIcon /> Adicionar</Link></div>
+      <div className="conc-config-botao"><Link data-grava className="btn" to={ficha('regras-conciliacao-ignorar', 'novo')}><AddCircleOutlineIcon /> Adicionar</Link></div>
       {quadro('regras-conciliacao-ignorar', ignorar, ['Situação'], (r) => <td>{r.ativo === '1' ? 'Ativa' : 'Inativa'}</td>)}
     </div>
   );
@@ -433,7 +433,7 @@ function LancarDoExtrato({ linha, fechar, lancar, ocupado }: {
           <input className="campo cheio" aria-label="Histórico" maxLength={200} value={f.historico} onChange={(e) => setF((x) => ({ ...x, historico: e.target.value }))} />
         </div></div>
         <div className="botoes">
-          <button className="btn primario" type="button" disabled={!f.plano || !f.historico.trim() || ocupado} onClick={() => lancar(f)}>Lançar e conciliar</button>
+          <button data-grava className="btn primario" type="button" disabled={!f.plano || !f.historico.trim() || ocupado} onClick={() => lancar(f)}>Lançar e conciliar</button>
           <button className="btn" type="button" onClick={fechar}>Cancelar</button>
         </div>
       </div>
