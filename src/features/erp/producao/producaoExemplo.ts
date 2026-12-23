@@ -1,6 +1,5 @@
-import { custoMedioAtual, EMPRESAS, produtoExemplo, saldoEm } from '../estoques/estoquesExemplo';
-import { obraDoPedido, pedidoExemplo, pessoaDoPedido } from '../pedidos/pedidosExemplo';
-import { PESSOAS_EXEMPLO } from '../pessoas/pessoasExemplo';
+import { custoMedioAtual, produtoExemplo } from '../estoques/estoquesExemplo';
+import { pedidoExemplo } from '../pedidos/pedidosExemplo';
 
 // Produção (MRP) do ERP em demonstração (2026-12-02; desde 2026-12-23 só o formulário da OP nova, o Painel Gerencial e o formulário do pedido usam estes exemplos; as telas de consulta leem erp-producoes): Lançamento de Produção (CD_Producoes), Consulta de Produções (CL_Producoes), Painel de
 // Produções, Configurador de Status (status_producao) e os relatórios de Produções, Produtos/Componentes e Consumo Previsto × Real, como o
@@ -22,8 +21,6 @@ export const STATUS_PRODUCAO: StatusProducao[] = [
   { id: 3, descricao: 'Concluída', sequencia: 3, atualizaEstoque: true, finalizado: true, painel: false, ativo: true },
 ];
 export const statusProducao = (id: number | string) => STATUS_PRODUCAO.find((s) => s.id === Number(id));
-/** Status inicial da OP nova: o primeiro (pela sequência) que não finaliza nem atualiza estoque. */
-export const STATUS_INICIAL = [...STATUS_PRODUCAO].sort((a, b) => a.sequencia - b.sequencia).find((s) => !s.finalizado && !s.atualizaEstoque)!;
 
 // ---------------- ordens de produção ----------------
 
@@ -86,45 +83,9 @@ export const OPS_EXEMPLO: OrdemProducao[] = [
   op({ numero: 518, produto: LAJE, quantidade: 4, status: PROGRAMADA, abertura: '2026-11-27', previsao: '2026-12-20', pedidos: [{ pedido: 1222, item: 2, quantidade: 4 }] }),
   op({ numero: 519, produto: LAJE, quantidade: 6, status: EM_PRODUCAO, abertura: '2026-11-28', previsao: '2026-11-30', observacao: 'Reposição de estoque.' }),
 ];
-export const proximoNumeroOp = () => Math.max(0, ...OPS_EXEMPLO.map((o) => o.numero)) + 1;
 export const aberta = (o: OrdemProducao) => o.situacao === 'normal' && !statusProducao(o.status)?.finalizado;
 export const custoDaOp = (o: Pick<OrdemProducao, 'componentes'>) => r2(o.componentes.reduce((s, c) => s + c.quantidade * c.custoMedio, 0));
-export const clienteDaOp = (o: OrdemProducao) => PESSOAS_EXEMPLO.find((p) => p.codigo === o.cliente) ?? null;
 /** As OPs que atendem o pedido (e o item). */
 export const opsDoPedido = (pedido: number, item?: number) => OPS_EXEMPLO.filter((o) => o.pedidos.some((p) => p.pedido === pedido && (item === undefined || p.item === item)));
 /** Em produção (OPs não canceladas e não finalizadas) por produto: o "Em Produção" da Conferência de Estoques. */
 export const emProducao = (produto: number) => OPS_EXEMPLO.filter((o) => aberta(o) && o.produto === produto).reduce((s, o) => s + o.quantidade, 0);
-
-// ---------------- Lançamento de Produção (CD_Producoes) ----------------
-
-export type FormOp = { empresa: string; produto: string; quantidade: string; componentes: Array<{ quantidade: string }>; gradeVelha: boolean };
-const lerNumero = (s: string) => Number(s.trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
-/** Conferência do Gravar, com as mensagens do ERP do Samuel (POST /api/erp/producoes e lerComponentes). */
-export function conferirOp(f: FormOp): string {
-  if (f.gradeVelha) return 'Produto, formulação, quantidade, empresa ou estoque mudou depois de carregar: clique em Carregar Componentes de novo.';
-  if (!f.empresa) return 'Escolha a empresa.';
-  if (!f.produto) return 'Escolha o produto a produzir.';
-  if (!f.quantidade.trim()) return 'Preencha Quantidade.';
-  const q = lerNumero(f.quantidade);
-  if (!Number.isFinite(q)) return 'Quantidade: número inválido.';
-  if (q < 0.0001) return `Quantidade: no mínimo ${(0.0001).toLocaleString('pt-BR')}.`;
-  for (const [k, c] of f.componentes.entries()) {
-    const r = `Componente ${k + 1}: quantidade`;
-    if (!c.quantidade.trim()) return `Preencha ${r}.`;
-    const n = lerNumero(c.quantidade);
-    if (!Number.isFinite(n)) return `${r}: número inválido.`;
-    if (n < 0) return `${r}: no mínimo 0.`;
-  }
-  return '';
-}
-/** Disponível do componente no estoque da empresa (para conferir antes de lançar). */
-export const disponivelDo = (produto: number, empresa: number, tipoEstoque = 1) => saldoEm(empresa, tipoEstoque, produto);
-
-// ---------------- relatórios ----------------
-
-/** O cliente, a obra e o pedido de cada OP, para as telas. */
-export const pedidosDaOp = (o: OrdemProducao) => o.pedidos.map((p) => {
-  const pd = pedidoExemplo(p.pedido)!;
-  return { ...p, data: pd.data, status: pd.status, obra: obraDoPedido(pd)?.nome ?? '', cliente: pessoaDoPedido(pd)?.nome ?? '' };
-});
-export const EMPRESAS_PRODUCAO = EMPRESAS;

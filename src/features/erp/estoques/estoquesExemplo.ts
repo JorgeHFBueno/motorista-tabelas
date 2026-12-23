@@ -146,7 +146,6 @@ export const precoNaTabela = (p: ProdutoExemplo, tabela: number) => {
   return t ? Math.round(p.custo * (1 + t.percentual / 100) * 100) / 100 : undefined;
 };
 // Dados fiscais de exemplo, por tipo de produto (no ERP vêm do cadastro).
-export const CATEGORIAS_FISCAIS = ['DIFERIDO', 'ISENTO', 'OUTROS', 'ST', 'TRIBUTADO'];
 export const ORIGENS = ['0 - Nacional, exceto as indicadas nos códigos 3, 4, 5 e 8', '1 - Estrangeira - Importação direta, exceto a indicada no código 6',
   '2 - Estrangeira - Adquirida no mercado interno, exceto a indicada no código 7', '3 - Nacional, conteúdo de importação superior a 40% e inferior ou igual a 70%',
   '4 - Nacional, produção conforme processos produtivos básicos', '5 - Nacional, conteúdo de importação inferior ou igual a 40%',
@@ -292,17 +291,3 @@ export function saldoEm(empresa: number, tipoEstoque: number, produto: number, a
 }
 export const custoMedioAtual = (empresa: number, tipoEstoque: number, produto: number) =>
   SALDOS.find((s) => s.empresa === empresa && s.tipoEstoque === tipoEstoque && s.produto.codigo === produto)?.custoMedio;
-
-// ---------------- contagens (CL_Volumes / CD_Volumes) ----------------
-
-export const STATUS_CONTAGEM = ['Aberto', 'Enviado', 'Listado Divergentes', 'Estoque Atualizado'] as const;
-export type StatusContagem = (typeof STATUS_CONTAGEM)[number];
-export type ItemContagem = { produto: number; quantidade: number; data: string };
-
-/** Itens da contagem com o saldo do sistema na data e a diferença (contado − sistema). */
-export function divergencias(c: { empresa: number; tipoEstoque: number; data: string; itens: ItemContagem[] }) {
-  return c.itens.map((i) => {
-    const sistema = saldoEm(c.empresa, c.tipoEstoque, i.produto, c.data);
-    return { ...i, sistema, diferenca: Math.round((i.quantidade - sistema) * 10000) / 10000 };
-  });
-}

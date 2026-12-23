@@ -5,7 +5,7 @@ import '../erpElevor.css';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
 import { Linha, Opcoes } from '../estoques/campos';
 import { data, hoje, moeda } from '../estoques/estoquesExemplo';
-import { AVISO_REAL, useIndiceErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, useIndiceErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
 import Paginacao from '../Paginacao';
 import { FILTRO_PRODUCAO, filtrarOps, statusDoCatalogo, type EntradaProducao, type FiltroProducao } from './producaoRegras';
 
@@ -36,7 +36,7 @@ export default function ErpProducoesPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <form className="form ficha-elevor consulta-producoes" onSubmit={(e) => { e.preventDefault(); setAplicado(f); setPagina(0); }}>
         <Linha rotulo="Empresa:">
           <select className="campo medio" aria-label="Empresa" value={f.empresa} onChange={(e) => escolher('empresa')(e.target.value)}>
@@ -65,7 +65,7 @@ export default function ErpProducoesPage() {
         </Linha>
         <div className="botoes">
           <button className="btn primario" type="submit">Pesquisar</button>
-          <button className="btn" type="button" title="Abre o formulário de demonstração: a gravação ainda não foi ligada" onClick={() => navigate('/erp/producoes/novo')}>Novo</button>
+          <button className="btn" type="button" onClick={() => navigate('/erp/producoes/novo')}>Novo</button>
         </div>
       </form>
 

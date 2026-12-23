@@ -3,15 +3,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import { where } from 'firebase/firestore';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
-import { useItensCatalogo } from '../cadastros/catalogosErp';
+import { mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { data, num } from '../estoques/estoquesExemplo';
-import { AVISO_REAL, buscarErp, useDocumentoErp, useIndiceErp, usePesquisa, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, buscarErp, useDocumentoErp, useIndiceErp, usePesquisa, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
 import { TIPOS_ESTOQUE, type ProdutoErp } from '../produtos/produtosRegras';
-import { custoDaOp, previstoDaOp, type ProducaoErp } from './producaoRegras';
+import FormProducao from './FormProducao';
+import { cancelarOp, excluirOp, mudarStatusOp } from './producaoGravacao';
+import { custoDaOp, previstoDaOp, statusDoCatalogo, type ProducaoErp } from './producaoRegras';
 
-// A ordem de produção do Elevor, só para consulta (2026-12-23): o cabeçalho, o produto com a fórmula, os componentes usados contra o previsto
-// pela fórmula de hoje, os pedidos atendidos e os movimentos dela no Kardex (lidos ao pedir). Lê a OP, o produto (a fórmula), os índices de
-// produtos, pessoas e pedidos e os catálogos. The Manuscript, 01_FIRESTORE/COLECOES/erp-producao.md.
+// A ficha da ordem de produção (2026-12-23): o cabeçalho com o status, o produto com a fórmula, os componentes usados contra o previsto pela
+// fórmula de hoje, os pedidos atendidos e os movimentos dela no Kardex (lidos ao pedir). Alterar status lança ou estorna o estoque; Alterar abre
+// o formulário (FormProducao.tsx); Cancelar OP desfaz o estoque; Excluir só vale para a do ERP que nunca o mexeu. Grava pelas Functions de
+// functions/erpProducao.ts. The Manuscript, 01_FIRESTORE/COLECOES/erp-producao.md.
 
 type Movimento = { codigo: string; seq: number; data: string; tipo: 'E' | 'S'; produto: string; quantidade: number; custo?: number };
 type PedidoIndice = { codigo: string; numero: string; data: string; status: string };
@@ -29,11 +32,23 @@ export default function FichaProducao({ codigo }: { codigo: string }) {
   const { pessoas } = usePessoasPorCodigo();
   const { itens: indicePedidos } = useIndiceErp<PedidoIndice>('pedidos');
   const empresas = useItensCatalogo('empresas').itens;
-  const status = useItensCatalogo('status-producao').itens;
+  const catalogoStatus = useItensCatalogo('status-producao').itens;
+  const status = statusDoCatalogo(catalogoStatus);
   const statusPedido = useItensCatalogo('status-pedido').itens;
   const { resultado: movimentos, carregando: lendo, erro: erroMovimentos, pesquisar } = usePesquisa(lerMovimentos);
   const [aberto, setAberto] = useState(false);
-  useEffect(() => { if (aberto) pesquisar(codigo); }, [aberto, codigo, pesquisar]);
+  const [editando, setEditando] = useState(false);
+  const [novoStatus, setNovoStatus] = useState('');
+  const [mensagem, setMensagem] = useState('');
+  const [problema, setProblema] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  // Relê os movimentos quando o estoque da OP muda.
+  const estoque = `${o?.estoqueAtualizado ?? ''}|${o?.situacao ?? ''}`;
+  useEffect(() => { if (aberto) pesquisar(codigo); }, [aberto, codigo, pesquisar, estoque]);
+  const fazer = async (acao: () => Promise<string>) => {
+    setProblema(''); setMensagem(''); setOcupado(true);
+    try { setMensagem(await acao()); } catch (e) { setProblema(mensagemDoErro(e)); } finally { setOcupado(false); }
+  };
 
   if (!o) {
     return (
@@ -43,6 +58,27 @@ export default function FichaProducao({ codigo }: { codigo: string }) {
       </div>
     );
   }
+  if (editando) return <FormProducao op={o} aoGravar={() => { setEditando(false); setMensagem('Ordem de produção gravada.'); }} aoCancelar={() => setEditando(false)} />;
+  const normal = o.situacao === 'normal';
+  const escolhido = status.find((s) => s.codigo === novoStatus);
+  const mudar = () => {
+    if (!escolhido) return;
+    const [lanca, desfaz] = [escolhido.atualizaEstoque && !o.estoqueAtualizado, !escolhido.atualizaEstoque && o.estoqueAtualizado];
+    if (lanca && !window.confirm(`${escolhido.descricao} atualiza o estoque: saem os componentes e entra o produto, hoje. Continuar?`)) return;
+    if (desfaz && !window.confirm(`${escolhido.descricao} não atualiza estoque: os movimentos desta OP serão estornados hoje. Continuar?`)) return;
+    void fazer(async () => {
+      const r = await mudarStatusOp(codigo, escolhido.codigo);
+      setNovoStatus('');
+      return `Status: ${escolhido.descricao}.${lanca ? ` ${r.movimentos} movimentos no Kardex; o produto entrou a ${custo(r.custo ?? 0)}.` : desfaz ? ` ${r.movimentos} movimentos estornados.` : ''}`;
+    });
+  };
+  const cancelar = () => {
+    const motivo = window.prompt(`Motivo do cancelamento da OP ${codigo}:`);
+    if (motivo?.trim()) void fazer(async () => { const r = await cancelarOp(codigo, motivo); return `OP cancelada.${r.movimentos ? ` ${r.movimentos} movimentos estornados.` : ''}`; });
+  };
+  const excluir = () => {
+    if (window.confirm(`Excluir a OP ${codigo}?`)) void fazer(async () => { await excluirOp(codigo); navigate('/erp/producoes'); return ''; });
+  };
   const produto = produtos.get(o.produto ?? '');
   const previsto = previstoDaOp(o, ficha?.formulacoes);
   const total = custoDaOp(o);
@@ -53,12 +89,20 @@ export default function FichaProducao({ codigo }: { codigo: string }) {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       {o.situacao === 'cancelada' && <div className="mensagem erro">OP cancelada{o.motivoCancelamento ? `: ${o.motivoCancelamento}` : ''}.</div>}
       <div className="op-cabeca">
         <span className="form-rotulo">Número:</span><span className="op-numero">{o.codigo}</span>
         {valor('Data Abertura:', data(o.abertura ?? ''))}
-        {valor('Status:', status.find((s) => s.codigo === o.status)?.descricao ?? o.status)}
+        <span className="form-rotulo">Status:</span>
+        <span className="op-status">
+          {normal ? (
+            <select className="campo status-grande" aria-label="Status" value={novoStatus || o.status} disabled={ocupado} onChange={(e) => setNovoStatus(e.target.value === o.status ? '' : e.target.value)}>
+              {status.map((s) => <option key={s.codigo} value={s.codigo}>{s.descricao}{s.atualizaEstoque ? ' (atualiza estoque)' : ''}</option>)}
+            </select>
+          ) : <b>{status.find((s) => s.codigo === o.status)?.descricao ?? o.status}</b>}
+          {novoStatus && <button className="btn primario" type="button" disabled={ocupado} onClick={mudar}>{ocupado ? 'Gravando…' : 'Alterar status'}</button>}
+        </span>
         {valor('Empresa:', empresa?.descricao ?? empresa?.nome ?? o.empresa)}
         {valor('Data Fechamento:', data(o.fechamento ?? ''))}
         {valor('Data Previsão:', data(o.previsao ?? ''))}
@@ -71,6 +115,9 @@ export default function FichaProducao({ codigo }: { codigo: string }) {
           </span>
         </span>
       </div>
+
+      {problema && <div className="mensagem erro">{problema}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
 
       <div className="secao-titulo">Produto produzido:</div>
       <table className="grade compacta">
@@ -110,7 +157,9 @@ export default function FichaProducao({ codigo }: { codigo: string }) {
         <span>Custo Total Componentes: <b>{custo(total)}</b></span>
         <span className="total-geral">Custo Unitário Produto Produzido: <b>{o.quantidade ? custo(total / o.quantidade) : '—'}</b></span>
       </div>
-      <p className="muted small">O custo é o que o Elevor gravou na OP. Em parte das OPs antigas ele foi digitado em outra unidade: na dúvida, vale o do Kardex.</p>
+      <p className="muted small">{o.importadoEm
+        ? 'O custo é o que o Elevor gravou na OP. Em parte das OPs antigas ele foi digitado em outra unidade: na dúvida, vale o do Kardex.'
+        : 'O custo é o médio dos componentes no dia em que a OP atualizou o estoque.'}</p>
 
       {o.observacao && <><div className="secao-titulo">Observações gerais da produção</div><p>{o.observacao}</p></>}
 
@@ -147,7 +196,10 @@ export default function FichaProducao({ codigo }: { codigo: string }) {
         </table>
       ))}
       <div className="botoes">
-        <button className="btn primario" type="button" disabled title="A gravação deste módulo ainda não foi ligada">Gravar</button>
+        {normal && <button className="btn primario" type="button" disabled={ocupado} onClick={() => { setMensagem(''); setProblema(''); setEditando(true); }}>Alterar</button>}
+        <button className="btn" type="button" onClick={() => navigate('/erp/producoes/novo')}>Novo</button>
+        {normal && !o.importadoEm && !o.estoqueAtualizado && <button className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
+        {normal && <button className="btn" type="button" disabled={ocupado} onClick={cancelar}>Cancelar OP</button>}
         <button className="btn" type="button" onClick={() => navigate('/erp/producoes')}>Consultar</button>
       </div>
     </div>

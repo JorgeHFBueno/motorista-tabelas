@@ -5,7 +5,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
 import { hoje, num } from '../estoques/estoquesExemplo';
-import { AVISO_REAL, useIndiceErp, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, useIndiceErp, useProdutosPorCodigo } from '../leituraErp';
 import { painelOps, statusDoCatalogo, type EntradaProducao } from './producaoRegras';
 
 // /erp/producoes/painel: Painel de Produções, como o do ERP do Samuel: Filtros (empresa) e uma coluna por status (com a quantidade total e o
@@ -24,7 +24,7 @@ export default function ErpPainelProducoesPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <div className="painel-barra">
         <button className="btn" type="button" aria-expanded={mostrarFiltros} onClick={() => setMostrarFiltros((m) => !m)}><FilterAltOutlinedIcon /> Filtros</button>
         {mostrarFiltros && (
