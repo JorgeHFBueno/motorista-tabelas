@@ -9,7 +9,8 @@ const chamar = async <E, S>(nome: string, dados: E) => (await httpsCallable<E, S
 
 export type OpNova = {
   codigo?: string; empresa: string; cliente: string; produto: string; formulacao: string; quantidade: number; status?: string; previsao: string; observacao: string;
-  componentes: Array<{ produto: string; quantidade: number }>; pedidos: Array<{ pedido: string; item: number }>;
+  /** Sem eles, a Function monta a grade pela formulação. */
+  componentes?: Array<{ produto: string; quantidade: number }>; pedidos: Array<{ pedido: string; item: number }>;
 };
 export const gravarOp = (o: OpNova) => chamar<OpNova, { codigo: string }>('erpProducaoGravar', o);
 export const mudarStatusOp = (codigo: string, status: string) => chamar<object, { codigo: string; movimentos: number; custo: number | null }>('erpProducaoStatus', { codigo, status });

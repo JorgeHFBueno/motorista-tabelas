@@ -3,9 +3,9 @@ import { documentId, where } from 'firebase/firestore';
 import type { TituloErp } from '../financeiro/titulosRegras';
 import { avisoCheio, buscarErp, usePesquisa } from '../leituraErp';
 import { buscarNotasDosPedidos } from '../notas/notasErp';
-import type { ExpedicaoErp } from './pedidosErp';
+import { saldoDoItem, type ExpedicaoErp, type PedidoErp } from './pedidosErp';
 
-// Leitura dos Pedidos e da Expedição do ERP com dados reais (2026-12-23), só consulta: o que as fichas e os relatórios leem além dos índices.
+// Leitura dos Pedidos e da Expedição do ERP com dados reais (2026-12-23): o que as fichas e os relatórios leem além dos índices.
 // Cada documento é uma leitura. As contas ficam em pedidosErp.ts. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
 
 /** De 30 em 30, o máximo de valores de um `in`. */
@@ -13,6 +13,12 @@ const partes = (codigos: string[]) => { const c = [...new Set(codigos)]; return 
 /** Os documentos com estes códigos (os que não existem ficam de fora). */
 export const lerPorCodigos = async <T>(colecao: string, codigos: string[]): Promise<T[]> =>
   (await Promise.all(partes(codigos).map((p) => buscarErp<T>(colecao, [where(documentId(), 'in', p)], 30)))).flatMap((r) => r.lista);
+
+/** Quanto falta entregar do produto nestes pedidos (os códigos separados por vírgula), que é o que eles reservam do estoque. */
+export async function lerReservado({ produto, pedidos }: { produto: string; pedidos: string }) {
+  const lista = await lerPorCodigos<PedidoErp>('erp-pedidos', pedidos ? pedidos.split(',') : []);
+  return { produto, quantidade: lista.flatMap((p) => p.itens ?? []).filter((i) => i.produto === produto).reduce((s, i) => s + saldoDoItem(i), 0) };
+}
 
 /** As cargas do pedido, as notas dos itens dele e os títulos dessas notas (o Elevor não liga nenhum título direto ao pedido). */
 async function lerLigados(codigo: string) {

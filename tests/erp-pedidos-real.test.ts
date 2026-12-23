@@ -9,6 +9,7 @@ import {
   partesDoItem, passaPessoa, porPedido, statusEmOrdem, statusEncerrados, totaisDoPedido, totalDaCarga, type EntradaExpedicao, type EntradaPedido, type ExpedicaoErp,
   type PedidoErp,
 } from '../src/features/erp/pedidos/pedidosErp';
+import { formDoPedido, formVazio, paraGravar, semOpPorItem, totaisDoForm, totalDoItem, type ItemForm } from '../src/features/erp/pedidos/pedidosForm';
 import { relatorioComercial, RELATORIOS_COMERCIAL } from '../src/features/erp/pedidos/relatoriosComercial';
 import {
   avisoComissoes, linhasDaCarteira, linhasDeCanhotos, linhasDeExpedicoes, linhasDePedidos, numerosDigitados, pedidosDaCarteira, pedidosDoRelatorio, type CadastrosComercial,
@@ -189,4 +190,48 @@ test('Reports read the real data on Gerar and open inside the backup; Comissões
   assert.equal(relatorioComercial('pedidos')!.filtros.find((f) => f.nome === 'de')!.padrao, '2026-03-01');
   assert.match(avisoComissoes([{ codigo: '1', comissao: '0' }, { codigo: '2', comissao: '' }]), /^Não há comissão/);
   assert.match(avisoComissoes([{ codigo: '1', comissao: '2,5' }]), /^1 vendedor/);
+});
+
+const GRAVADO = {
+  codigo: '882', numero: '882', tipo: 'V', status: '0', situacao: 'normal', data: '2026-02-10', dataEntrega: '2026-04-01', dataSaida: '2026-04-02', empresa: '1', cliente: '7', valor: 33.01, desconto: 2, frete: 5,
+  itens: [
+    { item: 1, produto: '100', quantidade: 1234.5, valorUnitario: 0.013371, valorTotal: 20.01, desconto: 0, entregue: 4, faturado: 0, dataEntrega: '2026-04-01', fases: [{ pavimento: '', fase: '8', subfase: '', quantidade: 10, entregue: 4 }] },
+    { item: 3, produto: '200', quantidade: 5, valorUnitario: 2, valorTotal: 10, desconto: 0, entregue: 0, faturado: 0 },
+  ],
+  pagamentos: [{ forma: '4', valor: 20, titulo: '70' }, { forma: '6', valor: 3 }, { forma: '1', valor: 10, vencimento: '2026-05-01' }],
+} as unknown as PedidoErp;
+
+test('Pedido form: the record goes to the fields and back without changing; surcharge derived; the imported total stays while the price does', () => {
+  const f = formDoPedido(GRAVADO);
+  assert.deepEqual([f.cab.desconto, f.cab.frete, f.cab.acrescimo, f.itens[0].quantidade, f.itens[0].valorUnitario], ['2', '5', '', '1234,5', '0,013371']);
+  assert.deepEqual(totaisDoForm(f), { produtos: 30.01, total: 33.01, pagamentos: 33 });
+  assert.equal(totalDoItem(f.itens[0]), 20.01, 'the Elevor rounding');
+  assert.equal(totalDoItem({ ...f.itens[0], quantidade: '1000' }), 13.37);
+  assert.deepEqual(f.pagamentos.map((g) => [g.linha, g.presa]), [[0, true], [1, false], [2, false]]);
+  const d = paraGravar(f, '882') as { codigo: string; cliente: string; itens: Array<Record<string, unknown>>; pagamentos: Array<Record<string, unknown>> };
+  assert.deepEqual([d.codigo, d.cliente, d.itens[0].item, d.itens[0].quantidade, d.itens[1].item, d.pagamentos[2].linha], ['882', '7', 1, 1234.5, 3, 2]);
+  assert.deepEqual(d.itens[0].fases, [{ pavimento: '', fase: '8', subfase: '', quantidade: 10 }]);
+});
+
+test('Pedido form: the copy is a new pedido, without deliveries, delivery dates, credits or links; invalid numbers are named', () => {
+  const f = formDoPedido(GRAVADO, true);
+  assert.deepEqual([f.cab.dataEntrega, f.cab.dataSaida, f.itens[0].item, f.itens[0].entregue, f.itens[0].dataEntrega, f.itens[0].fases[0].entregue], ['', '', undefined, 0, '', 0]);
+  assert.deepEqual(f.pagamentos.map((g) => [g.linha, g.forma, g.presa, g.vencimento]), [[undefined, '4', false, ''], [undefined, '1', false, '']]);
+  assert.notEqual(f.cab.data, GRAVADO.data);
+  assert.ok(!('codigo' in (paraGravar(f) as object)));
+  const item = (x: Partial<ItemForm>) => ({ ...formVazio('1', '0'), itens: [{ ...f.itens[0], ...x }] });
+  assert.equal(totalDoItem(item({ quantidade: '3', valorUnitario: '10,555', desconto: '0,67' }).itens[0]), 31, 'rounds like the Function');
+  assert.equal(paraGravar(item({ quantidade: 'x' })), 'Item 1: quantidade inválida.');
+  assert.equal(paraGravar(item({ fases: [{ pavimento: '', fase: '8', subfase: '', quantidade: 'x', entregue: 0 }] })), 'Item 1, fase 1: quantidade inválida.');
+  assert.equal(paraGravar({ ...f, cab: { ...f.cab, frete: 'abc' } }), 'Valor Frete: número inválido.');
+});
+
+test('Gerar OPs: what is still without an OP; one OP for two items is split in order; the cancelled one does not count', () => {
+  const op = (quantidade: number, itens: number[], situacao = 'normal') => ({ situacao, quantidade, pedidos: itens.map((item) => ({ pedido: '882', item })) }) as Parameters<typeof semOpPorItem>[2][number];
+  const itens = [{ item: 1, quantidade: 4 }, { item: 2, quantidade: 6 }] as Parameters<typeof semOpPorItem>[1];
+  const falta = (...ops: ReturnType<typeof op>[]) => [...semOpPorItem('882', itens, ops).values()];
+  assert.deepEqual(falta(), [4, 6]);
+  assert.deepEqual(falta(op(7, [1, 2])), [0, 3]);
+  assert.deepEqual(falta(op(3, [1], 'cancelada'), op(9, [2])), [4, 0]);
+  assert.deepEqual([...semOpPorItem('883', itens, [op(7, [1, 2])]).values()], [4, 6]);
 });

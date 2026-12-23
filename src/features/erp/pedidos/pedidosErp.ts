@@ -17,7 +17,7 @@ export type EntradaPedido = {
 export type FasePedidoErp = { pavimento?: string; fase?: string; subfase?: string; quantidade: number; entregue?: number };
 export type ItemPedidoErp = {
   item: number; produto: string; quantidade: number; valorUnitario: number; valorTotal: number; entregue?: number; faturado?: number; desconto?: number;
-  dataEntrega?: string; observacao?: string; descricaoProdutos?: string; fases?: FasePedidoErp[]; componentes?: Array<{ produto: string; quantidade: number }>;
+  dataEntrega?: string; observacao?: string; formulacao?: string; descricaoProdutos?: string; fases?: FasePedidoErp[]; componentes?: Array<{ produto: string; quantidade: number }>;
 };
 export type PagamentoPedidoErp = {
   forma: string; vencimento?: string; valor: number; banco?: string; meio?: string; titulo?: string; condicao?: string; adiantamento?: string; observacao?: string;
@@ -29,8 +29,11 @@ export type PedidoErp = {
   centro?: string; subcentro?: string; numeroOrigem?: string; consumidorFinal?: string; valor?: number; desconto?: number; descontoPontualidade?: number; frete?: number;
   observacoes?: string; observacoesAdicionais?: string; tipoEntrega?: string; modalidadeFrete?: string; transportador?: string; placa?: string; ufPlaca?: string;
   volumesQuantidade?: number; volumesNumeracao?: string; volumesEspecie?: string; sequenciaEntrega?: number;
-  itens?: ItemPedidoErp[]; pagamentos?: PagamentoPedidoErp[]; interacoes?: Array<{ quando: string; usuarioElevor: string; status: string; texto: string }>;
+  itens?: ItemPedidoErp[]; pagamentos?: PagamentoPedidoErp[]; /** O Elevor guarda o código do usuário; o ERP, o uid e o nome. */
+  interacoes?: Array<{ quando: string; usuarioElevor?: string; autor?: string; nomeAutor?: string; status: string; texto: string }>;
   arquivos?: Array<{ descricao: string; nome: string }>;
+  /** Só nos que vieram do Elevor. */
+  importadoEm?: unknown;
 };
 export type ItemExpedicaoErp = {
   pedido: string; item: number; produto: string; quantidade: number; quantidadeSeparada?: number; nota?: string; pavimento?: string; fase?: string; subfase?: string;
@@ -119,7 +122,7 @@ export function painelPedidosErp(pedidos: EntradaPedido[], status: Item[], f: { 
   return statusEmOrdem(status.filter((s) => marcado(s.mostrarPainel) && !encerra(s.descricao ?? ''))).map((s) => ({
     codigo: s.codigo, descricao: s.descricao,
     cartoes: pedidos.filter((p) => p.situacao === 'normal' && p.status === s.codigo && (!f.empresa || p.empresa === f.empresa) && (!f.vendedor || p.vendedor === f.vendedor)
-      && (!f.centro || p.centro === f.centro)).map((pedido) => ({ pedido, dias: pedido.data ? diasEntre(pedido.data, dia) : 0 })),
+      && (!f.centro || p.centro === f.centro)).map((pedido) => ({ pedido, dias: pedido.data ? Math.max(0, diasEntre(pedido.data, dia)) : 0 })),
   }));
 }
 

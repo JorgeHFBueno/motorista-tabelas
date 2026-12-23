@@ -1,6 +1,4 @@
-import { EMPRESAS, precoNaTabela, produtoExemplo, PRODUTOS_EXEMPLO, saldoEm } from '../estoques/estoquesExemplo';
-import { CENTROS_EXEMPLO } from '../financeiro/centrosCustoExemplo';
-import { NATUREZAS } from '../notas/notasExemplo';
+import { EMPRESAS, precoNaTabela, produtoExemplo } from '../estoques/estoquesExemplo';
 import { FASES_EXEMPLO, OBRAS_EXEMPLO } from '../obras/obrasExemplo';
 import { PESSOAS_EXEMPLO, VENDEDORES_EXEMPLO } from '../pessoas/pessoasExemplo';
 
@@ -12,26 +10,10 @@ import { PESSOAS_EXEMPLO, VENDEDORES_EXEMPLO } from '../pessoas/pessoasExemplo';
 // "a entregar" das peças (e o "a receber" do cimento e do aditivo) na ficha do produto é o saldo destes pedidos. O entregue é a soma
 // das expedições finalizadas de exemplo (expedicoesDados.ts); não há OP nem nota de saída na demonstração, e as notas faturadas vêm
 // prontas no exemplo.
-// Demonstração: Gravar confere como o ERP e só avisa. Desde 2026-12-23 as consultas, o painel, as fichas e os relatórios leem os dados reais
-// (pedidosErp.ts); os exemplos servem aos formulários de Novo e às telas que ainda são de demonstração. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// Desde 2026-12-23 os pedidos são reais (pedidosErp.ts) e gravam (FormPedido.tsx); estes exemplos servem às telas que ainda são de demonstração
+// (Nova expedição, Emissão de Nota, Gerencial e a OP). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const r2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
-
-// ---------------- status (Configurador de Status de Pedidos) ----------------
-
-export type StatusPedido = { id: number; descricao: string; texto: string; ativo: boolean; mensagem: string; marcas: string[]; anteriores: number[]; posteriores: number[] };
-const PAINEL = 'Mostrar Painel';
-const RESERVA = 'Atualiza Estoque Disponível';
-/** Os status de exemplo; a descrição começa com número para o painel ficar na ordem do processo (a ajuda do Configurador). */
-export const STATUS_PEDIDO: StatusPedido[] = [
-  { id: 1, descricao: '01-Orçamento', texto: 'Proposta enviada, aguardando o aceite.', ativo: true, mensagem: '', marcas: [PAINEL, 'Não Permite Gerar Expedição'], anteriores: [], posteriores: [2] },
-  { id: 2, descricao: '02-Aberto', texto: 'Pedido aceito, aguardando a produção.', ativo: true, mensagem: '', marcas: [PAINEL, RESERVA, 'Listar no Fluxo de Caixa'], anteriores: [1], posteriores: [3] },
-  { id: 3, descricao: '03-Em Produção', texto: 'Peças em produção na fábrica.', ativo: true, mensagem: '', marcas: [PAINEL, RESERVA, 'Listar no Fluxo de Caixa'], anteriores: [2], posteriores: [4] },
-  { id: 4, descricao: '04-Liberado para Faturamento', texto: 'Pronto para emitir a nota.', ativo: true, mensagem: 'Conferir o endereço de entrega antes de faturar.',
-    marcas: [PAINEL, RESERVA, 'Liberado para Faturamento', 'Listar no Fluxo de Caixa', 'Listar no Relatório de Contas a Pagar/Receber'], anteriores: [3], posteriores: [5] },
-  { id: 5, descricao: '05-Faturado', texto: 'Nota emitida.', ativo: true, mensagem: '', marcas: ['Liberado para Faturamento', 'Listar no Relatório de Contas a Pagar/Receber'], anteriores: [4], posteriores: [] },
-];
-export const statusPedido = (id: number | string) => STATUS_PEDIDO.find((s) => s.id === Number(id));
 
 // ---------------- pedidos ----------------
 
@@ -52,9 +34,7 @@ export type PedidoExemplo = {
   volumesQuantidade: string; sequenciaEntrega: string; volumesNumeracao: string; dataSaida: string; horaSaida: string; volumesEspecie: string;
 };
 
-/** Formas de pagamento e "Frete por Conta" do Novo Pedido (as mesmas da Emissão de Nota, no ERP do Samuel). */
-export const FORMAS_PAGAMENTO: Array<[string, string]> = [['dinheiro', 'Dinheiro'], ['cheque', 'Cheque'], ['cartao', 'Cartão'], ['boleto', 'Boleto'], ['a_prazo', 'A Prazo']];
-export const rotuloForma = (f: string) => FORMAS_PAGAMENTO.find(([v]) => v === f)?.[1] ?? f;
+/** "Frete por Conta" da Emissão de Nota. */
 export const MODALIDADES_FRETE: Array<[string, string]> = [
   ['0', 'Contratação do Frete por conta do Remetente (CIF)'], ['1', 'Contratação do Frete por conta do Destinatário (FOB)'],
   ['2', 'Contratação do Frete por conta de Terceiros'], ['3', 'Transporte Próprio por conta do Remetente'],
@@ -152,87 +132,14 @@ export const PEDIDOS_EXEMPLO: PedidoExemplo[] = [
   }),
 ];
 export const pedidoExemplo = (numero: string | number | undefined) => PEDIDOS_EXEMPLO.find((p) => String(p.numero) === String(numero)) ?? null;
-/** O número do pedido novo: a numeração é separada para venda e compra, como no ERP do Samuel. */
-export const proximoNumeroPedido = (tipo: string) => Math.max(0, ...PEDIDOS_EXEMPLO.filter((p) => p.tipo === tipo).map((p) => p.numero)) + 1;
-
-export const pendente = (p: PedidoExemplo) => p.itens.some((i) => i.entregue < i.quantidade);
-/** "Faturados" do Elevor, como no ERP do Samuel: tem nota ligada ou já foi todo entregue. */
-export const faturado = (p: PedidoExemplo) => p.notas.length > 0 || !pendente(p);
 export const pessoaDoPedido = (p: Pick<PedidoExemplo, 'cliente'>) => PESSOAS_EXEMPLO.find((x) => x.codigo === p.cliente) ?? null;
 export const obraDoPedido = (p: Pick<PedidoExemplo, 'obra'>) => OBRAS_EXEMPLO.find((o) => o.id === p.obra) ?? null;
 
-// ---------------- ficha (Novo Pedido) ----------------
-
-/** "Estoque:" e "Disponível:" do produto na linha de inclusão: o saldo da empresa e o saldo menos a carteira que reserva estoque. */
-export function saldoParaPedido(produto: number, empresa: number) {
-  const estoque = saldoEm(empresa, 1, produto);
-  const reservado = PEDIDOS_EXEMPLO.filter((p) => p.tipo === 'V' && p.situacao === 'normal' && p.empresa === empresa && statusPedido(p.status)?.marcas.includes(RESERVA))
-    .flatMap((p) => p.itens).filter((i) => i.produto === produto).reduce((s, i) => s + Math.max(i.quantidade - i.entregue, 0), 0);
-  return { estoque, disponivel: estoque - reservado };
-}
-
 /** Número digitado como no ERP: "1.234,5" ou "1234.5". */
 export const lerValor = (s: string) => Number(String(s).trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
-const vazio = (s: string | undefined) => !s || !s.trim();
-const mil = (v: number) => v.toLocaleString('pt-BR');
-
-export type FormPedido = {
-  cab: Record<string, string>;
-  itens: Array<{ item?: number; quantidade: string; valorUnitario: string; desconto: string; entregue?: number; fases: Array<{ quantidade: string }> }>;
-  pags: Array<{ valor: string }>;
-};
-/** Conferência do Gravar, na ordem e com as mensagens do ERP do Samuel (rotas_pedidos.ts: cabeçalho, itens, extras e pagamentos). */
-export function conferirPedido(f: FormPedido): string {
-  const numero = (v: string, rotulo: string, o: { min?: number; padrao?: true } = {}) => {
-    if (vazio(v)) return o.padrao ? '' : `Preencha ${rotulo}.`;
-    const n = lerValor(v);
-    if (!Number.isFinite(n)) return `${rotulo}: número inválido.`;
-    if (o.min !== undefined && n < o.min) return `${rotulo}: no mínimo ${mil(o.min)}.`;
-    return '';
-  };
-  const c = f.cab;
-  if (vazio(c.empresa)) return 'Escolha a empresa.';
-  if (vazio(c.status)) return 'Escolha o status.';
-  if (vazio(c.cliente)) return c.tipo === 'C' ? 'Escolha o fornecedor.' : 'Escolha o cliente.';
-  for (const [k, r] of [['desconto', 'Desconto'], ['acrescimo', 'Acréscimo'], ['frete', 'Valor Frete']]) {
-    const e = numero(c[k] ?? '', r, { min: 0, padrao: true });
-    if (e) return e;
-  }
-  if (!f.itens.length) return 'O pedido precisa de pelo menos um produto.';
-  for (const [n, i] of f.itens.entries()) {
-    const r = `Item ${n + 1}`;
-    const e = numero(i.quantidade, `${r}: quantidade`, { min: 0.0001 }) || numero(i.valorUnitario, `${r}: valor unitário`, { min: 0, padrao: true })
-      || numero(i.desconto, `${r}: desconto`, { min: 0, padrao: true });
-    if (e) return e;
-    const quantidade = lerValor(i.quantidade);
-    const bruto = r2(quantidade * (vazio(i.valorUnitario) ? 0 : lerValor(i.valorUnitario)));
-    if (!vazio(i.desconto) && lerValor(i.desconto) > bruto) return `${r}: desconto maior que o valor do item.`;
-    for (const [k, fs] of i.fases.entries()) {
-      const ef = numero(fs.quantidade, `${r}, fase ${k + 1}: quantidade`, { min: 0.0001 });
-      if (ef) return ef;
-    }
-    const soma = i.fases.reduce((s, fs) => s + lerValor(fs.quantidade), 0);
-    if (soma > quantidade + 1e-9) return `${r}: as fases somam ${mil(soma)}, mais que a quantidade do item.`;
-    if (i.entregue !== undefined && quantidade + 1e-9 < i.entregue) return `Item ${i.item}: a quantidade não pode ficar abaixo do já entregue (${mil(i.entregue)}).`;
-  }
-  const extras = numero(c.descontoPontualidade ?? '', 'Desconto Pontualidade', { min: 0, padrao: true })
-    || numero(c.volumesQuantidade ?? '', 'Quantidade Volumes', { min: 0, padrao: true }) || numero(c.sequenciaEntrega ?? '', 'Sequencia Entrega', { min: 0, padrao: true });
-  if (extras) return extras;
-  if (!vazio(c.sequenciaEntrega) && !Number.isInteger(lerValor(c.sequenciaEntrega))) return 'Sequencia Entrega: número inteiro.';
-  if (!vazio(c.horaSaida) && !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(c.horaSaida.trim())) return 'Hora Saída inválida (use hh:mm).';
-  if (c.formaModo !== 'S') {
-    for (const [k, p] of f.pags.entries()) {
-      const e = numero(p.valor, `Forma de Pagamento, linha ${k + 1}: valor`, { min: 0.01 });
-      if (e) return e;
-    }
-  }
-  return '';
-}
-
 // ---------------- listas das telas ----------------
 
 export const VENDEDORES = VENDEDORES_EXEMPLO.map(([nome, , , ativo]) => ({ nome, ativo: ativo === 'Sim' }));
 export const CLIENTES_PEDIDO = PESSOAS_EXEMPLO.filter((p) => p.papeis.includes('cliente'));
-export const FORNECEDORES_PEDIDO = PESSOAS_EXEMPLO.filter((p) => p.papeis.includes('fornecedor'));
 export const TRANSPORTADORES = PESSOAS_EXEMPLO.filter((p) => p.papeis.includes('transportador'));
-export { CENTROS_EXEMPLO as CENTROS_PEDIDO, EMPRESAS as EMPRESAS_PEDIDO, NATUREZAS as NATUREZAS_PEDIDO, PRODUTOS_EXEMPLO as PRODUTOS_PEDIDO };
+export { EMPRESAS as EMPRESAS_PEDIDO };

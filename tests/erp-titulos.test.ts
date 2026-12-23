@@ -39,9 +39,7 @@ import { PESSOAS_EXEMPLO } from '../src/features/erp/pessoas/pessoasExemplo';
 import { camposDe, conferirCadastro, defDoCatalogo, filtrarCadastro, filtroInicial, itemDaFicha } from '../src/features/erp/cadastros/cadastroSimples';
 import { CADASTROS_SIMPLES, cadastroSimples } from '../src/features/erp/cadastros/definicoesCadastros';
 import { EMPRESAS } from '../src/features/erp/estoques/estoquesExemplo';
-import {
-  conferirPedido, PEDIDOS_EXEMPLO, saldoParaPedido, valorPedido,
-} from '../src/features/erp/pedidos/pedidosExemplo';
+import { PEDIDOS_EXEMPLO, valorPedido } from '../src/features/erp/pedidos/pedidosExemplo';
 import { relatorioComercial } from '../src/features/erp/pedidos/relatoriosComercial';
 import { EXPEDICOES_EXEMPLO } from '../src/features/erp/pedidos/expedicoesDados';
 import {
@@ -432,26 +430,6 @@ test('Pedidos: the open sale items add up to each part\'s "a entregar" and the o
   const p1222 = PEDIDOS_EXEMPLO.find((p) => p.numero === 1222)!;
   assert.equal(p1222.pagamentos.reduce((s, g) => s + g.valor, 0), valorPedido(p1222));
   for (const p of PEDIDOS_EXEMPLO) for (const i of p.itens) assert.ok(i.fases.reduce((s, f) => s + f.quantidade, 0) <= i.quantidade, `${p.numero}/${i.item}`);
-});
-
-test('Novo Pedido: Disponível = estoque minus the open sales in statuses that reserve stock; Gravar checks like the ERP', () => {
-  const s = saldoParaPedido(2003, 1);
-  assert.equal(s.estoque - s.disponivel, 12);
-  const base = { cab: { empresa: '1', status: '2', cliente: '1021', tipo: 'V', formaModo: 'D' }, itens: [{ quantidade: '2', valorUnitario: '100', desconto: '', fases: [] }], pags: [] };
-  assert.equal(conferirPedido(base), '');
-  assert.equal(conferirPedido({ ...base, cab: { ...base.cab, cliente: '' } }), 'Escolha o cliente.');
-  assert.equal(conferirPedido({ ...base, cab: { ...base.cab, tipo: 'C', cliente: '' } }), 'Escolha o fornecedor.');
-  assert.equal(conferirPedido({ ...base, itens: [] }), 'O pedido precisa de pelo menos um produto.');
-  assert.equal(conferirPedido({ ...base, itens: [{ ...base.itens[0], quantidade: '' }] }), 'Preencha Item 1: quantidade.');
-  assert.equal(conferirPedido({ ...base, itens: [{ ...base.itens[0], quantidade: '0' }] }), 'Item 1: quantidade: no mínimo 0.');
-  assert.equal(conferirPedido({ ...base, itens: [{ ...base.itens[0], desconto: '250' }] }), 'Item 1: desconto maior que o valor do item.');
-  assert.equal(conferirPedido({ ...base, itens: [{ ...base.itens[0], fases: [{ quantidade: '1,5' }, { quantidade: '1' }] }] }),
-    'Item 1: as fases somam 2,5, mais que a quantidade do item.');
-  assert.equal(conferirPedido({ ...base, itens: [{ ...base.itens[0], item: 3, entregue: 4 }] }), 'Item 3: a quantidade não pode ficar abaixo do já entregue (4).');
-  assert.equal(conferirPedido({ ...base, cab: { ...base.cab, desconto: '-1' } }), 'Desconto: no mínimo 0.');
-  assert.equal(conferirPedido({ ...base, cab: { ...base.cab, sequenciaEntrega: '1,5' } }), 'Sequencia Entrega: número inteiro.');
-  assert.equal(conferirPedido({ ...base, pags: [{ valor: '0' }] }), 'Forma de Pagamento, linha 1: valor: no mínimo 0,01.');
-  assert.equal(conferirPedido({ ...base, cab: { ...base.cab, formaModo: 'S' }, pags: [{ valor: '0' }] }), '');
 });
 
 test('Configuradores de Status: real catalogs, read-only, boxes from booleans and the order of the panel', () => {

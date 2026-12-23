@@ -51,6 +51,7 @@ export { erpChequeExcluir, erpChequeGravar, erpChequeStatus } from './erpCheques
 export { erpOrcamentoGravar, erpOrcamentoRealizado } from './erpOrcamento.js';
 export { erpContagemAtualizar, erpContagemExcluir, erpContagemGravar, erpEstoqueAcertar, erpEstoqueEstornar } from './erpEstoque.js';
 export { erpProducaoCancelar, erpProducaoExcluir, erpProducaoGravar, erpProducaoStatus } from './erpProducao.js';
+export { erpPedidoExcluir, erpPedidoGravar, erpPedidoSituacao, erpPedidoStatus } from './erpPedidos.js';
 export { logisticaPedidoNota } from './logisticaPedidoNota.js';
 export { logisticaObservacaoMencao, logisticaObservacaoMencaoEditada } from './logisticaObservacaoMencao.js';
 export { avisosPush } from './avisosPush.js';

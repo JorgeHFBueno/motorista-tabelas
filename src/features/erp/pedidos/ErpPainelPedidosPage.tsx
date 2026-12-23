@@ -6,7 +6,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { useCatalogos } from '../cadastros/catalogosErp';
 import { data, moeda } from '../estoques/estoquesExemplo';
-import { AVISO_REAL, DIA_DOS_DADOS, useIndiceErp } from '../leituraErp';
+import { AVISO_GRAVA, DIA_DOS_DADOS, useIndiceErp } from '../leituraErp';
 import { nomeEm, nomesDoCatalogo, painelPedidosErp, type EntradaPedido } from './pedidosErp';
 
 // /erp/pedidos/painel: Painel de Pedidos (CL_PedidosPainel do Elevor) com dados reais desde 2026-12-23: CCusto à vista, Filtros (empresa e
@@ -29,7 +29,7 @@ export default function ErpPainelPedidosPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <div className="painel-barra">
         <span className="painel-rotulo">CCusto:</span>
         <select className="campo painel-ccusto" aria-label="CCusto" value={centro} onChange={(e) => setCentro(e.target.value)}>

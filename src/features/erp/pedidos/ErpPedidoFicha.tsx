@@ -4,21 +4,25 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
-import { useCatalogos } from '../cadastros/catalogosErp';
+import { mensagemDoErro, useCatalogos } from '../cadastros/catalogosErp';
 import { data, moeda, num } from '../estoques/estoquesExemplo';
 import { formatarDoc } from '../financeiro/chequesRegras';
-import { AVISO_REAL, useDocumentoErp, useIndiceErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, useDocumentoErp, useIndiceErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
 import { dataHora, FORMAS_NOTA_ELEVOR, FRETES_NFE, linkDaNota, numeroDaNota, rotuloModelo, SITUACOES_NOTA } from '../notas/notasRegras';
 import type { EntradaProducao } from '../producao/producaoRegras';
+import FormPedido from './FormPedido';
+import GerarOps from './GerarOps';
+import { cancelarPedido, excluirPedido, mudarStatusPedido, reativarPedido } from './pedidoGravacao';
 import {
-  levaDoPedido, nomeDaFase, nomeEm, nomesDoCatalogo, partesDoItem, saldoDoItem, SEM_GRAVACAO, STATUS_EXPEDICAO, TIPOS_ENTREGA, totaisDoPedido, type ItemPedidoErp,
+  levaDoPedido, nomeDaFase, nomeEm, nomesDoCatalogo, partesDoItem, saldoDoItem, STATUS_EXPEDICAO, statusEmOrdem, TIPOS_ENTREGA, totaisDoPedido, type ItemPedidoErp,
   type PagamentoPedidoErp, type PedidoErp,
 } from './pedidosErp';
 import { useLigadosDoPedido } from './pedidosLeitura';
 
-// /erp/pedidos/:numero: o pedido (CD_Pedidos do Elevor) com dados reais (erp-pedidos; 2026-12-23), só consulta, na disposição do Novo Pedido:
+// /erp/pedidos/:numero: o pedido (CD_Pedidos do Elevor) com dados reais (erp-pedidos; 2026-12-23), na disposição do Novo Pedido:
 // cabeçalho em duas colunas, os itens com as fases da obra, a parte de baixo e o que está ligado a ele (OPs, expedições, notas e os títulos
-// delas). O parâmetro da rota é o código do Elevor (o ID do documento). Lê o pedido, as cargas, as notas e os títulos dele, o índice das OPs,
+// delas). Alterar status, Alterar, Cancelar, Copiar, Excluir e Gerar OPs gravam pelas Functions.
+// O parâmetro da rota é o código do Elevor (o ID do documento). Lê o pedido, as cargas, as notas e os títulos dele, o índice das OPs,
 // os de pessoas e produtos (6) e 10 catálogos. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
 
 const CATALOGOS = ['empresas', 'vendedores', 'naturezas-operacao', 'status-pedido', 'centros-custo', 'subcentros-custo', 'condicoes-pagamento', 'contas-bancarias',
@@ -37,9 +41,17 @@ const detalheDoPagamento = (g: PagamentoPedidoErp) => [
   g.totalParcelasCartao ? `Parcela ${g.parcelaCartao ?? 1}/${g.totalParcelasCartao}` : '', g.observacao,
 ].filter(Boolean).join(' · ');
 
-function Ficha({ p }: { p: PedidoErp }) {
+function Ficha({ p, mensagem, setMensagem, aoAlterar }: { p: PedidoErp; mensagem: string; setMensagem: (t: string) => void; aoAlterar: () => void }) {
   const navigate = useNavigate();
   useTituloPagina(`Pedido ${p.numero || p.codigo}`);
+  const [gerando, setGerando] = useState(false);
+  const [novoStatus, setNovoStatus] = useState('');
+  const [problema, setProblema] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const fazer = async (acao: () => Promise<string>) => {
+    setProblema(''); setMensagem(''); setOcupado(true);
+    try { setMensagem(await acao()); } catch (e) { setProblema(mensagemDoErro(e)); } finally { setOcupado(false); }
+  };
   const [fasesAbertas, setFasesAbertas] = useState<Set<number>>(new Set());
   const [aberta, setAberta] = useState({ mais: false, pagamento: true, frete: true, arquivos: false, interacoes: false });
   const { pessoas } = usePessoasPorCodigo();
@@ -64,7 +76,19 @@ function Ficha({ p }: { p: PedidoErp }) {
   const secao = (k: keyof typeof aberta, rotulo: string) => (
     <button type="button" className="link-botao pb-secao" aria-expanded={aberta[k]} onClick={() => setAberta((x) => ({ ...x, [k]: !x[k] }))}>{rotulo} {aberta[k] ? '⌃' : '▾'}</button>
   );
-  const desligado = (rotulo: string) => <button className="btn" type="button" disabled title={SEM_GRAVACAO}>{rotulo}</button>;
+  const mudarStatus = () => {
+    const texto = window.prompt(`Passar para ${nome('status-pedido', novoStatus)}. Observação (opcional):`, '');
+    if (texto === null) return;
+    void fazer(async () => { await mudarStatusPedido(p.codigo, novoStatus, texto); setNovoStatus(''); return `Status: ${nome('status-pedido', novoStatus)}.`; });
+  };
+  const cancelar = () => {
+    const motivo = window.prompt(`Motivo do cancelamento do pedido ${p.numero || p.codigo}:`);
+    if (motivo?.trim()) void fazer(async () => { await cancelarPedido(p.codigo, motivo); return 'Pedido cancelado.'; });
+  };
+  const reativar = () => { if (window.confirm(`Reativar o pedido ${p.numero || p.codigo}?`)) void fazer(async () => { await reativarPedido(p.codigo); return 'Pedido reativado.'; }); };
+  const excluir = () => {
+    if (window.confirm(`Excluir o pedido ${p.numero || p.codigo}? Isso não pode ser desfeito.`)) void fazer(async () => { await excluirPedido(p.codigo); navigate('/erp/pedidos'); return ''; });
+  };
   const espera = carregando ? 'Carregando…' : erro;
 
   const detalheDoItem = (i: ItemPedidoErp) => (
@@ -89,7 +113,7 @@ function Ficha({ p }: { p: PedidoErp }) {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       {cancelado && <div className="mensagem erro">Pedido cancelado{p.motivoCancelamento ? `: ${p.motivoCancelamento}` : ''}.</div>}
       <div className="duas-colunas ficha-pedido">
         <div className="form rotulos-normais">
@@ -118,7 +142,15 @@ function Ficha({ p }: { p: PedidoErp }) {
         </div>
         <div className="form rotulos-normais">
           <Linha2 rotulo="Tipo:"><Lido rotulo="Tipo" classe="curto destaque" valor={compra ? 'Compra' : 'Venda'} /></Linha2>
-          <Linha2 rotulo="Status:"><Lido rotulo="Status" classe="destaque status-grande" valor={nome('status-pedido', p.status)} /></Linha2>
+          <Linha2 rotulo="Status:">
+            {cancelado ? <Lido rotulo="Status" classe="destaque status-grande" valor={nome('status-pedido', p.status)} /> : (
+              <select className="campo destaque status-grande" aria-label="Status" value={novoStatus || p.status} disabled={ocupado} onChange={(e) => setNovoStatus(e.target.value === p.status ? '' : e.target.value)}>
+                {!nomes['status-pedido'].has(p.status) && <option value={p.status}>{p.status}</option>}
+                {statusEmOrdem(cat['status-pedido'] ?? []).map((s) => <option key={s.codigo} value={s.codigo}>{s.descricao}</option>)}
+              </select>
+            )}
+            {novoStatus && <button className="btn primario" type="button" disabled={ocupado} onClick={mudarStatus}>Alterar status</button>}
+          </Linha2>
           <Linha2 rotulo="Data Entrega Global:"><Lido rotulo="Data Entrega Global" classe="curto" valor={data(p.dataEntrega)} /></Linha2>
           <Linha2 rotulo="Centro de Custo:"><Lido rotulo="Centro de Custo" classe="pedido-centro" valor={nome('centros-custo', p.centro)} /></Linha2>
           {p.subcentro && <Linha2 rotulo="Obra (subcentro):"><Lido rotulo="Obra (subcentro)" classe="pedido-centro" valor={nome('subcentros-custo', p.subcentro)} /></Linha2>}
@@ -261,17 +293,22 @@ function Ficha({ p }: { p: PedidoErp }) {
         )}
       </div>
 
-      {/* Botões na ordem do Elevor; os que gravam esperam a gravação do módulo. */}
+      {problema && <div className="mensagem erro">{problema}</div>}
+      {mensagem && <div className="mensagem">{mensagem}</div>}
+      {/* Botões na ordem do Elevor. */}
       <div className="botoes nao-imprimir pedido-botoes">
-        <button className="btn primario" type="button" disabled title={SEM_GRAVACAO}>Gravar</button>
+        {!cancelado && <button className="btn primario" type="button" disabled={ocupado} onClick={aoAlterar}>Alterar</button>}
         <button className="btn" type="button" onClick={() => navigate('/erp/pedidos/novo')}>Novo</button>
-        {desligado('Excluir')}
-        {desligado(cancelado ? 'Reativar' : 'Cancelar')}
-        {desligado('Copiar ▾')}
+        {!p.importadoEm && <button className="btn" type="button" disabled={ocupado} onClick={excluir}>Excluir</button>}
+        {cancelado ? <button className="btn" type="button" disabled={ocupado} onClick={reativar}>Reativar</button>
+          : <button className="btn" type="button" disabled={ocupado} title="Cancelar o pedido (pede o motivo)" onClick={cancelar}>Cancelar</button>}
+        <button className="btn" type="button" title="Um pedido novo com o mesmo cabeçalho, itens e fases" onClick={() => navigate('/erp/pedidos/novo', { state: { copia: p.codigo } })}>Copiar</button>
         <button className="btn" type="button" onClick={() => navigate('/erp/pedidos')}>Consultar</button>
         <button className="btn" type="button" onClick={() => window.print()} title="Imprimir o pedido">Imprimir ▾</button>
-        {desligado('Gerar OPs')}
+        {!cancelado && !compra && <button className="btn" type="button" disabled={ocupado || gerando || ops.carregando} onClick={() => setGerando(true)}>Gerar OPs</button>}
       </div>
+      {gerando && <GerarOps pedido={p} ops={doPedido.filter((o) => o.situacao !== 'cancelada').map((o) => o.codigo)} descricao={descricao} aoFechar={() => setGerando(false)}
+        aoGerar={(m) => { setGerando(false); setProblema(''); setMensagem(m); }} />}
       {ligados?.aviso && <div className="mensagem">{ligados.aviso}</div>}
 
       <div className="secao-titulo">Ordens de produção</div>
@@ -347,10 +384,10 @@ function Ficha({ p }: { p: PedidoErp }) {
           {secao('interacoes', `Interações (${p.interacoes.length})`)}
           {aberta.interacoes && (
             <table className="grade compacta">
-              <thead><tr><th>Quando</th><th title="O código do usuário no Elevor">Usuário</th><th>Status</th><th>Texto</th></tr></thead>
+              <thead><tr><th>Quando</th><th title="Nos que vieram do Elevor, o código do usuário de lá">Usuário</th><th>Status</th><th>Texto</th></tr></thead>
               <tbody>
                 {[...p.interacoes].reverse().map((x, k) => (
-                  <tr key={k}><td>{dataHora(x.quando)}</td><td>{x.usuarioElevor}</td><td>{nome('status-pedido', x.status)}</td><td>{x.texto}</td></tr>
+                  <tr key={k}><td>{dataHora(x.quando)}</td><td>{x.nomeAutor ?? x.usuarioElevor}</td><td>{nome('status-pedido', x.status)}</td><td>{x.texto}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -364,7 +401,10 @@ function Ficha({ p }: { p: PedidoErp }) {
 export default function ErpPedidoFicha({ codigo }: { codigo: string }) {
   const navigate = useNavigate();
   const { dado, carregando, erro } = useDocumentoErp<PedidoErp>('erp-pedidos', codigo);
-  if (dado) return <Ficha p={dado} />;
+  const [editando, setEditando] = useState(false);
+  const [mensagem, setMensagem] = useState('');
+  if (dado && editando) return <FormPedido pedido={dado} aoGravar={() => { setEditando(false); setMensagem('Pedido gravado.'); }} aoCancelar={() => setEditando(false)} />;
+  if (dado) return <Ficha p={dado} mensagem={mensagem} setMensagem={setMensagem} aoAlterar={() => { setMensagem(''); setEditando(true); }} />;
   return (
     <div className="erp-elevor">
       <div className={`mensagem${erro ? ' erro' : ''}`}>{erro || (carregando ? 'Carregando…' : 'Pedido não encontrado.')}</div>

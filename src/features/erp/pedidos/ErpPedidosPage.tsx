@@ -10,7 +10,7 @@ import { useCatalogos } from '../cadastros/catalogosErp';
 import { caminhosDosGrupos } from '../cadastros/definicoesCadastros';
 import { Linha, Opcoes } from '../estoques/campos';
 import { data, moeda, num } from '../estoques/estoquesExemplo';
-import { AVISO_REAL, useIndiceErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
+import { AVISO_GRAVA, useIndiceErp, usePessoasPorCodigo, useProdutosPorCodigo } from '../leituraErp';
 import CampoPessoa from '../notas/CampoPessoa';
 import type { EntradaProducao } from '../producao/producaoRegras';
 import {
@@ -67,7 +67,7 @@ export default function ErpPedidosPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">{AVISO_REAL}</div>
+      <div className="erp-aviso">{AVISO_GRAVA}</div>
       <form className="consulta-pedidos" onSubmit={(e) => { e.preventDefault(); setAplicado(f); setPagina(0); }}>
         <Linha rotulo="Empresa:">{opcoesDe('empresa', 'Empresa', cat.empresas, 'Todas')}</Linha>
         <div className="form-linha dupla">
