@@ -11,7 +11,7 @@ import {
 // The Manuscript, 01_FIRESTORE/COLECOES/erp-contabilidade.md e 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 type Item = Record<string, string>;
-export const AVISO_CONTABIL = 'Lançamentos contábeis do Elevor (backup de 18/03/2026), só para consulta: o ERP ainda não gera lançamentos (a decidir com o contador).';
+export const AVISO_CONTABIL = 'Lançamentos contábeis do Elevor (backup de 18/03/2026), só para consulta: as operações feitas no ERP não geram lançamentos contábeis.';
 const LIMITE = 2000;
 const ops = (...pares: Array<[string, string]>) => pares.map(([valor, rotulo]) => ({ valor, rotulo }));
 const EMPRESA: FiltroRel = { nome: 'empresa', rotulo: 'Empresa', tipo: 'opcoes', catalogo: 'empresas', largura: 448 };
