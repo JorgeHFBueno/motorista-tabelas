@@ -1,12 +1,14 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { db } from './firebaseAdmin.js';
 import { editaArea, type Area } from './credenciais.js';
+import { PLANOS_ENCARGOS } from './erpBaixas.js';
+import { procurarUso, type LeitorDeUso } from './erpCatalogosUso.js';
 
 // Gravação dos catálogos do ERP (erp-catalogos/{catálogo}, um cadastro pequeno inteiro por documento), pela ficha de
 // /erp/cad/:cadastro. O cliente não grava a coleção (Rules): esta Function confere adm2 (no começo só adm2 usa o ERP) e o item,
-// e grava na transação, sem repetir a chave. Excluir não existe ainda: o item em uso pelos produtos não pode sumir, e o uso
-// só pode ser conferido quando Produtos estiver no ERP. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/erp-catalogos.md e
+// e grava na transação, sem repetir a chave. Excluir (2026-12-24) só o que nada usa (erpCatalogosUso.ts), com registro em
+// erp-historico. Contrato: The Manuscript, 01_FIRESTORE/COLECOES/erp-catalogos.md e
 // 02_APIS_FUNCTIONS/01_FUNCTIONS_VIGENTES.md.
 type AnyRecord = Record<string, unknown>;
 type Item = Record<string, string>;
@@ -14,8 +16,8 @@ type Item = Record<string, string>;
 /**
  * `gerada`: a chave é um número que a Function dá ao item novo (o seguinte ao maior). `parecida`: o nome repetido é conferido sem
  * acento, espaço e pontuação (marca "NOBRE-TINTAS" = "NOBRE TINTAS"), só entre os itens com o mesmo valor em `entre` (os grupos
- * irmãos), quando há. `naLista`: conferência com os outros itens (o pai do grupo). `excluivel`: o item pode ser excluído
- * (`excluir: chave` no pedido); `naExclusao` diz por que um item não sai.
+ * irmãos), quando há. `naLista`: conferência com os outros itens (o pai do grupo). `naExclusao`: por que um item não sai, além do uso
+ * (`excluir: chave` no pedido).
  */
 type DefCatalogo = {
   chave: string; rotulo: string; gerada?: true; parecida?: { campo: string; entre?: string };
@@ -25,7 +27,7 @@ type DefCatalogo = {
    */
   campos: Record<string, { obrigatorio?: true; max: number; padrao?: RegExp; invalido?: string; comoVeio?: true; digitos?: true; decimal?: true }>;
   naLista?: (item: Item, itens: Item[]) => string;
-  excluivel?: true; naExclusao?: (item: Item) => string;
+  naExclusao?: (item: Item, itens: Item[]) => string;
 };
 
 /** O pai do grupo existe e o grupo não fica pai de si mesmo (nem por um neto). */
@@ -38,6 +40,16 @@ function conferirPai(item: Item, itens: Item[]): string {
     if (p === item.codigo || ++passos > pais.size) return 'O grupo não pode ficar dentro dele mesmo.';
   }
   return '';
+}
+
+/** O histórico não guarda CPF em claro (o do responsável e o do contador da empresa). */
+const semCpf = (item: Item) => Object.fromEntries(Object.entries(item).filter(([campo]) => !campo.startsWith('cpf')));
+
+const CONTAS_DO_ERP: string[] = Object.values(PLANOS_ENCARGOS).flatMap((x) => Object.values(x));
+/** A conta com contas abaixo não sai, nem as que as baixas usam nos juros, multas e descontos. */
+function contaQueFica(item: Item, itens: Item[]): string {
+  if (CONTAS_DO_ERP.includes(item.codigo)) return `A conta ${item.conta} é usada pelo ERP nos juros, multas e descontos das baixas.`;
+  return itens.some((i) => i.conta.startsWith(`${item.conta}.`)) ? `A conta ${item.conta} tem contas abaixo: exclua-as antes.` : '';
 }
 
 /**
@@ -322,7 +334,7 @@ export const CATALOGOS: Record<string, DefCatalogo> = {
   // Plano de Contas (2026-12-08): o código do Elevor (o da conta nova vem da Function); a árvore sai da classificação (conferirConta);
   // descrição como veio (o Elevor tem minúsculas, como "DCTFWeb"); Tipo Despesa é o código do Elevor; marcas '1' ou ''.
   'plano-contas': {
-    chave: 'codigo', rotulo: 'a conta', gerada: true, naLista: conferirConta,
+    chave: 'codigo', rotulo: 'a conta', gerada: true, naLista: conferirConta, naExclusao: contaQueFica,
     campos: {
       codigo: { max: 10, padrao: /^\d+$/, invalido: 'só números' },
       conta: { obrigatorio: true, max: 11, padrao: /^\d(\.\d(\.\d(\.\d{2}(\.\d{2})?)?)?)?$/, invalido: 'a classificação na máscara 9.9.9.99.99' },
@@ -511,7 +523,7 @@ export const CATALOGOS: Record<string, DefCatalogo> = {
   // espera pagar ou receber sem título lançado. Pendente sem `titulo` e sem `movimento`; "Gerar Títulos" e "Gerar Bancos/Caixa"
   // gravam o código do que geraram. Só a pendente se exclui.
   projecoes: {
-    chave: 'codigo', rotulo: 'a projeção', gerada: true, naLista: conferirProjecao, excluivel: true,
+    chave: 'codigo', rotulo: 'a projeção', gerada: true, naLista: conferirProjecao,
     naExclusao: (i) => (i.titulo || i.movimento ? 'A projeção já foi efetivada: exclua o título ou o lançamento que ela gerou.' : ''),
     campos: {
       codigo: CODIGO, tipo: { obrigatorio: true, max: 1, padrao: /^[PR]$/, invalido: 'P (pagar) ou R (receber)' }, empresa: { ...CODIGO, obrigatorio: true },
@@ -590,8 +602,10 @@ export const areasDoCatalogo = (catalogo: string): Area[] => AREAS_DO_CATALOGO[c
 
 export interface ErpCatalogosStore {
   getEmployee(uid: string): Promise<AnyRecord | undefined>;
-  /** Lê os itens do catálogo e grava a lista nova na mesma transação. */
-  atualizar(catalogo: string, uid: string, mudar: (itens: Item[]) => Item[]): Promise<void>;
+  /** Lê os itens do catálogo e grava a lista nova na mesma transação, com o registro da Auditoria, quando há. */
+  atualizar(catalogo: string, uid: string, mudar: (itens: Item[]) => Item[], historico?: () => AnyRecord): Promise<void>;
+  /** Onde o item é usado (erpCatalogosUso.ts); vazio, pode sair. */
+  procurarUso(catalogo: string, chave: string): Promise<string[]>;
 }
 
 export function createErpCatalogosService(store: ErpCatalogosStore) {
@@ -603,18 +617,19 @@ export function createErpCatalogosService(store: ErpCatalogosStore) {
     if (!editaArea(funcionario, ...(def ? areasDoCatalogo(catalogo as string) : []))) throw new HttpsError('permission-denied', 'Acesso não autorizado.');
     if (!def) throw new HttpsError('invalid-argument', 'Catálogo desconhecido.');
     if (excluir !== undefined) {
-      if (!def.excluivel) throw new HttpsError('failed-precondition', `Não se exclui ${def.rotulo}.`);
       const chave = typeof excluir === 'string' ? excluir.trim() : '';
       if (!chave) throw new HttpsError('invalid-argument', `Informe ${def.chave}.`);
+      const uso = await store.procurarUso(catalogo as string, chave);
+      if (uso.length) throw new HttpsError('failed-precondition', `Não dá para excluir: está em uso em ${uso.join(', ')}.`);
       let apagado: Item = {};
       await store.atualizar(catalogo as string, uid, (itens) => {
         const achado = itens.find((i) => i[def.chave] === chave);
         if (!achado) throw new HttpsError('not-found', `Não existe ${def.rotulo} ${chave}.`);
-        const problema = def.naExclusao?.(achado);
+        const problema = def.naExclusao?.(achado, itens);
         if (problema) throw new HttpsError('failed-precondition', problema);
         apagado = achado;
         return itens.filter((i) => i !== achado);
-      });
+      }, () => ({ uid, colecao: 'erp-catalogos', codigo: `${catalogo}/${chave}`, acao: 'exclusao', antes: semCpf(apagado) }));
       return { item: apagado };
     }
     if (typeof novo !== 'boolean') throw new HttpsError('invalid-argument', 'Informe se o item é novo.');
@@ -641,19 +656,43 @@ export function createErpCatalogosService(store: ErpCatalogosStore) {
   };
 }
 
+const PAGINA = 2000;
+const leitorDeUso: LeitorDeUso = {
+  temIgual: async (colecao, campo, codigo) => !(await db.collection(colecao).where(campo, '==', codigo).limit(1).select().get()).empty,
+  async lerCadastro(catalogo) {
+    const itens = (await db.collection('erp-catalogos').doc(catalogo).get()).get('itens');
+    return Array.isArray(itens) ? (itens as AnyRecord[]) : [];
+  },
+  async percorrer(colecao, lista, achou) {
+    const pagina = db.collection(colecao).orderBy(FieldPath.documentId()).select(lista).limit(PAGINA);
+    for (let s = await pagina.get(); !s.empty; s = await pagina.startAfter(s.docs[s.docs.length - 1]).get()) {
+      if (s.docs.some((d) => { const v = d.get(lista); return Array.isArray(v) && achou(v.filter((x) => x && typeof x === 'object')); })) return true;
+      if (s.size < PAGINA) return false;
+    }
+    return false;
+  },
+  async naContabilidade(plano) {
+    const s = await db.collection('erp-indices').orderBy(FieldPath.documentId()).startAt('contabil-').endAt('contabil-\uf8ff').get();
+    return s.docs.some((d) => Object.keys({ ...(d.get('valores') ?? {}), ...(d.get('iniciais') ?? {}) }).some((k) => k.split('|').pop() === plano));
+  },
+};
+
 const service = createErpCatalogosService({
+  procurarUso: (catalogo, chave) => procurarUso(catalogo, chave, leitorDeUso),
   async getEmployee(uid) {
     const snapshot = await db.collection('funcionarios').doc(uid).get();
     return snapshot.exists ? snapshot.data() : undefined;
   },
-  async atualizar(catalogo, uid, mudar) {
+  async atualizar(catalogo, uid, mudar, historico) {
     const ref = db.collection('erp-catalogos').doc(catalogo);
     await db.runTransaction(async (t) => {
       const atual = await t.get(ref);
       const itens = Array.isArray(atual.get('itens')) ? (atual.get('itens') as Item[]) : [];
       t.set(ref, { itens: mudar(itens), atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
+      if (historico) t.set(db.collection('erp-historico').doc(), { ...historico(), quando: FieldValue.serverTimestamp() });
     });
   },
 });
 
-export const erpCatalogoGravar = onCall({ region: 'southamerica-east1' }, (request) => service(request.auth?.uid, request.data));
+// O tempo e a memória são da exclusão, que pode percorrer os lançamentos.
+export const erpCatalogoGravar = onCall({ region: 'southamerica-east1', timeoutSeconds: 180, memory: '512MiB' }, (request) => service(request.auth?.uid, request.data));

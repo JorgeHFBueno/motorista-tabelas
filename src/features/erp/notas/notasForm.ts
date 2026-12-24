@@ -1,5 +1,5 @@
 import { hoje } from '../estoques/estoquesExemplo';
-import { r2, r4 } from '../estoques/estoquesRegras';
+import { r2, r4, type ContagemErp } from '../estoques/estoquesRegras';
 import { doCampo, novaChave, paraCampo } from '../pedidos/pedidosForm';
 import type { ExpedicaoErp, PedidoErp } from '../pedidos/pedidosErp';
 import type { EntradaPessoa } from '../pessoas/pessoasRegras';
@@ -12,6 +12,8 @@ import { soDigitos, type ItemNfe, type Nfe } from './nfeXml';
 // The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md#gravação-da-nota.
 
 type Natureza = Record<string, string>;
+/** O limite da Function erpNotaGravar. */
+const MAX_ITENS_NOTA = 200;
 /** Os valores do documento por item: do XML vêm prontos; na nota digitada, o que se informa no total é repartido entre os itens. */
 const VALORES = ['valorDesconto', 'valorAcrescimo', 'valorFrete', 'valorSeguro', 'valorDespesas', 'valorIpi', 'valorIcmsSt'] as const;
 type Valor = (typeof VALORES)[number];
@@ -214,6 +216,20 @@ export function formDaExpedicao(f: FormNotaErp, x: ExpedicaoErp, pedidos: Pedido
   };
 }
 /** A nota de outra: as mesmas pessoa, natureza, itens e rateio, de hoje, sem o documento, os pedidos e os vencimentos. */
+/** Os produtos contados, somados entre as contagens, ao preço de venda do cadastro (vazio quando não há, para digitar). */
+export function formDasContagens(f: FormNotaErp, contagens: ContagemErp[], produtos: Map<string, { preco: number }>): FormNotaErp | string {
+  const empresas = new Set(contagens.map((c) => c.empresa));
+  if (empresas.size > 1) return 'As contagens são de empresas diferentes: fature uma empresa de cada vez.';
+  const contado = new Map<string, number>();
+  for (const i of contagens.flatMap((c) => c.itens ?? [])) contado.set(i.produto, r4((contado.get(i.produto) ?? 0) + (i.quantidade ?? 0)));
+  const itens = [...contado].filter(([, q]) => q > 0).map(([produto, q]) => {
+    const preco = produtos.get(produto)?.preco ?? 0;
+    return novoItem({ produto, quantidade: paraCampo(q), valorUnitario: preco > 0 ? paraCampo(preco, 6) : '' });
+  });
+  if (!itens.length) return 'As contagens não têm produto com quantidade.';
+  if (itens.length > MAX_ITENS_NOTA) return `São ${itens.length} produtos contados, e a nota leva até ${MAX_ITENS_NOTA}: marque menos contagens.`;
+  return { ...f, total: undefined, itens, cab: { ...f.cab, empresa: contagens[0].empresa, expedicao: '' } };
+}
 export function formDaNota(n: NotaErp, pessoas: Map<string, EntradaPessoa>): FormNotaErp {
   const vazio = formNotaVazio(Boolean(n.emissaoPropria));
   const t = n.transporte ?? {};

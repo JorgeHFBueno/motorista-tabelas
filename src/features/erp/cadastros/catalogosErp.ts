@@ -72,9 +72,9 @@ export async function gravarItemCatalogo(catalogo: string, novo: boolean, item: 
   return r.data.item;
 }
 
-/** Exclui um item do catálogo (só nos que a Function deixa: as projeções pendentes). */
+/** Exclui um item do catálogo (a Function recusa o que está em uso; procurar nos lançamentos pode demorar). */
 export async function excluirItemCatalogo(catalogo: string, chave: string) {
-  await httpsCallable<{ catalogo: string; excluir: string }, { item: Record<string, string> }>(functions, 'erpCatalogoGravar')({ catalogo, excluir: chave });
+  await httpsCallable<{ catalogo: string; excluir: string }, { item: Record<string, string> }>(functions, 'erpCatalogoGravar', { timeout: 180_000 })({ catalogo, excluir: chave });
 }
 
 /** A mensagem da Function para a ficha (as de conferência vêm prontas). */

@@ -4,6 +4,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import { AVISO_REAL, conferirTipoSituacao, rotuloTipoSituacao, TIPOS_SITUACAO_TITULO, type ItemReal } from './cadastrosFinanceiroReal';
@@ -13,7 +14,7 @@ import { conferirSituacao } from './situacoesTituloExemplo';
 // "situacoes_titulo" do ERP do Samuel: Código, Descrição, Abreviatura, Tipo (o comportamento especial do Elevor: Normal, Liquidação
 // duvidosa, Título descontado ou Crédito/adiantamento; cada especial numa situação só) e Ativo. Dados reais (2026-12-08): lê
 // erp-catalogos/situacoes-titulo e grava pela Function erpCatalogoGravar (o código da situação nova vem dela). A "Situação padrão
-// do título novo" da demonstração saiu (o Elevor não tem). Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// do título novo" da demonstração saiu (o Elevor não tem). Excluir vale para o que nada usa (BotaoExcluir). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const CAMPOS: Campo[] = [
   { rotulo: 'Código', largura: 'curto', desabilitado: true },
@@ -62,7 +63,7 @@ function Ficha({ situacao: s, itens }: { situacao: ItemReal | null; itens: ItemR
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => navigate('/erp/situacoes-titulo/novo')}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!s} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo="situacoes-titulo" chave={s?.codigo} nome={`a situação ${s?.codigo}`} consulta="/erp/situacoes-titulo" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/situacoes-titulo')}>Consultar</button>
       </div>
     </form>

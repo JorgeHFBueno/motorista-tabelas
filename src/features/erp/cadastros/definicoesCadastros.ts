@@ -212,7 +212,7 @@ const NAT_OUTROS: Item[] = [
   em('transferenciaMesmoCliente', cx('Transferência para o Mesmo Cliente da Nota Original', { junto: true })),
   em('naturezaPrestacaoServico', op('Natureza Prestação de Serviço', [], 'medio')),
   em('naturezaPedidoVendaFutura', op('Natureza para Atualizar Pedido Venda Futura', [], 'medio', { secao: 'Venda Entrega Futura' })),
-  em('statusPedidoVendaFutura', t('Status do Pedido (código)', 'curto', { junto: true, ajuda: 'O código do status de pedido do Elevor (o Configurador de Status de Pedidos ainda é demonstração).' })),
+  em('statusPedidoVendaFutura', t('Status do Pedido (código)', 'curto', { junto: true, ajuda: 'O código do Configurador de Status de Pedidos.' })),
   em('intermediacao', rd('Intermediação', Object.values(MAPAS_NATUREZA.Intermediação), { secao: 'Detalhes de Intermediação' })),
   ...caixasEm([['Natureza de Operação Desativada (Novos Lançamentos)', 'inativo'], ['Enviar SMS/Whatsapp', 'enviarSMS'],
     ['Natureza de Operação Desativada (Relatórios)', 'inativoRelatorios'], ['Não Enviar Email', 'naoEnviarEmail']], 'Outras Configurações'),

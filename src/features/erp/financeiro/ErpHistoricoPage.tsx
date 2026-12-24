@@ -5,6 +5,7 @@ import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { LinhaFicha } from '../FichaCampos';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { conferirHistoricoReal, type HistoricoReal } from './historicosReal';
 import { AVISO_DADOS_REAIS } from './planoContasReal';
@@ -12,7 +13,7 @@ import { AVISO_DADOS_REAIS } from './planoContasReal';
 // /erp/historicos/:id: Cadastro de Históricos (CD_Historicos do Elevor), como a ficha do cadastro "historicos" do ERP do Samuel:
 // Código, Descrição e Ativo (o Ativo é do ERP; o Elevor só mostra Cod e Descrição, e todos vieram ativos). `novo` abre ativo. Dados
 // reais desde 2026-12-08 (erp-catalogos/historicos, historicosReal.ts): Gravar confere (Descrição obrigatória, até 200 letras) e grava
-// pela Function erpCatalogoGravar (o código do histórico novo vem dela); Excluir ainda não existe.
+// pela Function erpCatalogoGravar (o código do histórico novo vem dela); Excluir vale para o que nada usa (BotaoExcluir).
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const CAMPOS: Campo[] = [
@@ -54,7 +55,7 @@ function Ficha({ h, mensagemInicial }: { h: HistoricoReal | null; mensagemInicia
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => { setMensagem(''); setErro(''); navigate('/erp/historicos/novo'); }}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!h} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo="historicos" chave={h?.codigo} nome={`o histórico ${h?.codigo}`} consulta="/erp/historicos" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/historicos')}>Consultar</button>
       </div>
     </form>

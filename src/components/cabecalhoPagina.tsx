@@ -81,6 +81,7 @@ const TITULOS: Array<{ padrao: string } & TituloPagina> = [
   { padrao: '/erp/notas/emissao', titulo: 'Emissão de Nota Fiscal' },
   { padrao: '/erp/notas/entregas', titulo: 'Controle de Entregas' },
   { padrao: '/erp/notas/transito', titulo: 'Notas em Trânsito' },
+  { padrao: '/erp/notas/recebidas', titulo: 'Notas Recebidas' },
   { padrao: '/erp/notas/:numero', titulo: 'Nota Fiscal' },
   { padrao: '/erp/titulos', titulo: 'Consulta Contas a Pagar/Receber' },
   { padrao: '/erp/titulos/:id', titulo: 'Lançamento de Títulos' },

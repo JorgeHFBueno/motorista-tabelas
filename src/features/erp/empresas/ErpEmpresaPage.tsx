@@ -4,6 +4,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import { UFS } from '../pessoas/pessoasExemplo';
@@ -20,7 +21,7 @@ import {
 // para o XML (o Elevor não tem as tabelas) e a caixa "Incluir Despesas Acessórias na Base de Cálculo de ICMS" (sem coluna no Elevor).
 // A Inscrição Estadual ST são os dois pares UF/IE do Elevor. Bancos, plano, tabelas de preço e consumidor final vão pelo código (esses
 // cadastros ainda não estão todos no ERP). Credenciais e certificado digital ficam fora do ERP. Gravar vai para a Function
-// erpCatalogoGravar; Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// erpCatalogoGravar; Excluir vale para o que nada usa (BotaoExcluir). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const t = (rotulo: string, largura: Campo['largura'] = 'medio', extra: Partial<Campo> = {}): Campo => ({ rotulo, largura, ...extra });
 const op = (rotulo: string, opcoes: Record<string, string> | string[], largura: Campo['largura'] = 'medio', extra: Partial<Campo> = {}): Campo => (
@@ -116,7 +117,7 @@ const ABAS: Array<[string, Campo[]]> = [
   ['Naturezas', [
     t(R.naturezasBloqueadas, 'cheio', {
       secao: 'Naturezas de operação BLOQUEADAS para esta empresa',
-      ajuda: 'Os códigos das naturezas de operação, separados por vírgula (o cadastro de Naturezas de Operação ainda é demonstração).',
+      ajuda: 'Os códigos das naturezas de operação, separados por vírgula.',
     }),
   ]],
   ['Integrações', [
@@ -191,7 +192,7 @@ function Ficha({ empresa: e, empresas, cidades }: { empresa: ItemEmpresa | null;
         <div className="botoes">
           <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
           <button data-grava className="btn" type="button" onClick={() => navigate('/erp/empresas/novo')}>Novo</button>
-          <button data-grava className="btn" type="button" disabled={!e} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+          <BotaoExcluir catalogo={CATALOGO_EMPRESAS} chave={e?.codigo} nome={`a empresa ${e?.codigo}`} consulta="/erp/empresas" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
           <button className="btn" type="button" onClick={() => navigate('/erp/empresas')}>Consultar</button>
         </div>
       </form>

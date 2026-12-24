@@ -94,6 +94,7 @@ export const TELAS: readonly Tela[] = [
   { rota: 'erp/notas/emissao', rotulo: 'Emissão de Nota Fiscal', grupo: 'erp' },
   { rota: 'erp/notas/entregas', rotulo: 'Controle de Entregas', grupo: 'erp' },
   { rota: 'erp/notas/transito', rotulo: 'Notas em Trânsito', grupo: 'erp' },
+  { rota: 'erp/notas/recebidas', rotulo: 'Notas Recebidas', grupo: 'erp' },
   { rota: 'erp/notas/:numero', rotulo: 'Nota: detalhe', grupo: 'erp' },
   { rota: 'erp/titulos', rotulo: 'Consulta Contas a Pagar/Receber', grupo: 'erp' },
   { rota: 'erp/titulos/:id', rotulo: 'Lançamento de Títulos', grupo: 'erp' },

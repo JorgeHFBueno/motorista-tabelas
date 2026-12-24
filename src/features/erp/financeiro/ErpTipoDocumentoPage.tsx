@@ -4,6 +4,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import {
@@ -17,7 +18,7 @@ import { conferirTipoDocumento, ITENS_CONTABEIS } from './tiposDocumentoExemplo'
 // título (os 11 do Elevor, na ordem da demonstração), mais a conta "1CP" do Título Emitente; as duas marcas "Não Gerar
 // Contabilidade…" e o Tipo de Doc. para Adiant. Dados reais (2026-12-08): lê erp-catalogos/tipos-documento e grava pela Function
 // erpCatalogoGravar (o código do tipo novo vem dela). Conta e histórico ficam pelo código até o plano de contas e os históricos
-// estarem no ERP. Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// estarem no ERP. Excluir vale para o que nada usa (BotaoExcluir). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const NUMEROS = Array.from({ length: ITENS_CONTABEIS_REAIS }, (_, k) => k + 1);
 const rotuloItem = (n: number) => ITENS_CONTABEIS[n - 1] ?? `Valor ${n}`;
@@ -107,7 +108,7 @@ function Ficha({ doc, itens }: { doc: ItemReal | null; itens: ItemReal[] }) {
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => navigate('/erp/tipos-documento/novo')}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!doc} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo="tipos-documento" chave={doc?.codigo} nome={`o tipo de documento ${doc?.codigo}`} consulta="/erp/tipos-documento" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/tipos-documento')}>Consultar</button>
       </div>
     </form>

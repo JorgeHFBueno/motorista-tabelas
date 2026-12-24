@@ -44,6 +44,7 @@ test('a module only consults what it needs from the others', () => {
 
 test('Auditoria is adm2 only, and adm2 opens and writes everything', () => {
   assert.equal(abre(Object.fromEntries(MODULOS_ERP.map((m) => [m, 'editar'])), '/erp/conf/auditoria'), false);
+  assert.equal(abre(Object.fromEntries(MODULOS_ERP.map((m) => [m, 'editar'])), '/erp/notas/recebidas'), false);
   for (const t of ['/erp/conf/auditoria', '/erp/baixa', '/erp/titulos', '/erp/cad/marcas/novo']) assert.deepEqual(acessoDaTela(com({}, { adm2: true }), t), { abre: true, grava: true });
 });
 

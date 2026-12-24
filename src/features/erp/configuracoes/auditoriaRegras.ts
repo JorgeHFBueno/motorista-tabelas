@@ -17,7 +17,7 @@ export const OBJETO: Record<string, string> = {
   'erp-pessoas': 'Cliente/Fornecedor', 'erp-produtos': 'Produto', 'erp-pedidos': 'Pedido', 'erp-expedicoes': 'Expedição', 'erp-notas': 'Nota fiscal',
   'erp-producoes': 'Ordem de produção', 'erp-kardex': 'Movimento de estoque', 'erp-contagens': 'Contagem de estoque', 'erp-titulos': 'Título',
   'erp-recibos': 'Recibo', 'erp-movimentos': 'Movimento de banco', 'erp-cheques': 'Cheque', 'erp-extratos': 'Extrato bancário',
-  'erp-conciliacoes': 'Conciliação', 'erp-orcamento': 'Orçamento',
+  'erp-conciliacoes': 'Conciliação', 'erp-orcamento': 'Orçamento', 'erp-catalogos': 'Cadastro básico', 'erp-notas-destinadas': 'Nota recebida',
 };
 
 export type Mudanca = { campo: string; antes?: unknown; depois?: unknown; texto?: string };

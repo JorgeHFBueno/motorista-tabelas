@@ -4,6 +4,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import { TIPOS_CONTA_BANCARIA } from './contasBancariasExemplo';
@@ -21,7 +22,7 @@ import {
 // (genérica ou a do banco). Saíram o Layout Cheque (0 em todas as contas, sem de-para) e, como no ERP do Samuel, as seções de
 // certificado, CSR, webhook e upload do Elevor (API do banco): as credenciais de API e Pix ficam fora do ERP (decisão do
 // responsável em 2026-12-08). `novo` abre com os padrões do ERP (Banco(Conta Corrente), Arquivo CNAB, Ambos, ativa, layout
-// 040/020). Gravar vai para a Function erpCatalogoGravar; Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// 040/020). Gravar vai para a Function erpCatalogoGravar; Excluir vale para o que nada usa (BotaoExcluir). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 function campos(plano: string[], contas: string[]): Campo[] {
   return [
@@ -118,7 +119,7 @@ function Ficha({ conta: c, contas, plano }: { conta: ItemConta | null; contas: I
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => navigate('/erp/contas-bancarias/novo')}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!c} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo={CATALOGO_CONTAS} chave={c?.codigo} nome={`a conta ${c?.codigo}`} consulta="/erp/contas-bancarias" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/contas-bancarias')}>Consultar</button>
       </div>
     </form>

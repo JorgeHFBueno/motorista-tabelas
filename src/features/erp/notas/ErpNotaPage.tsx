@@ -9,6 +9,7 @@ import { AVISO_GRAVA, useDocumentoErp, usePessoasPorCodigo, useProdutosPorCodigo
 import { useAcessoErp } from '../useAcessoErp';
 import { TIPOS_ESTOQUE } from '../produtos/produtosRegras';
 import { cancelarNota, confirmarEntrega, desfazerEntrega } from './notaGravacao';
+import { baixarXml, lerXmlRecebida } from './notaXml';
 import { useNota, useTitulosDaNota } from './notasErp';
 import {
   cstDoItem, dataHora, ehGerencial, entregueEm, estoquesDoItem, FORMAS_NOTA_ELEVOR, FRETES_NFE, impostosDaNota, impostosDoItem, linkDaNota, notasLigadas, retencoesDaNota,
@@ -86,6 +87,7 @@ function Nota({ n }: { n: NotaErp }) {
   const [ocupado, setOcupado] = useState(false);
   const [problema, setProblema] = useState('');
   const [mensagem, setMensagem] = useState('');
+  const adm2 = useAcessoErp('/erp/notas/recebidas').abre;
   const fazer = async (acao: () => Promise<string>) => {
     setOcupado(true); setProblema(''); setMensagem('');
     try { setMensagem(await acao()); } catch (e) { setProblema(mensagemDoErro(e)); } finally { setOcupado(false); }
@@ -301,6 +303,7 @@ function Nota({ n }: { n: NotaErp }) {
         {n.situacao === 'normal' && <button data-grava className="btn" type="button" disabled={ocupado} onClick={cancelar}>{entrada ? 'Cancelar entrada' : 'Cancelar lançamento'}</button>}
         {n.situacao === 'normal' && !entrada && <button data-grava className="btn" type="button" disabled={ocupado} onClick={n.entrega?.entregue ? desfazer : entregar}>{n.entrega?.entregue ? 'Desfazer a entrega' : 'Confirmar Entrega'}</button>}
         {n.emissaoPropria && <button data-grava className="btn" type="button" title="Uma nota nova com os mesmos itens" onClick={() => navigate(`/erp/notas/emissao?copiar=${n.codigo}`)}>Copiar</button>}
+        {adm2 && n.chave && !n.emissaoPropria && <button className="btn" type="button" disabled={ocupado} title="O XML do fornecedor; a abertura fica na Auditoria" onClick={() => void fazer(async () => { baixarXml(n.chave!, await lerXmlRecebida(n.chave!)); return 'XML baixado.'; })}>Baixar XML</button>}
         <button className="btn" type="button" onClick={() => navigate('/erp/notas')}>Consulta de Notas</button>
       </div>
     </div>

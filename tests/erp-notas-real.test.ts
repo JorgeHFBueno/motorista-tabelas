@@ -6,7 +6,7 @@ import {
   type CadastrosNotas, type CargaErp, type EntradaExpedicao, type NotaErp,
 } from '../src/features/erp/notas/notasRegras';
 import {
-  cfopDaNatureza, cfopDoItem, comNatureza, efeitoNoEstoque, fatorSuspeito, formasDaNatureza, formDaExpedicao, formDaNota, formDoPedido, formDoXml, formNotaVazio, ligarItens, notaParaGravar, novaForma,
+  cfopDaNatureza, cfopDoItem, comNatureza, efeitoNoEstoque, fatorSuspeito, formasDaNatureza, formDaExpedicao, formDaNota, formDasContagens, formDoPedido, formDoXml, formNotaVazio, ligarItens, notaParaGravar, novaForma,
   novoItem, novoRateio, quantidadeDoItem, repartir, totaisDaNota, type FormNotaErp,
 } from '../src/features/erp/notas/notasForm';
 import { lerNfe } from '../src/features/erp/notas/nfeXml';
@@ -237,4 +237,17 @@ test('from the pedido, the load or another note', () => {
   assert.match(String(formDaExpedicao(vazia, { ...carga, itens: [] }, [], PESSOAS)), /não tem item sem nota/);
   const copia = formDaNota(nota({ emissaoPropria: true, pessoa: '7', natureza: '22', modelo: 'GER', itens: [{ item: 1, produto: '100', quantidade: 2, valorTotal: 9, pedido: { codigo: '882', item: 1 } }], rateio: [{ centro: '5', subcentro: '', valor: 9 }] }), PESSOAS);
   assert.deepEqual([copia.itens[0].valorUnitario, copia.itens[0].pedido, copia.cab.numero, copia.rateio[0].valor], ['4,5', undefined, '', '']);
+});
+
+test('contagens: soma os produtos, usa o preço de venda, e recusa empresas diferentes, vazia e mais de 200 produtos', () => {
+  const c = (codigo: string, empresa: string, itens: Array<{ produto: string; quantidade?: number }>) => ({ codigo, empresa, data: '2026-03-01', tipoEstoque: '1', itens });
+  const precos = new Map([['7', { preco: 12.5 }], ['8', { preco: 0 }]]);
+  const x = formDasContagens(formNotaVazio(true), [c('1', '3', [{ produto: '7', quantidade: 2 }, { produto: '8', quantidade: 1.5 }]), c('2', '3', [{ produto: '7', quantidade: 3 }, { produto: '9', quantidade: 0 }])], precos);
+  assert.ok(typeof x !== 'string');
+  assert.equal(x.cab.empresa, '3');
+  assert.deepEqual(x.itens.map((i) => [i.produto, i.quantidade, i.valorUnitario]), [['7', '5', '12,5'], ['8', '1,5', '']]);
+  assert.match(String(formDasContagens(formNotaVazio(true), [c('1', '1', []), c('2', '3', [])], precos)), /empresas diferentes/);
+  assert.match(String(formDasContagens(formNotaVazio(true), [c('1', '1', [{ produto: '7' }])], precos)), /não têm produto/);
+  const muitos = Array.from({ length: 201 }, (_, i) => ({ produto: String(i), quantidade: 1 }));
+  assert.match(String(formDasContagens(formNotaVazio(true), [c('1', '1', muitos)], precos)), /201 produtos/);
 });

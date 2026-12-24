@@ -4,6 +4,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import {
@@ -14,7 +15,7 @@ import {
 // erp-catalogos/condicoes-pagamento (pagamentosReal.ts): Código (o do Elevor; a condição nova recebe o seguinte ao gravar) e
 // Ativo, Descrição, Empresas (os códigos; vazio = Geral, vale para todas), Parcelas e Intervalo de Dias (um número, ou os dias de
 // cada parcela separados por /) e os Vencimentos que saem deles. A "Primeira Parcela" da demonstração saiu: no Elevor a primeira
-// vence no intervalo. Gravar vai para a Function erpCatalogoGravar; Excluir ainda não existe.
+// vence no intervalo. Gravar vai para a Function erpCatalogoGravar; Excluir vale para o que nada usa (BotaoExcluir).
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const CAMPOS: Campo[] = [
@@ -60,7 +61,7 @@ function Ficha({ condicao: c }: { condicao: ItemCatalogo | null }) {
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => navigate('/erp/condicoes-pagamento/novo')}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!c} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo={CATALOGO_CONDICOES} chave={c?.codigo} nome={`a condição de pagamento ${c?.codigo}`} consulta="/erp/condicoes-pagamento" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/condicoes-pagamento')}>Consultar</button>
       </div>
     </form>

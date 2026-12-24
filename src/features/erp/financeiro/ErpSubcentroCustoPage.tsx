@@ -4,6 +4,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import { AVISO_REAL, centrosDoSubcentro, codigoSituacaoCentro, rotuloSituacaoCentro, type ItemReal } from './cadastrosFinanceiroReal';
@@ -12,7 +13,7 @@ import { conferirCentro, SITUACOES_CENTRO } from './centrosCustoExemplo';
 // /erp/subcentros-custo/:id: Cadastro de Sub Centro de Custo (CD_SubCentrosCusto do Elevor), como a ficha do cadastro "subcentros_custo" do
 // ERP do Samuel: Código, Descrição e Situação (os três estados do Elevor). Dados reais (2026-12-08): lê erp-catalogos/subcentros-custo
 // e grava pela Function erpCatalogoGravar (o código do subcentro novo vem dela); mostra os centros a que o subcentro pertence
-// (erp-catalogos/centros-custo), só para ver: o vínculo se muda na ficha do centro. Excluir ainda não existe.
+// (erp-catalogos/centros-custo), só para ver: o vínculo se muda na ficha do centro. Excluir vale para o que nada usa (BotaoExcluir).
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const CAMPOS: Campo[] = [
@@ -79,7 +80,7 @@ function Ficha({ subcentro, centros }: { subcentro: ItemReal | null; centros: It
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => navigate('/erp/subcentros-custo/novo')}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!subcentro} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo="subcentros-custo" chave={subcentro?.codigo} nome={`o subcentro de custo ${subcentro?.codigo}`} consulta="/erp/subcentros-custo" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/subcentros-custo')}>Consultar</button>
       </div>
     </form>

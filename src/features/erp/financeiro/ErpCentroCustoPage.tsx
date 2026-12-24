@@ -6,6 +6,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import {
@@ -17,7 +18,7 @@ import { conferirCentro, SITUACOES_CENTRO } from './centrosCustoExemplo';
 // ERP do Samuel: Código, Descrição e Situação (os três estados do Elevor), e os Sub Centros de Custo ligados (">> Adicionar" do
 // Elevor), cada um ativo ou desativado no centro. Dados reais (2026-12-08): lê erp-catalogos/centros-custo e subcentros-custo e grava
 // pela Function erpCatalogoGravar; o código do centro novo vem dela. A Empresa Padrão da demonstração saiu (o Elevor não tem).
-// Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// Excluir vale para o que nada usa (BotaoExcluir). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const CAMPOS: Campo[] = [
   { rotulo: 'Código', largura: 'curto', desabilitado: true },
@@ -107,7 +108,7 @@ function Ficha({ centro, subcentros }: { centro: ItemReal | null; subcentros: It
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => navigate('/erp/centros-custo/novo')}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!centro} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo="centros-custo" chave={centro?.codigo} nome={`o centro de custo ${centro?.codigo}`} consulta="/erp/centros-custo" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/centros-custo')}>Consultar</button>
       </div>
     </form>

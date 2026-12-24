@@ -4,7 +4,7 @@
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 export type HistoricoReal = Record<string, string>;
-export const AJUDA_HISTORICOS_REAIS = 'Textos padrão usados nos lançamentos (ex.: "PAGO CONFORME DARF"). O código do histórico novo é dado ao gravar; Excluir ainda não existe.';
+export const AJUDA_HISTORICOS_REAIS = 'Textos padrão usados nos lançamentos (ex.: "PAGO CONFORME DARF"). O código do histórico novo é dado ao gravar; só se exclui o que não está em uso.';
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 

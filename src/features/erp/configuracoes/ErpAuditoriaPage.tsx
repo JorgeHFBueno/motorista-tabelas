@@ -64,7 +64,7 @@ export default function ErpAuditoriaPage() {
 
   return (
     <div className="erp-elevor">
-      <div className="erp-aviso">O que foi gravado no ERP pelo painel, por quem e quando. As alterações nos cadastros de apoio (listas como bancos, plano de contas e status) não ficam registradas aqui.</div>
+      <div className="erp-aviso">O que foi gravado no ERP pelo painel, por quem e quando. Dos cadastros de apoio (listas como bancos e plano de contas), só as exclusões ficam registradas aqui.</div>
       <form className="auditoria-filtros" onSubmit={(e) => { e.preventDefault(); setPagina(0); pesquisar(f); }}>
         {linha('Usuário:', 'aud-usuario', (
           <select id="aud-usuario" className="campo medio" {...campo('usuario')}>

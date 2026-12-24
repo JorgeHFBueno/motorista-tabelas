@@ -5,13 +5,14 @@ import '../erpElevor.css';
 import { ehLista, montar, type Item } from '../camposFicha';
 import { LinhaFicha, ListaFicha } from '../FichaCampos';
 import { conferirCadastro, itemDaFicha, lerFicha, type DefCadastro, type Registro } from './cadastroSimples';
+import BotaoExcluir from './BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useCadastro } from './catalogosErp';
 import { cadastroSimples } from './definicoesCadastros';
 
 // /erp/cad/:cadastro/:id: a ficha de um cadastro simples (cadastroSimples.ts), como a FichaCadastro do ERP do Samuel: Código e os
 // campos da definição (com abas quando houver), rótulos em negrito quando a definição pede. `novo` abre com os padrões do ERP.
 // Gravar confere como o ERP (obrigatórios, tamanhos e faixas) e só avisa; Excluir só avisa. Cadastro com `real` (catalogosErp.ts):
-// a chave fica no lugar do Código e não muda depois de gravada, o Gravar vai para a Function erpCatalogoGravar e Excluir ainda não existe.
+// a chave fica no lugar do Código e não muda depois de gravada, o Gravar vai para a Function erpCatalogoGravar e Excluir vale para o que nada usa.
 // The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | null }) {
@@ -80,7 +81,9 @@ function Ficha({ def, registro: r }: { def: DefCadastro; registro: Registro | nu
             <>
               <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
               <button data-grava className="btn" type="button" onClick={() => navigate(`/erp/cad/${def.id}/novo`)}>Novo</button>
-              <button data-grava className="btn" type="button" disabled={!r} onClick={() => { setErro(''); setMensagem(real ? 'Excluir ainda não está disponível neste cadastro.' : 'Demonstração: nada foi excluído.'); }}>Excluir</button>
+              {real
+                ? <BotaoExcluir catalogo={real.catalogo} chave={r ? String(r.id) : undefined} nome={`${def.feminino ? 'a' : 'o'} ${def.singular} ${r?.id}`} consulta={def.consulta ?? `/erp/cad/${def.id}`} ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
+                : <button data-grava className="btn" type="button" disabled={!r} onClick={() => { setErro(''); setMensagem('Demonstração: nada foi excluído.'); }}>Excluir</button>}
             </>
           )}
           <button className="btn" type="button" onClick={() => navigate(def.consulta ?? `/erp/cad/${def.id}`)}>Consultar</button>

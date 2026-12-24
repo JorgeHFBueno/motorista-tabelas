@@ -4,6 +4,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import {
@@ -17,7 +18,7 @@ import {
 // Tipo de Transação Permitida, Banco Vinculado e Plano de Contas das Taxas (os códigos do Elevor) e as seções Débito e Crédito;
 // no Crédito, a taxa é por parcela, como no Elevor (no lugar do % único da demonstração). O Integrador saiu (nenhuma bandeira
 // do Elevor usa). `novo` abre com os padrões do ERP (Ativo, Gerar Financeiro, Todos, Truncar). Gravar vai para a Function
-// erpCatalogoGravar; Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// erpCatalogoGravar; Excluir vale para o que nada usa (BotaoExcluir). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const CAMPOS: Campo[] = [
   { rotulo: R.codigo, largura: 'curto', desabilitado: true },
@@ -77,7 +78,7 @@ function Ficha({ bandeira: b }: { bandeira: ItemCatalogo | null }) {
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => navigate('/erp/bandeiras-cartao/novo')}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!b} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo={CATALOGO_BANDEIRAS} chave={b?.codigo} nome={`a bandeira ${b?.codigo}`} consulta="/erp/bandeiras-cartao" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/bandeiras-cartao')}>Consultar</button>
       </div>
     </form>

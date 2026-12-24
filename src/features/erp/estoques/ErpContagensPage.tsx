@@ -6,6 +6,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import '../erpElevor.css';
 import { useItensCatalogo } from '../cadastros/catalogosErp';
 import { AVISO_GRAVA, lerPosicaoEstoque, usePesquisa, useProdutosPorCodigo } from '../leituraErp';
+import { useAcessoErp } from '../useAcessoErp';
 import { TIPOS_ESTOQUE } from '../produtos/produtosRegras';
 import { Linha, TabelaDivergencias } from './campos';
 import { data } from './estoquesExemplo';
@@ -17,7 +18,7 @@ import {
 // /erp/estoques/contagens: Consulta Contagem de Produtos/Volumes (CL_Volumes do Elevor) com dados reais (erp-contagens, 17 documentos) desde
 // 2026-12-23, só consulta: Empresa, Código, Período e Usuário; grade Código, Data e Status com a caixa para marcar. "Listar
 // Divergentes"/"não Divergentes" comparam o contado com a posição de estoque atual (e não com a do dia da contagem, e a tela diz isso).
-// "Atualizar Estoque" espera a gravação do módulo. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
+// "Faturar Selecionados" (2026-12-24) abre a Emissão de Nota com o que foi contado, para quem grava notas. The Manuscript, 01_FIRESTORE/COLECOES/erp-comercial.md.
 
 const PADRAO: FiltrosContagens = { empresa: '', codigo: '', de: '', ate: '', usuario: '' };
 const comparar = async ({ contagens, divergentes }: { contagens: ContagemErp[]; divergentes: boolean }) => {
@@ -37,12 +38,18 @@ export default function ErpContagensPage() {
   const { resultado: contagens, carregando, erro, pesquisar: ler } = usePesquisa(buscarContagens);
   const comparacao = usePesquisa(comparar);
   useEffect(() => { ler(undefined); }, [ler]);
+  const podeFaturar = useAcessoErp('/erp/notas/emissao').grava;
   const campo = (chave: keyof FiltrosContagens) => ({ value: form[chave], onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [chave]: e.target.value })) });
 
   const linhas = useMemo(() => filtrarContagens(contagens ?? [], aplicado), [contagens, aplicado]);
   const selecionadas = linhas.filter((c) => marcadas.includes(c.codigo));
   const todas = linhas.length > 0 && selecionadas.length === linhas.length;
 
+  const faturar = () => {
+    const problema = !selecionadas.length ? 'Marque as contagens na grade.' : new Set(selecionadas.map((c) => c.empresa)).size > 1 ? 'Marque contagens de uma empresa só: a nota é de uma empresa.' : '';
+    if (problema) setMensagem(problema);
+    else navigate(`/erp/notas/emissao?contagens=${selecionadas.map((c) => c.codigo).join(',')}`);
+  };
   const listar = (divergentes: boolean) => {
     setMensagem(selecionadas.length ? '' : 'Marque as contagens na grade.');
     setMostrarLista(selecionadas.length > 0);
@@ -72,7 +79,7 @@ export default function ErpContagensPage() {
           <button className="btn" type="button" disabled={comparacao.carregando} title="Compara com a posição de estoque atual" onClick={() => listar(false)}>Listar não Divergentes</button>
           <button className="btn" type="button" disabled={comparacao.carregando} title="Compara com a posição de estoque atual" onClick={() => listar(true)}>Listar Divergentes</button>
           <button data-grava className="btn" type="button" disabled title="Abra a contagem: o estoque se atualiza nela, uma de cada vez.">Atualizar Estoque</button>
-          <button data-grava className="btn" type="button" disabled title="Depende das notas, que ainda não gravam.">Faturar Selecionados</button>
+          {podeFaturar && <button className="btn" type="button" title="Abre a Emissão de Nota com os produtos contados" onClick={faturar}>Faturar Selecionados</button>}
         </div>
       </form>
 

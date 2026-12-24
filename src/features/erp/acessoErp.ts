@@ -28,6 +28,7 @@ const REGRAS: Record<string, Regra> = {
   '/erp/contas-bancarias': CADASTRO_FINANCEIRO,
   '/erp/notas': { edita: [COM], ve: [EST, FIN] },
   '/erp/notas/entregas': { edita: [COM] }, '/erp/notas/transito': { edita: [COM] },
+  '/erp/notas/recebidas': { edita: [], soAdm2: true },
   '/erp/pedidos': { edita: [COM], ve: [PRO] },
   '/erp/expedicoes': { edita: [COM], ve: [PRO] },
   '/erp/comercial': { edita: [COM] },

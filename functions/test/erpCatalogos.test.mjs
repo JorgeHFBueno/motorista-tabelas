@@ -9,14 +9,16 @@ const funcionarios = {
 };
 
 function montar(itensIniciais, esperado = 'unidades') {
-  const estado = { itens: itensIniciais, gravacoes: 0, uid: null };
+  const estado = { itens: itensIniciais, gravacoes: 0, uid: null, uso: [], historico: [] };
   const service = createErpCatalogosService({
     async getEmployee(uid) { return funcionarios[uid]; },
-    async atualizar(catalogo, uid, mudar) {
+    async procurarUso() { return estado.uso; },
+    async atualizar(catalogo, uid, mudar, historico) {
       assert.equal(catalogo, esperado);
       estado.itens = mudar(estado.itens);
       estado.gravacoes += 1;
       estado.uid = uid;
+      if (historico) estado.historico.push(historico());
     },
   });
   return { estado, service };
@@ -204,7 +206,22 @@ test('projecoes: generated code, P/R, required fields, positive value, title or 
   await assert.rejects(service('erp', { catalogo: 'projecoes', excluir: '2' }), (e) => e.code === 'permission-denied');
 });
 
-test('catalogs without excluivel refuse deleting', async () => {
-  const { service } = montar([{ sigla: 'UN', descricao: 'UNIDADE' }]);
-  await assert.rejects(service('adm', { catalogo: 'unidades', excluir: 'UN' }), (e) => e.code === 'failed-precondition');
+test('deleting: refuses what is in use, says where, and records what was deleted', async () => {
+  const { estado, service } = montar([{ sigla: 'UN', descricao: 'UNIDADE' }, { sigla: 'KG', descricao: 'QUILOGRAMA' }]);
+  estado.uso = ['produtos'];
+  await assert.rejects(service('adm', { catalogo: 'unidades', excluir: 'UN' }), (e) => e.code === 'failed-precondition' && /em uso em produtos/.test(e.message));
+  assert.equal(estado.itens.length, 2);
+  estado.uso = [];
+  await service('adm', { catalogo: 'unidades', excluir: 'UN' });
+  assert.deepEqual(estado.itens.map((i) => i.sigla), ['KG']);
+  assert.deepEqual(estado.historico, [{ uid: 'adm', colecao: 'erp-catalogos', codigo: 'unidades/UN', acao: 'exclusao', antes: { sigla: 'UN', descricao: 'UNIDADE' } }]);
+});
+
+test('deleting an account: not with accounts below, nor the ones the payments use', async () => {
+  const conta = (codigo, c) => ({ codigo, conta: c, descricao: c, analitica: '' });
+  const { estado, service } = montar([conta('1', '1'), conta('2', '1.1'), conta('226', '3')], 'plano-contas');
+  await assert.rejects(service('adm', { catalogo: 'plano-contas', excluir: '1' }), (e) => /contas abaixo/.test(e.message));
+  await assert.rejects(service('adm', { catalogo: 'plano-contas', excluir: '226' }), (e) => /juros, multas/.test(e.message));
+  await service('adm', { catalogo: 'plano-contas', excluir: '2' });
+  assert.deepEqual(estado.itens.map((i) => i.codigo), ['1', '226']);
 });

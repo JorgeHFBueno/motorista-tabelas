@@ -4,6 +4,7 @@ import { useTituloPagina } from '../../../components/cabecalhoPagina';
 import '../erpElevor.css';
 import { ehLista, montar, type Campo } from '../camposFicha';
 import { lerCampos } from '../cadastros/cadastroSimples';
+import BotaoExcluir from '../cadastros/BotaoExcluir';
 import { gravarItemCatalogo, mensagemDoErro, useItensCatalogo } from '../cadastros/catalogosErp';
 import { LinhaFicha } from '../FichaCampos';
 import {
@@ -14,7 +15,7 @@ import {
 // erp-catalogos/meios-pagamento (pagamentosReal.ts), rótulos em negrito: Código (o do Elevor; o meio novo recebe o seguinte ao
 // gravar), Ativo, Descrição, Abreviatura e Forma de Pagamento (as cinco formas do Elevor, pelo código; PIX, Transferência/TED,
 // Depósito e Débito em conta da demonstração não têm código no Elevor). `novo` abre com Boleto e ativo. Gravar vai para a
-// Function erpCatalogoGravar; Excluir ainda não existe. The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
+// Function erpCatalogoGravar; Excluir vale para o que nada usa (BotaoExcluir). The Manuscript, 03_APLICACAO_WEB/01_ROTAS_E_NAVEGACAO.md#erp.
 
 const CAMPOS: Campo[] = [
   { rotulo: R.codigo, largura: 'curto', desabilitado: true },
@@ -57,7 +58,7 @@ function Ficha({ meio: m }: { meio: ItemCatalogo | null }) {
       <div className="botoes">
         <button data-grava className="btn primario" type="submit" disabled={gravando}>{gravando ? 'Gravando…' : 'Gravar'}</button>
         <button data-grava className="btn" type="button" onClick={() => navigate('/erp/meios-pagamento/novo')}>Novo</button>
-        <button data-grava className="btn" type="button" disabled={!m} onClick={() => { setErro(''); setMensagem('Excluir ainda não está disponível neste cadastro.'); }}>Excluir</button>
+        <BotaoExcluir catalogo={CATALOGO_MEIOS} chave={m?.codigo} nome={`o meio de pagamento ${m?.codigo}`} consulta="/erp/meios-pagamento" ocupado={gravando} onErro={(x) => { setMensagem(''); setErro(x); }} />
         <button className="btn" type="button" onClick={() => navigate('/erp/meios-pagamento')}>Consultar</button>
       </div>
     </form>

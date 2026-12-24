@@ -84,6 +84,7 @@ export const MENU_ERP: ModuloErp[] = [
         { rotulo: 'Consulta de Notas', para: '/erp/notas' },
         { rotulo: 'Controle de Entregas', para: '/erp/notas/entregas' },
         { rotulo: 'Notas em Trânsito', para: '/erp/notas/transito' },
+        { rotulo: 'Notas Recebidas', para: '/erp/notas/recebidas' },
         { rotulo: 'Relação de Canhotos', para: '/erp/comercial/relatorios/relacao-canhotos' },
       ] },
       { rotulo: 'Pedidos', icone: AssignmentOutlined, filhos: [

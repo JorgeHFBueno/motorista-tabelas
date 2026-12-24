@@ -53,6 +53,7 @@ export { erpContagemAtualizar, erpContagemExcluir, erpContagemGravar, erpEstoque
 export { erpProducaoCancelar, erpProducaoExcluir, erpProducaoGravar, erpProducaoStatus } from './erpProducao.js';
 export { erpPedidoExcluir, erpPedidoGravar, erpPedidoSituacao, erpPedidoStatus } from './erpPedidos.js';
 export { erpNotaCancelar, erpNotaEntrega, erpNotaGravar } from './erpNotas.js';
+export { erpNotaXml } from './erpNotaXml.js';
 export { erpExpedicaoChegada, erpExpedicaoExcluir, erpExpedicaoGravar, erpExpedicaoSituacao } from './erpExpedicoes.js';
 export { logisticaPedidoNota } from './logisticaPedidoNota.js';
 export { logisticaObservacaoMencao, logisticaObservacaoMencaoEditada } from './logisticaObservacaoMencao.js';

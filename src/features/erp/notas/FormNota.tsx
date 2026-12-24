@@ -6,6 +6,7 @@ import '../erpElevor.css';
 import CampoProduto from '../CampoProduto';
 import { mensagemDoErro, useCatalogos } from '../cadastros/catalogosErp';
 import { data, moeda, num } from '../estoques/estoquesExemplo';
+import type { ContagemErp } from '../estoques/estoquesRegras';
 import { AVISO_GRAVA, lerDocumentoErp, useIndiceErp, usePessoasPorCodigo, usePosicaoEstoque, useProdutosPorCodigo } from '../leituraErp';
 import Escolha, { type Opcao } from '../pedidos/Escolha';
 import { doNumero, type EntradaPedido, type ExpedicaoErp, type PedidoErp } from '../pedidos/pedidosErp';
@@ -16,7 +17,7 @@ import { produtoDigitado, TIPOS_ESTOQUE } from '../produtos/produtosRegras';
 import CampoPessoa from './CampoPessoa';
 import { gravarNota, lerProdutosDoFornecedor } from './notaGravacao';
 import {
-  cfopDoItem, comNatureza, efeitoNoEstoque, ehGerencialPropria, fatorSuspeito, formasDaNatureza, formDaExpedicao, formDaNota, formDoPedido, formDoXml, formNotaVazio, geraTitulos, ligarItens,
+  cfopDoItem, comNatureza, efeitoNoEstoque, ehGerencialPropria, fatorSuspeito, formasDaNatureza, formDaExpedicao, formDaNota, formDasContagens, formDoPedido, formDoXml, formNotaVazio, geraTitulos, ligarItens,
   notaParaGravar, novaForma, novoItem, novoRateio, quantidadeDoItem, RETENCOES, totaisDaNota, totalDoItemNota, type CabNota, type FormaFormNota, type FormNotaErp, type ItemFormNota, type RateioForm,
 } from './notasForm';
 import { codigoDaPessoa, FORMAS_NOTA_ELEVOR, FRETES_NFE, type NotaErp } from './notasRegras';
@@ -32,7 +33,7 @@ type Aba = (typeof ABAS)[number]['0'];
 const MODELOS: Array<Opcao> = [{ codigo: '55', nome: '55 - NF-e' }, { codigo: 'NFS', nome: 'NFS-e' }, { codigo: '03', nome: '03 - Nota de serviço' }, { codigo: '01', nome: '01 - Nota em papel' }];
 const ENTRADA = { produto: '', quantidade: '', valorUnitario: '', servico: false };
 /** De onde a nota nova parte (os parâmetros do endereço): o código do pedido, da expedição ou da nota a copiar. */
-export type OrigemNota = { pedido?: string; expedicao?: string; copiar?: string };
+export type OrigemNota = { pedido?: string; expedicao?: string; copiar?: string; contagens?: string[] };
 
 const Linha = ({ r, children, r2, c2 }: { r: string; children: ReactNode; r2?: string; c2?: ReactNode }) => (
   <div className={`form-linha${r2 !== undefined ? ' dupla' : ''}`}>
@@ -134,12 +135,19 @@ export default function FormNota({ propria, origem = {} }: { propria: boolean; o
   });
 
   // Aberta a partir de um pedido, de uma carga ou de outra nota: carrega uma vez, quando os cadastros chegam.
-  const [iniciada, setIniciada] = useState(!origem.pedido && !origem.expedicao && !origem.copiar);
+  const [iniciada, setIniciada] = useState(!origem.pedido && !origem.expedicao && !origem.copiar && !origem.contagens);
   useEffect(() => {
     if (iniciada || !pronto) return;
     setIniciada(true);
     if (origem.pedido) void carregarPedido(origem.pedido);
     else if (origem.expedicao) void carregarCarga(origem.expedicao);
+    else if (origem.contagens) void ocupar('Lendo as contagens…', async () => {
+      const lidas = await lerPorCodigos<ContagemErp>('erp-contagens', origem.contagens!);
+      if (!lidas.length) { setErro('Não achei as contagens.'); return; }
+      const x = formDasContagens(f, lidas, produtos);
+      const semPreco = typeof x === 'string' ? 0 : x.itens.filter((i) => !i.valorUnitario).length;
+      trocar(x, `Produtos ${lidas.length > 1 ? 'das contagens' : 'da contagem'} ${lidas.map((c) => c.codigo).join(', ')} carregados: escolha o cliente e a natureza.${semPreco ? ` ${semPreco} sem preço de venda no cadastro: digite o valor.` : ''}`);
+    });
     else if (origem.copiar) void ocupar('Lendo a nota…', async () => {
       const n = await lerDocumentoErp<NotaErp>('erp-notas', origem.copiar!);
       if (!n) { setErro(`Não existe a nota ${origem.copiar}.`); return; }
