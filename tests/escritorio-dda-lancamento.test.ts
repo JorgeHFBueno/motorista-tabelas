@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  formInicial, formNotaInicial, lancamentoDoDocumento, linhasLidas, pedidoDaNota, pedidoDoForm, podeDarEntrada, podeLancar, problemaDaNota, problemaDoForm, roboSumido, textoDoCaminho,
+  formInicial, formNotaInicial, lancamentoDoDocumento, linhasLidas, pedidoDaNota, pedidoDoForm, podeDarEntrada, podeLancar, problemaDaNota, problemaDoForm, roboDoDocumento, roboGrava, roboSumido, textoDoCaminho, textoSemNota,
   type EntradaDaNota, type Lancador, type SugestaoLancamento,
 } from '../src/features/escritorio/ddaLancamento';
 import type { LinhaDda } from '../src/features/escritorio/ddaDominio';
@@ -48,9 +48,26 @@ test('dda launch: first problem of the form; what goes to the Function', () => {
 
 test('dda launch: robot out of sight after 30 minutes; read-back rows in checking order', () => {
   assert.equal(roboSumido(null), true);
-  assert.equal(roboSumido({ grava: true, vistoEm: new Date(0) }, 29 * 60_000), false);
-  assert.equal(roboSumido({ grava: true, vistoEm: new Date(0) }, 31 * 60_000), true);
+  assert.equal(roboSumido({ tipos: ['titulo'], vistoEm: new Date(0) }, 29 * 60_000), false);
+  assert.equal(roboSumido({ tipos: ['titulo'], vistoEm: new Date(0) }, 31 * 60_000), true);
   assert.deepEqual(linhasLidas({ valor: '100,00', nome: 'F', nf: '', outro: 'x' }), [['Fornecedor', 'F'], ['Valor', '100,00']]);
+});
+
+test('dda launch: approving only what the robot records; a robot without types records the loose title only', () => {
+  const grava = (d: Record<string, unknown>) => (['titulo', 'nota'] as const).map((t) => roboGrava(roboDoDocumento(d, null), t));
+  assert.deepEqual(grava({ grava: true }), [true, false]);
+  assert.deepEqual(grava({ grava: true, tipos: ['titulo'] }), [true, false]);
+  assert.deepEqual(grava({ grava: true, tipos: ['titulo', 'nota'] }), [true, true]);
+  assert.deepEqual(grava({ grava: false, tipos: ['titulo'] }), [false, false]);
+  assert.equal(roboGrava(null, 'titulo'), false);
+});
+
+test('dda launch: the service invoice is told to the person and does not block the loose title', () => {
+  const x = s({ notaServico: { numero: '31' } });
+  assert.equal(podeLancar(b, x), true);
+  assert.match(textoDoCaminho(x), /nota de serviço 31/);
+  assert.match(textoSemNota(x), /nota de serviço 31.*NF-e/);
+  assert.doesNotMatch(textoSemNota(s()), /serviço/);
 });
 
 const nota = (extra: Partial<EntradaDaNota> = {}): SugestaoLancamento => s({

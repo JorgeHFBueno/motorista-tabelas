@@ -17,6 +17,11 @@ export type StatusLancamento = (typeof STATUS)[number];
 export const STATUS_DO_ROBO: readonly StatusLancamento[] = ['pedido', 'simulando', 'aprovado', 'gravando'];
 export const CAMINHOS = ['titulo', 'nota', 'nota_existe', 'sem_cadastro'] as const;
 export const TIPOS_DOCUMENTO = ['DEP', 'COM'] as const;
+export const TIPOS_LANCAMENTO = ['titulo', 'nota'] as const;
+export type TipoLancamento = (typeof TIPOS_LANCAMENTO)[number];
+/** O que o robô grava, do `?grava=` da fila: os tipos, separados por vírgula. "1" é o robô de antes dos tipos, que só grava o título. Tipo desconhecido não libera nada. */
+export const tiposDoRobo = (grava: unknown): TipoLancamento[] =>
+  grava === '1' ? ['titulo'] : TIPOS_LANCAMENTO.filter((t) => typeof grava === 'string' && grava.split(',').includes(t));
 
 /** Pedido que não pode ser aceito: a tela mostra a mensagem (e a API responde 409). */
 export class LancamentoRecusado extends Error {}
@@ -82,6 +87,10 @@ export function conferirLancador(r: unknown) {
       if (x.nota.onde !== 'fiscal' && !x.entrada.impedimento) falha(`${onde}: "entrada" sem impedimento pede a nota só no fiscal: esta já está no ERP.`);
       conferirEntrada(x.entrada, onde);
       if (!x.entrada.impedimento && x.fornecedor === null) falha(`${onde}: "entrada" sem impedimento pede o "fornecedor" do ERP.`);
+    }
+    // A nota de serviço do fornecedor que a equipe lança como título avulso (2026-12-24): não impede o título, mas a pessoa precisa saber que ela existe.
+    if (x.notaServico !== undefined && x.notaServico !== null && !(x.caminho === 'titulo' && ehObjeto(x.notaServico) && texto(x.notaServico.numero, 20))) {
+      falha(`${onde}: "notaServico" precisa ser null ou { numero }, e só vem com o caminho "titulo".`);
     }
     if (x.emissao !== null && !data(x.emissao)) falha(`${onde}: "emissao" precisa ser null ou AAAA-MM-DD.`);
     if (x.fornecedor !== null && !(ehObjeto(x.fornecedor) && codigo(x.fornecedor.codigo) && texto(x.fornecedor.nome, 200))) falha(`${onde}: "fornecedor" precisa ser null ou { codigo, nome } do ERP.`);
@@ -202,7 +211,7 @@ export function montarLancamento(id: unknown, entrada: unknown, fontes: Fontes) 
   const { empresa, boleto, sugestao, lancador } = boletoParaAvulso(id, fontes);
   if (!(boleto.valor > 0)) return recusa('Este boleto não traz o valor no DDA: lance pelo ERP.');
   if (!ehObjeto(entrada)) return recusa('Faltam os dados do lançamento.');
-  if (entrada.semNota !== true) return recusa('Confirme que não há nota fiscal para este boleto.');
+  if (entrada.semNota !== true) return recusa('Confirme que não há nota fiscal de mercadoria (NF-e) para este boleto.');
   const numero = typeof entrada.numero === 'string' ? entrada.numero.trim() : '';
   if (!/^[0-9A-Za-z][0-9A-Za-z./-]{0,19}$/.test(numero)) recusa('O número do documento tem de 1 a 20 letras, números, ponto, barra ou traço.');
   if (!Number.isInteger(entrada.sequencia) || entrada.sequencia < 1 || entrada.sequencia > 999) recusa('A parcela é um número de 1 a 999.');
@@ -238,6 +247,9 @@ export function podeAprovar(atual: AnyRecord | undefined, versao: unknown, simul
   if (atual!.versao !== versao) recusa('O lançamento mudou depois que você abriu. Confira de novo antes de aprovar.');
   if (simuladoEmMs === null || agoraMs - simuladoEmMs > VALIDADE_MS) recusa('A simulação tem mais de um dia. Peça de novo.');
   if (robo?.grava !== true) recusa('O robô ainda está só simulando: a gravação no ERP não foi liberada.');
+  // Sem `tipos` (o robô ainda não passou depois de eles existirem), vale só o título, o único que já foi liberado.
+  const tipos = Array.isArray(robo!.tipos) ? robo!.tipos : ['titulo'];
+  if (!tipos.includes(atual!.tipo ?? 'titulo')) recusa(atual!.tipo === 'nota' ? 'O robô ainda só simula a entrada de nota: a gravação dela no ERP não foi liberada.' : 'O robô ainda só simula o título avulso: a gravação dele no ERP não foi liberada.');
 }
 
 export function podeCancelar(status: StatusLancamento | undefined) {

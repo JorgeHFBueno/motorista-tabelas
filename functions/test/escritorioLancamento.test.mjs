@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DdaInvalido } from '../lib/escritorioDominio.js';
 import {
-  LancamentoRecusado, VALIDADE_MS, boletoParaAvulso, conferirAntesDeAprovar, conferirLancador, montarLancamento, montarNota, notaLivre, parcelasLivres, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
+  LancamentoRecusado, VALIDADE_MS, boletoParaAvulso, conferirAntesDeAprovar, conferirLancador, montarLancamento, montarNota, notaLivre, parcelasLivres, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto, tiposDoRobo,
 } from '../lib/escritorioLancamentoDominio.js';
 
 // Escritório › DDA › Lançar no ERP (2026-12-23). Dados sintéticos.
@@ -64,6 +64,27 @@ test('aprovar: só a versão simulada, recente, e com a gravação liberada no r
   assert.throws(() => podeAprovar(l, 3, 0, VALIDADE_MS + 1, { grava: true }), recusado(/mais de um dia/));
   assert.throws(() => podeAprovar(l, 3, null, 1, { grava: true }), recusado(/mais de um dia/));
   for (const r of [undefined, { grava: false }]) assert.throws(() => podeAprovar(l, 3, 1000, 2000, r), recusado(/só simulando/));
+});
+
+test('aprovar: só o tipo que o robô grava; robô sem os tipos vale só para o título', () => {
+  for (const [q, tipos] of [['1', ['titulo']], ['titulo', ['titulo']], ['nota,titulo', ['titulo', 'nota']], ['0', []], ['', []], [undefined, []], ['true', []], ['x,nota', ['nota']], [['titulo'], []]]) assert.deepEqual(tiposDoRobo(q), tipos, String(q));
+  const l = (tipo) => ({ status: 'simulado', versao: 3, tipo });
+  const aprovar = (tipo, robo) => podeAprovar(l(tipo), 3, 1000, 2000, robo);
+  for (const robo of [{ grava: true }, { grava: true, tipos: ['titulo'] }]) {
+    assert.doesNotThrow(() => aprovar('titulo', robo));
+    assert.throws(() => aprovar('nota', robo), recusado(/entrada de nota.*não foi liberada/));
+  }
+  assert.doesNotThrow(() => aprovar('nota', { grava: true, tipos: ['titulo', 'nota'] }));
+  assert.throws(() => aprovar('titulo', { grava: true, tipos: ['nota'] }), recusado(/título avulso/));
+  assert.throws(() => aprovar('nota', { grava: false, tipos: [] }), recusado(/só simulando/));
+});
+
+test('lançador: a nota de serviço vem só no título avulso, com o número, e não impede o pedido', () => {
+  const com = lancador({ notaServico: { numero: '31' } });
+  for (const r of [com, lancador({ notaServico: null })]) assert.doesNotThrow(() => conferirLancador(r));
+  for (const r of [lancador({ notaServico: {} }), lancador({ notaServico: '31' }), lancador({ caminho: 'nota', notaServico: { numero: '31' } })]) assert.throws(() => conferirLancador(r), (e) => e instanceof DdaInvalido && /notaServico/.test(e.message));
+  assert.equal(montar(dados(), { lancador: com }).tipo, 'titulo');
+  assert.throws(() => montar(dados({ semNota: false }), { lancador: com }), recusado(/NF-e/));
 });
 
 test('aprovar confere de novo o boleto: título ou nota que apareceu depois da simulação é recusado', () => {

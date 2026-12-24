@@ -16,7 +16,7 @@ import {
   DdaInvalido, TAMANHO_MAXIMO_DDA, conferirConferencia, conferirDda, formatoChaveEscritorio, hashChaveEscritorio, pessoaDaChaveEscritorio, pessoasDoEscritorio,
   type ResumoConferencia, type ResumoDda,
 } from './escritorioDominio.js';
-import { LancamentoRecusado, conferirLancador } from './escritorioLancamentoDominio.js';
+import { LancamentoRecusado, conferirLancador, tiposDoRobo } from './escritorioLancamentoDominio.js';
 import { avancarLancamento, filaDoRobo } from './escritorioLancamento.js';
 
 const REGIAO = 'southamerica-east1';
@@ -109,7 +109,7 @@ export const escritorioApi = onRequest({ region: REGIAO, timeoutSeconds: 60, mem
     const { pessoa, chaveId, edita } = await pessoaDoPedido(req.get('x-escritorio-chave'));
     const ehFila = req.method === 'GET' && rota === 'lancamentos';
     if ((ehPut || ehPasso || ehFila) && !edita) throw new Recusa(403, 'A chave precisa ser de quem edita a área Escritório.');
-    if (ehFila) { res.status(200).json(await filaDoRobo(req.query.grava === '1', { uid: pessoa.uid, nome: pessoa.nome })); return; }
+    if (ehFila) { res.status(200).json(await filaDoRobo(tiposDoRobo(req.query.grava), { uid: pessoa.uid, nome: pessoa.nome })); return; }
     if (ehPasso) {
       const passo = await avancarLancamento(lancamentoId, corpoDoDda(req.body, req.rawBody));
       if (!passo) throw new Recusa(404, 'Lançamento não encontrado.');

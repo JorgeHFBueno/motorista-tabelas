@@ -6,7 +6,7 @@ import {
 import { dataBr, reais } from './controleDominio';
 import { documentoBr, quemCobra, type LinhaDda } from './ddaDominio';
 import {
-  STATUS, formInicial, formNotaInicial, linhasLidas, pedidoDaNota, pedidoDoForm, podeDarEntrada, podeLancar, problemaDaNota, problemaDoForm, roboSumido, textoDoCaminho,
+  STATUS, formInicial, formNotaInicial, linhasLidas, pedidoDaNota, pedidoDoForm, podeDarEntrada, podeLancar, problemaDaNota, problemaDoForm, roboGrava, roboSumido, textoDoCaminho, textoSemNota,
   type EntradaDaNota, type FormLancamento, type FormNota, type Lancador, type LancamentoErp, type RoboLancador, type SugestaoLancamento,
 } from './ddaLancamento';
 import { enviarPedido } from './ddaLancamentoDados';
@@ -51,6 +51,7 @@ export default function LancarDialog({ b, sugestao, lancador, lancamento: l, rob
         ) : editando ? (
           <Stack spacing={2} sx={{ mt: 2 }}>
             {sugestao.caminho === 'nota' && <Alert severity="warning">{textoDoCaminho(sugestao)}. Se a nota existir, dê entrada nela: o título avulso duplicaria a conta.</Alert>}
+            {sugestao.notaServico && <Alert severity="info">Há a nota de serviço {sugestao.notaServico.numero} deste fornecedor. A equipe costuma lançar este fornecedor como título avulso: confira se ela já não está no ERP.</Alert>}
             <Stack direction="row" spacing={1.5}>
               <TextField size="small" label="Número do documento" value={form.numero} onChange={(e) => set({ numero: e.target.value })} sx={{ flex: 2 }} slotProps={{ htmlInput: { maxLength: 20 } }} />
               <TextField size="small" label="Parcela" value={form.sequencia} onChange={(e) => set({ sequencia: e.target.value.replace(/\D/g, '') })} sx={{ flex: 1 }} slotProps={{ htmlInput: { maxLength: 3, inputMode: 'numeric' } }} />
@@ -68,7 +69,7 @@ export default function LancarDialog({ b, sugestao, lancador, lancamento: l, rob
             <CentroCampos lancador={lancador} centro={form.centro} subcentro={form.subcentro} onChange={set} />
             <TextField size="small" label="Histórico" multiline value={form.historico} onChange={(e) => set({ historico: e.target.value })} slotProps={{ htmlInput: { maxLength: 200 } }}
               helperText={sugestao.modelo?.historico ? `Do último: ${sugestao.modelo.historico}` : undefined} />
-            <FormControlLabel control={<Checkbox checked={form.semNota} onChange={(e) => set({ semNota: e.target.checked })} />} label="Conferi: não há nota fiscal para este boleto" />
+            <FormControlLabel control={<Checkbox checked={form.semNota} onChange={(e) => set({ semNota: e.target.checked })} />} label={textoSemNota(sugestao)} />
           </Stack>
         ) : l && <Andamento l={l} robo={robo} titulo={titulo} onTitulo={setTitulo} />}
       </DialogContent>
@@ -78,7 +79,7 @@ export default function LancarDialog({ b, sugestao, lancador, lancamento: l, rob
         <Button onClick={onClose} disabled={enviando}>Fechar</Button>
         {!editando && l && (porNota || podeLancar(b, sugestao)) && ['pedido', 'simulado', 'erro', 'cancelado'].includes(l.status) && <Button disabled={enviando} onClick={() => { setForm(formInicial(b, sugestao, l, lancador)); setFormNota(formNotaInicial(sugestao, l, lancador)); setEditando(true); }}>Alterar</Button>}
         {editando && <Button variant="contained" disabled={enviando || Boolean(problema)} onClick={() => enviar({ acao: 'pedir', tipo: porNota ? 'nota' : 'titulo', boleto: b.id, dados: porNota ? pedidoDaNota(formNota, sugestao) : pedidoDoForm(form) })}>Pedir simulação</Button>}
-        {!editando && l?.status === 'simulado' && <Button variant="contained" disabled={enviando || !robo?.grava} onClick={() => enviar({ acao: 'aprovar', boleto: b.id, versao: l.versao })}>Aprovar e gravar no ERP</Button>}
+        {!editando && l?.status === 'simulado' && <Button variant="contained" disabled={enviando || !roboGrava(robo, l.tipo)} onClick={() => enviar({ acao: 'aprovar', boleto: b.id, versao: l.versao })}>Aprovar e gravar no ERP</Button>}
         {!editando && l?.status === 'incerto' && (
           <>
             <Button disabled={enviando || titulo !== ''} onClick={() => enviar({ acao: 'resolver', boleto: b.id, titulo: null })}>Não está no ERP</Button>
@@ -162,9 +163,9 @@ function Andamento({ l, robo, titulo, onTitulo }: { l: LancamentoErp; robo: Robo
           </TableBody></Table>
         </>
       )}
-      {l.status === 'simulado' && (robo?.grava
+      {l.status === 'simulado' && (roboGrava(robo, l.tipo)
         ? <Alert severity="warning">Ao aprovar, o robô grava {l.tipo === 'nota' ? 'esta nota, com os títulos das parcelas,' : 'este título'} no ERP. Para desfazer, só excluindo lá.</Alert>
-        : <Alert severity="info">O robô está só simulando: a gravação no ERP ainda não foi liberada.</Alert>)}
+        : <Alert severity="info">O robô só simula {l.tipo === 'nota' ? 'a entrada de nota' : 'o título avulso'}: a gravação no ERP ainda não foi liberada.</Alert>)}
     </Stack>
   );
 }

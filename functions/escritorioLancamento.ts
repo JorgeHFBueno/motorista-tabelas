@@ -10,7 +10,7 @@ import { db } from './firebaseAdmin.js';
 import { editaArea } from './credenciais.js';
 import {
   LancamentoRecusado, STATUS_DO_ROBO, VALIDADE_MS, conferirAntesDeAprovar, montarLancamento, montarNota, notaLivre, parcelasLivres, passoDoRobo, podeAprovar, podeCancelar, podePedir, resolverIncerto,
-  type StatusLancamento,
+  type StatusLancamento, type TipoLancamento,
 } from './escritorioLancamentoDominio.js';
 
 type AnyRecord = Record<string, any>;
@@ -96,9 +96,9 @@ export const escritorioDdaLancar = onCall({ region: 'southamerica-east1', timeou
 
 const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : null);
 
-/** GET /lancamentos?grava=0|1: a fila, e o sinal de vida do robô. A aprovação de mais de um dia vira erro, sem chegar a ele. */
-export async function filaDoRobo(grava: boolean, pessoa: PessoaRef) {
-  await ROBO.set({ grava, vistoEm: FieldValue.serverTimestamp(), pessoa });
+/** GET /lancamentos?grava=0|titulo|titulo,nota: a fila, e o sinal de vida do robô. A aprovação de mais de um dia vira erro, sem chegar a ele. */
+export async function filaDoRobo(tipos: TipoLancamento[], pessoa: PessoaRef) {
+  await ROBO.set({ grava: tipos.length > 0, tipos, vistoEm: FieldValue.serverTimestamp(), pessoa });
   const s = await db.collection(LANCAMENTOS).where('status', 'in', [...STATUS_DO_ROBO]).get();
   const lancamentos: AnyRecord[] = [];
   for (const d of s.docs) {

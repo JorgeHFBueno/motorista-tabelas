@@ -13,6 +13,8 @@ export type EntradaDaNota = {
 export type SugestaoLancamento = {
   id: string; caminho: Caminho; nota: { numero: string; onde: 'fiscal' | 'erp' } | null; entrada?: EntradaDaNota | null; emissao: string | null;
   fornecedor: Opcao | null; modelo: { titulo: string; conta: string | null; historico: string } | null;
+  /** A nota de serviço deste boleto, do fornecedor que a equipe lança como título avulso. */
+  notaServico?: { numero: string } | null;
 };
 export type Lancador = {
   versao: 1; geradoEm: string; planos: { conta: string; nome: string }[]; centros: (Opcao & { subcentros: Opcao[] })[]; naturezas?: Opcao[]; boletos: SugestaoLancamento[];
@@ -33,7 +35,14 @@ export type LancamentoErp = {
   id: string; tipo: 'titulo' | 'nota'; status: StatusLancamento; versao: number; dados: DadosLancamento | DadosNota; simulacao: { lido: Record<string, string>; avisos: string[] } | null;
   titulo: string | null; mensagem: string; pedidoPor: string; aprovadoPor: string;
 };
-export type RoboLancador = { grava: boolean; vistoEm: Date | null };
+export type TipoLancamento = LancamentoErp['tipo'];
+/** `tipos`: o que o robô grava de verdade; o resto ele só simula. */
+export type RoboLancador = { tipos: TipoLancamento[]; vistoEm: Date | null };
+/** Sem `tipos` no documento (o robô ainda não passou depois de eles existirem), vale só o título, como na Function. */
+export const roboDoDocumento = (d: Record<string, unknown>, vistoEm: Date | null): RoboLancador => ({
+  tipos: d.grava !== true ? [] : Array.isArray(d.tipos) ? d.tipos as TipoLancamento[] : ['titulo'], vistoEm,
+});
+export const roboGrava = (r: RoboLancador | null, tipo: TipoLancamento) => Boolean(r?.tipos.includes(tipo));
 
 const nomeDe = (v: unknown) => String((v as { nome?: string } | null)?.nome ?? '');
 export const lancamentoDoDocumento = (id: string, d: Record<string, unknown>): LancamentoErp => ({
@@ -50,7 +59,7 @@ export function textoDoCaminho(s: SugestaoLancamento): string {
     return `Existe a nota ${s.nota?.numero ?? ''} no fiscal: ${s.entrada ? 'pronta para dar entrada' : 'o certo é dar entrada nela'}`;
   }
   if (s.caminho === 'nota') return 'Fornecedor que costuma entrar por nota';
-  if (s.caminho === 'titulo') return 'Fornecedor que já entrou como título avulso';
+  if (s.caminho === 'titulo') return `Fornecedor que já entrou como título avulso${s.notaServico ? `. Há a nota de serviço ${s.notaServico.numero}` : ''}`;
   return 'Fornecedor sem cadastro no ERP';
 }
 /** Dá para pedir o título avulso daqui? Com nota existente ou sem cadastro, não; boleto sem valor também não. */
@@ -84,6 +93,11 @@ function problemaDoCentro(f: { centro: string; subcentro: string }, lancador: La
   return centro.subcentros.length && !f.subcentro ? `O centro ${centro.nome} pede a obra, a placa ou a máquina.` : '';
 }
 
+/** O que a pessoa confirma antes de pedir o título avulso. A nota de serviço não impede; a de mercadoria tem de entrar como nota. */
+export const textoSemNota = (s: SugestaoLancamento) => (s.notaServico
+  ? `Conferi: a nota de serviço ${s.notaServico.numero} ainda não está no ERP, e não há nota de mercadoria (NF-e) para este boleto`
+  : 'Conferi: não há nota fiscal de mercadoria (NF-e) para este boleto');
+
 /** O primeiro problema do formulário, ou ''. A Function confere de novo. */
 export function problemaDoForm(f: FormLancamento, b: LinhaDda, lancador: Lancador): string {
   if (!/^[0-9A-Za-z][0-9A-Za-z./-]{0,19}$/.test(f.numero.trim())) return 'Informe o número do documento (até 20 letras e números).';
@@ -94,7 +108,7 @@ export function problemaDoForm(f: FormLancamento, b: LinhaDda, lancador: Lancado
   const centro = problemaDoCentro(f, lancador);
   if (centro) return centro;
   if (f.historico.trim().length < 3) return 'Escreva o histórico.';
-  if (!f.semNota) return 'Confirme que não há nota fiscal para este boleto.';
+  if (!f.semNota) return 'Confirme que não há nota fiscal de mercadoria (NF-e) para este boleto.';
   return '';
 }
 
